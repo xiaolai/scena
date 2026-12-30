@@ -2891,6 +2891,14 @@
     "value": "地区：%@",
     "description": "Caption showing region code used for availability lookup"
   },
+  "settings.keepChannelPagesOpen": {
+    "value": "保持频道页面打开",
+    "description": "Keep visited web channel pages in memory when switching channels"
+  },
+  "settings.keepChannelPagesOpenDescription": {
+    "value": "切换频道时保留当前页面，无需重新加载。此选项会占用更多内存。内存严重不足时，Scena 可能会释放后台页面。",
+    "description": "Memory impact of keeping channel pages open"
+  },
   "settings.preferDarkThemeOnWebChannels": {
     "value": "网站优先使用深色主题",
     "description": "Settings toggle preferring non-destructive dark color scheme on web channels"

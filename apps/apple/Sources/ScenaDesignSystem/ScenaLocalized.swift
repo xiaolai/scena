@@ -791,6 +791,8 @@ public enum ScenaLocalized {
     public static func availabilityRegion(_ region: String) -> String { format("availability.regionFormat", fallback: "Region: %@", region) }
 
     public static let settingsPreferDarkThemeOnWebChannels = string("settings.preferDarkThemeOnWebChannels", fallback: "Prefer Dark Theme on Websites")
+    public static let settingsKeepChannelPagesOpen = string("settings.keepChannelPagesOpen", fallback: "Keep Channel Pages Open")
+    public static let settingsKeepChannelPagesOpenDescription = string("settings.keepChannelPagesOpenDescription", fallback: "Switch channels without reloading pages. This uses more memory. Scena may release inactive pages if memory runs critically low.")
     public static let settingsSecretPlugin = string("settings.secretPlugin", fallback: "Secret")
     public static let pluginsAddChannelSecret = string("plugins.addChannelSecret", fallback: "Secret plugin (hidden until ⌘⌥⇧H)")
     public static let navSectionSecret = string("nav.sectionSecret", fallback: "Secret")

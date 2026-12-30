@@ -161,7 +161,8 @@ struct PerformanceHardeningTests {
         let pool = WebChannelSessionPool(
             preferencesStore: WebChannelPreferencesStore(fileURL: dir.appendingPathComponent("prefs.json")),
             maxLiveWebViews: 3,
-            observeSystemLifecycle: false
+            observeSystemLifecycle: false,
+            userDefaults: try #require(UserDefaults(suiteName: dir.lastPathComponent))
         )
         defer { pool.releaseAllSessions() }
 
@@ -286,6 +287,79 @@ struct PerformanceHardeningTests {
         #expect(callLines.count == 2)
     }
 
+    @Test("Keeping pages open preserves live documents beyond the channel limit and supports opting out")
+    @MainActor
+    func keepChannelPagesOpen() async throws {
+        let dir = try makePerfTempDir("scena-keep-pages")
+        let name = dir.lastPathComponent
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: dir)
+        }
+        func makePool() -> WebChannelSessionPool {
+            WebChannelSessionPool(
+                preferencesStore: WebChannelPreferencesStore(fileURL: dir.appendingPathComponent("prefs.json")),
+                maxLiveWebViews: 4, observeSystemLifecycle: false, userDefaults: defaults
+            )
+        }
+        let pool = makePool()
+        defer { pool.releaseAllSessions() }
+        #expect(!pool.keepChannelPagesOpen)
+        pool.keepChannelPagesOpen = true
+        #expect(makePool().keepChannelPagesOpen)
+        let channels = (1...6).map {
+            WebChannelDescriptor(id: "com.test.ch\($0)", name: "Channel \($0)", homeURL: "about:blank", allowedHosts: [])
+        }
+        let first = channels[0]
+        let original = pool.webView(for: first)
+        original.frame = CGRect(x: 0, y: 0, width: 800, height: 500)
+        func waitForPage(_ condition: String) async throws {
+            let deadline = ContinuousClock.now + .seconds(5)
+            while true {
+                let result = try? await original.evaluateJavaScript(condition)
+                if result as? Bool == true { return }
+                try #require(ContinuousClock.now < deadline, "Timed out waiting for \(condition)")
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        original.loadHTMLString("<input id='search'><div style='height:2000px'></div>", baseURL: nil)
+        try await waitForPage("document.readyState === 'complete' && !!document.getElementById('search')")
+        _ = try await original.evaluateJavaScript("""
+            document.getElementById('search').value = 'unfinished search';
+            window.scrollTo(0, 420);
+            window.edited = true;
+            """)
+        pool.markChannelInactive(first.id)
+        for channel in channels.dropFirst() {
+            _ = pool.webView(for: channel)
+            pool.markChannelInactive(channel.id)
+        }
+        pool.setPlayingChannelIDs([channels[1].id])
+        pool.setPlayingChannelIDs([])
+        pool.handleMemoryPressureWarning()
+        #expect(pool.liveWebViewCount == 6)
+        pool.markChannelActive(first.id)
+        let revisited = pool.webView(for: first)
+        try #require(revisited === original)
+        let value = try await revisited.evaluateJavaScript("document.getElementById('search').value")
+        #expect(value as? String == "unfinished search")
+        let scrollY = try await revisited.evaluateJavaScript("window.scrollY")
+        #expect(scrollY as? Int == 420)
+        pool.reloadOrStop(for: first.id)
+        try await waitForPage("document.readyState === 'complete' && window.edited === undefined")
+
+        pool.keepChannelPagesOpen = false
+        #expect(!makePool().keepChannelPagesOpen)
+        #expect(pool.liveWebViewCount == 4)
+        #expect(pool.hasLiveWebView(for: first.id))
+        pool.keepChannelPagesOpen = true
+        pool.handleMemoryPressureCritical()
+        #expect(pool.liveWebViewIDs == [first.id])
+        pool.releaseSession(for: first.id)
+        #expect(pool.liveWebViewCount == 0)
+    }
+
     @Test("WebChannelSessionPool pauses delayed/post-PiP hidden video and enforces strict cap under all-exempt saturation")
     @MainActor
     func webChannelHiddenVideoAndAllExemptCap() throws {
@@ -295,7 +369,8 @@ struct PerformanceHardeningTests {
         let pool = WebChannelSessionPool(
             preferencesStore: WebChannelPreferencesStore(fileURL: dir.appendingPathComponent("prefs.json")),
             maxLiveWebViews: 3,
-            observeSystemLifecycle: false
+            observeSystemLifecycle: false,
+            userDefaults: try #require(UserDefaults(suiteName: dir.lastPathComponent))
         )
         defer { pool.releaseAllSessions() }
 

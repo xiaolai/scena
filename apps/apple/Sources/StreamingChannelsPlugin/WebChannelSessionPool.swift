@@ -101,7 +101,7 @@ private final class CachedWebChannelSession {
 }
 
 /// Manages persistent, lazily created `WKWebView` instances isolated per streaming channel.
-/// Caps live `WKWebView` count with LRU eviction while preserving cookies and `{url, scrollY}` snapshots.
+/// By default, limits live pages and saves the URL and scroll position of evicted channels.
 @MainActor
 @Observable
 public final class WebChannelSessionPool {
@@ -206,6 +206,18 @@ public final class WebChannelSessionPool {
 
     public let preferencesStore: WebChannelPreferencesStore
     public let maxLiveWebViews: Int
+    private let userDefaults: UserDefaults
+    private static let keepPagesOpenKey = "keepWebChannelPagesOpen"
+    public var keepChannelPagesOpen: Bool {
+        didSet {
+            guard oldValue != keepChannelPagesOpen else { return }
+            userDefaults.set(keepChannelPagesOpen, forKey: Self.keepPagesOpenKey)
+            if !keepChannelPagesOpen {
+                evictSessionsToFit(targetMaxCount: maxLiveWebViews, excluding: activeChannelID)
+            }
+        }
+    }
+
     public private(set) var activeChannelID: String?
     public private(set) var isAnyChannelPlaying: Bool = false
     public private(set) var isAnyAudibleChannelPlaying: Bool = false
@@ -356,8 +368,11 @@ public final class WebChannelSessionPool {
     public init(
         preferencesStore: WebChannelPreferencesStore = WebChannelPreferencesStore(),
         maxLiveWebViews: Int = WebChannelSessionPool.defaultMaxLiveWebViews,
-        observeSystemLifecycle: Bool = true
+        observeSystemLifecycle: Bool = true,
+        userDefaults: UserDefaults = .standard
     ) {
+        self.userDefaults = userDefaults
+        self.keepChannelPagesOpen = userDefaults.bool(forKey: Self.keepPagesOpenKey)
         self.preferencesStore = preferencesStore
         self.maxLiveWebViews = max(1, maxLiveWebViews)
         if observeSystemLifecycle {
@@ -406,6 +421,8 @@ public final class WebChannelSessionPool {
     }
 
     public func handleMemoryPressureWarning() {
+        // Keep the critical-pressure fallback even when the user retains idle pages.
+        guard !keepChannelPagesOpen else { return }
         let target = max(1, maxLiveWebViews / 2)
         trimIdleSessions(keepAtMost: target)
     }
@@ -659,7 +676,8 @@ public final class WebChannelSessionPool {
     }
 
     private func evictSessionsToFit(targetMaxCount: Int, excluding excludedID: String?) {
-        guard !isEvictingSessions else { return }
+        // The cap is also enforced when playback stops or a sign-in window closes.
+        guard !keepChannelPagesOpen, !isEvictingSessions else { return }
         isEvictingSessions = true
         defer { isEvictingSessions = false }
         while sessionsByID.count > targetMaxCount {

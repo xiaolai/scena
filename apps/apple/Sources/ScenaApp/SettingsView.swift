@@ -647,6 +647,20 @@ public struct SettingsView: View {
                             set: { app.preferDarkThemeOnWebChannels = $0 }
                         )
                     )
+                    Toggle(
+                        isOn: Binding(
+                            get: { app.webChannelPool.keepChannelPagesOpen },
+                            set: { app.webChannelPool.keepChannelPagesOpen = $0 }
+                        )
+                    ) {
+                        VStack(alignment: .leading, spacing: ScenaTokens.Space.badgePadV) {
+                            Text(ScenaLocalized.settingsKeepChannelPagesOpen)
+                            Text(ScenaLocalized.settingsKeepChannelPagesOpenDescription)
+                                .font(.system(size: ScenaTokens.FontSize.caption))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     if app.hasLegacyChannelProfiles {
                         Label(ScenaLocalized.settingsLegacyProfilesNotice, systemImage: "info.circle")
                             .font(.system(size: ScenaTokens.FontSize.caption))

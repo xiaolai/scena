@@ -11287,6 +11287,42 @@
         }
       }
     },
+    "settings.keepChannelPagesOpen": {
+      "comment": "Keep visited web channel pages in memory when switching channels",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Channel Pages Open"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持频道页面打开"
+          }
+        }
+      }
+    },
+    "settings.keepChannelPagesOpenDescription": {
+      "comment": "Memory impact of keeping channel pages open",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch channels without reloading pages. This uses more memory. Scena may release inactive pages if memory runs critically low."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换频道时保留当前页面，无需重新加载。此选项会占用更多内存。内存严重不足时，Scena 可能会释放后台页面。"
+          }
+        }
+      }
+    },
     "settings.keepMiniOnTop": {
       "comment": "Mini-player floating level toggle",
       "extractionState": "manual",

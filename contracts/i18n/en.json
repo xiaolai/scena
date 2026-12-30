@@ -2891,6 +2891,14 @@
     "value": "Region: %@",
     "description": "Caption showing region code used for availability lookup"
   },
+  "settings.keepChannelPagesOpen": {
+    "value": "Keep Channel Pages Open",
+    "description": "Keep visited web channel pages in memory when switching channels"
+  },
+  "settings.keepChannelPagesOpenDescription": {
+    "value": "Switch channels without reloading pages. This uses more memory. Scena may release inactive pages if memory runs critically low.",
+    "description": "Memory impact of keeping channel pages open"
+  },
   "settings.preferDarkThemeOnWebChannels": {
     "value": "Prefer Dark Theme on Websites",
     "description": "Settings toggle preferring non-destructive dark color scheme on web channels"

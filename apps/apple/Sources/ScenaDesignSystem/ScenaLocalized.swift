@@ -787,6 +787,13 @@ public enum ScenaLocalized {
     public static func availabilityRegion(_ region: String) -> String { format("availability.regionFormat", fallback: "Region: %@", region) }
 
     public static let settingsPreferDarkThemeOnWebChannels = string("settings.preferDarkThemeOnWebChannels", fallback: "Prefer Dark Theme on Websites")
+    public static let netflixBilingualSubtitles = string("settings.netflixBilingualSubtitles", fallback: "Netflix Bilingual Subtitles")
+    public static let netflixSubtitlesHint = string("settings.netflixSubtitlesHint", fallback: "Select Chinese in Netflix’s Audio & Subtitles menu. Scena shows English underneath when available.")
+    public static let netflixSubtitlesWaiting = string("settings.netflixSubtitlesWaiting", fallback: "Waiting for subtitles. If English doesn’t appear, reopen the episode.")
+    public static let netflixSubtitlesReady = string("settings.netflixSubtitlesReady", fallback: "English subtitles are ready.")
+    public static let netflixSubtitlesMissing = string("settings.netflixSubtitlesMissing", fallback: "This title has no English subtitles.")
+    public static let netflixSubtitlesFormat = string("settings.netflixSubtitlesFormat", fallback: "Scena can’t read this title’s English subtitle format.")
+    public static let netflixSubtitlesNetwork = string("settings.netflixSubtitlesNetwork", fallback: "Couldn’t load English subtitles. Reopen the episode to try again.")
     public static let settingsSecretPlugin = string("settings.secretPlugin", fallback: "Secret")
     public static let pluginsAddChannelSecret = string("plugins.addChannelSecret", fallback: "Secret plugin (hidden until ⌘⌥⇧H)")
     public static let navSectionSecret = string("nav.sectionSecret", fallback: "Secret")

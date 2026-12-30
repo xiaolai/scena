@@ -112,6 +112,13 @@ else
     exit 1
 fi
 
+STREAMING_BUNDLE="$(dirname "$BIN_PATH")/Scena_StreamingChannelsPlugin.bundle"
+if [[ ! -s "$STREAMING_BUNDLE/Contents/Resources/NetflixSubtitles.js" ]]; then
+    echo "ERROR: Missing Netflix subtitle script in $STREAMING_BUNDLE" >&2
+    exit 1
+fi
+cp -R "$STREAMING_BUNDLE" "$STAGE_APP/Contents/Resources/"
+
 if [[ -f "$APPLE_DIR/Resources/ScenaReelFrames.png" ]]; then
     cp "$APPLE_DIR/Resources/ScenaReelFrames.png" "$STAGE_APP/Contents/Resources/ScenaReelFrames.png"
 else

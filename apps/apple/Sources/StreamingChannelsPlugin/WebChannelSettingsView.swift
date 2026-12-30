@@ -26,12 +26,58 @@ public struct WebChannelSettingsView: View {
         return ScenaLocalized.webChannelProfilePerChannel
     }
 
+    private var netflixSubtitleStatus: String? {
+        switch pool.netflixSubtitlePhase {
+        case .idle: nil
+        case .waiting: ScenaLocalized.netflixSubtitlesWaiting
+        case .ready: ScenaLocalized.netflixSubtitlesReady
+        case .missing: ScenaLocalized.netflixSubtitlesMissing
+        case .format: ScenaLocalized.netflixSubtitlesFormat
+        case .network: ScenaLocalized.netflixSubtitlesNetwork
+        }
+    }
+
+    private func netflixSubtitleSection(isLoading: Bool) -> some View {
+        Section {
+            Toggle(isOn: $pool.netflixBilingualSubtitlesEnabled) {
+                VStack(alignment: .leading, spacing: ScenaTokens.Space.badgePadV) {
+                    Text(ScenaLocalized.netflixBilingualSubtitles)
+                    Text(ScenaLocalized.netflixSubtitlesHint)
+                        .font(.system(size: ScenaTokens.FontSize.caption))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityIdentifier("netflixBilingualSubtitles")
+            if pool.netflixBilingualSubtitlesEnabled, let status = netflixSubtitleStatus {
+                HStack {
+                    Text(status)
+                        .font(.system(size: ScenaTokens.FontSize.caption, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if pool.netflixSubtitlePhase == .waiting || pool.netflixSubtitlePhase == .network {
+                        Spacer()
+                        Button(ScenaLocalized.webChannelReload) {
+                            pool.reloadOrStop(for: descriptor.id)
+                        }
+                        .disabled(isLoading)
+                        .controlSize(.small)
+                    }
+                }
+            }
+        }
+    }
+
     public var body: some View {
         let sessionState = pool.state(for: descriptor)
         let effectiveID = pool.effectiveDataStoreID(for: descriptor)
         let isShared = pool.isUsingSharedStore(for: descriptor)
         let isSecret = pool.isChannelSecretProvider(descriptor.id) || pool.preferencesStore.isSecret(for: descriptor.id)
         Form {
+            if descriptor.id == WebChannelCatalog.netflixID {
+                netflixSubtitleSection(isLoading: sessionState.isLoading)
+            }
+
             Section(ScenaLocalized.webChannelChannelSection) {
                 LabeledContent(ScenaLocalized.webChannelService, value: descriptor.name)
                 LabeledContent(

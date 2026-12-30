@@ -83,7 +83,8 @@ let package = Package(
         .target(
             name: "StreamingChannelsPlugin",
             dependencies: ["WebChannelCore", "ScenaPluginSDK", "ScenaDesignSystem"],
-            path: "Sources/StreamingChannelsPlugin"
+            path: "Sources/StreamingChannelsPlugin",
+            resources: [.copy("Resources/NetflixSubtitles.js")]
         ),
         .executableTarget(
             name: "ScenaApp",

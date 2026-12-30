@@ -2871,6 +2871,34 @@
     "value": "Prefer Dark Theme on Websites",
     "description": "Settings toggle preferring non-destructive dark color scheme on web channels"
   },
+  "settings.netflixBilingualSubtitles": {
+    "value": "Netflix Bilingual Subtitles",
+    "description": "Channels setting for bilingual Netflix captions"
+  },
+  "settings.netflixSubtitlesHint": {
+    "value": "Select Chinese in Netflix’s Audio & Subtitles menu. Scena shows English underneath when available.",
+    "description": "How to show Chinese and English captions together"
+  },
+  "settings.netflixSubtitlesWaiting": {
+    "value": "Waiting for subtitles. If English doesn’t appear, reopen the episode.",
+    "description": "Waiting for the current Netflix subtitle track"
+  },
+  "settings.netflixSubtitlesReady": {
+    "value": "English subtitles are ready.",
+    "description": "English Netflix subtitles are ready to display"
+  },
+  "settings.netflixSubtitlesMissing": {
+    "value": "This title has no English subtitles.",
+    "description": "The Netflix title has no English subtitle track"
+  },
+  "settings.netflixSubtitlesFormat": {
+    "value": "Scena can’t read this title’s English subtitle format.",
+    "description": "The Netflix title uses an unsupported subtitle format"
+  },
+  "settings.netflixSubtitlesNetwork": {
+    "value": "Couldn’t load English subtitles. Reopen the episode to try again.",
+    "description": "Netflix subtitle download failed"
+  },
   "settings.secretPlugin": {
     "value": "Secret",
     "description": "Per-channel toggle hiding a plugin behind the secret shortcut"

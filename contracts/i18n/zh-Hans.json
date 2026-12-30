@@ -2871,6 +2871,34 @@
     "value": "网站优先使用深色主题",
     "description": "Settings toggle preferring non-destructive dark color scheme on web channels"
   },
+  "settings.netflixBilingualSubtitles": {
+    "value": "Netflix 双语字幕",
+    "description": "Channels setting for bilingual Netflix captions"
+  },
+  "settings.netflixSubtitlesHint": {
+    "value": "在 Netflix 的“音频和字幕”菜单中选择中文字幕。如果有英文字幕，Scena 会将其显示在中文下方。",
+    "description": "How to show Chinese and English captions together"
+  },
+  "settings.netflixSubtitlesWaiting": {
+    "value": "正在等待字幕。如果未显示英文字幕，请重新打开这一集。",
+    "description": "Waiting for the current Netflix subtitle track"
+  },
+  "settings.netflixSubtitlesReady": {
+    "value": "英文字幕已就绪。",
+    "description": "English Netflix subtitles are ready to display"
+  },
+  "settings.netflixSubtitlesMissing": {
+    "value": "这部影片没有英文字幕。",
+    "description": "The Netflix title has no English subtitle track"
+  },
+  "settings.netflixSubtitlesFormat": {
+    "value": "Scena 无法读取这部影片的英文字幕格式。",
+    "description": "The Netflix title uses an unsupported subtitle format"
+  },
+  "settings.netflixSubtitlesNetwork": {
+    "value": "英文字幕加载失败。请重新打开这一集再试。",
+    "description": "Netflix subtitle download failed"
+  },
   "settings.secretPlugin": {
     "value": "私密",
     "description": "Per-channel toggle hiding a plugin behind the secret shortcut"

@@ -33,6 +33,14 @@ tar -xzf scena-0.1.2-linux-x86_64.tar.gz
 
 Download `Scena-0.1.2-windows-arm64.zip` (or `Scena-0.1.2-windows-x64.zip`) and `Scena-Windows-SelfSigned.cer` from [GitHub Releases](https://github.com/xiaolai/scena/releases). Verify the archive against `SHA256SUMS.txt` and optionally inspect the Authenticode signature against `Scena-Windows-SelfSigned.cer` before extracting and launching `Scena.Windows.exe`.
 
+## Netflix bilingual subtitles on macOS
+
+1. Enable **Settings → Channels → Netflix → Configure → Netflix Bilingual Subtitles**.
+2. Open a title in Scena’s Netflix channel and select **Chinese** in Netflix’s **Audio & Subtitles** menu.
+3. Scena places Netflix’s selected subtitles above the English track in two fixed rows. If you switched on the feature mid-episode and English is still missing, use **Reload** beside the status in Netflix’s configuration panel or reopen the episode.
+
+The feature starts off on new installations. It uses the English captions available to the current Netflix session and does no machine translation. Both languages must be available for the title. If Scena cannot read the English track, Netflix’s own subtitles remain visible. Turning the option off restores Netflix’s normal display immediately. Scena keeps caption text in memory and does not save it to watch history.
+
 ## Architecture & Modules
 
 - **`core/`** — shared Rust microkernel (`libscena_core`) for cross-platform navigation policy, history parsing, ratings, and defaults.

@@ -60,6 +60,11 @@ private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage
     ) {
+        if message.name == NetflixSubtitles.messageName {
+            guard channelID == WebChannelCatalog.netflixID else { return }
+            pool?.receiveNetflixStatus(message)
+            return
+        }
         guard message.name == WebChannelSessionPool.mediaScriptMessageName else { return }
         pool?.handleMediaScriptMessage(
             message.body,
@@ -203,6 +208,20 @@ public final class WebChannelSessionPool {
     }
     static let idlePollBackoffThresholdSeconds: TimeInterval = 10
     static let idlePollBackoffInterval: Duration = .seconds(10)
+
+    private let userDefaults: UserDefaults
+    public private(set) var netflixSubtitlePhase: NetflixSubtitlePhase = .idle
+    public var netflixBilingualSubtitlesEnabled: Bool {
+        didSet {
+            guard oldValue != netflixBilingualSubtitlesEnabled else { return }
+            userDefaults.set(netflixBilingualSubtitlesEnabled, forKey: NetflixSubtitles.defaultsKey)
+            netflixSubtitlePhase = .idle
+            guard let session = sessionsByID[WebChannelCatalog.netflixID] else { return }
+            rebuildUserScripts(for: session, darkThemeEnabled: preferDarkThemeOnWebChannels)
+            // Update the open page without interrupting playback or losing its position.
+            updateNetflixPage(session.webView)
+        }
+    }
 
     public let preferencesStore: WebChannelPreferencesStore
     public let maxLiveWebViews: Int
@@ -356,8 +375,11 @@ public final class WebChannelSessionPool {
     public init(
         preferencesStore: WebChannelPreferencesStore = WebChannelPreferencesStore(),
         maxLiveWebViews: Int = WebChannelSessionPool.defaultMaxLiveWebViews,
-        observeSystemLifecycle: Bool = true
+        observeSystemLifecycle: Bool = true,
+        userDefaults: UserDefaults = .standard
     ) {
+        self.userDefaults = userDefaults
+        self.netflixBilingualSubtitlesEnabled = userDefaults.bool(forKey: NetflixSubtitles.defaultsKey)
         self.preferencesStore = preferencesStore
         self.maxLiveWebViews = max(1, maxLiveWebViews)
         if observeSystemLifecycle {
@@ -1602,6 +1624,44 @@ public final class WebChannelSessionPool {
         }
     }
 
+    private func configureNetflixSubtitles(in controller: WKUserContentController) {
+        controller.removeScriptMessageHandler(forName: NetflixSubtitles.messageName)
+        guard netflixBilingualSubtitlesEnabled else { return }
+        guard let source = NetflixSubtitles.source else {
+            netflixSubtitlePhase = .format
+            return
+        }
+        controller.add(
+            WeakScriptMessageHandler(pool: self, channelID: WebChannelCatalog.netflixID),
+            name: NetflixSubtitles.messageName
+        )
+        controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
+
+    fileprivate func receiveNetflixStatus(_ message: WKScriptMessage) {
+        let origin = message.frameInfo.securityOrigin
+        guard netflixBilingualSubtitlesEnabled, message.frameInfo.isMainFrame,
+              origin.protocol == "https", NetflixSubtitles.isPlaybackHost(origin.host),
+              origin.port == 0 || origin.port == 443,
+              let current = sessionsByID[WebChannelCatalog.netflixID], current.webView === message.webView,
+              let raw = message.body as? String, let phase = NetflixSubtitlePhase(rawValue: raw)
+        else { return }
+        webChannelLogger.debug("Netflix subtitle state \(phase.rawValue, privacy: .public)")
+        netflixSubtitlePhase = phase
+    }
+
+    private func updateNetflixPage(_ webView: WKWebView) {
+        guard let url = webView.url, url.scheme == "https", let host = url.host,
+              NetflixSubtitles.isPlaybackHost(host), url.port == nil || url.port == 443 else {
+            netflixSubtitlePhase = .idle
+            return
+        }
+        let script = netflixBilingualSubtitlesEnabled ? NetflixSubtitles.source : NetflixSubtitles.stopScript
+        if let script {
+            webView.evaluateJavaScript(script, completionHandler: nil)
+        }
+    }
+
     private func rebuildUserScripts(for session: CachedWebChannelSession, darkThemeEnabled: Bool) {
         let controller = session.webView.configuration.userContentController
         controller.removeAllUserScripts()
@@ -1621,6 +1681,9 @@ public final class WebChannelSessionPool {
                     forMainFrameOnly: true
                 )
             )
+        }
+        if session.descriptor.id == WebChannelCatalog.netflixID {
+            configureNetflixSubtitles(in: controller)
         }
         if let pluginDir = session.pluginDirectoryURL {
             injectOptionalPluginAssets(
@@ -1759,6 +1822,9 @@ public final class WebChannelSessionPool {
             name: Self.mediaScriptMessageName
         )
 
+        if descriptor.id == WebChannelCatalog.netflixID {
+            configureNetflixSubtitles(in: config.userContentController)
+        }
         if let pluginDirectoryURL {
             injectOptionalPluginAssets(
                 descriptor: descriptor,
@@ -1790,6 +1856,10 @@ public final class WebChannelSessionPool {
                 self?.showTransientNotice(message, for: descriptor.id)
             },
             onDidFinish: { [weak self] finishedWebView in
+                // A page restored from WebKit's back/forward cache may predate the toggle.
+                if descriptor.id == WebChannelCatalog.netflixID {
+                    self?.updateNetflixPage(finishedWebView)
+                }
                 Task { @MainActor [weak self] in
                     await self?.probeMediaIdentityIfNeeded(channelID: descriptor.id, webView: finishedWebView)
                 }
@@ -2216,6 +2286,11 @@ public final class WebChannelSessionPool {
         session.webView.configuration.userContentController.removeScriptMessageHandler(
             forName: Self.mediaScriptMessageName
         )
+        if channelID == WebChannelCatalog.netflixID {
+            netflixSubtitlePhase = .idle
+            session.webView.configuration.userContentController.removeScriptMessageHandler(forName: NetflixSubtitles.messageName)
+            session.webView.evaluateJavaScript(NetflixSubtitles.stopScript, completionHandler: nil)
+        }
         session.webView.stopLoading()
         session.webView.navigationDelegate = nil
         session.webView.uiDelegate = nil

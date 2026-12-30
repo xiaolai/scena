@@ -11413,6 +11413,132 @@
         }
       }
     },
+    "settings.netflixBilingualSubtitles": {
+      "comment": "Channels setting for bilingual Netflix captions",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netflix Bilingual Subtitles"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netflix 双语字幕"
+          }
+        }
+      }
+    },
+    "settings.netflixSubtitlesFormat": {
+      "comment": "The Netflix title uses an unsupported subtitle format",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scena can’t read this title’s English subtitle format."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scena 无法读取这部影片的英文字幕格式。"
+          }
+        }
+      }
+    },
+    "settings.netflixSubtitlesHint": {
+      "comment": "How to show Chinese and English captions together",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select Chinese in Netflix’s Audio & Subtitles menu. Scena shows English underneath when available."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Netflix 的“音频和字幕”菜单中选择中文字幕。如果有英文字幕，Scena 会将其显示在中文下方。"
+          }
+        }
+      }
+    },
+    "settings.netflixSubtitlesMissing": {
+      "comment": "The Netflix title has no English subtitle track",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This title has no English subtitles."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这部影片没有英文字幕。"
+          }
+        }
+      }
+    },
+    "settings.netflixSubtitlesNetwork": {
+      "comment": "Netflix subtitle download failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load English subtitles. Reopen the episode to try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英文字幕加载失败。请重新打开这一集再试。"
+          }
+        }
+      }
+    },
+    "settings.netflixSubtitlesReady": {
+      "comment": "English Netflix subtitles are ready to display",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English subtitles are ready."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英文字幕已就绪。"
+          }
+        }
+      }
+    },
+    "settings.netflixSubtitlesWaiting": {
+      "comment": "Waiting for the current Netflix subtitle track",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for subtitles. If English doesn’t appear, reopen the episode."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在等待字幕。如果未显示英文字幕，请重新打开这一集。"
+          }
+        }
+      }
+    },
     "settings.pauseHistory": {
       "comment": "Toggle pausing watch history recording",
       "extractionState": "manual",

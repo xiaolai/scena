@@ -2307,6 +2307,90 @@
     "value": "频道",
     "description": "Web channel settings section"
   },
+  "webChannel.netflixPosterRatings": {
+    "value": "在海报上显示 IMDb 评分",
+    "description": "Netflix channel setting for poster ratings"
+  },
+  "webChannel.netflixPosterRatingsHint": {
+    "value": "需先在“通用”中下载 IMDb 索引。Scena 可能会在 IMDb 和 Netflix 公开页面查询影片，并将匹配结果保存在这台 Mac 上。",
+    "description": "Poster rating prerequisites and online title matching"
+  },
+  "webChannel.netflixPosterUnrated": {
+    "value": "暂无评分",
+    "description": "IMDb title has no score in the index"
+  },
+  "webChannel.netflixPosterUnavailable": {
+    "value": "未匹配",
+    "description": "No reliable IMDb match for a Netflix title"
+  },
+  "webChannel.netflixPosterRetry": {
+    "value": "正在重试…",
+    "description": "Temporary poster lookup failure"
+  },
+  "webChannel.netflixPosterLimit": {
+    "value": "请求受限",
+    "description": "IMDb is temporarily limiting requests"
+  },
+  "webChannel.netflixPosterMissingIndex": {
+    "value": "下载 IMDb 索引",
+    "description": "Local IMDb index is missing"
+  },
+  "webChannel.netflixPosterEdit": {
+    "value": "确认或更正 IMDb 匹配",
+    "description": "Action label for editing the matched title"
+  },
+  "webChannel.netflixPosterOpen": {
+    "value": "在 IMDb 中打开",
+    "description": "Action to open the IMDb title"
+  },
+  "webChannel.netflixPosterSearch": {
+    "value": "在 IMDb 中搜索",
+    "description": "Action to search IMDb for the poster title"
+  },
+  "webChannel.netflixPosterCorrectionHint": {
+    "value": "粘贴 IMDb 影片网址或 ID。Scena 将为此 Netflix 影片记住你的选择。",
+    "description": "Instructions for saving a Netflix-specific IMDb match"
+  },
+  "webChannel.netflixPosterSave": {
+    "value": "保存匹配",
+    "description": "Save the chosen IMDb title"
+  },
+  "webChannel.netflixPosterAutomatic": {
+    "value": "恢复自动匹配",
+    "description": "Clear the custom IMDb match for this title"
+  },
+  "webChannel.netflixPosterSaveError": {
+    "value": "无法保存 IMDb 匹配，请重试。",
+    "description": "Error saving an IMDb override"
+  },
+  "webChannel.netflixPosterConfirmed": {
+    "value": "由你确认",
+    "description": "User confirmed the IMDb match for this poster"
+  },
+  "webChannel.netflixPosterRefreshing": {
+    "value": "正在刷新，暂时显示上次的匹配结果。",
+    "description": "Poster rating is shown from cache during refresh"
+  },
+  "webChannel.netflixPosterSeries": {
+    "value": "剧集评分",
+    "description": "Rating applies to the entire series"
+  },
+  "webChannel.netflixPosterInteractionHint": {
+    "value": "点按评分可打开 IMDb。右键点按或选择铅笔图标可更正匹配。",
+    "description": "How to open and correct poster matches"
+  },
+  "webChannel.netflixPosterRatingsSecretHint": {
+    "value": "Netflix 处于私密模式时，海报评分会暂停显示。",
+    "description": "Reason the Netflix poster rating toggle is disabled"
+  },
+  "webChannel.netflixPosterVerifiedFormat": {
+    "value": "IMDb %@/10 · %@ 人评分 · 匹配已核实",
+    "description": "Accessible label and tooltip for a verified poster match with score and vote count"
+  },
+  "webChannel.netflixPosterUnverifiedFormat": {
+    "value": "IMDb %@/10 · %@ 人评分 · 匹配待确认",
+    "description": "Accessible label and tooltip for an unconfirmed poster match with score and vote count"
+  },
   "webChannel.service": {
     "value": "服务",
     "description": "Web channel service name label"

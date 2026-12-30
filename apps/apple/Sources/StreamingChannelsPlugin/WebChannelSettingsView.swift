@@ -32,6 +32,28 @@ public struct WebChannelSettingsView: View {
         let isShared = pool.isUsingSharedStore(for: descriptor)
         let isSecret = pool.isChannelSecretProvider(descriptor.id) || pool.preferencesStore.isSecret(for: descriptor.id)
         Form {
+            if descriptor.id == WebChannelCatalog.netflixID {
+                Section {
+                    Toggle(isOn: $pool.netflixPosterRatingsEnabled) {
+                        VStack(alignment: .leading, spacing: ScenaTokens.Space.badgePadV) {
+                            Text(ScenaLocalized.netflixPosterRatings)
+                            Text(isSecret ? ScenaLocalized.netflixPosterRatingsSecretHint : ScenaLocalized.netflixPosterRatingsHint)
+                                .font(.system(size: ScenaTokens.FontSize.caption))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .disabled(isSecret)
+                    .accessibilityIdentifier("netflixPosterRatings")
+                } footer: {
+                    if pool.netflixPosterRatingsEnabled && !isSecret {
+                        Text(ScenaLocalized.netflixPosterInteractionHint)
+                            .font(.system(size: ScenaTokens.FontSize.caption))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
             Section(ScenaLocalized.webChannelChannelSection) {
                 LabeledContent(ScenaLocalized.webChannelService, value: descriptor.name)
                 LabeledContent(

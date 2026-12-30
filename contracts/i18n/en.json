@@ -2307,6 +2307,90 @@
     "value": "Channel",
     "description": "Web channel settings section"
   },
+  "webChannel.netflixPosterRatings": {
+    "value": "Show IMDb Ratings on Posters",
+    "description": "Netflix channel setting for poster ratings"
+  },
+  "webChannel.netflixPosterRatingsHint": {
+    "value": "Requires the IMDb index in General. Scena may look up titles on IMDb and public Netflix pages. It saves matches on this Mac.",
+    "description": "Poster rating prerequisites and online title matching"
+  },
+  "webChannel.netflixPosterUnrated": {
+    "value": "No score yet",
+    "description": "IMDb title has no score in the index"
+  },
+  "webChannel.netflixPosterUnavailable": {
+    "value": "No match",
+    "description": "No reliable IMDb match for a Netflix title"
+  },
+  "webChannel.netflixPosterRetry": {
+    "value": "Retrying…",
+    "description": "Temporary poster lookup failure"
+  },
+  "webChannel.netflixPosterLimit": {
+    "value": "Rate limit",
+    "description": "IMDb is temporarily limiting requests"
+  },
+  "webChannel.netflixPosterMissingIndex": {
+    "value": "Get IMDb index",
+    "description": "Local IMDb index is missing"
+  },
+  "webChannel.netflixPosterEdit": {
+    "value": "Confirm or correct IMDb match",
+    "description": "Action label for editing the matched title"
+  },
+  "webChannel.netflixPosterOpen": {
+    "value": "Open on IMDb",
+    "description": "Action to open the IMDb title"
+  },
+  "webChannel.netflixPosterSearch": {
+    "value": "Search on IMDb",
+    "description": "Action to search IMDb for the poster title"
+  },
+  "webChannel.netflixPosterCorrectionHint": {
+    "value": "Paste an IMDb title URL or ID. Scena remembers your choice for this Netflix title.",
+    "description": "Instructions for saving a Netflix-specific IMDb match"
+  },
+  "webChannel.netflixPosterSave": {
+    "value": "Save Match",
+    "description": "Save the chosen IMDb title"
+  },
+  "webChannel.netflixPosterAutomatic": {
+    "value": "Use Automatic Match",
+    "description": "Clear the custom IMDb match for this title"
+  },
+  "webChannel.netflixPosterSaveError": {
+    "value": "Couldn’t save the IMDb match. Try again.",
+    "description": "Error saving an IMDb override"
+  },
+  "webChannel.netflixPosterConfirmed": {
+    "value": "Confirmed by you",
+    "description": "User confirmed the IMDb match for this poster"
+  },
+  "webChannel.netflixPosterRefreshing": {
+    "value": "Showing the saved match while refreshing.",
+    "description": "Poster rating is shown from cache during refresh"
+  },
+  "webChannel.netflixPosterSeries": {
+    "value": "Series rating",
+    "description": "Rating applies to the entire series"
+  },
+  "webChannel.netflixPosterInteractionHint": {
+    "value": "Click a score to open IMDb. Right-click or choose the pencil to correct a match.",
+    "description": "How to open and correct poster matches"
+  },
+  "webChannel.netflixPosterRatingsSecretHint": {
+    "value": "Poster ratings are paused while Netflix is in Secret mode.",
+    "description": "Reason the Netflix poster rating toggle is disabled"
+  },
+  "webChannel.netflixPosterVerifiedFormat": {
+    "value": "IMDb %@/10 · %@ votes · Verified match",
+    "description": "Accessible label and tooltip for a verified poster match with score and vote count"
+  },
+  "webChannel.netflixPosterUnverifiedFormat": {
+    "value": "IMDb %@/10 · %@ votes · Unconfirmed match",
+    "description": "Accessible label and tooltip for an unconfirmed poster match with score and vote count"
+  },
   "webChannel.service": {
     "value": "Service",
     "description": "Web channel service name label"

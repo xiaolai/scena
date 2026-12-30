@@ -206,7 +206,67 @@ public final class WebChannelSessionPool {
 
     public let preferencesStore: WebChannelPreferencesStore
     public let maxLiveWebViews: Int
-    public private(set) var activeChannelID: String?
+    public private(set) var activeChannelID: String? {
+        didSet {
+            guard oldValue != activeChannelID, netflixPosterRatingsEnabled,
+                  oldValue == WebChannelCatalog.netflixID || activeChannelID == WebChannelCatalog.netflixID,
+                  let session = sessionsByID[WebChannelCatalog.netflixID] else { return }
+            posterBridge?.update(session.webView)
+        }
+    }
+
+    private let userDefaults: UserDefaults
+    private let posterRatings: (any NetflixPosterRatingProviding)?
+    public var onOpenIMDbIndexSettings: (@MainActor () -> Void)?
+    public var onOpenPosterIMDb: (@MainActor (URL) -> Void)?
+    @ObservationIgnored private lazy var posterBridge = posterRatings.map { provider in
+        let bridge = NetflixPosterBridge(provider: provider) { [weak self] view in
+            guard let self else { return false }
+            return self.canShowNetflixPosters && self.activeChannelID == WebChannelCatalog.netflixID
+                && self.sessionsByID[WebChannelCatalog.netflixID]?.webView === view
+        }
+        bridge.openIndexSettings = { [weak self] in self?.onOpenIMDbIndexSettings?() }
+        bridge.openIMDb = { [weak self] url in self?.onOpenPosterIMDb?(url) }
+        return bridge
+    }
+
+    private var canShowNetflixPosters: Bool {
+        netflixPosterRatingsEnabled && !isChannelSecretProvider(WebChannelCatalog.netflixID)
+            && !preferencesStore.isSecret(for: WebChannelCatalog.netflixID)
+    }
+
+    public var netflixPosterRatingsEnabled: Bool {
+        didSet {
+            guard oldValue != netflixPosterRatingsEnabled else { return }
+            userDefaults.set(netflixPosterRatingsEnabled, forKey: NetflixPosterBridge.defaultsKey)
+            if !netflixPosterRatingsEnabled {
+                posterBridge?.cancel()
+                Task { [posterRatings] in await posterRatings?.reset() }
+            }
+            guard let session = sessionsByID[WebChannelCatalog.netflixID] else { return }
+            rebuildUserScripts(for: session, darkThemeEnabled: preferDarkThemeOnWebChannels)
+            posterBridge?.update(session.webView)
+        }
+    }
+
+    public func refreshNetflixPosterRatings() async {
+        await posterRatings?.reset()
+        if canShowNetflixPosters, let session = sessionsByID[WebChannelCatalog.netflixID] {
+            posterBridge?.update(session.webView, refresh: true)
+        }
+    }
+
+    /// The native title lookup may have filled a gap in the visible rows.
+    public func recheckNetflixPosterRatings() {
+        guard canShowNetflixPosters, activeChannelID == WebChannelCatalog.netflixID,
+              let session = sessionsByID[WebChannelCatalog.netflixID] else { return }
+        posterBridge?.recheck(session.webView)
+    }
+
+    private func configureNetflixPosters(in controller: WKUserContentController) {
+        controller.removeScriptMessageHandler(forName: NetflixPosterBridge.name, contentWorld: NetflixPosterBridge.world)
+        if canShowNetflixPosters { posterBridge?.install(in: controller) }
+    }
     public private(set) var isAnyChannelPlaying: Bool = false
     public private(set) var isAnyAudibleChannelPlaying: Bool = false
     public private(set) var playingChannelIDs: Set<String> = []
@@ -356,8 +416,13 @@ public final class WebChannelSessionPool {
     public init(
         preferencesStore: WebChannelPreferencesStore = WebChannelPreferencesStore(),
         maxLiveWebViews: Int = WebChannelSessionPool.defaultMaxLiveWebViews,
-        observeSystemLifecycle: Bool = true
+        observeSystemLifecycle: Bool = true,
+        userDefaults: UserDefaults = .standard,
+        posterRatings: (any NetflixPosterRatingProviding)? = nil
     ) {
+        self.userDefaults = userDefaults
+        self.posterRatings = posterRatings
+        self.netflixPosterRatingsEnabled = userDefaults.bool(forKey: NetflixPosterBridge.defaultsKey)
         self.preferencesStore = preferencesStore
         self.maxLiveWebViews = max(1, maxLiveWebViews)
         if observeSystemLifecycle {
@@ -1622,6 +1687,9 @@ public final class WebChannelSessionPool {
                 )
             )
         }
+        if session.descriptor.id == WebChannelCatalog.netflixID {
+            configureNetflixPosters(in: controller)
+        }
         if let pluginDir = session.pluginDirectoryURL {
             injectOptionalPluginAssets(
                 descriptor: session.descriptor,
@@ -1680,6 +1748,10 @@ public final class WebChannelSessionPool {
         guard let existing = sessionsByID[descriptor.id] else { return }
         if existing.effectiveDataStoreID != effectiveDataStoreID(for: descriptor) {
             releaseSession(for: descriptor.id)
+        } else if descriptor.id == WebChannelCatalog.netflixID, netflixPosterRatingsEnabled {
+            // Isolated profiles keep their store when Secret mode changes.
+            rebuildUserScripts(for: existing, darkThemeEnabled: preferDarkThemeOnWebChannels)
+            posterBridge?.update(existing.webView)
         }
     }
 
@@ -1759,6 +1831,9 @@ public final class WebChannelSessionPool {
             name: Self.mediaScriptMessageName
         )
 
+        if descriptor.id == WebChannelCatalog.netflixID {
+            configureNetflixPosters(in: config.userContentController)
+        }
         if let pluginDirectoryURL {
             injectOptionalPluginAssets(
                 descriptor: descriptor,
@@ -1790,6 +1865,10 @@ public final class WebChannelSessionPool {
                 self?.showTransientNotice(message, for: descriptor.id)
             },
             onDidFinish: { [weak self] finishedWebView in
+                // WebKit may restore a cached document that predates a settings change.
+                if descriptor.id == WebChannelCatalog.netflixID {
+                    self?.posterBridge?.update(finishedWebView)
+                }
                 Task { @MainActor [weak self] in
                     await self?.probeMediaIdentityIfNeeded(channelID: descriptor.id, webView: finishedWebView)
                 }
@@ -2216,6 +2295,13 @@ public final class WebChannelSessionPool {
         session.webView.configuration.userContentController.removeScriptMessageHandler(
             forName: Self.mediaScriptMessageName
         )
+        if channelID == WebChannelCatalog.netflixID {
+            posterBridge?.cancel()
+            posterBridge?.update(session.webView)
+            session.webView.configuration.userContentController.removeScriptMessageHandler(
+                forName: NetflixPosterBridge.name, contentWorld: NetflixPosterBridge.world
+            )
+        }
         session.webView.stopLoading()
         session.webView.navigationDelegate = nil
         session.webView.uiDelegate = nil

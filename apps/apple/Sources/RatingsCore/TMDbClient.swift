@@ -57,6 +57,12 @@ public final class TMDbClient: Sendable {
         secretStore.get(account: secretAccount) != nil
     }
 
+    /// Lets background IMDb lookups respect provider precedence without
+    /// reading the Keychain for every poster. Settings refreshes this state.
+    var lastKnownConfigured: Bool {
+        statusLock.withLock { $0 != .disabled }
+    }
+
     public var status: TMDbClientStatus {
         guard isConfigured else {
             statusLock.withLock { $0 = .disabled }

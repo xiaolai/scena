@@ -47,6 +47,19 @@ Download `Scena-0.1.3-windows-arm64.zip` (or `Scena-0.1.3-windows-x64.zip`) and 
 - **`apps/linux/`** — GTK 4 / Libadwaita Go client + `cef-helper`.
 - **`plugins/`** — 29 public streaming/listening/reading channel manifests (`Watching`, `Listening`, `Reading`) plus the `yt-dlp` JSON-RPC stdio plugin.
 
+## Netflix poster ratings on macOS
+
+1. In **Settings → General → IMDb Ratings Index**, select **Download IMDb Ratings** if the index is missing.
+2. Open **Settings → Channels → Netflix → Configure** and enable **Show IMDb Ratings on Posters**.
+
+IMDb scores and vote counts stay visible on posters and featured banners without hovering. A red check marks a verified match. A dark question mark marks an unconfirmed match. Hover or focus a badge to see the matched title and year when available. Details and playback use Scena’s existing toolbar rating.
+
+- Click a score to open IMDb. **No match** means Scena couldn’t identify the title reliably. **No score yet** means the local index has no rating for it. Click either to search IMDb.
+- Use the pencil or right-click a badge to confirm or change the match. Paste an IMDb title URL or an ID such as `tt1375666`. Scena remembers the choice for that Netflix ID across launches. Choose **Use Automatic Match** to remove it. Editing requires a Netflix ID.
+- Scena retries temporary errors and rate limits automatically. Already matched titles can use the local index while Scena refreshes their matches.
+
+The option starts off and pauses in Secret mode. No API key is needed. Posters use Scena’s IMDb matcher, saved title matches and local ratings index. For titles near the screen, Scena can request IMDb suggestions and public Netflix title information without sharing signed-in cookies. Browsing does not request TMDb or Douban ratings. Netflix title aliases and your corrections stay on this Mac, separate from watch history.
+
 ## Common Commands
 
 ```sh

@@ -18,8 +18,8 @@ public actor IMDbSuggestionClient: IMDbSuggestionClientProtocol {
     public static let minSpacingSeconds: TimeInterval = 1.0
     public static let uniqueNoYearMaxRank = 20_000
 
-    private static let moviePreferredQIDs: Set<String> = ["movie", "tvmovie"]
-    private static let tvPreferredQIDs: Set<String> = ["tvseries", "tvminiseries"]
+    fileprivate static let moviePreferredQIDs: Set<String> = ["movie", "tvmovie"]
+    fileprivate static let tvPreferredQIDs: Set<String> = ["tvseries", "tvminiseries"]
     private static let excludedQIDs: Set<String> = [
         "video", "short", "videogame", "podcastseries", "podcastepisode", "tvepisode", "tvspecial"
     ]
@@ -81,7 +81,7 @@ public actor IMDbSuggestionClient: IMDbSuggestionClientProtocol {
 
     public func search(query: String) async throws -> [IMDbSuggestionCandidate] {
         guard let url = Self.buildURL(for: query) else { return [] }
-        await waitForSpacing()
+        try await waitForSpacing()
 
         var request = URLRequest(url: url, timeoutInterval: 6)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -172,7 +172,8 @@ public actor IMDbSuggestionClient: IMDbSuggestionClientProtocol {
         year: Int?,
         mediaType: RatingMediaType,
         currentQuery: String? = nil,
-        allowCJKCrossScript: Bool = true
+        allowCJKCrossScript: Bool = true,
+        yearMayBeSeason: Bool = false
     ) -> IMDbSuggestionResolution {
         var targetNorms: Set<String> = []
         let primaryNorm = MediaIdentityNormalizer.normalize(title)
@@ -182,6 +183,11 @@ public actor IMDbSuggestionClient: IMDbSuggestionClientProtocol {
             if !origNorm.isEmpty { targetNorms.insert(origNorm) }
         }
         guard !targetNorms.isEmpty else { return .notFound }
+
+        if yearMayBeSeason, mediaType == .tv, let year {
+            return selectSeries(candidates, titles: targetNorms, query: currentQuery ?? title,
+                                season: year, allowCJKCrossScript: allowCJKCrossScript)
+        }
 
         // Keep only exact normalized title matches with valid IMDb IDs.
         let exactTitleMatches = candidates.filter { cand in
@@ -269,6 +275,50 @@ public actor IMDbSuggestionClient: IMDbSuggestionClientProtocol {
         }
     }
 
+    /// A streaming catalog can date a series by its latest available season.
+    /// Require a unique eligible series, even when one remake is more popular.
+    private static func selectSeries(_ candidates: [IMDbSuggestionCandidate], titles: Set<String>,
+                                     query: String, season: Int, allowCJKCrossScript: Bool) -> IMDbSuggestionResolution {
+        let shows = candidates.filter { $0.titleType == .tv && MediaIdentityNormalizer.isValidIMDbID($0.id) }
+        let named = shows.filter { titles.contains(MediaIdentityNormalizer.normalize($0.title)) }
+        let pool: [IMDbSuggestionCandidate]
+        if !named.isEmpty {
+            pool = named
+        } else if allowCJKCrossScript && MediaIdentityNormalizer.containsCJK(query) {
+            // IMDb can return the English title for an exact localized query.
+            guard !shows.contains(where: { MediaIdentityNormalizer.containsCJK($0.title) }) else { return .notFound }
+            pool = shows
+        } else if let suffix = query.firstMatch(of: #/\s+\((?:U\.S\.|US|U\.K\.|UK)\)$/#.ignoresCase()) {
+            // A country label is not sufficient evidence by itself. Require a
+            // matching series name and a documented run covering the season.
+            let base = MediaIdentityNormalizer.normalize(String(query[..<suffix.range.lowerBound]))
+            pool = shows.filter { $0.endYear != nil && MediaIdentityNormalizer.normalize($0.title) == base }
+        } else {
+            return .notFound
+        }
+
+        let possible = pool.filter { hit in
+            guard let start = hit.year, start <= season else { return false }
+            return hit.endYear.map { season <= $0 } ?? true
+        }
+        guard let hit = possible.first else { return .notFound }
+        guard possible.count == 1 else {
+            // Preserve the native premiere-year tie break for incomplete records.
+            if possible.allSatisfy({ $0.endYear == nil }) {
+                let near = possible.filter { $0.year == season || $0.year == season - 1 }
+                if near.count == 1 { return .matched(near[0]) }
+            }
+            return .ambiguous(possible)
+        }
+        if hit.endYear == nil && hit.year != season {
+            // IMDb omits the end year for ongoing shows. Never resolve an
+            // ambiguous remake by rank or assume an unknown run is unlimited.
+            guard (hit.rank ?? Int.max) <= uniqueNoYearMaxRank,
+                  pool.count == 1 || hit.year == season - 1 else { return .notFound }
+        }
+        return .matched(hit)
+    }
+
     /// Handles IMDb Suggestion's cross-script behavior where a CJK query (e.g. `流浪地球`)
     /// returns English-titled results (e.g. `The Wandering Earth`). Only called when exact matches are empty.
     private static func selectCJKCrossScriptMatch(
@@ -324,6 +374,7 @@ public actor IMDbSuggestionClient: IMDbSuggestionClientProtocol {
                 let rank: Int?
                 let s: String?
                 let y: Int?
+                let yr: String?
                 let i: ImageRow?
             }
             let d: [Row]?
@@ -337,10 +388,17 @@ public actor IMDbSuggestionClient: IMDbSuggestionClientProtocol {
                 return nil
             }
             let safeImg = row.i?.imageUrl.flatMap { MediaIdentityNormalizer.validatedHTTPSURL($0)?.absoluteString }
+            let run = row.yr?.split(whereSeparator: { $0 == "-" || $0 == "–" }) ?? []
+            let endYear: Int?
+            if run.count == 2, let start = row.y, Int(run[0]) == start,
+               let last = Int(run[1]), last >= start, last <= 2200 {
+                endYear = last
+            } else { endYear = nil }
             return IMDbSuggestionCandidate(
                 id: validID,
                 title: title,
                 year: row.y.flatMap { (1888...2200).contains($0) ? $0 : nil },
+                endYear: endYear,
                 qid: row.qid?.trimmingCharacters(in: .whitespacesAndNewlines),
                 rank: row.rank,
                 stars: row.s?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -349,13 +407,17 @@ public actor IMDbSuggestionClient: IMDbSuggestionClientProtocol {
         }
     }
 
-    private func waitForSpacing() async {
-        if let last = lastRequestAt, minSpacing > 0 {
-            let elapsed = Date().timeIntervalSince(last)
-            if elapsed < minSpacing {
-                await sleepHandler(minSpacing - elapsed)
-            }
+    private func waitForSpacing() async throws {
+        // A poster and the toolbar can wake together. If the other request
+        // already took this slot, wait for the next one.
+        while let last = lastRequestAt, minSpacing > 0 {
+            let remaining = minSpacing - Date().timeIntervalSince(last)
+            guard remaining > 0 else { break }
+            await sleepHandler(remaining)
+            try Task.checkCancellation()
+            if lastRequestAt == last { break }
         }
+        try Task.checkCancellation()
         lastRequestAt = Date()
     }
 
@@ -369,5 +431,14 @@ public actor IMDbSuggestionClient: IMDbSuggestionClientProtocol {
             result.append(orig)
         }
         return result
+    }
+}
+
+extension IMDbSuggestionCandidate {
+    var titleType: RatingMediaType? {
+        guard let qid = qid?.lowercased() else { return nil }
+        if IMDbSuggestionClient.moviePreferredQIDs.contains(qid) { return .movie }
+        if IMDbSuggestionClient.tvPreferredQIDs.contains(qid) { return .tv }
+        return nil
     }
 }

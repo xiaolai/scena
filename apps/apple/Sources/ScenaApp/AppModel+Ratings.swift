@@ -113,6 +113,13 @@ extension AppModel {
         libraryPlugin.store.isChannelPluginEnabled = { [weak self] pluginID in
             self?.pluginManager.isEnabled(pluginID) == true
         }
+        webChannelPool.onOpenIMDbIndexSettings = { [weak self] in
+            self?.selectedSettingsTab = .general
+            self?.shouldOpenSettingsOnLaunch = true
+        }
+        webChannelPool.onOpenPosterIMDb = { [weak self] url in
+            self?.routeRatingURL(url)
+        }
         webChannelPool.onMediaIdentityChanged = { [weak self] channelID, identity in
             self?.handleWebChannelMediaIdentity(channelID: channelID, identity: identity)
         }
@@ -129,6 +136,10 @@ extension AppModel {
 
     public func openRatingURL(_ url: URL) {
         guard let safeURL = RatingPillView.validatedRatingURL(url) else { return }
+        routeRatingURL(safeURL)
+    }
+
+    private func routeRatingURL(_ safeURL: URL) {
         if safeURL.host?.lowercased() == "www.imdb.com",
            isWebChannelsMasterEnabled,
            webChannelsPlugin.catalogStore.isChannelEnabled(Self.imdbPluginID),
@@ -217,6 +228,7 @@ extension AppModel {
                 imdbRefreshFeedback = ScenaLocalized.settingsRatingsIMDbUpToDate
             } else {
                 imdbRefreshFeedback = ScenaLocalized.settingsRatingsIMDbUpdated(result.rowCount)
+                await webChannelPool.refreshNetflixPosterRatings()
                 // Re-resolve active channel rating immediately after index swap.
                 if case .webChannel(let channelID) = workspaceMode,
                    let identity = activeWebChannelState?.mediaIdentity {
@@ -235,6 +247,7 @@ extension AppModel {
         guard let result = try? await ratingsService.refreshIMDbIfAutoDue(enabled: true) else { return }
         await refreshRatingsStatus()
         if result.status == .updated {
+            await webChannelPool.refreshNetflixPosterRatings()
             libraryPlugin.store.ratingsRevision += 1
         }
     }
@@ -359,10 +372,13 @@ extension AppModel {
                 isCNChannel: identity.isCNChannel
             )
             webChannelRatingTasksByChannelID[channelID] = Task { [weak self] in
-                let payload = await service.resolve(query)
+                let payload = await service.resolve(query, yearMayBeSeason: channelID == WebChannelCatalog.netflixID)
                 guard !Task.isCancelled, let self, self.webChannelRatingLookupKeys[channelID] == ratingKey else { return }
                 self.webChannelRatingTasksByChannelID.removeValue(forKey: channelID)
                 self.webChannelRatingsByChannelID[channelID] = payload
+                if channelID == WebChannelCatalog.netflixID, payload.imdbID != nil {
+                    self.webChannelPool.recheckNetflixPosterRatings()
+                }
                 self.doubanBreakerUntil = await service.doubanBreakerUntil()
             }
         }

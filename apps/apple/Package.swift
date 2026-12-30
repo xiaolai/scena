@@ -87,8 +87,9 @@ let package = Package(
         ),
         .target(
             name: "StreamingChannelsPlugin",
-            dependencies: ["WebChannelCore", "ScenaPluginSDK", "ScenaDesignSystem"],
-            path: "Sources/StreamingChannelsPlugin"
+            dependencies: ["WebChannelCore", "ScenaPluginSDK", "ScenaDesignSystem", "RatingsCore"],
+            path: "Sources/StreamingChannelsPlugin",
+            resources: [.copy("Resources/NetflixPosterRatings.js")]
         ),
         .executableTarget(
             name: "ScenaApp",

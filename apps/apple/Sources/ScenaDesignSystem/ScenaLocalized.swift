@@ -634,6 +634,32 @@ public enum ScenaLocalized {
     public static func webChannelSignOutSettingsMessage(_ name: String) -> String { format("webChannel.signOutSettingsMessageFormat", fallback: "This removes cookies, logins, and cached site data only for %@.", name) }
     public static func webChannelAllowBlockedHost(_ host: String) -> String { format("webChannel.allowBlockedHostFormat", fallback: "Allow %@ & Reload", host) }
     public static let webChannelChannelSection = string("webChannel.channelSection", fallback: "Channel")
+    public static let netflixPosterRatings = string("webChannel.netflixPosterRatings", fallback: "Show IMDb Ratings on Posters")
+    public static let netflixPosterRatingsHint = string("webChannel.netflixPosterRatingsHint", fallback: "Requires the IMDb index in General. Scena may look up titles on IMDb and public Netflix pages. It saves matches on this Mac.")
+    public static let netflixPosterUnrated = string("webChannel.netflixPosterUnrated", fallback: "No score yet")
+    public static let netflixPosterUnavailable = string("webChannel.netflixPosterUnavailable", fallback: "No match")
+    public static let netflixPosterRetry = string("webChannel.netflixPosterRetry", fallback: "Retrying…")
+    public static let netflixPosterLimit = string("webChannel.netflixPosterLimit", fallback: "Rate limit")
+    public static let netflixPosterMissingIndex = string("webChannel.netflixPosterMissingIndex", fallback: "Get IMDb index")
+    public static let netflixPosterEdit = string("webChannel.netflixPosterEdit", fallback: "Confirm or correct IMDb match")
+    public static let netflixPosterOpen = string("webChannel.netflixPosterOpen", fallback: "Open on IMDb")
+    public static let netflixPosterSearch = string("webChannel.netflixPosterSearch", fallback: "Search on IMDb")
+    public static let netflixPosterCorrectionHint = string("webChannel.netflixPosterCorrectionHint", fallback: "Paste an IMDb title URL or ID. Scena remembers your choice for this Netflix title.")
+    public static let netflixPosterSave = string("webChannel.netflixPosterSave", fallback: "Save Match")
+    public static let netflixPosterAutomatic = string("webChannel.netflixPosterAutomatic", fallback: "Use Automatic Match")
+    public static let netflixPosterSaveError = string("webChannel.netflixPosterSaveError", fallback: "Couldn’t save the IMDb match. Try again.")
+    public static let netflixPosterConfirmed = string("webChannel.netflixPosterConfirmed", fallback: "Confirmed by you")
+    public static let netflixPosterRefreshing = string("webChannel.netflixPosterRefreshing", fallback: "Showing the saved match while refreshing.")
+    public static let netflixPosterSeries = string("webChannel.netflixPosterSeries", fallback: "Series rating")
+    public static let netflixPosterInteractionHint = string("webChannel.netflixPosterInteractionHint", fallback: "Click a score to open IMDb. Right-click or choose the pencil to correct a match.")
+    public static let netflixPosterRatingsSecretHint = string("webChannel.netflixPosterRatingsSecretHint", fallback: "Poster ratings are paused while Netflix is in Secret mode.")
+    public static func netflixPosterRating(score: Double, votes: Int, verified: Bool) -> String {
+        let value = score.formatted(.number.precision(.fractionLength(1)))
+        if verified {
+            return format("webChannel.netflixPosterVerifiedFormat", fallback: "IMDb %@/10 · %@ votes · Verified match", value, votes.formatted())
+        }
+        return format("webChannel.netflixPosterUnverifiedFormat", fallback: "IMDb %@/10 · %@ votes · Unconfirmed match", value, votes.formatted())
+    }
     public static let webChannelService = string("webChannel.service", fallback: "Service")
     public static let webChannelHomeURL = string("webChannel.homeURL", fallback: "Home URL")
     public static let webChannelIsolatedStoreID = string("webChannel.isolatedStoreID", fallback: "Isolated Store ID")

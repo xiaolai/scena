@@ -136,8 +136,11 @@ public actor RatingsService {
     }
 
     /// Resolves ratings with single-flight deduplication across concurrent UI/CLI callers.
-    public func resolve(_ query: RatingsQuery, includePoster: Bool = false) async -> RatingDisplayPayload {
+    public func resolve(_ query: RatingsQuery, includePoster: Bool = false,
+                        yearMayBeSeason: Bool = false) async -> RatingDisplayPayload {
+        let season = yearMayBeSeason && query.mediaType == .tv && query.year != nil
         let dedupKey = [
+            season ? "season" : "premiere",
             query.subjectKey ?? "",
             query.mediaType.rawValue,
             MediaIdentityNormalizer.normalize(query.title),
@@ -159,7 +162,7 @@ public actor RatingsService {
             guard let self else {
                 return Self.fallbackPayload(for: query, indexPresent: false)
             }
-            return await self.performResolve(query, includePoster: includePoster)
+            return await self.performResolve(query, includePoster: includePoster, season: season)
         }
         inFlight[dedupKey] = task
         let result = await task.value
@@ -167,13 +170,39 @@ public actor RatingsService {
         return result
     }
 
-    private func performResolve(_ query: RatingsQuery, includePoster: Bool) async -> RatingDisplayPayload {
+    static func seasonKey(_ normKey: String) -> String { "season|" + normKey }
+
+    nonisolated func cachedTitle(_ key: String, season: Bool, now: Date) -> IDMapEntry? {
+        if season, let result = cacheStore.getIDMap(normKey: Self.seasonKey(key), now: now) { return result }
+        let existing = cacheStore.getIDMap(normKey: key, now: now)
+        return season && existing?.imdbID == nil ? nil : existing
+    }
+
+    private func suggestion(for query: RatingsQuery, season: Bool) async -> IMDbSuggestionResolution {
+        guard season else {
+            return await suggestionClient.resolve(title: query.title, originalTitle: query.originalTitle,
+                                                  year: query.year, mediaType: query.mediaType)
+        }
+        do {
+            let rows = try await suggestionClient.search(query: query.title)
+            return IMDbSuggestionClient.selectMatch(candidates: rows, title: query.title,
+                                                     originalTitle: query.originalTitle, year: query.year,
+                                                     mediaType: .tv, yearMayBeSeason: true)
+        } catch {
+            return .error(error.localizedDescription)
+        }
+    }
+
+    private func performResolve(_ query: RatingsQuery, includePoster: Bool, season: Bool) async -> RatingDisplayPayload {
         let now = Date()
         let normKey = MediaIdentityNormalizer.normalizedKey(
             kind: query.mediaType.rawValue,
             title: query.title,
             year: query.year
         )
+        // Season dates and premiere dates describe different identities. Reuse
+        // existing hits, but never let a cached premiere miss veto a season lookup.
+        let idKey = season ? Self.seasonKey(normKey) : normKey
         let ordering = RatingOrdering.resolve(
             title: query.title,
             originalTitle: query.originalTitle,
@@ -196,19 +225,14 @@ public actor RatingsService {
         } else if let nfoIMDb = query.nfoIMDbID.flatMap({ MediaIdentityNormalizer.extractIMDbID(from: $0) }) {
             imdbID = nfoIMDb
             imdbSource = "nfo"
-        } else if let cached = cacheStore.getIDMap(normKey: normKey, now: now) {
+        } else if let cached = cachedTitle(normKey, season: season, now: now) {
             if let mapped = cached.imdbID.flatMap({ MediaIdentityNormalizer.extractIMDbID(from: $0) }) {
                 imdbID = mapped
                 imdbSource = "cache:\(cached.source)"
                 if let cachedPoster = cached.posterURL.flatMap({ MediaIdentityNormalizer.validatedHTTPSURL($0) }) {
                     posterURL = cachedPoster
                 } else if includePoster {
-                    let resolution = await suggestionClient.resolve(
-                        title: query.title,
-                        originalTitle: query.originalTitle,
-                        year: query.year,
-                        mediaType: query.mediaType
-                    )
+                    let resolution = await suggestion(for: query, season: season)
                     let matchedCandidate: IMDbSuggestionCandidate?
                     switch resolution {
                     case .matched(let candidate) where candidate.id == mapped:
@@ -221,7 +245,7 @@ public actor RatingsService {
                     if let safePoster = matchedCandidate?.imageURL.flatMap({ MediaIdentityNormalizer.validatedHTTPSURL($0) }) {
                         posterURL = safePoster
                         cacheStore.saveIDMap(
-                            normKey: normKey,
+                            normKey: idKey,
                             imdbID: mapped,
                             tmdbID: cached.tmdbID,
                             source: cached.source,
@@ -246,7 +270,7 @@ public actor RatingsService {
                     imdbID = extIMDb
                     imdbSource = "tmdb"
                     cacheStore.saveIDMap(
-                        normKey: normKey,
+                        normKey: idKey,
                         imdbID: extIMDb,
                         tmdbID: detail.id,
                         source: "tmdb",
@@ -265,7 +289,7 @@ public actor RatingsService {
                     imdbID = extIMDb
                     imdbSource = "tmdb"
                     cacheStore.saveIDMap(
-                        normKey: normKey,
+                        normKey: idKey,
                         imdbID: extIMDb,
                         tmdbID: detail.id,
                         source: "tmdb",
@@ -278,12 +302,7 @@ public actor RatingsService {
 
             // 5. Public IMDb Suggestion JSON fallback (strict anti-false-match scoring)
             if imdbID == nil {
-                let resolution = await suggestionClient.resolve(
-                    title: query.title,
-                    originalTitle: query.originalTitle,
-                    year: query.year,
-                    mediaType: query.mediaType
-                )
+                let resolution = await suggestion(for: query, season: season)
                 switch resolution {
                 case .matched(let candidate):
                     imdbID = candidate.id
@@ -291,7 +310,7 @@ public actor RatingsService {
                     let safePoster = candidate.imageURL.flatMap { MediaIdentityNormalizer.validatedHTTPSURL($0) }
                     posterURL = safePoster
                     cacheStore.saveIDMap(
-                        normKey: normKey,
+                        normKey: idKey,
                         imdbID: candidate.id,
                         tmdbID: nil,
                         source: "imdb_suggest",
@@ -305,7 +324,7 @@ public actor RatingsService {
                     imdbSource = "ambiguous"
                 case .notFound:
                     cacheStore.saveIDMap(
-                        normKey: normKey,
+                        normKey: idKey,
                         imdbID: nil,
                         tmdbID: nil,
                         source: "imdb_suggest",

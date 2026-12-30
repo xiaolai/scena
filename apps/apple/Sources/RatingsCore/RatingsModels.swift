@@ -91,6 +91,7 @@ public struct IMDbSuggestionCandidate: Identifiable, Codable, Sendable, Equatabl
     public let id: String
     public let title: String
     public let year: Int?
+    public let endYear: Int?
     public let qid: String?
     public let rank: Int?
     public let stars: String?
@@ -100,6 +101,7 @@ public struct IMDbSuggestionCandidate: Identifiable, Codable, Sendable, Equatabl
         id: String,
         title: String,
         year: Int?,
+        endYear: Int? = nil,
         qid: String?,
         rank: Int?,
         stars: String? = nil,
@@ -108,6 +110,7 @@ public struct IMDbSuggestionCandidate: Identifiable, Codable, Sendable, Equatabl
         self.id = id
         self.title = title
         self.year = year
+        self.endYear = endYear
         self.qid = qid
         self.rank = rank
         self.stars = stars

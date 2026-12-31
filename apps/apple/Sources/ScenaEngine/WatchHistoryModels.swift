@@ -246,15 +246,14 @@ public extension WatchHistoryStore {
     /// Trust ordering for cover upgrades:
     /// `official_poster > url_template >= media_session > json_ld >= og_image > dom_selector > snapshot`.
     static func coverProvenanceRank(_ provenance: String?) -> Int {
-        switch provenance?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "official_poster", "sidecar_poster": return 60
-        case "url_template", "media_session", "embedded_artwork", "rss_artwork": return 50
-        case "json_ld", "og_image": return 40
-        case "dom_selector": return 30
-        case "video_poster": return 25
-        case "snapshot": return 10
-        default: return 0
+        let bridge = try! ScenaCoreBridge.requireShared()
+        var payload: [String: Any] = ["isIncoming": false]
+        if let provenance { payload["provenance"] = provenance }
+        guard let res = try? bridge.dispatch(op: "watch_history.provenance_rank", payload: payload),
+              let rank = (res["rank"] as? NSNumber)?.intValue else {
+            fatalError("watch_history.provenance_rank failed in Rust core for provenance")
         }
+        return rank
     }
 
     /// Computes effective stored provenance rank, protecting legacy `poster_*.png` files written

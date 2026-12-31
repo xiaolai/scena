@@ -68,6 +68,7 @@ type Command struct {
 // Event is emitted from scena-cef-helper back to the Go GTK shell.
 type Event struct {
 	Type         string  `json:"type"`
+	ChannelID    string  `json:"channelID,omitempty"`
 	URL          string  `json:"url,omitempty"`
 	Title        string  `json:"title,omitempty"`
 	Subtitle     string  `json:"subtitle,omitempty"`
@@ -77,6 +78,7 @@ type Event struct {
 	Progress     float64 `json:"progress,omitempty"`
 	CanGoBack    bool    `json:"canGoBack,omitempty"`
 	CanGoForward bool    `json:"canGoForward,omitempty"`
+	Fullscreen   bool    `json:"fullscreen,omitempty"`
 	Width        int     `json:"width,omitempty"`
 	Height       int     `json:"height,omitempty"`
 	Stride       int     `json:"stride,omitempty"`
@@ -282,12 +284,21 @@ func (c *Client) readLoop(conn net.Conn) {
 }
 
 func (c *Client) Send(cmd Command) error {
+	if c == nil {
+		return errors.New("cef helper closed")
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed || c.conn == nil {
 		return errors.New("cef helper closed")
 	}
 	return WriteMessage(c.conn, cmd)
+}
+
+// ExitFullscreen asks the active CEF browser to run
+// `if (document.fullscreenElement) document.exitFullscreen();`.
+func (c *Client) ExitFullscreen() error {
+	return c.Send(Command{Type: "exit_fullscreen"})
 }
 
 func (c *Client) ShmPath() string { return c.shmPath }

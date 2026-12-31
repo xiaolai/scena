@@ -289,6 +289,21 @@ int main() {
         CHECK(scena::ipc::extract_json_string(sw_cmd, "storeUUID") == "prof-default");
     }
 
-    std::cout << "OK: scena_cef_helper_tests passed (19/19 CHECK groups, NDEBUG-safe)." << std::endl;
+    // 20. Fullscreen event and exit_fullscreen command IPC payloads.
+    {
+        std::string fs_enter = R"({"type":"fullscreen","fullscreen":true,"channelID":"com.scenaplayer.plugin.youtube"})";
+        bool fs_val = false;
+        CHECK(scena::ipc::extract_json_string(fs_enter, "type") == "fullscreen");
+        CHECK(scena::ipc::has_json_bool(fs_enter, "fullscreen", fs_val) && fs_val == true);
+        CHECK(scena::ipc::extract_json_string(fs_enter, "channelID") == "com.scenaplayer.plugin.youtube");
+
+        std::string fs_exit = R"({"type":"fullscreen","fullscreen":false,"channelID":"com.scenaplayer.plugin.youtube"})";
+        CHECK(scena::ipc::has_json_bool(fs_exit, "fullscreen", fs_val) && fs_val == false);
+
+        std::string exit_cmd = R"({"type":"exit_fullscreen"})";
+        CHECK(scena::ipc::extract_json_string(exit_cmd, "type") == "exit_fullscreen");
+    }
+
+    std::cout << "OK: scena_cef_helper_tests passed (20/20 CHECK groups, NDEBUG-safe)." << std::endl;
     return 0;
 }

@@ -99,6 +99,7 @@ public struct TheaterChromeInput: Equatable, Sendable {
     public var sidebarOpen: Bool
     public var inspectorVisible: Bool
     public var isHUDInteractionLocked: Bool
+    public var isWebFullscreen: Bool
 
     public init(
         route: TheaterRoute,
@@ -109,7 +110,8 @@ public struct TheaterChromeInput: Equatable, Sendable {
         userSidebarOverride: Bool? = nil,
         sidebarOpen: Bool = true,
         inspectorVisible: Bool = false,
-        isHUDInteractionLocked: Bool = false
+        isHUDInteractionLocked: Bool = false,
+        isWebFullscreen: Bool = false
     ) {
         self.route = route
         self.isPlaying = isPlaying
@@ -120,6 +122,7 @@ public struct TheaterChromeInput: Equatable, Sendable {
         self.sidebarOpen = sidebarOpen
         self.inspectorVisible = inspectorVisible
         self.isHUDInteractionLocked = isHUDInteractionLocked
+        self.isWebFullscreen = isWebFullscreen
     }
 }
 
@@ -176,6 +179,15 @@ public enum TheaterChromePolicy {
                 showsTopToolbarContent: true
             )
         case .webChannel:
+            if input.isWebFullscreen {
+                return TheaterChromeOutput(
+                    isLightsDown: true,
+                    effectiveSidebarVisible: false,
+                    chromeOpacity: ScenaTokens.Opacity.chromeHidden,
+                    isEdgeToEdge: true,
+                    showsTopToolbarContent: false
+                )
+            }
             let isLightsDown = input.isPlaying && input.isWebWatchRoute
             let effectiveSidebarVisible = input.userSidebarOverride ?? input.sidebarOpen
             let shouldFade = isLightsDown

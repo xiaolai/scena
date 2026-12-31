@@ -207,6 +207,11 @@ public sealed partial class WebChannelStagePage
             : WebChannelStageViewModel.GetEffectiveHomeUrl(s.Channel, s.RegionId);
         if (s.NeedsReinitOnRetry || !s.Initialized || host.WebView.CoreWebView2 is null)
         {
+            ReleaseSessionFullscreen(s, requestScriptExit: false);
+            if (host.WebView.CoreWebView2 is { } oldCore)
+            {
+                try { DetachHandlers(host, oldCore); } catch { }
+            }
             s.Initialized = false;
             try { host.WebView.Close(); } catch { }
             WebViewHost.Children.Remove(host.WebView);
@@ -311,5 +316,6 @@ public sealed partial class WebChannelStagePage
         if (FindBar.Visibility == Visibility.Visible) FindBar.Visibility = Visibility.Collapsed;
         else if (BlockedHostInfoBar.IsOpen) { ViewModel.IsBlockedHostInfoOpen = false; BlockedHostInfoBar.IsOpen = false; }
         else if (RecoveryInfoBar.IsOpen) { ViewModel.IsRecoveryInfoOpen = false; RecoveryInfoBar.IsOpen = false; }
+        else if (ViewModel.ActiveSession is { IsElementFullscreen: true } s) ExitElementFullscreen(s.PageInstanceId);
     }
 }

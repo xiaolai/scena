@@ -29,6 +29,64 @@ extension AppModel {
         selectedSidebarID = PluginManager.channelSidebarID(for: pluginID)
     }
 
+    public func handleWebFullscreenChanged(channelID: String, isFullscreen: Bool) {
+        if isFullscreen {
+            isWebChannelHTMLFullscreenActive = true
+            let targetWindow = webChannelPool.loadedWebView(for: channelID)?.window
+                ?? ScenaIconPresenceController.preferredMainWindow(in: NSApp?.windows ?? [])
+            webFullscreenWindow = targetWindow
+            if let targetWindow, !targetWindow.styleMask.contains(.fullScreen) {
+                didEnterWindowFullScreenForWebChannel = true
+                toggleFullScreen(in: targetWindow)
+            } else {
+                didEnterWindowFullScreenForWebChannel = false
+            }
+            return
+        }
+
+        let shouldExitWindow = didEnterWindowFullScreenForWebChannel
+        let targetWindow = webFullscreenWindow
+        isWebChannelHTMLFullscreenActive = false
+        didEnterWindowFullScreenForWebChannel = false
+        webFullscreenWindow = nil
+        if shouldExitWindow, let targetWindow, targetWindow.styleMask.contains(.fullScreen) {
+            toggleFullScreen(in: targetWindow)
+        }
+    }
+
+    public func handleWindowDidExitFullScreen(_ window: NSWindow?) {
+        guard isWebChannelHTMLFullscreenActive
+            || didEnterWindowFullScreenForWebChannel
+            || webFullscreenWindow != nil else {
+            return
+        }
+        if let tracked = webFullscreenWindow, let window, window !== tracked {
+            return
+        }
+        let activeFSChannel = webChannelPool.activeWebFullscreenChannelID
+        isWebChannelHTMLFullscreenActive = false
+        didEnterWindowFullScreenForWebChannel = false
+        webFullscreenWindow = nil
+        if let activeFSChannel {
+            webChannelPool.exitWebFullscreenFromHost(for: activeFSChannel)
+        }
+    }
+
+    public func exitWebChannelFullscreen() {
+        let shouldExitWindow = didEnterWindowFullScreenForWebChannel
+        let targetWindow = webFullscreenWindow
+        let activeFSChannel = webChannelPool.activeWebFullscreenChannelID
+        isWebChannelHTMLFullscreenActive = false
+        didEnterWindowFullScreenForWebChannel = false
+        webFullscreenWindow = nil
+        if let activeFSChannel {
+            webChannelPool.exitWebFullscreenFromHost(for: activeFSChannel)
+        }
+        if shouldExitWindow, let targetWindow, targetWindow.styleMask.contains(.fullScreen) {
+            toggleFullScreen(in: targetWindow)
+        }
+    }
+
     public func isChannelSecret(_ pluginOrChannelID: String) -> Bool {
         _ = secretChannelRevision
         if webChannelPool.preferencesStore.isSecret(for: pluginOrChannelID) {

@@ -23,6 +23,9 @@ import (
 
 func (v *WebChannelView) OpenChannel(ch models.ChannelInfo, overrideURL string) {
 	v.ensurePumpTimer()
+	if v.mw != nil && v.activeChannelID != "" && (v.activeChannelID != ch.PluginID() || overrideURL != "") {
+		v.mw.exitWebChannelFullscreen(v.client != nil)
+	}
 	if v.activeChannelID != "" && v.activeChannelID != ch.PluginID() {
 		v.savePoolSnapshot(v.activeChannelID)
 	}
@@ -211,6 +214,9 @@ func (v *WebChannelView) ensureClientForChannel(channelID, profileUUID, widevine
 		return "switch", nil
 	}
 	if v.client != nil {
+		if v.mw != nil {
+			v.mw.exitWebChannelFullscreen(false)
+		}
 		v.client.Close()
 		v.client = nil
 		v.evMu.Lock()
@@ -299,6 +305,10 @@ func (v *WebChannelView) drainPendingOnUI() {
 			v.mw.ShowToast(state.Tr("webChannel.popupOpened", "Sign-in popup opened"))
 		case "popup_closed":
 			v.popupCloseBtn.SetVisible(false)
+		case "fullscreen":
+			if v.mw != nil {
+				v.mw.handleWebChannelFullscreenEvent(ev.Fullscreen, ev.ChannelID, v.activeChannelID)
+			}
 		case "load_progress":
 			if v.loadProgress != nil {
 				if ev.Progress <= 0 || ev.Progress >= 0.99 {
@@ -347,6 +357,9 @@ func (v *WebChannelView) drainPendingOnUI() {
 			}
 		case "disconnected":
 			// Clear crash/disconnect recovery UI instead of frozen black frame (P1-8).
+			if v.mw != nil {
+				v.mw.exitWebChannelFullscreen(false)
+			}
 			v.client = nil
 			v.activeChannelID = ""
 			v.backgroundPaused = true
@@ -557,6 +570,9 @@ func loadChannelUserAssets(ch models.ChannelInfo) (userScript, customCSS string)
 }
 
 func (v *WebChannelView) Close() {
+	if v.mw != nil {
+		v.mw.exitWebChannelFullscreen(false)
+	}
 	if v.pumpTimerID != 0 {
 		glib.SourceRemove(v.pumpTimerID)
 		v.pumpTimerID = 0

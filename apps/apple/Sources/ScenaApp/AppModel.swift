@@ -78,11 +78,18 @@ public final class AppModel {
                 if !isApplyingLaunchArguments && !isTraversingHistory {
                     navigationHistory.recordTransition(from: oldValue, to: workspaceMode)
                 }
-                if case .webChannel(let pluginID) = workspaceMode, !isChannelSecret(pluginID) {
-                    userDefaults.set(pluginID, forKey: Self.lastUsedWebChannelDefaultsKey)
-                } else if case .webChannel = workspaceMode {
-                    // keep active web channel tracked by pool when webView(for:) runs
+                if case .webChannel(let pluginID) = workspaceMode {
+                    if (isWebChannelHTMLFullscreenActive || webChannelPool.activeWebFullscreenChannelID != nil),
+                       webChannelPool.activeWebFullscreenChannelID != pluginID {
+                        exitWebChannelFullscreen()
+                    }
+                    if !isChannelSecret(pluginID) {
+                        userDefaults.set(pluginID, forKey: Self.lastUsedWebChannelDefaultsKey)
+                    }
                 } else {
+                    if isWebChannelHTMLFullscreenActive || webChannelPool.activeWebFullscreenChannelID != nil {
+                        exitWebChannelFullscreen()
+                    }
                     webChannelPool.clearActiveChannel()
                 }
                 syncNowPlaying()
@@ -254,6 +261,10 @@ public final class AppModel {
     public var hudVisible: Bool = true
     public var statusMessage: String?
 
+    public var isWebChannelHTMLFullscreenActive: Bool = false
+    public var didEnterWindowFullScreenForWebChannel: Bool = false
+    @ObservationIgnored public weak var webFullscreenWindow: NSWindow?
+    @ObservationIgnored var webFullscreenExitObserver: NSObjectProtocol?
     public var fullScreenToggleHandler: ((NSWindow?) -> Void)?
     var resolveURLTask: Task<Void, Never>?
     var resolveURLToken: UUID?
@@ -650,6 +661,10 @@ public final class AppModel {
             self?.notifySourceStartedPlaying(.webChannel(channelID))
         }
 
+        channelPool.onWebFullscreenChanged = { [weak self] channelID, isFullscreen in
+            self?.handleWebFullscreenChanged(channelID: channelID, isFullscreen: isFullscreen)
+        }
+
         channelPool.isChannelSecretProvider = { [weak self] channelID in
             self?.isChannelSecret(channelID) ?? false
         }
@@ -755,9 +770,26 @@ public final class AppModel {
         audioRouteMonitor.start()
         audioOutputDeviceManager.start()
         observeAndSyncPowerAssertion()
+        webFullscreenExitObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didExitFullScreenNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let exitedWindow = note.object as? NSWindow
+            MainActor.assumeIsolated {
+                self?.handleWindowDidExitFullScreen(exitedWindow)
+            }
+        }
         applyLaunchArguments(Array(arguments.dropFirst()))
         hasFinishedInit = true
         syncNowPlaying()
+    }
+
+    isolated deinit {
+        if let observer = webFullscreenExitObserver {
+            NotificationCenter.default.removeObserver(observer)
+            webFullscreenExitObserver = nil
+        }
     }
 
     public var portablePreferencesURL: URL {

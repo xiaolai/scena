@@ -168,6 +168,9 @@ extension WebChannelSessionPool {
     }
 
     public func markChannelInactive(_ channelID: String) {
+        if activeWebFullscreenChannelID == channelID {
+            exitWebFullscreenFromHost(for: channelID)
+        }
         if let session = sessionsByID[channelID] {
             let state = session.state
             session.webView.evaluateJavaScript("window.scrollY || 0") { result, _ in
@@ -194,6 +197,115 @@ extension WebChannelSessionPool {
         }
         scheduleLeavePollGrace()
         reconcilePlaybackPolling()
+    }
+
+    func setWebFullscreen(
+        _ isFullscreen: Bool,
+        for channelID: String,
+        isIframe: Bool,
+        frameInfo: WKFrameInfo?
+    ) {
+        if isFullscreen {
+            guard channelID == activeChannelID else { return }
+            if let existing = activeWebFullscreenChannelID, existing != channelID {
+                exitWebFullscreenFromHost(for: existing)
+            }
+            let wasAlreadyActive = (activeWebFullscreenChannelID == channelID)
+            activeWebFullscreenChannelID = channelID
+            activeWebFullscreenIsIframe = isIframe
+            activeWebFullscreenFrameInfo = isIframe ? frameInfo : nil
+            if isIframe, let webView = sessionsByID[channelID]?.webView {
+                var meta: [String: Any] = [:]
+                if let urlString = frameInfo?.request.url?.absoluteString, !urlString.isEmpty {
+                    meta["url"] = urlString
+                }
+                if let origin = frameInfo?.securityOrigin {
+                    if !origin.`protocol`.isEmpty { meta["protocol"] = origin.`protocol` }
+                    if !origin.host.isEmpty { meta["host"] = origin.host }
+                    if origin.port > 0 { meta["port"] = origin.port }
+                }
+                let metaJS: String
+                if !meta.isEmpty,
+                   let data = try? JSONSerialization.data(withJSONObject: meta),
+                   let json = String(data: data, encoding: .utf8) {
+                    metaJS = json
+                } else {
+                    metaJS = "null"
+                }
+                webView.evaluateJavaScript(
+                    "try { if (window.__scenaMedia && typeof window.__scenaMedia.setIframeFullscreen === 'function') { window.__scenaMedia.setIframeFullscreen(true, \(metaJS)); } } catch (e) {}",
+                    completionHandler: nil
+                )
+            }
+            if !wasAlreadyActive {
+                onWebFullscreenChanged?(channelID, true)
+            }
+            return
+        }
+
+        guard activeWebFullscreenChannelID == channelID else { return }
+        let wasIframe = activeWebFullscreenIsIframe
+        let savedFrame = activeWebFullscreenFrameInfo
+        activeWebFullscreenChannelID = nil
+        activeWebFullscreenIsIframe = false
+        activeWebFullscreenFrameInfo = nil
+        if (isIframe || wasIframe), let webView = sessionsByID[channelID]?.webView {
+            webView.evaluateJavaScript(
+                "try { if (window.__scenaMedia && typeof window.__scenaMedia.setIframeFullscreen === 'function') { window.__scenaMedia.setIframeFullscreen(false); } } catch (e) {}",
+                completionHandler: nil
+            )
+            if let savedFrame {
+                webView.evaluateJavaScript(
+                    "try { if (window.__scenaMedia && typeof window.__scenaMedia.exitFullscreenFromHost === 'function') { window.__scenaMedia.exitFullscreenFromHost(); } } catch (e) {}",
+                    in: savedFrame,
+                    in: .page,
+                    completionHandler: nil
+                )
+            }
+        }
+        onWebFullscreenChanged?(channelID, false)
+    }
+
+    public func exitWebFullscreenFromHost(for channelID: String? = nil) {
+        let targetID = channelID ?? activeWebFullscreenChannelID
+        guard let targetID else { return }
+        let wasFullscreen = (activeWebFullscreenChannelID == targetID)
+        let wasIframe = wasFullscreen && activeWebFullscreenIsIframe
+        let savedFrame = wasFullscreen ? activeWebFullscreenFrameInfo : nil
+        if wasFullscreen {
+            activeWebFullscreenChannelID = nil
+            activeWebFullscreenIsIframe = false
+            activeWebFullscreenFrameInfo = nil
+        }
+        if let session = sessionsByID[targetID] {
+            let exitJS = "try { if (window.__scenaMedia && typeof window.__scenaMedia.exitFullscreenFromHost === 'function') { window.__scenaMedia.exitFullscreenFromHost(); } } catch (e) {}"
+            session.webView.evaluateJavaScript(exitJS, completionHandler: nil)
+            if wasIframe {
+                session.webView.evaluateJavaScript(
+                    "try { if (window.__scenaMedia && typeof window.__scenaMedia.setIframeFullscreen === 'function') { window.__scenaMedia.setIframeFullscreen(false); } } catch (e) {}",
+                    completionHandler: nil
+                )
+                if let savedFrame {
+                    session.webView.evaluateJavaScript(
+                        exitJS,
+                        in: savedFrame,
+                        in: .page,
+                        completionHandler: nil
+                    )
+                }
+            }
+        }
+        if wasFullscreen {
+            onWebFullscreenChanged?(targetID, false)
+        }
+    }
+
+    func clearWebFullscreenIfNeeded(for channelID: String) {
+        guard activeWebFullscreenChannelID == channelID else { return }
+        activeWebFullscreenChannelID = nil
+        activeWebFullscreenIsIframe = false
+        activeWebFullscreenFrameInfo = nil
+        onWebFullscreenChanged?(channelID, false)
     }
 
     private func scheduleLeavePollGrace() {

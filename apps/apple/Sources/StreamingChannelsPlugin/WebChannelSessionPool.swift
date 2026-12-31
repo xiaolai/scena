@@ -64,7 +64,8 @@ final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
         pool?.handleMediaScriptMessage(
             message.body,
             for: channelID,
-            isMainFrame: message.frameInfo.isMainFrame
+            isMainFrame: message.frameInfo.isMainFrame,
+            frameInfo: message.frameInfo
         )
     }
 }
@@ -207,6 +208,8 @@ public final class WebChannelSessionPool {
     public let preferencesStore: WebChannelPreferencesStore
     public let maxLiveWebViews: Int
     public internal(set) var activeChannelID: String?
+    public internal(set) var activeWebFullscreenChannelID: String?
+    public var onWebFullscreenChanged: (@MainActor (String, Bool) -> Void)?
     public internal(set) var isAnyChannelPlaying: Bool = false
     public internal(set) var isAnyAudibleChannelPlaying: Bool = false
     public internal(set) var playingChannelIDs: Set<String> = []
@@ -229,6 +232,10 @@ public final class WebChannelSessionPool {
         activeChannelID = nil
     }
 
+    public func loadedWebView(for channelID: String) -> WKWebView? {
+        sessionsByID[channelID]?.webView
+    }
+
     public var preferDarkThemeOnWebChannels: Bool {
         get { preferencesStore.preferDarkThemeOnWebChannels }
         set { applyDarkThemePreference(newValue) }
@@ -237,6 +244,10 @@ public final class WebChannelSessionPool {
     public var liveWebViewCount: Int { sessionsByID.count }
     public var liveWebViewIDs: [String] { Array(sessionsByID.keys) }
 
+    @ObservationIgnored
+    var activeWebFullscreenIsIframe: Bool = false
+    @ObservationIgnored
+    var activeWebFullscreenFrameInfo: WKFrameInfo?
     @ObservationIgnored
     var statesByID: [String: WebChannelSessionState] = [:]
     @ObservationIgnored

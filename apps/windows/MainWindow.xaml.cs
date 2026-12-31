@@ -41,6 +41,12 @@ public sealed partial class MainWindow : Window
     private SmtcService? _smtc;
     private TrayIconService? _trayIcon;
     private bool _keepAwakeActive;
+    private bool _isClosed;
+    private readonly WebChannelFullscreenPolicy _webChannelFullscreen = new();
+    private bool? _savedNavIsPaneVisible;
+    private bool? _savedNavIsPaneOpen;
+    private Visibility? _savedTitleBarVisibility;
+    private Visibility? _savedStartupInfoBarVisibility;
 
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
@@ -104,6 +110,7 @@ public sealed partial class MainWindow : Window
             {
                 bool isFullscreen = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
                 _trayIcon?.SetFullscreenSuspended(isFullscreen);
+                ApplyWebChannelFullscreenTransition(_webChannelFullscreen.OnWindowPresenterChanged(isFullscreen));
             }
         };
         AppWindow.Closing += (_, args) =>
@@ -126,6 +133,7 @@ public sealed partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
+            _isClosed = true;
             UpdateKeepAwake(false);
             CancelQuitArm(hideBanner: false);
             PersistentWebStage.DisposeAllSessions();
@@ -165,6 +173,90 @@ public sealed partial class MainWindow : Window
         }
     }
 
+
+    public void SetWebChannelFullscreen(string ownerPageInstanceId, bool entersFullscreen)
+    {
+        if (_isClosed) return;
+        bool isWindowFullscreen = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+        var transition = _webChannelFullscreen.OnElementFullscreenChanged(
+            ownerPageInstanceId,
+            entersFullscreen,
+            isWindowFullscreen);
+        ApplyWebChannelFullscreenTransition(transition);
+    }
+
+    public void ReleaseWebChannelFullscreen(string ownerPageInstanceId)
+    {
+        if (_isClosed) return;
+        var transition = _webChannelFullscreen.OnOwnerReleased(
+            ownerPageInstanceId,
+            requestDocumentExitFullscreen: false);
+        ApplyWebChannelFullscreenTransition(transition);
+    }
+
+    private void ApplyWebChannelFullscreenTransition(WebChannelFullscreenTransition transition)
+    {
+        if (_isClosed) return;
+        if (transition.ShouldHideChrome)
+        {
+            if (_savedNavIsPaneVisible is null)
+            {
+                _savedNavIsPaneVisible = NavView.IsPaneVisible;
+                _savedNavIsPaneOpen = NavView.IsPaneOpen;
+                _savedTitleBarVisibility = AppTitleBar.Visibility;
+                _savedStartupInfoBarVisibility = StartupInfoBar.Visibility;
+            }
+            AppTitleBar.Visibility = Visibility.Collapsed;
+            StartupInfoBar.Visibility = Visibility.Collapsed;
+            NavView.IsPaneOpen = false;
+            NavView.IsPaneVisible = false;
+            PersistentWebStage.SetElementFullscreenChrome(true);
+        }
+
+        if (transition.ShouldEnterWindowFullscreen)
+        {
+            try
+            {
+                AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+            }
+            catch
+            {
+                _webChannelFullscreen.ClearWindowFullscreenOwnership();
+            }
+        }
+        else if (transition.ShouldExitWindowFullscreen)
+        {
+            try
+            {
+                if (AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
+                {
+                    AppWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
+                }
+            }
+            catch { }
+        }
+
+        if (transition.ShouldRestoreChrome)
+        {
+            PersistentWebStage.SetElementFullscreenChrome(false);
+            if (_savedNavIsPaneVisible is { } paneVisible)
+            {
+                NavView.IsPaneVisible = paneVisible;
+                NavView.IsPaneOpen = _savedNavIsPaneOpen ?? false;
+                AppTitleBar.Visibility = _savedTitleBarVisibility ?? Visibility.Visible;
+                StartupInfoBar.Visibility = _savedStartupInfoBarVisibility ?? Visibility.Visible;
+                _savedNavIsPaneVisible = null;
+                _savedNavIsPaneOpen = null;
+                _savedTitleBarVisibility = null;
+                _savedStartupInfoBarVisibility = null;
+            }
+        }
+
+        if (transition.ShouldExitDocumentFullscreen)
+        {
+            PersistentWebStage.ExitElementFullscreen(transition.ReleasedOwnerKey);
+        }
+    }
 
     public Visibility BoolToVisibility(bool value) =>
         value ? Visibility.Visible : Visibility.Collapsed;

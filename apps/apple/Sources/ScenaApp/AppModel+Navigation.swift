@@ -202,7 +202,8 @@ extension AppModel {
                 userSidebarOverride: userSidebarOverride,
                 sidebarOpen: sidebarOpen,
                 inspectorVisible: inspectorVisible,
-                isHUDInteractionLocked: isHUDInteractionLocked || wallLocked
+                isHUDInteractionLocked: isHUDInteractionLocked || wallLocked,
+                isWebFullscreen: theaterRoute == .webChannel && isWebChannelHTMLFullscreenActive
             )
         )
     }
@@ -291,8 +292,10 @@ extension AppModel {
             return pluginID == TubeWallPlugin.pluginID
         case .cinema:
             return true
-        case .library, .recentlyWatched, .webChannel:
+        case .library, .recentlyWatched:
             return false
+        case .webChannel:
+            return isWebChannelHTMLFullscreenActive
         }
     }
 
@@ -430,6 +433,9 @@ extension AppModel {
     }
 
     public func syncSidebarVisibilityFromUser(_ visible: Bool) {
+        if theaterRoute == .webChannel && isWebChannelHTMLFullscreenActive {
+            return
+        }
         if theaterRoute == .cinema {
             userSidebarOverride = visible
         } else {
@@ -453,6 +459,11 @@ extension AppModel {
 
     public func shutdown() {
         isShutdown = true
+        if let observer = webFullscreenExitObserver {
+            NotificationCenter.default.removeObserver(observer)
+            webFullscreenExitObserver = nil
+        }
+        exitWebChannelFullscreen()
         sleepTimer.cancel(restoreVolumeIfFading: true)
         audioRouteMonitor.stop()
         audioOutputDeviceManager.stop()

@@ -1,6 +1,6 @@
 {
   "lock_schema_version": 2,
-  "spina_version": "0.7.0",
+  "spina_version": "0.8.0",
   "contract_sha256": "dd8af6ef9205b447d54e06d3c9df3569449b44e989eac2b5aef453e7a9437fca",
   "domains": {
     "tokens_sha256": "927fc180decea4498a25e6b80b8e73df3e71ae1a80b8527acdd5ca61ba31661d",

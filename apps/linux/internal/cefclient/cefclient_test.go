@@ -2,6 +2,7 @@ package cefclient
 
 import (
 	"bytes"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -143,4 +144,62 @@ func TestReadFrameBGRADoubleBufferAndInvalidSlot(t *testing.T) {
 			t.Fatal("expected symlink SHM file rejected by O_NOFOLLOW")
 		}
 	}
+}
+
+func TestFullscreenEventDispatchAndExitCommand(t *testing.T) {
+	server, clientConn := net.Pipe()
+	defer server.Close()
+	defer clientConn.Close()
+
+	events := make(chan Event, 2)
+	done := make(chan struct{})
+	cli := &Client{
+		conn: clientConn,
+		onEvent: func(_ *Client, ev Event) {
+			events <- ev
+		},
+	}
+	go func() {
+		defer close(done)
+		cli.readLoop(clientConn)
+	}()
+
+	const chID = "com.scenaplayer.plugin.youtube"
+	if err := WriteMessage(server, Event{Type: "fullscreen", ChannelID: chID, Fullscreen: true}); err != nil {
+		t.Fatalf("write enter: %v", err)
+	}
+	if err := WriteMessage(server, Event{Type: "fullscreen", ChannelID: chID, Fullscreen: false}); err != nil {
+		t.Fatalf("write exit: %v", err)
+	}
+
+	ev1 := <-events
+	if ev1.Type != "fullscreen" || !ev1.Fullscreen || ev1.ChannelID != chID {
+		t.Fatalf("unexpected enter event: %+v", ev1)
+	}
+	ev2 := <-events
+	if ev2.Type != "fullscreen" || ev2.Fullscreen || ev2.ChannelID != chID {
+		t.Fatalf("unexpected exit event: %+v", ev2)
+	}
+
+	var nilClient *Client
+	if err := nilClient.ExitFullscreen(); err == nil {
+		t.Fatal("expected nil client ExitFullscreen to return error")
+	}
+
+	cmdCh := make(chan Command, 1)
+	go func() {
+		var cmd Command
+		if err := ReadMessage(server, &cmd); err == nil {
+			cmdCh <- cmd
+		}
+		_ = server.Close()
+	}()
+	if err := cli.ExitFullscreen(); err != nil {
+		t.Fatalf("ExitFullscreen: %v", err)
+	}
+	cmd := <-cmdCh
+	if cmd.Type != "exit_fullscreen" {
+		t.Fatalf("expected exit_fullscreen command, got %+v", cmd)
+	}
+	<-done
 }

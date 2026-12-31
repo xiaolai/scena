@@ -40,6 +40,7 @@ type WebChannelView struct {
 	lastCrossURL    string
 	picture         *gtk.Picture
 	addressLbl      *gtk.Label
+	chromeBox       *gtk.Box
 	isoBadge        *gtk.Label
 	regionDrop      *gtk.DropDown
 	regionIDs       []string
@@ -294,14 +295,16 @@ func NewWebChannelView(app *AppController, mw *MainWindow) *WebChannelView {
 	nav.Append(&wallBtn.Widget)
 	nav.Append(&clearSessBtn.Widget)
 	nav.Append(&extBtn.Widget)
-	root.Append(&nav.Widget)
+	chromeBox := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+	v.chromeBox = chromeBox
+	chromeBox.Append(&nav.Widget)
 
 	loadPB := gtk.NewProgressBar()
 	loadPB.AddCssClass("scena-web-progress")
 	loadPB.SetFraction(0)
 	loadPB.SetVisible(false)
 	v.loadProgress = loadPB
-	root.Append(&loadPB.Widget)
+	chromeBox.Append(&loadPB.Widget)
 
 	drmBanner := adw.NewBanner(state.Tr("webChannel.widevineNotConfiguredHint", "Widevine CDM not configured…"))
 	drmBanner.SetButtonLabel(state.Tr("webChannel.configureWidevine", "Configure Widevine CDM…"))
@@ -309,7 +312,7 @@ func NewWebChannelView(app *AppController, mw *MainWindow) *WebChannelView {
 	v.onCfgWV = func(_ adw.Banner) { mw.OpenPreferences() }
 	drmBanner.ConnectButtonClicked(&v.onCfgWV)
 	v.drmBanner = drmBanner
-	root.Append(&drmBanner.Widget)
+	chromeBox.Append(&drmBanner.Widget)
 
 	// Blocked-host banner with one-click Allow Host (only revealed on real blocked events).
 	blockedBanner := adw.NewBanner("")
@@ -343,7 +346,7 @@ func NewWebChannelView(app *AppController, mw *MainWindow) *WebChannelView {
 	}
 	blockedBanner.ConnectButtonClicked(&v.onAllowHost)
 	v.blockedBanner = blockedBanner
-	root.Append(&blockedBanner.Widget)
+	chromeBox.Append(&blockedBanner.Widget)
 
 	// Crash/disconnect recovery banner with Restart button (P1-8).
 	crashBanner := adw.NewBanner(state.Tr("webChannel.cefProcessStopped", "WebChannel process stopped unexpectedly."))
@@ -352,7 +355,8 @@ func NewWebChannelView(app *AppController, mw *MainWindow) *WebChannelView {
 	v.onCrashBanner = func(_ adw.Banner) { v.RestartActiveChannel() }
 	crashBanner.ConnectButtonClicked(&v.onCrashBanner)
 	v.crashBanner = crashBanner
-	root.Append(&crashBanner.Widget)
+	chromeBox.Append(&crashBanner.Widget)
+	root.Append(&chromeBox.Widget)
 
 	stack := gtk.NewStack()
 	stack.SetVexpand(true)
@@ -739,7 +743,20 @@ func (v *WebChannelView) currentViewportSize() (int, int) {
 	return w, h
 }
 
+func (v *WebChannelView) setFullscreenChromeHidden(hidden bool) {
+	if v.chromeBox != nil {
+		v.chromeBox.SetVisible(!hidden)
+	}
+	if hidden {
+		v.HideFindBar()
+	}
+	v.lastResizeCheck = time.Time{}
+}
+
 func (v *WebChannelView) ShutdownClient() {
+	if v.mw != nil {
+		v.mw.exitWebChannelFullscreen(false)
+	}
 	v.heldMouseMods = 0
 	if v.activeChannelID != "" {
 		v.removePoolSession(v.activeChannelID)

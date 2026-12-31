@@ -71,6 +71,15 @@ void emit_event(const std::string& json) {
     }
 }
 
+void exit_fullscreen_on_main_frame(CefRefPtr<CefBrowser> browser) {
+    if (!browser) return;
+    if (auto f = browser->GetMainFrame()) {
+        f->ExecuteJavaScript(
+            "(() => { try { if (document.fullscreenElement && document.exitFullscreen) { const p = document.exitFullscreen(); if (p && typeof p.catch === 'function') p.catch(() => {}); } } catch (_) {} })();",
+            f->GetURL(), 0);
+    }
+}
+
 void request_graceful_shutdown_on_ui(CefRefPtr<scena::cef::ScenaClient> client) {
     g_running.store(false);
     if (g_shutdown_requested.exchange(true)) {
@@ -156,6 +165,7 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
         bool dark = g_initial_dark_mode;
         (void)scena::ipc::has_json_bool(cmd, "darkMode", dark);
         std::string ch_id = policy.channel_id;
+        exit_fullscreen_on_main_frame(browser);
         client->SetPolicy(std::move(policy));
         client->SetColorScheme(dark);
         if (w >= 128 && h >= 128) {
@@ -246,6 +256,8 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
                 "(() => { const el = document.querySelector('video,audio'); if (el) { if (el.paused) el.play().catch(()=>{}); else el.pause(); } })();",
                 f->GetURL(), 0);
         }
+    } else if (type == "exit_fullscreen") {
+        exit_fullscreen_on_main_frame(browser);
     } else if (type == "back" && target->CanGoBack()) {
         target->GoBack();
     } else if (type == "forward" && target->CanGoForward()) {

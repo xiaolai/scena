@@ -56,7 +56,7 @@ public struct WebChannelStageView: View {
                 pool: pool
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ignoresSafeArea(edges: isEdgeToEdge ? .top : [])
+            .ignoresSafeArea(edges: (isEdgeToEdge || pool.activeWebFullscreenChannelID == descriptor.id) ? .all : [])
 
             if isDebouncedLoadingVisible && showsInitialLoadingIndicator {
                 Group {
@@ -318,6 +318,10 @@ private struct WebChannelWebViewHost: NSViewRepresentable {
             isDark: pool.preferDarkThemeOnWebChannels
         )
         guard webView.superview !== container else { return }
+        if let existingWindow = webView.window,
+           NSStringFromClass(type(of: existingWindow)).contains("FullScreen") {
+            return
+        }
         for existing in container.subviews where existing !== webView {
             existing.removeFromSuperview()
         }

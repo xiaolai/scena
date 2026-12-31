@@ -20,6 +20,7 @@ public sealed partial class WebChannelStagePage
         host.SourceChangedHandler = (_, _) => Core_SourceChanged(session, core);
         host.HistoryChangedHandler = (_, _) => Core_HistoryChanged(session, core);
         host.ProcessFailedHandler = (_, a) => Core_ProcessFailed(session, a);
+        host.ContainsFullScreenElementChangedHandler = (_, _) => Core_ContainsFullScreenElementChanged(session, core);
 
         core.NavigationStarting += host.NavigationStartingHandler;
         core.NavigationCompleted += host.NavigationCompletedHandler;
@@ -28,6 +29,7 @@ public sealed partial class WebChannelStagePage
         core.SourceChanged += host.SourceChangedHandler;
         core.HistoryChanged += host.HistoryChangedHandler;
         core.ProcessFailed += host.ProcessFailedHandler;
+        core.ContainsFullScreenElementChanged += host.ContainsFullScreenElementChangedHandler;
     }
 
     private static void DetachHandlers(WebViewHostHandle host, CoreWebView2 core)
@@ -67,6 +69,114 @@ public sealed partial class WebChannelStagePage
             core.ProcessFailed -= procFailed;
             host.ProcessFailedHandler = null;
         }
+        if (host.ContainsFullScreenElementChangedHandler is { } fsChanged)
+        {
+            core.ContainsFullScreenElementChanged -= fsChanged;
+            host.ContainsFullScreenElementChangedHandler = null;
+        }
+    }
+
+    private const string ExitFullscreenScript =
+        "(() => { try { if (document.fullscreenElement) { const r = document.exitFullscreen(); if (r && typeof r.catch === 'function') r.catch(() => {}); } } catch (_) {} })();";
+
+    private void WebChannelStagePage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        ReleaseAllFullscreenSessions(requestScriptExit: true);
+    }
+
+    public void SetElementFullscreenChrome(bool active)
+    {
+        ChannelCommandBar.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    public void ExitElementFullscreen(string? ownerPageInstanceId = null)
+    {
+        WebChannelSessionState? target = !string.IsNullOrEmpty(ownerPageInstanceId)
+            ? FindSessionByPageInstanceId(ownerPageInstanceId)
+            : ViewModel.ActiveSession;
+        if (target is null) return;
+        target.IsElementFullscreen = false;
+        if (!target.Initialized || target.TornDown || !TryGetHost(target, out var host)) return;
+        TryExecuteExitFullscreenScript(host.WebView.CoreWebView2);
+    }
+
+    private WebChannelSessionState? FindSessionByPageInstanceId(string pageInstanceId)
+    {
+        foreach (var session in _hosts.Keys)
+        {
+            if (string.Equals(session.PageInstanceId, pageInstanceId, StringComparison.Ordinal))
+            {
+                return session;
+            }
+        }
+        return null;
+    }
+
+    private static void TryExecuteExitFullscreenScript(CoreWebView2? core)
+    {
+        if (core is null) return;
+        try
+        {
+            _ = core.ExecuteScriptAsync(ExitFullscreenScript);
+        }
+        catch
+        {
+            // CoreWebView2 may already be shutting down or detached.
+        }
+    }
+
+    private void ReleaseSessionFullscreen(WebChannelSessionState session, bool requestScriptExit)
+    {
+        if (!session.IsElementFullscreen) return;
+        session.IsElementFullscreen = false;
+        if (requestScriptExit
+            && session.Initialized
+            && !session.TornDown
+            && TryGetHost(session, out var host))
+        {
+            TryExecuteExitFullscreenScript(host.WebView.CoreWebView2);
+        }
+        WindowHelper.MainWindow?.ReleaseWebChannelFullscreen(session.PageInstanceId);
+    }
+
+    private void ReleaseAllFullscreenSessions(bool requestScriptExit)
+    {
+        foreach (var session in _hosts.Keys.ToList())
+        {
+            ReleaseSessionFullscreen(session, requestScriptExit);
+        }
+    }
+
+    private void Core_ContainsFullScreenElementChanged(WebChannelSessionState session, CoreWebView2 core)
+    {
+        if (session.TornDown) return;
+        bool containsFullscreen;
+        try
+        {
+            containsFullscreen = core.ContainsFullScreenElement;
+        }
+        catch
+        {
+            return;
+        }
+
+        void Apply()
+        {
+            if (session.TornDown) return;
+            if (containsFullscreen && (!ViewModel.IsStageVisible || !ReferenceEquals(ViewModel.ActiveSession, session)))
+            {
+                session.IsElementFullscreen = false;
+                TryExecuteExitFullscreenScript(core);
+                WindowHelper.MainWindow?.ReleaseWebChannelFullscreen(session.PageInstanceId);
+                return;
+            }
+
+            session.IsElementFullscreen = containsFullscreen;
+            WindowHelper.MainWindow?.SetWebChannelFullscreen(session.PageInstanceId, containsFullscreen);
+        }
+
+        if (DispatcherQueue.HasThreadAccess) Apply();
+        else DispatcherQueue.TryEnqueue(Apply);
     }
 
     private void Core_ProcessFailed(WebChannelSessionState session, CoreWebView2ProcessFailedEventArgs args)
@@ -83,7 +193,14 @@ public sealed partial class WebChannelStagePage
         };
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (!session.TornDown) ShowRecoveryBanner(session, "Channel Process Interrupted", detail, browserDied);
+            if (!session.TornDown)
+            {
+                if (browserDied || args.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
+                {
+                    ReleaseSessionFullscreen(session, requestScriptExit: false);
+                }
+                ShowRecoveryBanner(session, "Channel Process Interrupted", detail, browserDied);
+            }
         });
     }
 

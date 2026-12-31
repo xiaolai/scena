@@ -95,6 +95,114 @@ func (p *QuitProtectionPolicy) IsArmed() bool {
 	return p.armed && !p.nowFn().After(p.armedUntil)
 }
 
+// WebChannelFullscreenAction describes window, chrome, and browser sync actions
+// for a WebChannel HTML5 Element Fullscreen transition.
+type WebChannelFullscreenAction struct {
+	HideChrome      bool
+	RestoreChrome   bool
+	FullscreenWin   bool
+	UnfullscreenWin bool
+	SendExitJS      bool
+}
+
+// WebChannelFullscreenState tracks whether GTK fullscreen was entered specifically
+// for WebChannel HTML5 Element Fullscreen so manual window fullscreen is preserved.
+type WebChannelFullscreenState struct {
+	active        bool
+	enteredWindow bool
+	channelID     string
+}
+
+// IsActive reports whether WebChannel HTML5 fullscreen chrome suppression is active.
+func (s *WebChannelFullscreenState) IsActive() bool {
+	return s != nil && s.active
+}
+
+// EnteredWindow reports whether GTK window fullscreen was entered for WebChannel fullscreen.
+func (s *WebChannelFullscreenState) EnteredWindow() bool {
+	return s != nil && s.enteredWindow
+}
+
+// ChannelID returns the channel ID owning the current WebChannel fullscreen session.
+func (s *WebChannelFullscreenState) ChannelID() string {
+	if s == nil {
+		return ""
+	}
+	return s.channelID
+}
+
+// OnBrowserEvent transitions state for an IPC "fullscreen" event from CEF.
+// Events for inactive routes or mismatched non-empty channel IDs are ignored.
+func (s *WebChannelFullscreenState) OnBrowserEvent(entering bool, evChannelID, activeRouteKind, activeChannelID string, winIsFullscreen bool) WebChannelFullscreenAction {
+	if entering {
+		if activeRouteKind != "channel" || activeChannelID == "" {
+			return WebChannelFullscreenAction{}
+		}
+		if evChannelID != "" && evChannelID != activeChannelID {
+			return WebChannelFullscreenAction{}
+		}
+		if s.active {
+			if s.channelID != activeChannelID {
+				s.channelID = activeChannelID
+			}
+			return WebChannelFullscreenAction{}
+		}
+		s.active = true
+		s.channelID = activeChannelID
+		s.enteredWindow = !winIsFullscreen
+		return WebChannelFullscreenAction{
+			HideChrome:    true,
+			FullscreenWin: !winIsFullscreen,
+		}
+	}
+
+	if !s.active {
+		return WebChannelFullscreenAction{}
+	}
+	if evChannelID != "" && s.channelID != "" && evChannelID != s.channelID {
+		return WebChannelFullscreenAction{}
+	}
+	unfullscreen := s.enteredWindow
+	s.active = false
+	s.enteredWindow = false
+	s.channelID = ""
+	return WebChannelFullscreenAction{
+		RestoreChrome:   true,
+		UnfullscreenWin: unfullscreen,
+	}
+}
+
+// OnWindowFullscreenChanged handles GTK notify::fullscreened transitions.
+// Exiting GTK fullscreen while WebChannel fullscreen is active restores chrome and asks CEF to exit.
+func (s *WebChannelFullscreenState) OnWindowFullscreenChanged(winIsFullscreen bool) WebChannelFullscreenAction {
+	if winIsFullscreen || !s.active {
+		return WebChannelFullscreenAction{}
+	}
+	s.active = false
+	s.enteredWindow = false
+	s.channelID = ""
+	return WebChannelFullscreenAction{
+		RestoreChrome: true,
+		SendExitJS:    true,
+	}
+}
+
+// Exit clears any active WebChannel fullscreen state (e.g., on route/channel switch or close).
+func (s *WebChannelFullscreenState) Exit(sendExitJS bool) WebChannelFullscreenAction {
+	if !s.active {
+		return WebChannelFullscreenAction{}
+	}
+	unfullscreen := s.enteredWindow
+	s.active = false
+	s.enteredWindow = false
+	s.channelID = ""
+	return WebChannelFullscreenAction{
+		RestoreChrome:   true,
+		UnfullscreenWin: unfullscreen,
+		SendExitJS:      sendExitJS,
+	}
+}
+
 func isAudioOnlyURI(raw string) bool {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {

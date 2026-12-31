@@ -28,6 +28,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
         public global::Windows.Foundation.TypedEventHandler<CoreWebView2, CoreWebView2SourceChangedEventArgs>? SourceChangedHandler { get; set; }
         public global::Windows.Foundation.TypedEventHandler<CoreWebView2, object>? HistoryChangedHandler { get; set; }
         public global::Windows.Foundation.TypedEventHandler<CoreWebView2, CoreWebView2ProcessFailedEventArgs>? ProcessFailedHandler { get; set; }
+        public global::Windows.Foundation.TypedEventHandler<CoreWebView2, object>? ContainsFullScreenElementChangedHandler { get; set; }
     }
 
     private readonly Dictionary<WebChannelSessionState, WebViewHostHandle> _hosts = new();
@@ -73,6 +74,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
 
         LightsDownToggle.IsChecked = ViewModel.IsLightsDown;
         ApplyLightsDownVisual(ViewModel.IsLightsDown);
+        Unloaded += WebChannelStagePage_Unloaded;
     }
 
     private bool TryGetHost(WebChannelSessionState session, out WebViewHostHandle host) =>
@@ -127,6 +129,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
             if (!ViewModel.TryGetSession(key, out var other) || other is null || other.TornDown) continue;
             if (other.IsPlaying) changed = true;
             PauseSessionMedia(other);
+            ReleaseSessionFullscreen(other, requestScriptExit: true);
             if (TryGetHost(other, out var host))
             {
                 host.WebView.Visibility = Visibility.Collapsed;
@@ -152,6 +155,10 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
 
     public void SetStageVisible(bool visible)
     {
+        if (!visible)
+        {
+            ReleaseAllFullscreenSessions(requestScriptExit: true);
+        }
         bool hadActive = ViewModel.SetStageVisible(visible);
         Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (hadActive)
@@ -221,6 +228,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
 
             if (ViewModel.IsRuntimeInfoOpen && !App.Services.ChannelsState.IsChannelEnabled(channel.PluginId))
             {
+                ReleaseAllFullscreenSessions(requestScriptExit: true);
                 RuntimeInfoBar.Message = ViewModel.RuntimeInfoMessage;
                 RuntimeInfoBar.IsOpen = true;
                 if (ViewModel.ActiveSession is { } active && TryGetHost(active, out var h))
@@ -284,12 +292,21 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
     private void DisposeSession(WebChannelSessionState session)
     {
         if (session.TornDown) return;
+        bool wasFullscreen = session.IsElementFullscreen;
         session.TornDown = true;
         session.IsPlaying = false;
+        session.IsElementFullscreen = false;
         session.RatingState.Invalidate();
         session.CurrentRatings = null;
         string? staleScriptId = session.DarkThemeRegistration.TakeForDispose();
-        if (!_hosts.Remove(session, out var host)) return;
+        if (!_hosts.Remove(session, out var host))
+        {
+            if (wasFullscreen)
+            {
+                WindowHelper.MainWindow?.ReleaseWebChannelFullscreen(session.PageInstanceId);
+            }
+            return;
+        }
 
         foreach (var popup in host.AuthPopups.ToList()) popup.SafeClose();
         host.AuthPopups.Clear();
@@ -303,11 +320,20 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
                     try { core.RemoveScriptToExecuteOnDocumentCreated(staleScriptId); } catch { }
                 }
                 DetachHandlers(host, core);
+                if (wasFullscreen)
+                {
+                    TryExecuteExitFullscreenScript(core);
+                }
                 try { _ = core.ExecuteScriptAsync("document.querySelectorAll('video,audio').forEach(el => { try { el.pause(); el.muted = true; } catch (_) {} });"); } catch { }
                 try { core.Stop(); } catch { }
             }
         }
         catch { }
+
+        if (wasFullscreen)
+        {
+            WindowHelper.MainWindow?.ReleaseWebChannelFullscreen(session.PageInstanceId);
+        }
 
         session.Initialized = false;
         host.Env = null;

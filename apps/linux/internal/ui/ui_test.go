@@ -290,6 +290,85 @@ func TestPodcastDownloadStemAndExtAndDarkThemeHints(t *testing.T) {
 	}
 }
 
+func TestWebChannelFullscreenStateTransitions(t *testing.T) {
+	var st WebChannelFullscreenState
+
+	// Inactive route or empty active channel must ignore enter events.
+	if act := st.OnBrowserEvent(true, "ch-a", "cinema", "ch-a", false); act != (WebChannelFullscreenAction{}) || st.IsActive() {
+		t.Fatalf("expected inactive route ignored, got act=%+v active=%v", act, st.IsActive())
+	}
+	if act := st.OnBrowserEvent(true, "ch-a", "channel", "", false); act != (WebChannelFullscreenAction{}) || st.IsActive() {
+		t.Fatalf("expected empty active channel ignored, got act=%+v active=%v", act, st.IsActive())
+	}
+	// Mismatched non-empty channelID must be ignored on enter.
+	if act := st.OnBrowserEvent(true, "ch-stale", "channel", "ch-a", false); act != (WebChannelFullscreenAction{}) || st.IsActive() {
+		t.Fatalf("expected stale channel enter ignored, got act=%+v active=%v", act, st.IsActive())
+	}
+
+	// Normal enter from windowed mode hides chrome and fullscreens window.
+	act := st.OnBrowserEvent(true, "ch-a", "channel", "ch-a", false)
+	if !act.HideChrome || !act.FullscreenWin || act.RestoreChrome || act.UnfullscreenWin || act.SendExitJS {
+		t.Fatalf("unexpected windowed enter action: %+v", act)
+	}
+	if !st.IsActive() || !st.EnteredWindow() || st.ChannelID() != "ch-a" {
+		t.Fatalf("unexpected active state: active=%v entered=%v ch=%q", st.IsActive(), st.EnteredWindow(), st.ChannelID())
+	}
+
+	// Stale exit event from another channel must NOT exit active fullscreen.
+	if act = st.OnBrowserEvent(false, "ch-stale", "channel", "ch-a", true); act != (WebChannelFullscreenAction{}) || !st.IsActive() {
+		t.Fatalf("expected stale exit ignored, got act=%+v active=%v", act, st.IsActive())
+	}
+
+	// Normal exit restores chrome and unfullscreens window because we entered it.
+	act = st.OnBrowserEvent(false, "ch-a", "channel", "ch-a", true)
+	if !act.RestoreChrome || !act.UnfullscreenWin || act.HideChrome || act.FullscreenWin || act.SendExitJS {
+		t.Fatalf("unexpected windowed exit action: %+v", act)
+	}
+	if st.IsActive() || st.EnteredWindow() || st.ChannelID() != "" {
+		t.Fatalf("expected cleared state after exit, got active=%v entered=%v ch=%q", st.IsActive(), st.EnteredWindow(), st.ChannelID())
+	}
+
+	// Manual window fullscreen before HTML5 fullscreen MUST be preserved on exit.
+	act = st.OnBrowserEvent(true, "", "channel", "ch-b", true)
+	if !act.HideChrome || act.FullscreenWin || !st.IsActive() || st.EnteredWindow() {
+		t.Fatalf("expected manual fullscreen preserved on enter, got act=%+v entered=%v", act, st.EnteredWindow())
+	}
+	// Duplicate enter while active must preserve enteredWindow=false.
+	if act = st.OnBrowserEvent(true, "ch-b", "channel", "ch-b", false); act != (WebChannelFullscreenAction{}) || st.EnteredWindow() {
+		t.Fatalf("expected duplicate enter no-op preserving enteredWindow=false, got act=%+v entered=%v", act, st.EnteredWindow())
+	}
+	act = st.OnBrowserEvent(false, "", "channel", "ch-b", true)
+	if !act.RestoreChrome || act.UnfullscreenWin {
+		t.Fatalf("expected manual fullscreen preserved on exit, got act=%+v", act)
+	}
+
+	// Exiting GTK fullscreen via WM/F11/Esc restores chrome and sends document.exitFullscreen().
+	_ = st.OnBrowserEvent(true, "ch-c", "channel", "ch-c", false)
+	if act = st.OnWindowFullscreenChanged(true); act != (WebChannelFullscreenAction{}) || !st.IsActive() {
+		t.Fatalf("expected window fullscreen=true no-op, got act=%+v", act)
+	}
+	act = st.OnWindowFullscreenChanged(false)
+	if !act.RestoreChrome || !act.SendExitJS || act.UnfullscreenWin || st.IsActive() {
+		t.Fatalf("unexpected window exit action: %+v active=%v", act, st.IsActive())
+	}
+	// Repeated notify(false) after state cleared must be a no-op (no loop).
+	if act = st.OnWindowFullscreenChanged(false); act != (WebChannelFullscreenAction{}) {
+		t.Fatalf("expected second window exit no-op, got act=%+v", act)
+	}
+
+	// Explicit Exit clears state on route/channel switch (sendExitJS=true) and close (sendExitJS=false).
+	_ = st.OnBrowserEvent(true, "ch-d", "channel", "ch-d", false)
+	act = st.Exit(true)
+	if !act.RestoreChrome || !act.UnfullscreenWin || !act.SendExitJS || st.IsActive() {
+		t.Fatalf("unexpected Exit(true) action: %+v", act)
+	}
+	_ = st.OnBrowserEvent(true, "ch-e", "channel", "ch-e", true)
+	act = st.Exit(false)
+	if !act.RestoreChrome || act.UnfullscreenWin || act.SendExitJS || st.IsActive() {
+		t.Fatalf("unexpected Exit(false) action: %+v", act)
+	}
+}
+
 func containsSub(s, sub string) bool {
 	return len(sub) > 0 && len(s) >= len(sub) && func() bool {
 		for i := 0; i+len(sub) <= len(s); i++ {

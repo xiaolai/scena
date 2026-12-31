@@ -585,6 +585,23 @@ void ScenaClient::OnLoadingProgressChange(CefRefPtr<CefBrowser> browser, double 
     emit_(oss.str());
 }
 
+void ScenaClient::OnFullscreenModeChange(CefRefPtr<CefBrowser> browser, bool fullscreen) {
+    if (!emit_ || !browser) return;
+    bool is_main_browser = false;
+    std::string channel_id;
+    {
+        std::lock_guard<std::mutex> lock(mu_);
+        is_main_browser = browser_ && browser->IsSame(browser_);
+        channel_id = policy_.channel_id;
+    }
+    if (!is_main_browser) return;
+    std::ostringstream oss;
+    oss << "{\"type\":\"fullscreen\""
+        << ",\"fullscreen\":" << (fullscreen ? "true" : "false")
+        << ",\"channelID\":\"" << scena::ipc::json_escape(channel_id) << "\"}";
+    emit_(oss.str());
+}
+
 void ScenaClient::OnAddressChange(CefRefPtr<CefBrowser> browser,
                                   CefRefPtr<CefFrame> frame,
                                   const CefString& /*url*/) {

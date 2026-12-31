@@ -57,7 +57,7 @@ extension WebChannelSessionPool {
         config.websiteDataStore = WKWebsiteDataStore(forIdentifier: targetStoreID)
         config.applicationNameForUserAgent = WebChannelDescriptor.defaultSafariApplicationNameForUserAgent
         config.mediaTypesRequiringUserActionForPlayback = []
-        config.preferences.isElementFullscreenEnabled = true
+        config.preferences.isElementFullscreenEnabled = false
         config.allowsAirPlayForMediaPlayback = true
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.defaultWebpagePreferences.preferredContentMode = .desktop
@@ -116,6 +116,7 @@ extension WebChannelSessionPool {
             },
             onDidCommit: { [weak self] _ in
                 guard let self else { return }
+                self.clearWebFullscreenIfNeeded(for: descriptor.id)
                 self.silentPlaybackChannelIDs.remove(descriptor.id)
                 self.pipOrExternalPlaybackChannelIDs.remove(descriptor.id)
                 if self.playingChannelIDs.contains(descriptor.id) {
@@ -549,6 +550,7 @@ extension WebChannelSessionPool {
             remaining.remove(channelID)
             setPlayingChannelIDs(remaining)
         }
+        clearWebFullscreenIfNeeded(for: channelID)
         guard let session = sessionsByID.removeValue(forKey: channelID) else { return }
         closeAuthPopups(for: channelID)
         session.observations.forEach { $0.invalidate() }

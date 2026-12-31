@@ -60,6 +60,8 @@ public:
                          const CefString& url) override;
     void OnLoadingProgressChange(CefRefPtr<CefBrowser> browser,
                                  double progress) override;
+    void OnFullscreenModeChange(CefRefPtr<CefBrowser> browser,
+                                bool fullscreen) override;
 
     bool OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
                                   CefRefPtr<CefFrame> frame,

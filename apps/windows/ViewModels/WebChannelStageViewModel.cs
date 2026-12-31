@@ -16,6 +16,7 @@ public sealed class WebChannelSessionState
     public bool TornDown { get; set; }
     public bool IsMuted { get; set; }
     public bool IsPlaying { get; set; }
+    public bool IsElementFullscreen { get; set; }
     public bool NeedsReinitOnRetry { get; set; }
     public double ZoomFactor { get; set; } = 1.0;
     public long NavSequence;

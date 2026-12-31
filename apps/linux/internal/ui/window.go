@@ -33,6 +33,7 @@ type MainWindow struct {
 	openFileBtn   *gtk.Button
 	prefsBtn      *gtk.Button
 	sidebarPage   *adw.NavigationPage
+	contentTV     *adw.ToolbarView
 	activeRatings *state.TitleRatingsResult
 	onIMDbPill    func(gtk.Button)
 	onDoubanPill  func(gtk.Button)
@@ -65,6 +66,7 @@ type MainWindow struct {
 	sidebarHiddenWide bool
 	hiddenMutedWeb    bool
 	forceQuitting     bool
+	webFS             WebChannelFullscreenState
 
 	// Keep signal callbacks alive for the window lifetime (purego maxCB safety).
 	fullscreenNotify    notifySlot
@@ -102,6 +104,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 		if mw.App != nil && mw.App.SNI != nil {
 			mw.App.SNI.SetSuspended(fs)
 		}
+		mw.applyWebChannelFullscreenAction(mw.webFS.OnWindowFullscreenChanged(fs))
 	})
 	mw.onCloseRequest = func(_ gtk.Window) bool {
 		if !mw.forceQuitting && mw.App != nil && mw.App.Prefs.Snapshot().CloseToTray &&
@@ -132,7 +135,9 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 	}
 	mw.onBreakpointUnapply = func(_ adw.Breakpoint) {
 		mw.narrowMode = false
-		mw.SplitView.SetCollapsed(mw.sidebarHiddenWide)
+		if !mw.webFS.IsActive() {
+			mw.SplitView.SetCollapsed(mw.sidebarHiddenWide)
+		}
 		mw.SplitView.SetShowContent(true)
 	}
 	bp.ConnectApply(&mw.onBreakpointApply)
@@ -182,6 +187,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 
 	// Content pane.
 	contentTV := adw.NewToolbarView()
+	mw.contentTV = contentTV
 	contentHeader := adw.NewHeaderBar()
 	mw.ContentTitle = adw.NewWindowTitle(state.Tr("nav.recentlyWatched", "Recently Enjoyed"), "")
 	contentHeader.SetTitleWidget(&mw.ContentTitle.Widget)
@@ -417,7 +423,85 @@ func (mw *MainWindow) ActiveStageStop() {
 	}
 }
 
+func (mw *MainWindow) handleWebChannelFullscreenEvent(entering bool, evChannelID, activeChannelID string) {
+	if mw == nil || mw.Win == nil {
+		return
+	}
+	act := mw.webFS.OnBrowserEvent(entering, evChannelID, mw.activeRoute.Kind, activeChannelID, mw.Win.IsFullscreen())
+	mw.applyWebChannelFullscreenAction(act)
+}
+
+func (mw *MainWindow) exitWebChannelFullscreen(sendExitJS bool) {
+	if mw == nil {
+		return
+	}
+	mw.applyWebChannelFullscreenAction(mw.webFS.Exit(sendExitJS))
+}
+
+func (mw *MainWindow) applyWebChannelFullscreenAction(act WebChannelFullscreenAction) {
+	if act.HideChrome {
+		mw.hideWebChannelChrome()
+	}
+	if act.FullscreenWin && mw.Win != nil && !mw.Win.IsFullscreen() {
+		mw.Win.Fullscreen()
+	}
+	if act.SendExitJS && mw.WebChannel != nil && mw.WebChannel.client != nil {
+		_ = mw.WebChannel.client.ExitFullscreen()
+	}
+	if act.RestoreChrome {
+		mw.restoreWebChannelChrome()
+	}
+	if act.UnfullscreenWin && mw.Win != nil && mw.Win.IsFullscreen() {
+		mw.Win.Unfullscreen()
+	}
+}
+
+func (mw *MainWindow) hideWebChannelChrome() {
+	if mw.SplitView != nil {
+		mw.SplitView.SetCollapsed(true)
+		mw.SplitView.SetShowContent(true)
+	}
+	if mw.contentTV != nil {
+		mw.contentTV.SetRevealTopBars(false)
+	}
+	if mw.Banner != nil {
+		mw.Banner.SetVisible(false)
+	}
+	if mw.MigBanner != nil {
+		mw.MigBanner.SetVisible(false)
+	}
+	if mw.WebChannel != nil {
+		mw.WebChannel.setFullscreenChromeHidden(true)
+	}
+}
+
+func (mw *MainWindow) restoreWebChannelChrome() {
+	if mw.SplitView != nil {
+		if mw.narrowMode {
+			mw.SplitView.SetCollapsed(true)
+		} else {
+			mw.SplitView.SetCollapsed(mw.sidebarHiddenWide)
+		}
+		mw.SplitView.SetShowContent(true)
+	}
+	if mw.contentTV != nil {
+		mw.contentTV.SetRevealTopBars(true)
+	}
+	if mw.Banner != nil {
+		mw.Banner.SetVisible(true)
+	}
+	if mw.MigBanner != nil {
+		mw.MigBanner.SetVisible(true)
+	}
+	if mw.WebChannel != nil {
+		mw.WebChannel.setFullscreenChromeHidden(false)
+	}
+}
+
 func (mw *MainWindow) Navigate(route models.Route) {
+	if route.Kind != "channel" && route.Kind != "settings" {
+		mw.exitWebChannelFullscreen(true)
+	}
 	mw.activeRoute = route
 	switch route.Kind {
 	case "recently-enjoyed":

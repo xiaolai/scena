@@ -81,6 +81,7 @@
       "apps/apple/Sources/ScenaApp/AddWebChannelSheet.swift",
       "apps/apple/Sources/StreamingChannelsPlugin/WebChannelAuthPopup.swift",
       "apps/apple/Sources/StreamingChannelsPlugin/WebChannelCoordinator.swift",
+      "apps/apple/Sources/StreamingChannelsPlugin/WebChannelFullscreenShim.swift",
       "apps/apple/Sources/StreamingChannelsPlugin/WebChannelMediaIdentityJS.swift",
       "apps/apple/Sources/StreamingChannelsPlugin/WebChannelPlaybackPolling.swift",
       "apps/apple/Sources/StreamingChannelsPlugin/WebChannelPoolLifecycle.swift",
@@ -107,6 +108,7 @@
     "windows": [
       "apps/windows/Services/ChannelCatalogService.cs",
       "apps/windows/Services/ChannelsStateService.cs",
+      "apps/windows/Services/WebChannelFullscreenPolicy.cs",
       "apps/windows/Services/WebChannelPolicyService.cs",
       "apps/windows/Services/WebChannelSessionPool.cs",
       "apps/windows/ViewModels/WebChannelStageViewModel.cs",

@@ -32,7 +32,9 @@ extension WebChannelSessionPool {
     })()
     """
 
-    static let mediaBridgeUserScript: String = """
+    static let mediaBridgeUserScript: String = mainMediaBridgeUserScript + "\n" + WebChannelFullscreenShim.script
+
+    private static let mainMediaBridgeUserScript: String = """
     (() => {
         if (window.__scenaMediaInstalled) { return; }
         window.__scenaMediaInstalled = true;
@@ -533,9 +535,25 @@ extension WebChannelSessionPool {
     })();
     """
 
-    func handleMediaScriptMessage(_ body: Any, for channelID: String, isMainFrame: Bool = true) {
+    func handleMediaScriptMessage(
+        _ body: Any,
+        for channelID: String,
+        isMainFrame: Bool = true,
+        frameInfo: WKFrameInfo? = nil
+    ) {
         guard let dict = body as? [String: Any] else { return }
         let event = (dict["event"] as? String ?? "").lowercased()
+        if event == "fullscreen" {
+            let isFullscreen = (dict["fullscreen"] as? Bool) ?? false
+            let isIframe = !isMainFrame || (dict["isIframe"] as? Bool == true)
+            setWebFullscreen(
+                isFullscreen,
+                for: channelID,
+                isIframe: isIframe,
+                frameInfo: frameInfo
+            )
+            return
+        }
         let explicitPlaying = dict["playing"] as? Bool
         let isPlaying: Bool
         if let explicitPlaying {

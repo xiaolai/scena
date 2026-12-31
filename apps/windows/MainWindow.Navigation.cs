@@ -229,6 +229,7 @@ public sealed partial class MainWindow
 
     private void RefreshNowPlayingRow(PlaybackSnapshot snap)
     {
+        ElementTheme theme = ResolveEffectiveIsDark(ActiveTheme) ? ElementTheme.Dark : ElementTheme.Light;
         if (NavView.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => Equals(i.Tag, "__now_playing__")) is { } existing)
         {
             if (snap.SourceKind == PlaybackSourceKind.None)
@@ -237,7 +238,7 @@ public sealed partial class MainWindow
             }
             else
             {
-                existing.Content = MakeNowPlayingContent(snap);
+                existing.Content = MakeNowPlayingContent(snap, theme);
             }
         }
         else if (snap.SourceKind != PlaybackSourceKind.None)
@@ -246,14 +247,14 @@ public sealed partial class MainWindow
             {
                 Tag = "__now_playing__",
                 Icon = new FontIcon { Glyph = "\uE768" },
-                Content = MakeNowPlayingContent(snap),
+                Content = MakeNowPlayingContent(snap, theme),
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(np, "Nav_NowPlaying");
             NavView.MenuItems.Insert(0, np);
         }
     }
 
-    private static UIElement MakeNowPlayingContent(PlaybackSnapshot snap)
+    private static UIElement MakeNowPlayingContent(PlaybackSnapshot snap, ElementTheme theme)
     {
         var row = new Grid { ColumnSpacing = 6 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -270,7 +271,7 @@ public sealed partial class MainWindow
         {
             Glyph = snap.IsPlaying ? "\uE995" : "\uE769",
             FontSize = 10,
-            Foreground = (Brush)Application.Current.Resources["ScenaBrushPrimary"],
+            Foreground = SpinaResources.Brush("ScenaBrushPrimary", theme),
             VerticalAlignment = VerticalAlignment.Center,
         };
         Grid.SetColumn(title, 0);
@@ -285,6 +286,7 @@ public sealed partial class MainWindow
         _suppressNavSelection = true;
         NavView.MenuItems.Clear();
         bool isDark = ResolveEffectiveIsDark(ActiveTheme);
+        ElementTheme theme = isDark ? ElementTheme.Dark : ElementTheme.Light;
 
         // Dynamic Now Playing row
         var snap = _services.Playback.Snapshot;
@@ -294,7 +296,7 @@ public sealed partial class MainWindow
             {
                 Tag = "__now_playing__",
                 Icon = new FontIcon { Glyph = "\uE768" },
-                Content = MakeNowPlayingContent(snap),
+                Content = MakeNowPlayingContent(snap, theme),
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(np, "Nav_NowPlaying");
             NavView.MenuItems.Add(np);
@@ -304,11 +306,11 @@ public sealed partial class MainWindow
         int historyCount = _services.WatchHistory.Document.Entries.Count;
         int unplayedPodcasts = CountUnplayedPodcastEpisodes();
         NavView.MenuItems.Add(new NavigationViewItemHeader { Content = LocalizedStrings.Get("nav_librarySection", "Library") });
-        NavView.MenuItems.Add(MakeNavItem(LocalizedStrings.Get("nav_recentlyWatched", "Recently Enjoyed"), "recently-enjoyed", "\uE81C", historyCount > 0 ? historyCount : null));
+        NavView.MenuItems.Add(MakeNavItem(LocalizedStrings.Get("nav_recentlyWatched", "Recently Enjoyed"), "recently-enjoyed", "\uE81C", isDark, historyCount > 0 ? historyCount : null));
         if (ViewModel.IsBuiltInPluginEnabled("com.scenaplayer.plugin.library"))
         {
             int folderCount = _services.Preferences.Current.LibraryFolders.Count;
-            NavView.MenuItems.Add(MakeNavItem(LocalizedStrings.Get("nav_localMedia", "Local Media"), "library", "\uE8B7", folderCount > 0 ? folderCount : null));
+            NavView.MenuItems.Add(MakeNavItem(LocalizedStrings.Get("nav_localMedia", "Local Media"), "library", "\uE8B7", isDark, folderCount > 0 ? folderCount : null));
         }
 
         // Pinned channels
@@ -327,7 +329,7 @@ public sealed partial class MainWindow
         if (ViewModel.IsBuiltInPluginEnabled("com.scenaplayer.plugin.tubewall"))
         {
             int wallCount = _services.VideoWall.Document.Tiles.Count;
-            NavView.MenuItems.Add(MakeNavItem(LocalizedStrings.Get("nav_tubeWall", "Wall"), "video-wall", "\uE714", wallCount > 0 ? wallCount : null));
+            NavView.MenuItems.Add(MakeNavItem(LocalizedStrings.Get("nav_tubeWall", "Wall"), "video-wall", "\uE714", isDark, wallCount > 0 ? wallCount : null));
         }
         foreach (var ch in ViewModel.GetEnabledChannels(ChannelSection.Watching).Where(c => !c.IsCustom))
         {
@@ -338,7 +340,7 @@ public sealed partial class MainWindow
         NavView.MenuItems.Add(new NavigationViewItemHeader { Content = LocalizedStrings.Get("nav_sectionAudio", "Listening") });
         if (ViewModel.IsBuiltInPluginEnabled("com.scenaplayer.plugin.podcasts"))
         {
-            NavView.MenuItems.Add(MakeNavItem(LocalizedStrings.Get("nav_podcasts", "Podcasts"), "podcasts", "\uE720", unplayedPodcasts > 0 ? unplayedPodcasts : null));
+            NavView.MenuItems.Add(MakeNavItem(LocalizedStrings.Get("nav_podcasts", "Podcasts"), "podcasts", "\uE720", isDark, unplayedPodcasts > 0 ? unplayedPodcasts : null));
         }
         foreach (var ch in ViewModel.GetEnabledChannels(ChannelSection.Listening).Where(c => !c.IsCustom))
         {
@@ -410,6 +412,7 @@ public sealed partial class MainWindow
 
         if (isPlaying || isMuted)
         {
+            ElementTheme theme = isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
             var muteBtn = new Button
             {
                 Padding = SpinaResources.Thickness("ScenaThicknessPadMuteBtn"),
@@ -419,7 +422,7 @@ public sealed partial class MainWindow
                 {
                     Glyph = isMuted ? "\uE74F" : "\uE995",
                     FontSize = SpinaResources.Double("ScenaFontSizeCaption", 11),
-                    Foreground = (Brush)Application.Current.Resources[isMuted ? "TextFillColorSecondaryBrush" : "ScenaBrushPrimary"],
+                    Foreground = SpinaResources.Brush(isMuted ? "ScenaBrushOnSurface" : "ScenaBrushPrimary", theme),
                 },
             };
             muteBtn.Click += (_, _) => PersistentWebStage.ToggleMuteChannel(ch.PluginId);
@@ -477,11 +480,12 @@ public sealed partial class MainWindow
         return item;
     }
 
-    private static NavigationViewItem MakeNavItem(string label, string tag, string glyph, int? countBadge = null)
+    private static NavigationViewItem MakeNavItem(string label, string tag, string glyph, bool isDarkTheme, int? countBadge = null)
     {
         object content = label;
         if (countBadge is > 0)
         {
+            ElementTheme theme = isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
             var grid = new Grid { ColumnSpacing = 6 };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -490,13 +494,15 @@ public sealed partial class MainWindow
             {
                 CornerRadius = SpinaResources.CornerRadius("ScenaCornerPill"),
                 Padding = SpinaResources.Thickness("ScenaThicknessPadBadgePill"),
-                Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
+                Background = SpinaResources.Brush("ScenaBrushChrome", theme),
+                BorderBrush = SpinaResources.Brush("CardStrokeColorDefaultBrush", theme),
+                BorderThickness = SpinaResources.Thickness("ScenaThicknessStrokeThin"),
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock
                 {
                     Text = countBadge.Value > 99 ? "99+" : countBadge.Value.ToString(),
                     FontSize = SpinaResources.Double("ScenaFontSizeBadge", 10),
-                    Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+                    Foreground = SpinaResources.Brush("ScenaBrushOnSurface", theme),
                 },
             };
             Grid.SetColumn(pill, 1);

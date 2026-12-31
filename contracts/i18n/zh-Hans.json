@@ -876,7 +876,7 @@
     "description": "Search field placeholder in Recently Watched toolbar"
   },
   "history.tubeWallSource": {
-    "value": "视频墙",
+    "value": "展屏",
     "description": "Source badge for promoted Video Wall tiles"
   },
   "history.urlSource": {
@@ -1092,7 +1092,7 @@
     "description": "Core inspector tab"
   },
   "inspector.wallInfo": {
-    "value": "视频墙",
+    "value": "展屏",
     "description": "Inspector section title for Video Wall"
   },
   "inspector.winCinemainspectorviewAudio10BandEq": {
@@ -1396,7 +1396,7 @@
     "description": "InfoBar/banner title for library notices"
   },
   "library.openInVideoWall": {
-    "value": "在视频墙中打开",
+    "value": "在展屏中打开",
     "description": "Context menu open item in Video Wall"
   },
   "library.parsedByRustNote": {
@@ -1568,7 +1568,7 @@
     "description": "Windows UI string from Views/LibraryPage.xaml.cs"
   },
   "library.winLibrarypageOpenInVideoWall": {
-    "value": "在视频墙打开",
+    "value": "在展屏打开",
     "description": "Windows UI string from Views/LibraryPage.xaml.cs"
   },
   "library.winLibrarypageParsedByRustCore": {
@@ -1780,7 +1780,7 @@
     "description": "Peek or toggle the navigation sidebar"
   },
   "nav.tubeWall": {
-    "value": "视频墙",
+    "value": "展屏",
     "description": "Video Wall workspace stage sidebar label"
   },
   "nav.unmuteSource": {
@@ -3124,11 +3124,11 @@
     "description": "Accessibility name for enabling a channel in Settings"
   },
   "settings.enableVideoWall": {
-    "value": "启用视频墙",
+    "value": "启用展屏",
     "description": "Button to enable Video Wall plugin"
   },
   "settings.enableVideoWallHint": {
-    "value": "启用视频墙以配置布局、导播节奏、合集和订阅源。",
+    "value": "启用展屏以配置布局、导播节奏、合集和订阅源。",
     "description": "Empty state description when Video Wall is disabled"
   },
   "settings.general": {
@@ -3740,7 +3740,7 @@
     "description": "Ratings settings tab label"
   },
   "settings.tab.videoWall": {
-    "value": "视频墙",
+    "value": "展屏",
     "description": "Video Wall settings tab label"
   },
   "settings.taskbarAnimationEnabled": {
@@ -3872,7 +3872,7 @@
     "description": "Helper description for tray icon playback animation style picker"
   },
   "settings.tubeWall": {
-    "value": "视频墙",
+    "value": "展屏",
     "description": "Settings Video Wall tab label"
   },
   "settings.unifiedSharedProfile": {
@@ -4016,7 +4016,7 @@
     "description": "Windows UI string from Views/SettingsPage.xaml.cs"
   },
   "settings.winSettingspageManageAppearancePlaybackChan": {
-    "value": "管理外观、播放、共享频道、插件、视频墙与本地评分。",
+    "value": "管理外观、播放、共享频道、插件、展屏与本地评分。",
     "description": "Windows UI string from Views/SettingsPage.xaml.cs"
   },
   "settings.winSettingspageMasterTogglePersistedVia": {
@@ -4220,7 +4220,7 @@
     "description": "Shortcuts section for subtitle controls"
   },
   "shortcuts.groupVideoWall": {
-    "value": "视频墙",
+    "value": "展屏",
     "description": "Shortcuts section for Video Wall"
   },
   "shortcuts.groupWebChannels": {
@@ -4312,7 +4312,7 @@
     "description": "Shortcuts row for promoting next tile"
   },
   "shortcuts.wallPlayPause": {
-    "value": "播放 / 暂停当前视频墙",
+    "value": "播放 / 暂停当前展屏",
     "description": "Shortcuts row for Video Wall spacebar"
   },
   "shortcuts.wallTrashHero": {
@@ -5004,7 +5004,7 @@
     "description": "Empty TubeWall description"
   },
   "tubeWall.emptyTitle": {
-    "value": "视频墙为空",
+    "value": "展屏为空",
     "description": "Empty TubeWall title"
   },
   "tubeWall.favorite": {
@@ -5104,15 +5104,15 @@
     "description": "Status message when no newer release is available"
   },
   "wall.a11y.gridLayout": {
-    "value": "视频墙网格布局",
+    "value": "展屏网格布局",
     "description": "Accessibility label for Video Wall layout selector"
   },
   "wall.a11y.streamInput": {
-    "value": "视频墙串流地址或路径",
+    "value": "展屏串流地址或路径",
     "description": "Accessibility label for Video Wall URL input"
   },
   "wall.a11y.tilesList": {
-    "value": "视频墙分屏列表",
+    "value": "展屏分屏列表",
     "description": "Accessibility label for Video Wall tile grid"
   },
   "wall.addCollection": {
@@ -5212,7 +5212,7 @@
     "description": "Feed retention days option format"
   },
   "wall.defaultCollectionNameFormat": {
-    "value": "视频墙 %s",
+    "value": "展屏 %s",
     "description": "Default name for newly saved wall collection"
   },
   "wall.defaultLayout": {
@@ -5272,7 +5272,7 @@
     "description": "Video Wall empty state description"
   },
   "wall.emptyTitle": {
-    "value": "多画面视频墙",
+    "value": "多画面展屏",
     "description": "Video Wall empty state title"
   },
   "wall.enableFeed": {
@@ -5344,11 +5344,11 @@
     "description": "Status message when no playable videos exist in a folder"
   },
   "wall.folder.noPlayableSkippedFormat": {
-    "value": "“%@”中没有 MP4/MOV/M4V 视频（已跳过 %d 个 MKV/WEBM 等其他视频文件 — 视频墙使用原生 AVPlayer 磁贴）%@",
+    "value": "“%@”中没有 MP4/MOV/M4V 视频（已跳过 %d 个 MKV/WEBM 等其他视频文件 — 展屏使用原生 AVPlayer 磁贴）%@",
     "description": "Status message when only unsupported video formats are found in a folder"
   },
   "wall.folder.noPlayableSkippedOneFormat": {
-    "value": "“%@”中没有 MP4/MOV/M4V 视频（已跳过 1 个 MKV/WEBM 等其他视频文件 — 视频墙使用原生 AVPlayer 磁贴）%@",
+    "value": "“%@”中没有 MP4/MOV/M4V 视频（已跳过 1 个 MKV/WEBM 等其他视频文件 — 展屏使用原生 AVPlayer 磁贴）%@",
     "description": "Status message when 1 unsupported video file is found in a folder"
   },
   "wall.folder.scanLimitSuffix": {
@@ -5372,7 +5372,7 @@
     "description": "Dock tooltip for Heat Director toggle"
   },
   "wall.heroDisplayTitle": {
-    "value": "主舞台大屏 — 视频墙",
+    "value": "主舞台大屏 — 展屏",
     "description": "Title for detached Video Wall hero window"
   },
   "wall.heroStage": {
@@ -5404,7 +5404,7 @@
     "description": "Feed retention days picker"
   },
   "wall.layout": {
-    "value": "视频墙布局",
+    "value": "展屏布局",
     "description": "Label and tooltip for Video Wall grid layout picker"
   },
   "wall.layout.dualHero": {
@@ -5424,7 +5424,7 @@
     "description": "Video Wall stage and rail layout name"
   },
   "wall.layoutToastPrefix": {
-    "value": "视频墙布局：",
+    "value": "展屏布局：",
     "description": "Toast prefix when cycling Video Wall layout"
   },
   "wall.loadErrorPrefix": {
@@ -5436,11 +5436,11 @@
     "description": "Empty state button to load folder into wall"
   },
   "wall.loadFolderTitle": {
-    "value": "加载文件夹到视频墙",
+    "value": "加载文件夹到展屏",
     "description": "File dialog title for loading folder into wall"
   },
   "wall.loadFolderTooltip": {
-    "value": "加载文件夹到视频墙",
+    "value": "加载文件夹到展屏",
     "description": "Dock tooltip for loading folder into wall"
   },
   "wall.loadedCollectionFormat": {
@@ -5456,7 +5456,7 @@
     "description": "Director maximum hold slider"
   },
   "wall.maxTilesError": {
-    "value": "视频墙最多支持同时播放 6 路画面。",
+    "value": "展屏最多支持同时播放 6 路画面。",
     "description": "Toast when trying to exceed 6 wall tiles"
   },
   "wall.minHold": {
@@ -5488,7 +5488,7 @@
     "description": "Dock tooltip for promoting next tile"
   },
   "wall.noBookmarksSubtitle": {
-    "value": "按 B 或点击视频墙底部工具栏中的书签按钮添加。",
+    "value": "按 B 或点击展屏底部工具栏中的书签按钮添加。",
     "description": "Empty state subtitle for wall bookmarks"
   },
   "wall.noBookmarksTitle": {
@@ -5496,7 +5496,7 @@
     "description": "Empty state title for wall bookmarks"
   },
   "wall.noCollectionsSubtitle": {
-    "value": "点击视频墙底部工具栏中的保存合集按钮创建。",
+    "value": "点击展屏底部工具栏中的保存合集按钮创建。",
     "description": "Empty state subtitle for wall collections"
   },
   "wall.noCollectionsTitle": {
@@ -5508,7 +5508,7 @@
     "description": "Toast when saving empty wall collection"
   },
   "wall.noTilesToBookmark": {
-    "value": "当前没有可添加书签的视频墙画面",
+    "value": "当前没有可添加书签的展屏画面",
     "description": "Toast when bookmarking with no wall tiles"
   },
   "wall.noVideosInFolder": {
@@ -5528,7 +5528,7 @@
     "description": "Prefix for currently active stage tile"
   },
   "wall.openFolderPrompt": {
-    "value": "打开视频墙文件夹",
+    "value": "打开展屏文件夹",
     "description": "Video wall folder picker prompt"
   },
   "wall.openHeroWindowTooltip": {
@@ -5588,7 +5588,7 @@
     "description": "Remove feed button help"
   },
   "wall.removeTile": {
-    "value": "从视频墙移除画面",
+    "value": "从展屏移除画面",
     "description": "Tooltip for removing a wall tile"
   },
   "wall.removeTileFailedPrefix": {
@@ -5632,7 +5632,7 @@
     "description": "Dock tooltip for saving wall collection"
   },
   "wall.saveTileFailedPrefix": {
-    "value": "保存视频墙画面失败：",
+    "value": "保存展屏画面失败：",
     "description": "Toast prefix when saving wall tile fails"
   },
   "wall.savedBookmarks": {
@@ -5660,7 +5660,7 @@
     "description": "Video wall favorites folder picker prompt"
   },
   "wall.sentToWallFormat": {
-    "value": "已将 %s 发送至视频墙",
+    "value": "已将 %s 发送至展屏",
     "description": "Toast confirming source sent to Video Wall"
   },
   "wall.shortcut.exitHeroDisplay": {
@@ -5764,7 +5764,7 @@
     "description": "Action/shortcut label to bookmark the current timestamp on the active tile"
   },
   "wall.tile.buildTitle": {
-    "value": "创建你的视频墙",
+    "value": "创建你的展屏",
     "description": "Empty Video Wall heading"
   },
   "wall.tile.emptySlot": {
@@ -6284,7 +6284,7 @@
     "description": "Save custom user agent button"
   },
   "webChannel.sendToVideoWall": {
-    "value": "发送到视频墙",
+    "value": "发送到展屏",
     "description": "Send current channel stream URL to Video Wall"
   },
   "webChannel.service": {
@@ -6452,7 +6452,7 @@
     "description": "Windows UI string from MainWindow.xaml.cs"
   },
   "window.winMainwindowSent0ToVideo": {
-    "value": "已将 {0} 发送到视频墙。",
+    "value": "已将 {0} 发送到展屏。",
     "description": "Windows UI string from MainWindow.xaml.cs"
   },
   "window.winMainwindowUnifiedHistory": {

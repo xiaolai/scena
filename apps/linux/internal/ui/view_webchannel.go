@@ -238,7 +238,7 @@ func NewWebChannelView(app *AppController, mw *MainWindow) *WebChannelView {
 
 	wallBtn := gtk.NewButtonFromIconName("view-grid-symbolic")
 	wallBtn.AddCssClass("flat")
-	wallBtn.SetTooltipText(state.Tr("webChannel.sendToVideoWall", "Send to Video Wall"))
+	wallBtn.SetTooltipText(state.Tr("webChannel.sendToVideoWall", "Send to Wall"))
 	v.onSendWall = func(_ gtk.Button) {
 		if v.currentURL != "" {
 			name := v.currentURL
@@ -246,7 +246,7 @@ func NewWebChannelView(app *AppController, mw *MainWindow) *WebChannelView {
 				name = v.activeChannel.Name()
 			}
 			v.mw.VideoWall.AddTile(v.currentURL, name)
-			v.mw.ShowToast(trFmt("wall.sentToWallFormat", "Sent %s to Video Wall", name))
+			v.mw.ShowToast(trFmt("wall.sentToWallFormat", "Sent %s to Wall", name))
 		}
 	}
 	wallBtn.ConnectClicked(&v.onSendWall)

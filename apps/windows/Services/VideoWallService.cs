@@ -48,7 +48,7 @@ public sealed class VideoWallService
             }
             if (!acquired)
             {
-                StatusMessage = "Video wall layout is locked by another Scena window; skipped write.";
+                StatusMessage = "Wall layout is locked by another Scena window; skipped write.";
                 return false;
             }
             return action();
@@ -71,7 +71,7 @@ public sealed class VideoWallService
             var parsed = JsonSerializer.Deserialize<VideoWallDocument>(raw, JsonOptions);
             if (parsed is null || parsed.Tiles is null)
             {
-                StatusMessage = $"Video wall layout '{StorePath}' is corrupt. Preserving existing file.";
+                StatusMessage = $"Wall layout '{StorePath}' is corrupt. Preserving existing file.";
                 IsCorruptStore = true;
                 return false;
             }
@@ -87,7 +87,7 @@ public sealed class VideoWallService
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Video wall layout could not be read ({ex.Message}). Preserving existing file.";
+            StatusMessage = $"Wall layout could not be read ({ex.Message}). Preserving existing file.";
             IsCorruptStore = true;
             return false;
         }

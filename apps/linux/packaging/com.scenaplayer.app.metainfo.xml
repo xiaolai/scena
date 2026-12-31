@@ -21,12 +21,12 @@
     <p>
       Scena is a native GTK 4 and Libadwaita media theater built around a
       shared Rust core. It unifies local video playback via libmpv, podcast
-      subscriptions with offline playback, a multi-stream Video Wall with
+      subscriptions with offline playback, a multi-stream Wall with
       director pacing, and isolated web streaming channels.
     </p>
     <ul>
       <li>Hardware-accelerated libmpv Cinema Player with 10-band EQ and dual Subtitle Studio</li>
-      <li>Adaptive 74/26 Stage+Rail, grid, and Spotlight Video Wall layouts with clip trim and undoable trash</li>
+      <li>Adaptive 74/26 Stage+Rail, grid, and Spotlight Wall layouts with clip trim and undoable trash</li>
       <li>Watch history privacy controls, hidden folders, and local-only ratings cache</li>
       <li>Isolated streaming channel profiles with runtime-only Widevine CDM discovery</li>
     </ul>

@@ -46,7 +46,7 @@ func (mw *MainWindow) ShowShortcutsDialog() {
 					{"Ctrl+1", state.Tr("nav.recentlyWatched", "Recently Enjoyed")},
 					{"Ctrl+2", state.Tr("cinema.title", "Cinema Player")},
 					{"Ctrl+3", state.Tr("nav.localMedia", "Local Media")},
-					{"Ctrl+4", state.Tr("shortcuts.groupVideoWall", "Video Wall")},
+					{"Ctrl+4", state.Tr("shortcuts.groupVideoWall", "Wall")},
 					{"Ctrl+5", state.Tr("nav.podcasts", "Podcasts")},
 					{"Ctrl+6–9", state.Tr("shortcuts.pinnedChannels", "Pinned Channels")},
 					{"Alt+← / Alt+→", state.Tr("a11y.goBack", "Go back") + " / " + state.Tr("a11y.goForward", "Go forward")},
@@ -71,7 +71,7 @@ func (mw *MainWindow) ShowShortcutsDialog() {
 				},
 			},
 			{
-				title: state.Tr("shortcuts.groupVideoWall", "Video Wall"),
+				title: state.Tr("shortcuts.groupVideoWall", "Wall"),
 				items: []shortcutEntry{
 					{"Space", state.Tr("shortcuts.wallPlayPause", "Play / Pause Active Wall")},
 					{"N", state.Tr("shortcuts.wallNextTile", "Send Next Tile to Stage")},

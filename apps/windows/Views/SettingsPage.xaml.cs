@@ -68,14 +68,14 @@ public sealed partial class SettingsPage : Page, IStagePageActions
     private void ApplyLocalization()
     {
         PageTitleText.Text = LocalizedStrings.SettingsTitle;
-        PageSubtitleText.Text = LocalizedStrings.Get("settings_winSettingspageManageAppearancePlaybackChan", "Manage appearance, playback, channels, plugins, video wall, and local ratings.");
+        PageSubtitleText.Text = LocalizedStrings.Get("settings_winSettingspageManageAppearancePlaybackChan", "Manage appearance, playback, channels, plugins, wall, and local ratings.");
         SettingsStatusInfoBar.Title = LocalizedStrings.SettingsTitle;
 
         TabGeneral.Text = LocalizedStrings.Get("settings_tab_general", "General");
         TabPlayback.Text = LocalizedStrings.Get("settings_tab_playback", "Playback");
         TabChannels.Text = LocalizedStrings.Get("settings_tab_channels", "Channels");
         TabPlugins.Text = LocalizedStrings.Get("settings_tab_plugins", "Plugins");
-        TabVideoWall.Text = LocalizedStrings.Get("settings_tab_videoWall", "Video Wall");
+        TabVideoWall.Text = LocalizedStrings.Get("settings_tab_videoWall", "Wall");
         TabRatings.Text = LocalizedStrings.Get("settings_tab_ratings", "Ratings");
 
         ThemeSystemRadio.Content = LocalizedStrings.Get("settings_appearanceSystem", "System");

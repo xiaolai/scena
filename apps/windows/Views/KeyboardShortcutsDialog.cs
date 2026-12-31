@@ -33,7 +33,7 @@ public static class KeyboardShortcutsDialog
             ]);
 
         var wall = new ShortcutCategory(
-            LocalizedStrings.Get("history_tubeWallSource", "Video Wall"),
+            LocalizedStrings.Get("history_tubeWallSource", "Wall"),
             [
                 new("Space", LocalizedStrings.Get("shortcuts_winKeyboardshortcutsdialogPlayPauseActiveHero", "Play / Pause active hero tile")),
                 new("N", LocalizedStrings.Get("shortcuts_winKeyboardshortcutsdialogAdvanceToNextTile", "Advance to next tile")),

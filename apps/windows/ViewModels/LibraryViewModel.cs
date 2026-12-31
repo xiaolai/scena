@@ -445,7 +445,7 @@ public sealed class LibraryViewModel : ObservableObject
         var added = _services.VideoWall.AddTile(item.DisplayTitle, item.FilePath, "local");
         if (added is null)
         {
-            ShowError(_services.VideoWall.StatusMessage ?? "Could not add tile to Video Wall.");
+            ShowError(_services.VideoWall.StatusMessage ?? "Could not add tile to Wall.");
             return false;
         }
         return true;

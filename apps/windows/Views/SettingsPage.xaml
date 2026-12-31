@@ -515,7 +515,7 @@
             <ScrollViewer x:Name="VideoWallSettingsPanel" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                 <StackPanel Spacing="{StaticResource ScenaDimTen}">
                     <ctk:SettingsCard x:Name="WallLayoutCard" Header="">
-                        <ComboBox x:Name="WallLayoutPrefCombo" MinWidth="{StaticResource ScenaDimRegionMinWidth}" SelectionChanged="WallLayoutPrefCombo_SelectionChanged" AutomationProperties.AutomationId="WallLayoutPrefCombo" AutomationProperties.Name="Default video wall layout">
+                        <ComboBox x:Name="WallLayoutPrefCombo" MinWidth="{StaticResource ScenaDimRegionMinWidth}" SelectionChanged="WallLayoutPrefCombo_SelectionChanged" AutomationProperties.AutomationId="WallLayoutPrefCombo" AutomationProperties.Name="Default wall layout">
                             <ComboBoxItem x:Name="WallStageRailItem" Content="" Tag="stageRail" />
                             <ComboBoxItem x:Name="WallSpotlightItem" Content="" Tag="spotlight" />
                             <ComboBoxItem Content="1×2" Tag="1x2" />
@@ -524,7 +524,7 @@
                         </ComboBox>
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="WallDirectorCard" Header="" Description="">
-                        <ComboBox x:Name="WallDirectorCombo" MinWidth="{StaticResource ScenaDimRegionMinWidth}" SelectionChanged="WallDirectorCombo_SelectionChanged" AutomationProperties.AutomationId="WallDirectorCombo" AutomationProperties.Name="Video wall director mode">
+                        <ComboBox x:Name="WallDirectorCombo" MinWidth="{StaticResource ScenaDimRegionMinWidth}" SelectionChanged="WallDirectorCombo_SelectionChanged" AutomationProperties.AutomationId="WallDirectorCombo" AutomationProperties.Name="Wall director mode">
                             <ComboBoxItem x:Name="WallDirectorHeatItem" Content="" Tag="smartHeat" />
                             <ComboBoxItem x:Name="WallDirectorRandomItem" Content="" Tag="randomCruise" />
                             <ComboBoxItem x:Name="WallDirectorOffItem" Content="" Tag="off" />
@@ -575,7 +575,7 @@
                                 Click="FetchWallFeedsButton_Click"
                                 Content=""
                                 AutomationProperties.AutomationId="FetchWallFeedsButton"
-                                AutomationProperties.Name="Fetch Video Wall feeds now" />
+                                AutomationProperties.Name="Fetch Wall feeds now" />
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="AddWallFeedCard" Header="">
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}">

@@ -83,7 +83,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
         ToolTipService.SetToolTip(ZoomInButton, LocalizedStrings.Get("menu_zoomIn", "Zoom In"));
         ToolTipService.SetToolTip(LightsDownToggle, LocalizedStrings.Get("webChannel_winWebchannelstagepageLightsDownBackdrop", "Lights-Down Backdrop"));
         ToolTipService.SetToolTip(CopyLinkButton, LocalizedStrings.Get("podcasts_winPodcastspageCopyLink", "Copy Link"));
-        ToolTipService.SetToolTip(SendToWallButton, LocalizedStrings.Get("webChannel_sendToVideoWall", "Send to Video Wall"));
+        ToolTipService.SetToolTip(SendToWallButton, LocalizedStrings.Get("webChannel_sendToVideoWall", "Send to Wall"));
         ToolTipService.SetToolTip(SignOutButton, LocalizedStrings.Get("webChannel_signOut", "Sign Out / Clear Session"));
         ToolTipService.SetToolTip(OpenExternalButton, LocalizedStrings.Get("webChannel_openInBrowser", "Open in System Browser"));
         ToolTipService.SetToolTip(MoreOptionsButton, LocalizedStrings.Get("webChannel_more", "Channel Actions"));
@@ -1118,7 +1118,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
         MenuPinItem.Text = pinned ? LocalizedStrings.Get("webChannel_unpin", "Unpin from Sidebar") : LocalizedStrings.Get("webChannel_pin", "Pin to Sidebar");
         MenuSecretItem.Text = secret ? LocalizedStrings.Get("settings_secretHide", "Remove Secret Mark") : LocalizedStrings.Get("settings_secretChannel", "Mark as Secret");
         MenuCopyLinkItem.Text = LocalizedStrings.Get("podcasts_winPodcastspageCopyLink", "Copy Link");
-        MenuSendToWallItem.Text = LocalizedStrings.Get("webChannel_sendToVideoWall", "Send to Video Wall");
+        MenuSendToWallItem.Text = LocalizedStrings.Get("webChannel_sendToVideoWall", "Send to Wall");
         MenuZoomResetItem.Text = LocalizedStrings.Get("webChannel_winWebchannelstagepageResetZoom100", "Reset Zoom (100%)");
         MenuClearSessionItem.Text = LocalizedStrings.Get("webChannel_signOutConfirmAction", "Clear Session Data…");
         MenuOpenExternalItem.Text = LocalizedStrings.Get("webChannel_openInBrowser", "Open in Browser");
@@ -1157,7 +1157,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
         if (string.IsNullOrWhiteSpace(url)) return;
         if (App.Services.VideoWall.AddTile(_activeSession.Channel.Name, url, "web") is not null)
         {
-            WindowHelper.MainWindow?.ShowNotice(LocalizedStrings.Format("window_winMainwindowSent0ToVideo", "Sent {0} to Video Wall.", _activeSession.Channel.Name));
+            WindowHelper.MainWindow?.ShowNotice(LocalizedStrings.Format("window_winMainwindowSent0ToVideo", "Sent {0} to Wall.", _activeSession.Channel.Name));
         }
     }
 

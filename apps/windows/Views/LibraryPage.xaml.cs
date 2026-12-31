@@ -16,7 +16,7 @@ public sealed partial class LibraryPage : Page, IStagePageActions
     public static string PlayFromStartMenuLabel => LocalizedStrings.Get("library_playFromStart", "Play from Start");
     public static string FixMatchMenuLabel => LocalizedStrings.Get("library_fixMatch", "Fix Match…");
     public static string RevealMenuLabel => LocalizedStrings.Get("library_winLibrarypageRevealInExplorer", "Reveal in Explorer");
-    public static string OpenInWallMenuLabel => LocalizedStrings.Get("library_winLibrarypageOpenInVideoWall", "Open in Video Wall");
+    public static string OpenInWallMenuLabel => LocalizedStrings.Get("library_winLibrarypageOpenInVideoWall", "Open in Wall");
     public static string MarkWatchedMenuLabel => LocalizedStrings.Get("library_markWatched", "Mark as Watched");
     public static string MarkUnwatchedMenuLabel => LocalizedStrings.Get("library_markUnwatched", "Mark as Unwatched");
 

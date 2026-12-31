@@ -1173,13 +1173,13 @@ public sealed class SettingsViewModel : ObservableObject
         var enabled = _services.VideoWallFeeds.Feeds.Where(f => f.Enabled).ToList();
         if (enabled.Count == 0)
         {
-            ReportError("No enabled Video Wall feeds configured.");
+            ReportError("No enabled Wall feeds configured.");
             return;
         }
         var probe = await ExternalStdioPluginService.ProbeYtDlpAsync(ct);
         if (!probe.Available)
         {
-            ReportError("yt-dlp is not installed on PATH. Install yt-dlp to fetch Video Wall feeds.");
+            ReportError("yt-dlp is not installed on PATH. Install yt-dlp to fetch Wall feeds.");
             return;
         }
         int fetched = 0;
@@ -1637,7 +1637,7 @@ public sealed class SettingsViewModel : ObservableObject
             _services, _onCatalogChanged, ReportError));
         BuiltInPluginRows.Add(new BuiltInPluginRow(
             "com.scenaplayer.plugin.tubewall",
-            LocalizedStrings.Get("nav_tubeWall", "Video Wall"),
+            LocalizedStrings.Get("nav_tubeWall", "Wall"),
             LocalizedStrings.Get("settings_winSettingsviewmodelMultiTileWallWith", "Multi-tile wall with Stage+Rail, Heat Director, bookmarks, and Hero window."),
             _services, _onCatalogChanged, ReportError));
     }

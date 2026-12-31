@@ -153,7 +153,7 @@ func (v *VideoWallView) loadHeatCurveAsync(idx int, source string) {
 
 func (v *VideoWallView) BookmarkActiveTile() {
 	if len(v.tiles) == 0 {
-		v.mw.ShowToast(state.Tr("wall.noTilesToBookmark", "No Video Wall tiles to bookmark"))
+		v.mw.ShowToast(state.Tr("wall.noTilesToBookmark", "No Wall tiles to bookmark"))
 		return
 	}
 	idx := 0
@@ -361,7 +361,7 @@ func (v *VideoWallView) ToggleActiveFavorite() {
 
 func (v *VideoWallView) TrimActiveClip(halfWindowSec float64) {
 	if len(v.tiles) == 0 {
-		v.mw.ShowToast(state.Tr("wall.noTilesToBookmark", "No active Video Wall tile"))
+		v.mw.ShowToast(state.Tr("wall.noTilesToBookmark", "No active Wall tile"))
 		return
 	}
 	ffmpegBin := LocateFFmpegExecutable()

@@ -1074,7 +1074,7 @@ public sealed class VideoWallViewModel : ObservableObject, IDisposable
             allowedToPlay = _services.Playback.ActivateSource(
                 PlaybackSourceKind.VideoWall,
                 activeVm.Title,
-                $"Video Wall ({Layout})",
+                $"Wall ({Layout})",
                 isPlaying: true);
         }
         if (allowedToPlay)
@@ -1143,7 +1143,7 @@ public sealed class VideoWallViewModel : ObservableObject, IDisposable
         LayoutInvalidated?.Invoke(this, EventArgs.Empty);
         if (isActive)
         {
-            if (_services.Playback.ActivateSource(PlaybackSourceKind.VideoWall, vm.Title, $"Video Wall ({Layout})", isPlaying: true))
+            if (_services.Playback.ActivateSource(PlaybackSourceKind.VideoWall, vm.Title, $"Wall ({Layout})", isPlaying: true))
             {
                 vm.StartPlayback(autoPlay: true);
             }
@@ -1239,7 +1239,7 @@ public sealed class VideoWallViewModel : ObservableObject, IDisposable
         _services.Playback.ActivateSource(
             PlaybackSourceKind.VideoWall,
             target.Title,
-            $"Video Wall ({Layout})",
+            $"Wall ({Layout})",
             isPlaying: target.IsPlaying);
     }
 
@@ -1330,7 +1330,7 @@ public sealed class VideoWallViewModel : ObservableObject, IDisposable
                 PlaybackSourceKind.VideoWall,
                 isPlaying: tile.IsPlaying,
                 title: tile.Title,
-                subtitle: $"Video Wall ({Layout})");
+                subtitle: $"Wall ({Layout})");
         }
     }
 
@@ -1338,7 +1338,7 @@ public sealed class VideoWallViewModel : ObservableObject, IDisposable
     {
         if (!_services.VideoWall.RemoveTile(tile.Id))
         {
-            StatusMessage = _services.VideoWall.StatusMessage ?? "Could not persist video wall removal.";
+            StatusMessage = _services.VideoWall.StatusMessage ?? "Could not persist wall removal.";
             IsStatusOpen = true;
             return;
         }
@@ -1371,7 +1371,7 @@ public sealed class VideoWallViewModel : ObservableObject, IDisposable
                     PlaybackSourceKind.VideoWall,
                     isPlaying: replacement.IsPlaying,
                     title: replacement.Title,
-                    subtitle: $"Video Wall ({Layout})");
+                    subtitle: $"Wall ({Layout})");
             }
             else
             {

@@ -449,7 +449,7 @@ func (mw *MainWindow) Navigate(route models.Route) {
 		mw.ContentStack.SetVisibleChildName("podcasts")
 	case "videowall":
 		mw.applyAudioExclusion("videowall")
-		mw.ContentTitle.SetTitle(state.Tr("nav.tubeWall", "Video Wall"))
+		mw.ContentTitle.SetTitle(state.Tr("nav.tubeWall", "Wall"))
 		mw.ContentTitle.SetSubtitle("")
 		mw.UpdateHeaderRatings(nil)
 		mw.VideoWall.Refresh()
@@ -574,7 +574,7 @@ func (mw *MainWindow) RefreshLanguage() {
 		case "podcasts":
 			mw.ContentTitle.SetTitle(state.Tr("nav.podcasts", "Podcasts"))
 		case "videowall":
-			mw.ContentTitle.SetTitle(state.Tr("nav.tubeWall", "Video Wall"))
+			mw.ContentTitle.SetTitle(state.Tr("nav.tubeWall", "Wall"))
 		}
 	}
 	mw.RebuildSidebar()
@@ -606,7 +606,7 @@ func (mw *MainWindow) handleSidebarContextAction(action string, it sidebarItem) 
 	case "send-wall":
 		if it.homeURL != "" && mw.VideoWall != nil {
 			mw.VideoWall.AddTile(it.homeURL, it.label)
-			mw.ShowToast(trFmt("wall.sentToWallFormat", "Sent %s to Video Wall", it.label))
+			mw.ShowToast(trFmt("wall.sentToWallFormat", "Sent %s to Wall", it.label))
 		}
 	case "sign-out":
 		if it.route.Kind == "channel" && mw.WebChannel != nil {

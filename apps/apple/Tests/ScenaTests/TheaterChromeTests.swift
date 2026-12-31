@@ -253,7 +253,7 @@ struct TheaterChromeTests {
 
         let sections = model.pluginManager.sidebarSections
         #expect(sections.map(\.title) == ["Watch", "CHANNELS"])
-        #expect(sections[0].items.map(\.title) == ["Podcasts", "Video Wall"])
+        #expect(sections[0].items.map(\.title) == ["Podcasts", "Wall"])
         #expect(sections[1].items.map(\.title) == ["Netflix", "Prime Video"])
 
         let lightModel = AppModel(arguments: ["scena", "--appearance=light"], appSupportDir: tmp, userDefaults: defaults)

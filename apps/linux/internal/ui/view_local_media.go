@@ -511,7 +511,7 @@ func (v *LocalMediaView) popupItemMenu(pop *gtk.PopoverMenu, item models.LocalMe
 	menu.Append(state.Tr("library.playFromStart", "Play from Start"), "libcard.from-start")
 	menu.Append(state.Tr("library.fixMatch", "Fix Match…"), "libcard.fix-match")
 	menu.Append(revealInFolderLabel(), "libcard.reveal")
-	menu.Append(state.Tr("nav.tubeWall", "Video Wall"), "libcard.videowall")
+	menu.Append(state.Tr("nav.tubeWall", "Wall"), "libcard.videowall")
 	if v.app.Prefs.IsLocalWatched(item.Path) {
 		menu.Append(state.Tr("library.markUnwatchedShort", "Mark Unwatched"), "libcard.toggle-watched")
 	} else {

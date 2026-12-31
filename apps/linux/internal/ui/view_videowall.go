@@ -171,7 +171,7 @@ func NewVideoWallView(app *AppController, mw *MainWindow) *VideoWallView {
 	eIcon := gtk.NewImageFromIconName("view-grid-symbolic")
 	eIcon.AddCssClass("scena-cinema-title")
 	eIcon.SetPixelSize(52)
-	eTitle := gtk.NewLabel(state.Tr("wall.emptyTitle", "Broadcast Video Wall"))
+	eTitle := gtk.NewLabel(state.Tr("wall.emptyTitle", "Multi-Stream Wall"))
 	eTitle.AddCssClass("title-2")
 	eTitle.AddCssClass("scena-cinema-title")
 	eDesc := gtk.NewLabel(state.Tr("wall.emptyDescription", "Load up to 6 simultaneous streams or videos into a 74% Hero Stage + 26% Vertical Rail with heatmap director and 400ms audio crossfade."))
@@ -582,9 +582,9 @@ func (v *VideoWallView) SetPaused(paused bool) {
 	}
 	v.updateSlotChrome()
 	if paused {
-		v.app.MPRIS.UpdateState("Paused", activeTitle, "Scena Video Wall", 0, 0, 1.0)
+		v.app.MPRIS.UpdateState("Paused", activeTitle, "Scena Wall", 0, 0, 1.0)
 	} else {
-		v.app.MPRIS.UpdateState("Playing", activeTitle, "Scena Video Wall", 0, 0, 1.0)
+		v.app.MPRIS.UpdateState("Playing", activeTitle, "Scena Wall", 0, 0, 1.0)
 	}
 	v.syncSNIPlayback()
 	if v.mw != nil {
@@ -614,7 +614,7 @@ func (v *VideoWallView) Stop() {
 
 func (v *VideoWallView) PromptAddTile() {
 	if len(v.tiles) >= maxWallSlots {
-		v.mw.ShowToast(state.Tr("wall.maxTilesError", "Video Wall supports up to 6 active tiles."))
+		v.mw.ShowToast(state.Tr("wall.maxTilesError", "Wall supports up to 6 active tiles."))
 		return
 	}
 	dlg := gtk.NewFileDialog()
@@ -644,7 +644,7 @@ func (v *VideoWallView) AddTile(source, title string) {
 	}
 	next := append(append([]models.TubeWallTile(nil), v.tiles...), tile)
 	if err := v.app.Prefs.Update(func(p *models.Preferences) { p.VideoWallTiles = next }); err != nil {
-		v.mw.ShowToast(state.Tr("wall.saveTileFailedPrefix", "Failed to save Video Wall tile: ") + err.Error())
+		v.mw.ShowToast(state.Tr("wall.saveTileFailedPrefix", "Failed to save Wall tile: ") + err.Error())
 		return
 	}
 	v.tiles = next
@@ -747,7 +747,7 @@ func (v *VideoWallView) SelectAudioTile(id string) {
 	}
 	v.updateSlotChrome()
 	if nextIdx >= 0 {
-		v.app.MPRIS.UpdateState("Playing", v.tiles[nextIdx].Title, "Scena Video Wall", 0, 0, 1.0)
+		v.app.MPRIS.UpdateState("Playing", v.tiles[nextIdx].Title, "Scena Wall", 0, 0, 1.0)
 	}
 	v.syncSNIPlayback()
 	if v.mw != nil {

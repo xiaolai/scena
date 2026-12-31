@@ -85,7 +85,7 @@ public struct WatchHistoryEntry: Codable, Sendable, Equatable, Identifiable {
         case .url:
             return "Stream"
         case .tubeWall:
-            return "Video Wall"
+            return "Wall"
         case .webChannel:
             if let subtitle, !subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 if let tail = subtitle.components(separatedBy: " · ").last?.trimmingCharacters(in: .whitespacesAndNewlines),

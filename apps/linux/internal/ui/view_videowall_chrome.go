@@ -157,7 +157,7 @@ func (v *VideoWallView) promptAddStreamURL() {
 
 func (v *VideoWallView) promptLoadFolder() {
 	dlg := gtk.NewFileDialog()
-	dlg.SetTitle(state.Tr("wall.loadFolderTitle", "Load Folder into Video Wall"))
+	dlg.SetTitle(state.Tr("wall.loadFolderTitle", "Load Folder into Wall"))
 	cb, token := registerAsyncCallback(func(resPtr uintptr) {
 		f, err := dlg.SelectFolderFinish(wrapAsyncResult(resPtr))
 		if err != nil || f == nil {
@@ -322,7 +322,7 @@ func (v *VideoWallView) refreshWallLibraryDialog() {
 	if len(snap.WallBookmarks) == 0 {
 		r := adw.NewActionRow()
 		r.SetTitle(state.Tr("wall.noBookmarksTitle", "No bookmarks saved yet"))
-		r.SetSubtitle(state.Tr("wall.noBookmarksSubtitle", "Press B or click Bookmark in the Video Wall dock."))
+		r.SetSubtitle(state.Tr("wall.noBookmarksSubtitle", "Press B or click Bookmark in the Wall dock."))
 		v.bmList.Append(&r.Widget)
 	} else {
 		for i, bm := range snap.WallBookmarks {
@@ -354,7 +354,7 @@ func (v *VideoWallView) refreshWallLibraryDialog() {
 	if len(snap.WallCollections) == 0 {
 		r := adw.NewActionRow()
 		r.SetTitle(state.Tr("wall.noCollectionsTitle", "No collections saved yet"))
-		r.SetSubtitle(state.Tr("wall.noCollectionsSubtitle", "Click Save Collection in the Video Wall dock."))
+		r.SetSubtitle(state.Tr("wall.noCollectionsSubtitle", "Click Save Collection in the Wall dock."))
 		v.collList.Append(&r.Widget)
 	} else {
 		for i, coll := range snap.WallCollections {

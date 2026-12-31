@@ -762,7 +762,7 @@ struct PerformanceHardeningTests {
         #expect(timeMutations.withLock { $0 } == 1)
     }
 
-    @Test("LibraryStore throttles sub-2s updates and WatchHistoryEntry badges TubeWall as Video Wall")
+    @Test("LibraryStore throttles sub-2s updates and WatchHistoryEntry badges TubeWall as Wall")
     @MainActor
     func libraryThrottleAndVideoWallBadge() async throws {
         let entry = WatchHistoryEntry(
@@ -772,7 +772,7 @@ struct PerformanceHardeningTests {
             title: "Demo",
             resumeTarget: "/tmp/demo.mp4"
         )
-        #expect(entry.sourceBadgeLabel == "Video Wall")
+        #expect(entry.sourceBadgeLabel == "Wall")
 
         let dir = try makePerfTempDir("scena-lib-throttle")
         defer { try? FileManager.default.removeItem(at: dir) }

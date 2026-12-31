@@ -222,7 +222,7 @@ func (sv *SidebarView) showContextMenu(it sidebarItem, x, y int32) {
 		} else {
 			menu.Append(state.Tr("nav.muteSource", "Mute"), "sb.mute")
 		}
-		menu.Append(state.Tr("webChannel.sendToVideoWall", "Send to Video Wall"), "sb.send-wall")
+		menu.Append(state.Tr("webChannel.sendToVideoWall", "Send to Wall"), "sb.send-wall")
 		menu.Append(state.Tr("webChannel.signOutShort", "Sign Out"), "sb.sign-out")
 	} else {
 		if it.isMuted {
@@ -336,7 +336,7 @@ func (sv *SidebarView) RebuildWithOptions(channels []models.ChannelInfo, opts Si
 	sv.appendHeader(strings.ToUpper(state.Tr("nav.sectionVideo", "WATCHING")))
 	sv.appendNavRowRich(sidebarItem{
 		route:   models.Route{Kind: "videowall"},
-		label:   state.Tr("nav.tubeWall", "Video Wall"),
+		label:   state.Tr("nav.tubeWall", "Wall"),
 		icon:    "view-grid-symbolic",
 		isLive:  opts.ActiveAudioKind == "videowall" && opts.NowPlayingActive,
 		isMuted: opts.ActiveAudioKind == "videowall" && opts.NowPlayingMuted,

@@ -16,7 +16,7 @@ import (
 func (v *VideoWallView) OpenHeroWindow() {
 	if v.heroWin == nil {
 		win := adw.NewWindow()
-		win.SetTitle(state.Tr("wall.heroDisplayTitle", "Hero Display — Video Wall"))
+		win.SetTitle(state.Tr("wall.heroDisplayTitle", "Hero Display — Wall"))
 		win.SetDefaultSize(1024, 576)
 		win.SetHideOnClose(true)
 
@@ -218,7 +218,7 @@ func (v *VideoWallView) createFixedSlot(idx int) *wallSlot {
 
 	clearBtn := gtk.NewButtonFromIconName("edit-clear-symbolic")
 	clearBtn.AddCssClass("flat")
-	clearBtn.SetTooltipText(state.Tr("wall.removeTile", "Remove tile from Video Wall"))
+	clearBtn.SetTooltipText(state.Tr("wall.removeTile", "Remove tile from Wall"))
 	setA11yLabel(clearBtn, state.Tr("wall.removeTile", "Remove tile"))
 	s.onClear = func(_ gtk.Button) { v.RemoveTile(idx) }
 	clearBtn.ConnectClicked(&s.onClear)

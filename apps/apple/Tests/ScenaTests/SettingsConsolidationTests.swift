@@ -38,7 +38,7 @@ struct SettingsConsolidationTests {
 
         let model = AppModel(arguments: ["scena", "--video-wall"], appSupportDir: tmp, userDefaults: defaults)
         #expect(model.workspaceMode == .stage(pluginID: TubeWallPlugin.pluginID))
-        #expect(model.currentWindowTitle == "Video Wall")
+        #expect(model.currentWindowTitle == "Wall")
         #expect(model.showMenuBarIcon == true)
         #expect(model.closeToTray == true)
         #expect(model.dockAnimationEnabled == true)

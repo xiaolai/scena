@@ -344,7 +344,7 @@ struct TubeWallTests {
         #expect(manager.isEnabled(TubeWallPlugin.pluginID))
         #expect(manager.workspaceStagePlugins.count == 1)
         #expect(manager.settingsTabs.count == 1)
-        #expect(manager.settingsTabs.first?.title == "Video Wall")
+        #expect(manager.settingsTabs.first?.title == "Wall")
         #expect(manager.sidebarItem(id: TubeWallPlugin.stageSidebarID) != nil)
         #expect(manager.workspaceStagePlugin(forSidebarItemID: TubeWallPlugin.stageSidebarID)?.manifest.id == TubeWallPlugin.pluginID)
         #expect(wall.makeWorkspaceStageView() != nil)

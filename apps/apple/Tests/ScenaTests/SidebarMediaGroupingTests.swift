@@ -68,7 +68,7 @@ struct SidebarMediaGroupingTests {
     @MainActor
     func groupingAndShortcutOrder() {
         let localItem = SidebarNavItem(id: LibraryPlugin.allVideosSidebarID, title: "Library", systemImage: "film.stack", badgeCount: 42, onSelect: {})
-        let wallItem = SidebarNavItem(id: TubeWallPlugin.stageSidebarID, title: "Video Wall", systemImage: "square.grid.3x3.fill", badgeCount: 9, onSelect: {})
+        let wallItem = SidebarNavItem(id: TubeWallPlugin.stageSidebarID, title: "Wall", systemImage: "square.grid.3x3.fill", badgeCount: 9, onSelect: {})
         let podcastsItem = SidebarNavItem(id: PodcastsPlugin.stageSidebarID, title: "Podcasts", systemImage: "dot.radiowaves.left.and.right", badgeCount: 3, onSelect: {})
         let extraStage = SidebarNavItem(id: "com.example.extra.stage", title: "Extras", systemImage: "sparkles", onSelect: {})
         let actionItem = SidebarNavItem(id: "com.example.action", title: "Add", systemImage: "plus", isAction: true, onSelect: {})

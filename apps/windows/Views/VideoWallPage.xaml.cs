@@ -54,11 +54,11 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         ViewModel.LayoutInvalidated += (_, _) => DispatcherQueue.TryEnqueue(RebuildAndLayoutCanvas);
         InitializeComponent();
 
-        StatusInfoBar.Title = LocalizedStrings.Get("nav_tubeWall", "Video Wall");
+        StatusInfoBar.Title = LocalizedStrings.Get("nav_tubeWall", "Wall");
         AddLocalTileLabel.Text = LocalizedStrings.Get("wall_tile_addTitle", "Add Tile");
         WallLayoutStageRailItem.Content = LocalizedStrings.Get("wall_layout_stageRail", "Stage + Rail");
         WallLayoutSpotlightItem.Content = LocalizedStrings.Get("wall_layout_spotlight", "Spotlight");
-        EmptyWallTitleText.Text = LocalizedStrings.Get("wall_tile_buildTitle", "Build Your Video Wall");
+        EmptyWallTitleText.Text = LocalizedStrings.Get("wall_tile_buildTitle", "Build Your Wall");
         EmptyWallSubtitleText.Text = LocalizedStrings.Get("wall_tile_gridSubtitle", "74%/26% Stage + Rail broadcast stage, hover-only chrome, heatmap curve, and 400ms audio crossfade.");
         EmptyWallAddLabel.Text = LocalizedStrings.Get("wall_tile_addLocal", "Add Local Video");
         EmptyWallAddUrlLabel.Text = LocalizedStrings.Get("wall_winVideowallpageAddStreamUrl", "Add Stream URL");
@@ -761,7 +761,7 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         var host = new Grid { Background = new SolidColorBrush(global::Windows.UI.Color.FromArgb(255, 5, 6, 8)) };
         host.Children.Add(swapPanel);
         host.Children.Add(img);
-        var win = new Window { Title = "Scena — Video Wall Hero", Content = host };
+        var win = new Window { Title = "Scena — Wall Hero", Content = host };
         swapPanel.Loaded += (_, _) => SyncHeroSurface();
         swapPanel.SizeChanged += (_, _) => SyncHeroSurface();
         win.Closed += (_, _) => { _heroTile?.DetachHeroSurface(); _heroTile = null; _heroWindow = null; _heroSwapChainPanel = null; _heroImage = null; };

@@ -180,7 +180,7 @@ func TestZhCNLocalizationLookup(t *testing.T) {
 		want     string
 	}{
 		{"subtitle.dualEmbeddedWarning", "Two embedded tracks require libmpv", "同时显示两条内嵌字幕需要 libmpv"},
-		{"wall.emptyTitle", "Broadcast Video Wall", "多画面视频墙"},
+		{"wall.emptyTitle", "Multi-Stream Wall", "多画面展屏"},
 		{"podcasts.voiceEQ", "Voice EQ", "人声增强"},
 		{"settings.doubanResetCooldown", "Reset Cooldown", "重置冷却"},
 		{"shortcuts.groupCinemaPlayback", "Cinema Playback", "影院播放"},

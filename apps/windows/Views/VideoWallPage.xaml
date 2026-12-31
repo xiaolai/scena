@@ -13,7 +13,7 @@
                 SizeChanged="WallCanvas_SizeChanged"
                 Background="{ThemeResource ScenaCinemaSurfaceBrush}"
                 AutomationProperties.AutomationId="VideoWallCanvas"
-                AutomationProperties.Name="Video wall broadcast stage" />
+                AutomationProperties.Name="Wall broadcast stage" />
 
         <!-- Status / error InfoBar -->
         <InfoBar x:Name="StatusInfoBar"
@@ -24,7 +24,7 @@
                  Severity="Warning"
                  IsClosable="True"
                  IsOpen="{x:Bind ViewModel.IsStatusOpen, Mode=TwoWay}"
-                 Title="Video Wall"
+                 Title="Wall"
                  Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
                  AutomationProperties.AutomationId="WallStatusInfoBar" />
 
@@ -89,7 +89,7 @@
                           ItemsSource="{x:Bind ViewModel.Bookmarks, Mode=OneWay}"
                           SelectionMode="None"
                           AutomationProperties.AutomationId="WallBookmarksListView"
-                          AutomationProperties.Name="Video wall bookmarks">
+                          AutomationProperties.Name="Wall bookmarks">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="models:VideoWallBookmarkEntry">
                             <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4" Padding="4,5">
@@ -123,7 +123,7 @@
                           ItemsSource="{x:Bind ViewModel.Collections, Mode=OneWay}"
                           SelectionMode="None"
                           AutomationProperties.AutomationId="WallCollectionsListView"
-                          AutomationProperties.Name="Video wall collections">
+                          AutomationProperties.Name="Wall collections">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="models:VideoWallCollectionEntry">
                             <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4" Padding="4,5">
@@ -187,7 +187,7 @@
                           MinWidth="112"
                           SelectionChanged="LayoutComboBox_SelectionChanged"
                           AutomationProperties.AutomationId="WallLayoutComboBox"
-                          AutomationProperties.Name="Video wall grid layout">
+                          AutomationProperties.Name="Wall grid layout">
                     <ComboBoxItem x:Name="WallLayoutStageRailItem" Content="Stage + Rail" Tag="stageRail" />
                     <ComboBoxItem x:Name="WallLayoutSpotlightItem" Content="Spotlight" Tag="spotlight" />
                     <ComboBoxItem Content="1×2" Tag="1x2" />

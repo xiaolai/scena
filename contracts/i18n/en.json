@@ -876,7 +876,7 @@
     "description": "Search field placeholder in Recently Watched toolbar"
   },
   "history.tubeWallSource": {
-    "value": "Video Wall",
+    "value": "Wall",
     "description": "Source badge for promoted Video Wall tiles"
   },
   "history.urlSource": {
@@ -1092,7 +1092,7 @@
     "description": "Core inspector tab"
   },
   "inspector.wallInfo": {
-    "value": "Video Wall",
+    "value": "Wall",
     "description": "Inspector section title for Video Wall"
   },
   "inspector.winCinemainspectorviewAudio10BandEq": {
@@ -1396,7 +1396,7 @@
     "description": "InfoBar/banner title for library notices"
   },
   "library.openInVideoWall": {
-    "value": "Open in Video Wall",
+    "value": "Open in Wall",
     "description": "Context menu open item in Video Wall"
   },
   "library.parsedByRustNote": {
@@ -1568,7 +1568,7 @@
     "description": "Windows UI string from Views/LibraryPage.xaml.cs"
   },
   "library.winLibrarypageOpenInVideoWall": {
-    "value": "Open in Video Wall",
+    "value": "Open in Wall",
     "description": "Windows UI string from Views/LibraryPage.xaml.cs"
   },
   "library.winLibrarypageParsedByRustCore": {
@@ -1780,7 +1780,7 @@
     "description": "Peek or toggle the navigation sidebar"
   },
   "nav.tubeWall": {
-    "value": "Video Wall",
+    "value": "Wall",
     "description": "Video Wall workspace stage sidebar label"
   },
   "nav.unmuteSource": {
@@ -3124,11 +3124,11 @@
     "description": "Accessibility name for enabling a channel in Settings"
   },
   "settings.enableVideoWall": {
-    "value": "Enable Video Wall",
+    "value": "Enable Wall",
     "description": "Button to enable Video Wall plugin"
   },
   "settings.enableVideoWallHint": {
-    "value": "Enable Video Wall to configure layouts, Director pacing, collections, and feeds.",
+    "value": "Enable Wall to configure layouts, Director pacing, collections, and feeds.",
     "description": "Empty state description when Video Wall is disabled"
   },
   "settings.general": {
@@ -3740,7 +3740,7 @@
     "description": "Ratings settings tab label"
   },
   "settings.tab.videoWall": {
-    "value": "Video Wall",
+    "value": "Wall",
     "description": "Video Wall settings tab label"
   },
   "settings.taskbarAnimationEnabled": {
@@ -3872,7 +3872,7 @@
     "description": "Helper description for tray icon playback animation style picker"
   },
   "settings.tubeWall": {
-    "value": "Video Wall",
+    "value": "Wall",
     "description": "Settings Video Wall tab label"
   },
   "settings.unifiedSharedProfile": {
@@ -4016,7 +4016,7 @@
     "description": "Windows UI string from Views/SettingsPage.xaml.cs"
   },
   "settings.winSettingspageManageAppearancePlaybackChan": {
-    "value": "Manage appearance, playback, channels, plugins, video wall, and local ratings.",
+    "value": "Manage appearance, playback, channels, plugins, wall, and local ratings.",
     "description": "Windows UI string from Views/SettingsPage.xaml.cs"
   },
   "settings.winSettingspageMasterTogglePersistedVia": {
@@ -4220,7 +4220,7 @@
     "description": "Shortcuts section for subtitle controls"
   },
   "shortcuts.groupVideoWall": {
-    "value": "Video Wall",
+    "value": "Wall",
     "description": "Shortcuts section for Video Wall"
   },
   "shortcuts.groupWebChannels": {
@@ -5104,15 +5104,15 @@
     "description": "Status message when no newer release is available"
   },
   "wall.a11y.gridLayout": {
-    "value": "Video wall grid layout",
+    "value": "Wall grid layout",
     "description": "Accessibility label for Video Wall layout selector"
   },
   "wall.a11y.streamInput": {
-    "value": "Video wall stream URL or path",
+    "value": "Wall stream URL or path",
     "description": "Accessibility label for Video Wall URL input"
   },
   "wall.a11y.tilesList": {
-    "value": "Video wall tiles",
+    "value": "Wall tiles",
     "description": "Accessibility label for Video Wall tile grid"
   },
   "wall.addCollection": {
@@ -5272,7 +5272,7 @@
     "description": "Video Wall empty state description"
   },
   "wall.emptyTitle": {
-    "value": "Broadcast Video Wall",
+    "value": "Multi-Stream Wall",
     "description": "Video Wall empty state title"
   },
   "wall.enableFeed": {
@@ -5344,11 +5344,11 @@
     "description": "Status message when no playable videos exist in a folder"
   },
   "wall.folder.noPlayableSkippedFormat": {
-    "value": "No MP4/MOV/M4V videos in %@ (%d other video files like MKV/WEBM skipped — Video Wall uses native AVPlayer tiles)%@",
+    "value": "No MP4/MOV/M4V videos in %@ (%d other video files like MKV/WEBM skipped — Wall uses native AVPlayer tiles)%@",
     "description": "Status message when only unsupported video formats are found in a folder"
   },
   "wall.folder.noPlayableSkippedOneFormat": {
-    "value": "No MP4/MOV/M4V videos in %@ (1 other video file like MKV/WEBM skipped — Video Wall uses native AVPlayer tiles)%@",
+    "value": "No MP4/MOV/M4V videos in %@ (1 other video file like MKV/WEBM skipped — Wall uses native AVPlayer tiles)%@",
     "description": "Status message when 1 unsupported video file is found in a folder"
   },
   "wall.folder.scanLimitSuffix": {
@@ -5372,7 +5372,7 @@
     "description": "Dock tooltip for Heat Director toggle"
   },
   "wall.heroDisplayTitle": {
-    "value": "Hero Display — Video Wall",
+    "value": "Hero Display — Wall",
     "description": "Title for detached Video Wall hero window"
   },
   "wall.heroStage": {
@@ -5404,7 +5404,7 @@
     "description": "Feed retention days picker"
   },
   "wall.layout": {
-    "value": "Video Wall Layout",
+    "value": "Wall Layout",
     "description": "Label and tooltip for Video Wall grid layout picker"
   },
   "wall.layout.dualHero": {
@@ -5436,7 +5436,7 @@
     "description": "Empty state button to load folder into wall"
   },
   "wall.loadFolderTitle": {
-    "value": "Load Folder into Video Wall",
+    "value": "Load Folder into Wall",
     "description": "File dialog title for loading folder into wall"
   },
   "wall.loadFolderTooltip": {
@@ -5456,7 +5456,7 @@
     "description": "Director maximum hold slider"
   },
   "wall.maxTilesError": {
-    "value": "Video Wall supports up to 6 active tiles.",
+    "value": "Wall supports up to 6 active tiles.",
     "description": "Toast when trying to exceed 6 wall tiles"
   },
   "wall.minHold": {
@@ -5488,7 +5488,7 @@
     "description": "Dock tooltip for promoting next tile"
   },
   "wall.noBookmarksSubtitle": {
-    "value": "Press B or click Bookmark in the Video Wall dock.",
+    "value": "Press B or click Bookmark in the Wall dock.",
     "description": "Empty state subtitle for wall bookmarks"
   },
   "wall.noBookmarksTitle": {
@@ -5496,7 +5496,7 @@
     "description": "Empty state title for wall bookmarks"
   },
   "wall.noCollectionsSubtitle": {
-    "value": "Click Save Collection in the Video Wall dock.",
+    "value": "Click Save Collection in the Wall dock.",
     "description": "Empty state subtitle for wall collections"
   },
   "wall.noCollectionsTitle": {
@@ -5508,7 +5508,7 @@
     "description": "Toast when saving empty wall collection"
   },
   "wall.noTilesToBookmark": {
-    "value": "No Video Wall tiles to bookmark",
+    "value": "No Wall tiles to bookmark",
     "description": "Toast when bookmarking with no wall tiles"
   },
   "wall.noVideosInFolder": {
@@ -5588,7 +5588,7 @@
     "description": "Remove feed button help"
   },
   "wall.removeTile": {
-    "value": "Remove tile from Video Wall",
+    "value": "Remove tile from Wall",
     "description": "Tooltip for removing a wall tile"
   },
   "wall.removeTileFailedPrefix": {
@@ -5632,7 +5632,7 @@
     "description": "Dock tooltip for saving wall collection"
   },
   "wall.saveTileFailedPrefix": {
-    "value": "Failed to save Video Wall tile: ",
+    "value": "Failed to save Wall tile: ",
     "description": "Toast prefix when saving wall tile fails"
   },
   "wall.savedBookmarks": {
@@ -5660,7 +5660,7 @@
     "description": "Video wall favorites folder picker prompt"
   },
   "wall.sentToWallFormat": {
-    "value": "Sent %s to Video Wall",
+    "value": "Sent %s to Wall",
     "description": "Toast confirming source sent to Video Wall"
   },
   "wall.shortcut.exitHeroDisplay": {
@@ -5764,7 +5764,7 @@
     "description": "Action/shortcut label to bookmark the current timestamp on the active tile"
   },
   "wall.tile.buildTitle": {
-    "value": "Build Your Video Wall",
+    "value": "Build Your Wall",
     "description": "Empty Video Wall heading"
   },
   "wall.tile.emptySlot": {
@@ -6284,7 +6284,7 @@
     "description": "Save custom user agent button"
   },
   "webChannel.sendToVideoWall": {
-    "value": "Send to Video Wall",
+    "value": "Send to Wall",
     "description": "Send current channel stream URL to Video Wall"
   },
   "webChannel.service": {
@@ -6452,7 +6452,7 @@
     "description": "Windows UI string from MainWindow.xaml.cs"
   },
   "window.winMainwindowSent0ToVideo": {
-    "value": "Sent {0} to Video Wall.",
+    "value": "Sent {0} to Wall.",
     "description": "Windows UI string from MainWindow.xaml.cs"
   },
   "window.winMainwindowUnifiedHistory": {

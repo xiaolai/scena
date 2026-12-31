@@ -611,7 +611,7 @@ public sealed partial class MainWindow : Window
             1 => LocalizedStrings.Get("settings_tab_playback", "Playback"),
             2 => LocalizedStrings.Get("settings_tab_channels", "Channels"),
             3 => LocalizedStrings.Get("settings_tab_plugins", "Plugins"),
-            4 => LocalizedStrings.Get("settings_tab_videoWall", "Video Wall"),
+            4 => LocalizedStrings.Get("settings_tab_videoWall", "Wall"),
             5 => LocalizedStrings.Get("settings_tab_ratings", "Ratings"),
             _ => LocalizedStrings.Get("settings_tab_general", "General"),
         };
@@ -865,7 +865,7 @@ public sealed partial class MainWindow : Window
         if (ViewModel.IsBuiltInPluginEnabled("com.scenaplayer.plugin.tubewall"))
         {
             int wallCount = _services.VideoWall.Document.Tiles.Count;
-            NavView.MenuItems.Add(MakeNavItem(LocalizedStrings.Get("nav_tubeWall", "Video Wall"), "video-wall", "\uE714", wallCount > 0 ? wallCount : null));
+            NavView.MenuItems.Add(MakeNavItem(LocalizedStrings.Get("nav_tubeWall", "Wall"), "video-wall", "\uE714", wallCount > 0 ? wallCount : null));
         }
         foreach (var ch in ViewModel.GetEnabledChannels(ChannelSection.Watching).Where(c => !c.IsCustom))
         {
@@ -986,11 +986,11 @@ public sealed partial class MainWindow : Window
         };
         var muteItem = new MenuFlyoutItem { Text = LocalizedStrings.Get(isMuted ? "nav_unmuteSource" : "nav_muteSource", isMuted ? "Unmute" : "Mute") };
         muteItem.Click += (_, _) => PersistentWebStage.ToggleMuteChannel(ch.PluginId);
-        var wallItem = new MenuFlyoutItem { Text = LocalizedStrings.Get("webChannel_sendToVideoWall", "Send to Video Wall") };
+        var wallItem = new MenuFlyoutItem { Text = LocalizedStrings.Get("webChannel_sendToVideoWall", "Send to Wall") };
         wallItem.Click += (_, _) =>
         {
             string url = PersistentWebStage.GetActiveUrlForChannel(ch.PluginId) ?? ch.Descriptor.HomeURL;
-            if (_services.VideoWall.AddTile(ch.Name, url, "web") is not null) ShowNotice(LocalizedStrings.Format("window_winMainwindowSent0ToVideo", "Sent {0} to Video Wall.", ch.Name));
+            if (_services.VideoWall.AddTile(ch.Name, url, "web") is not null) ShowNotice(LocalizedStrings.Format("window_winMainwindowSent0ToVideo", "Sent {0} to Wall.", ch.Name));
         };
         var signOutItem = new MenuFlyoutItem { Text = LocalizedStrings.Get("webChannel_signOut", "Sign Out / Clear Session") };
         signOutItem.Click += (_, _) => PersistentWebStage.SignOutChannel(ch.PluginId);
@@ -1127,7 +1127,7 @@ public sealed partial class MainWindow : Window
             case "video-wall":
                 SelectNavTag("video-wall");
                 ContentFrame.Navigate(typeof(VideoWallPage));
-                ViewModel.ActiveTitle = LocalizedStrings.Get("nav_tubeWall", "Video Wall");
+                ViewModel.ActiveTitle = LocalizedStrings.Get("nav_tubeWall", "Wall");
                 ViewModel.ActiveSubtitle = LocalizedStrings.Get("window_winMainwindowMultiTileLiveGrid", "Multi-Tile Live Grid");
                 break;
             case "podcasts":
@@ -1237,7 +1237,7 @@ public sealed partial class MainWindow : Window
                 break;
             case VideoWallPage:
                 SelectNavTag("video-wall");
-                ViewModel.ActiveTitle = LocalizedStrings.Get("nav_tubeWall", "Video Wall");
+                ViewModel.ActiveTitle = LocalizedStrings.Get("nav_tubeWall", "Wall");
                 ViewModel.ActiveSubtitle = LocalizedStrings.Get("window_winMainwindowMultiTileLiveGrid", "Multi-Tile Live Grid");
                 break;
             case WebChannelStagePage webPage:

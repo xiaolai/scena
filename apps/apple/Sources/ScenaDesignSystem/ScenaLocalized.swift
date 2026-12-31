@@ -61,7 +61,7 @@ public enum ScenaLocalized {
     public static var libraryShowAllVideos: String { string("library.showAllVideos", fallback: "Show All Videos") }
     public static var libraryPlay: String { string("library.play", fallback: "Play") }
     public static var libraryPlayFromStart: String { string("library.playFromStart", fallback: "Play from Start") }
-    public static var libraryOpenInVideoWall: String { string("library.openInVideoWall", fallback: "Open in Video Wall") }
+    public static var libraryOpenInVideoWall: String { string("library.openInVideoWall", fallback: "Open in Wall") }
     public static var libraryMarkWatched: String { string("library.markWatched", fallback: "Mark as Watched") }
     public static var libraryMarkUnwatched: String { string("library.markUnwatched", fallback: "Mark as Unwatched") }
     public static var libraryHideFolder: String { string("library.hideFolder", fallback: "Hide Folder") }
@@ -75,7 +75,7 @@ public enum ScenaLocalized {
     public static var historyRevealInFinder: String { string("history.revealInFinder", fallback: "Reveal in Finder") }
     public static var historyLocalSource: String { string("history.localSource", fallback: "Local") }
     public static var historyURLSource: String { string("history.urlSource", fallback: "Stream") }
-    public static var historyTubeWallSource: String { string("history.tubeWallSource", fallback: "Video Wall") }
+    public static var historyTubeWallSource: String { string("history.tubeWallSource", fallback: "Wall") }
     public static var historySearchPlaceholder: String { string("history.searchPlaceholder", fallback: "Search watch history") }
     public static var historyFilterAll: String { string("history.filterAll", fallback: "All") }
     public static var historyFilterVideo: String { string("history.filterVideo", fallback: "Watching") }
@@ -272,10 +272,10 @@ public enum ScenaLocalized {
     public static var statusPlaying: String { string("status.playing", fallback: "Playing") }
     public static var statusPaused: String { string("status.paused", fallback: "Paused") }
 
-    public static var navTubeWall: String { string("nav.tubeWall", fallback: "Video Wall") }
+    public static var navTubeWall: String { string("nav.tubeWall", fallback: "Wall") }
     public static var navStages: String { string("nav.stages", fallback: "Watch") }
     public static var tubeWallDirector: String { string("tubeWall.director", fallback: "Director") }
-    public static var settingsTubeWall: String { string("settings.tubeWall", fallback: "Video Wall") }
+    public static var settingsTubeWall: String { string("settings.tubeWall", fallback: "Wall") }
     public static var settingsChannelsAndPlugins: String { string("settings.channelsAndPlugins", fallback: "Channels & Plugins") }
     public static var settingsChannels: String { string("settings.channels", fallback: "Channels") }
     public static var settingsWebChannelsMasterToggle: String { string("settings.webChannelsMasterToggle", fallback: "Enable Web Channels") }
@@ -299,8 +299,8 @@ public enum ScenaLocalized {
     public static var settingsDefaults: String { string("settings.defaults", fallback: "Defaults") }
     public static var settingsBackends: String { string("settings.backends", fallback: "Backends") }
     public static var settingsVolume: String { string("settings.volume", fallback: "Volume") }
-    public static var settingsEnableVideoWall: String { string("settings.enableVideoWall", fallback: "Enable Video Wall") }
-    public static var settingsEnableVideoWallHint: String { string("settings.enableVideoWallHint", fallback: "Enable Video Wall to configure layouts, Director pacing, collections, and feeds.") }
+    public static var settingsEnableVideoWall: String { string("settings.enableVideoWall", fallback: "Enable Wall") }
+    public static var settingsEnableVideoWallHint: String { string("settings.enableVideoWallHint", fallback: "Enable Wall to configure layouts, Director pacing, collections, and feeds.") }
     public static var channelsCategoryAll: String { string("channels.categoryAll", fallback: "All") }
     public static var channelsCategoryInternational: String { string("channels.categoryInternational", fallback: "International") }
     public static var channelsCategoryCN: String { string("channels.categoryCN", fallback: "CN") }
@@ -344,7 +344,7 @@ public enum ScenaLocalized {
     public static var wallAdvanced: String { string("wall.advanced", fallback: "Advanced") }
     public static var wallTargetDisplay: String { string("wall.targetDisplay", fallback: "Hero Display") }
     public static var inspectorChannelInfo: String { string("inspector.channelInfo", fallback: "Channel") }
-    public static var inspectorWallInfo: String { string("inspector.wallInfo", fallback: "Video Wall") }
+    public static var inspectorWallInfo: String { string("inspector.wallInfo", fallback: "Wall") }
     public static var inspectorBookmarks: String { string("inspector.bookmarks", fallback: "Bookmarks") }
 
     public static var tubeWallEmptyTitle: String { string("tubeWall.emptyTitle", fallback: "No Videos on Wall") }
@@ -386,7 +386,7 @@ public enum ScenaLocalized {
     public static var webChannelUserAgent: String { string("webChannel.userAgent", fallback: "User-Agent") }
     public static var webChannelUserAgentReset: String { string("webChannel.userAgentReset", fallback: "Reset to Safari Default") }
     public static var webChannelUserAgentHint: String { string("webChannel.userAgentHint", fallback: "Leave blank to use the built-in macOS Safari Desktop User-Agent for FairPlay DRM playback.") }
-    public static var webChannelSendToVideoWall: String { string("webChannel.sendToVideoWall", fallback: "Send to Video Wall") }
+    public static var webChannelSendToVideoWall: String { string("webChannel.sendToVideoWall", fallback: "Send to Wall") }
     public static var webChannelAllowHostAndReload: String { string("webChannel.allowHostAndReload", fallback: "Allow Host & Reload") }
     public static var webChannelFindPlaceholder: String { string("webChannel.findPlaceholder", fallback: "Find in Page…") }
 
@@ -519,7 +519,7 @@ public enum ScenaLocalized {
     public static var shortcutsGroupPlayback: String { string("shortcuts.groupPlayback", fallback: "Playback") }
     public static var shortcutsGroupSubtitles: String { string("shortcuts.groupSubtitles", fallback: "Subtitles") }
     public static var shortcutsGroupNavigation: String { string("shortcuts.groupNavigation", fallback: "Navigation") }
-    public static var shortcutsGroupVideoWall: String { string("shortcuts.groupVideoWall", fallback: "Video Wall") }
+    public static var shortcutsGroupVideoWall: String { string("shortcuts.groupVideoWall", fallback: "Wall") }
     public static var shortcutsGroupAudioDSP: String { string("shortcuts.groupAudioDSP", fallback: "Audio & DSP") }
     public static var shortcutsAudioHints: String { string("shortcuts.audioHints", fallback: "Configure Output Device in Settings › Playback. Set Sleep Timer in the Inspector.") }
     public static var shortcutsToggleSubtitles: String { string("shortcuts.toggleSubtitles", fallback: "Toggle Subtitles") }
@@ -847,9 +847,9 @@ public enum ScenaLocalized {
     public static func wallFolderLoadedMany(_ count: Int, name: String, suffix: String) -> String { format("wall.folder.loadedManyFormat", fallback: "Loaded %d videos from %@%@", count, name, suffix) }
     public static func wallFolderNoPlayableSkipped(_ count: Int, name: String, suffix: String) -> String {
         if count == 1 {
-            return format("wall.folder.noPlayableSkippedOneFormat", fallback: "No MP4/MOV/M4V videos in %@ (1 other video file like MKV/WEBM skipped — Video Wall uses native AVPlayer tiles)%@", name, suffix)
+            return format("wall.folder.noPlayableSkippedOneFormat", fallback: "No MP4/MOV/M4V videos in %@ (1 other video file like MKV/WEBM skipped — Wall uses native AVPlayer tiles)%@", name, suffix)
         }
-        return format("wall.folder.noPlayableSkippedFormat", fallback: "No MP4/MOV/M4V videos in %@ (%d other video files like MKV/WEBM skipped — Video Wall uses native AVPlayer tiles)%@", name, count, suffix)
+        return format("wall.folder.noPlayableSkippedFormat", fallback: "No MP4/MOV/M4V videos in %@ (%d other video files like MKV/WEBM skipped — Wall uses native AVPlayer tiles)%@", name, count, suffix)
     }
     public static func wallFolderNoPlayable(_ name: String, suffix: String) -> String { format("wall.folder.noPlayableFormat", fallback: "No MP4/MOV/M4V videos found in %@%@", name, suffix) }
     public static var wallTileLoadFailed: String { string("wall.tile.loadFailed", fallback: "Unable to play video") }

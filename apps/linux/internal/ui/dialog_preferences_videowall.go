@@ -17,7 +17,7 @@ import (
 
 func (h *PreferencesDialogHolder) buildVideoWallPage(dlg *adw.PreferencesDialog) {
 	page := adw.NewPreferencesPage()
-	page.SetTitle(state.Tr("settings.tab.videoWall", "Video Wall"))
+	page.SetTitle(state.Tr("settings.tab.videoWall", "Wall"))
 	page.SetIconName("view-grid-symbolic")
 	h.pagesByName["videowall"] = page
 
@@ -34,7 +34,7 @@ func (h *PreferencesDialogHolder) buildVideoWallPage(dlg *adw.PreferencesDialog)
 		state.Tr("wall.layout.stageRail", "Stage + Rail"),
 		state.Tr("wall.layout.spotlight", "Spotlight"),
 	}))
-	setA11yLabel(layoutRow, state.Tr("wall.layout", "Video Wall layout"))
+	setA11yLabel(layoutRow, state.Tr("wall.layout", "Wall layout"))
 	h.wallLayoutRow = layoutRow
 	h.wallLayoutNotify.watchUint(&layoutRow.Object, layoutRow.GetSelected, func(sel uint32) {
 		if h.suppressEvents || int(sel) >= len(wallLayoutIDs) {

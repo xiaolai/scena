@@ -22,7 +22,7 @@ public static class CliRunner
     [
         ("com.scenaplayer.plugin.library", "Local Media"),
         ("com.scenaplayer.plugin.podcasts", "Podcasts"),
-        ("com.scenaplayer.plugin.tubewall", "Video Wall"),
+        ("com.scenaplayer.plugin.tubewall", "Wall"),
     ];
 
     public static bool IsHeadlessCliInvocation(IReadOnlyList<string> args)

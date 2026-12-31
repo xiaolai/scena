@@ -13,9 +13,9 @@ public final class TubeWallPlugin: ScenaPlugin {
 
     public let manifest = PluginManifest(
         id: TubeWallPlugin.pluginID,
-        name: "Video Wall",
+        name: "Wall",
         version: "1.0.0",
-        summary: "Persistent multi-stream video wall with Smart Heat Director, Moment Bookmarks, dual-display Hero output, and scheduled yt-dlp feeds.",
+        summary: "Persistent multi-stream wall with Smart Heat Director, Moment Bookmarks, dual-display Hero output, and scheduled yt-dlp feeds.",
         kind: .inProcess,
         capabilities: [.workspaceStage, .settingsPane],
         permissions: ["files.read", "files.write", "network.outbound", "process.ffmpeg"],

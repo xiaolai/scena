@@ -18,6 +18,64 @@
   "routes": [
     "web_channels"
   ],
+  "authoritative_layer": "core",
+  "layer_files": {
+    "core": [
+      "core/src/channels_state.rs",
+      "core/src/webchannel.rs",
+      "core/src/webchannel_pool.rs",
+      "core/src/webchannel_validate.rs",
+      "core/src/webchannel_watch.rs"
+    ]
+  },
+  "dispatch_ops": [
+    "channels_state.effective_enabled",
+    "channels_state.load",
+    "channels_state.merge_delta",
+    "channels_state.save_atomic",
+    "channels_state.validate_descriptor",
+    "webchannel.decide_navigation",
+    "webchannel.deterministic_uuid",
+    "webchannel.parse_watch_url",
+    "webchannel.resolve_cover",
+    "webchannel.validate_manifest",
+    "webchannel_pool.update"
+  ],
+  "actions": [
+    "add_web_channel",
+    "pin_unpin_channel",
+    "reorder_channel",
+    "navigate_back",
+    "navigate_forward",
+    "reload_channel",
+    "copy_link",
+    "find_in_page",
+    "zoom_in",
+    "zoom_out",
+    "reset_zoom",
+    "clear_session",
+    "allow_blocked_host",
+    "open_in_external_browser",
+    {
+      "id": "setup_cef_widevine_runtime",
+      "platforms": [
+        "linux"
+      ],
+      "waived": {
+        "macos": "linux-cef-only-webchannels",
+        "windows": "linux-cef-only-webchannels"
+      }
+    }
+  ],
+  "states": [
+    "loading",
+    "ready",
+    "blocked_host",
+    "find_bar_open",
+    "auth_popup",
+    "drm_unavailable",
+    "error"
+  ],
   "files": {
     "macos": [
       "apps/apple/Sources/ScenaApp/AddWebChannelSheet.swift",

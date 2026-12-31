@@ -17,6 +17,35 @@
   "routes": [
     "recently_enjoyed"
   ],
+  "authoritative_layer": "core",
+  "layer_files": {
+    "core": [
+      "core/src/watch_history.rs",
+      "core/src/watch_history_io.rs"
+    ]
+  },
+  "dispatch_ops": [
+    "watch_history.canonical_entry_id",
+    "watch_history.is_path_hidden",
+    "watch_history.load",
+    "watch_history.merge_cover",
+    "watch_history.provenance_rank",
+    "watch_history.save_atomic"
+  ],
+  "actions": [
+    "resume_entry",
+    "remove_entry",
+    "clear_history",
+    "filter_history",
+    "search_history",
+    "hide_folder"
+  ],
+  "states": [
+    "empty",
+    "populated",
+    "filtered_empty",
+    "missing_source"
+  ],
   "files": {
     "macos": [
       "apps/apple/Sources/ScenaApp/WatchHistoryViews.swift",

@@ -31,6 +31,161 @@
   "routes": [
     "cinema"
   ],
+  "authoritative_layer": "core",
+  "layer_files": {
+    "core": [
+      "core/src/audio_dsp.rs",
+      "core/src/playback_policy.rs",
+      "core/src/subtitle.rs"
+    ]
+  },
+  "dispatch_ops": [
+    "dsp.build_lavfi",
+    "dsp.presets",
+    "playback.handle_eof",
+    "playback.sleep_fade",
+    "subtitle.parse"
+  ],
+  "actions": [
+    "toggle_play_pause",
+    "seek_relative",
+    "adjust_volume",
+    "toggle_mute",
+    "set_playback_speed",
+    "select_audio_track",
+    "select_subtitle_track",
+    "load_external_subtitle",
+    "adjust_subtitle_offset",
+    "set_ab_loop_point_a",
+    "set_ab_loop_point_b",
+    "clear_ab_loop",
+    "capture_screenshot",
+    "configure_audio_dsp",
+    "toggle_sleep_timer",
+    "open_stream_url",
+    "toggle_inspector",
+    "toggle_fullscreen",
+    {
+      "id": "airplay_route_picker",
+      "platforms": [
+        "macos"
+      ],
+      "waived": {
+        "windows": "macos-only-airplay",
+        "linux": "macos-only-airplay"
+      }
+    }
+  ],
+  "states": [
+    "empty",
+    "loading",
+    "playing",
+    "paused",
+    "buffering",
+    "ended",
+    "error",
+    "ab_loop_active",
+    "inspector_open",
+    "fullscreen"
+  ],
+  "shortcuts": [
+    {
+      "id": "toggle_play_pause",
+      "bindings": {
+        "macos": "Space",
+        "windows": "Space",
+        "linux": "Space"
+      }
+    },
+    {
+      "id": "seek_back_10s",
+      "bindings": {
+        "macos": "Left",
+        "windows": "Left",
+        "linux": "Left"
+      }
+    },
+    {
+      "id": "seek_forward_10s",
+      "bindings": {
+        "macos": "Right",
+        "windows": "Right",
+        "linux": "Right"
+      }
+    },
+    {
+      "id": "toggle_mute",
+      "bindings": {
+        "macos": "M",
+        "windows": "M",
+        "linux": "M"
+      }
+    },
+    {
+      "id": "decrease_speed",
+      "bindings": {
+        "macos": "[",
+        "windows": "[",
+        "linux": "["
+      }
+    },
+    {
+      "id": "increase_speed",
+      "bindings": {
+        "macos": "]",
+        "windows": "]",
+        "linux": "]"
+      }
+    },
+    {
+      "id": "toggle_fullscreen",
+      "bindings": {
+        "macos": "F",
+        "windows": "F",
+        "linux": "F"
+      }
+    },
+    {
+      "id": "toggle_inspector",
+      "bindings": {
+        "macos": "Cmd+I",
+        "windows": "Ctrl+I",
+        "linux": "Ctrl+I"
+      }
+    },
+    {
+      "id": "ab_loop_set_a",
+      "bindings": {
+        "macos": "Shift+A",
+        "windows": "A",
+        "linux": "A"
+      }
+    },
+    {
+      "id": "ab_loop_set_b",
+      "bindings": {
+        "macos": "Shift+B",
+        "windows": "B",
+        "linux": "B"
+      }
+    },
+    {
+      "id": "ab_loop_clear",
+      "bindings": {
+        "macos": "Shift+C",
+        "windows": "X",
+        "linux": "\\"
+      }
+    },
+    {
+      "id": "show_shortcuts",
+      "bindings": {
+        "macos": "Cmd+/",
+        "windows": "Ctrl+/",
+        "linux": "Ctrl+/"
+      }
+    }
+  ],
   "files": {
     "macos": [
       "apps/apple/Sources/ScenaApp/AirPlayRoutePickerButton.swift",

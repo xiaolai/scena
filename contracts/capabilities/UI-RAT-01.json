@@ -16,6 +16,56 @@
     "ratings."
   ],
   "routes": [],
+  "authoritative_layer": "core",
+  "layer_files": {
+    "core": [
+      "core/src/ratings_cache_ops.rs",
+      "core/src/ratings_db.rs",
+      "core/src/ratings_http.rs",
+      "core/src/ratings_match.rs"
+    ]
+  },
+  "dispatch_ops": [
+    "ratings_cache.backup_corrupt_files",
+    "ratings_cache.clear_caches_preserving_pins",
+    "ratings_cache.clear_expired",
+    "ratings_cache.close",
+    "ratings_cache.delete_pin",
+    "ratings_cache.get_douban",
+    "ratings_cache.get_id_map",
+    "ratings_cache.get_pin",
+    "ratings_cache.get_tmdb",
+    "ratings_cache.list_pins",
+    "ratings_cache.open",
+    "ratings_cache.put_douban",
+    "ratings_cache.put_id_map",
+    "ratings_cache.put_pin",
+    "ratings_cache.put_tmdb",
+    "ratings_http.build_request",
+    "ratings_http.parse_response",
+    "ratings_imdb.close",
+    "ratings_imdb.import_gzip",
+    "ratings_imdb.lookup",
+    "ratings_imdb.status",
+    "ratings_imdb.update_last_checked",
+    "ratings_match.normalize_identity",
+    "ratings_match.score_candidates"
+  ],
+  "actions": [
+    "open_on_imdb",
+    "open_on_douban",
+    "import_imdb_dataset",
+    "clear_ratings_cache",
+    "open_availability_offer"
+  ],
+  "states": [
+    "empty",
+    "loading",
+    "resolved",
+    "ambiguous_match",
+    "missing_api_key",
+    "cooldown"
+  ],
   "files": {
     "macos": [
       "apps/apple/Sources/RatingsCore/DoubanRatingsClient.swift",

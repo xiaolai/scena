@@ -34,6 +34,12 @@ surface_roots = ["apps/apple", "apps/windows", "apps/linux"]
 infra_file = "contracts/infra.json"
 routes_file = "contracts/routes.json"
 
+[journal]
+enabled = true
+dir = ".spina/journal"
+cache_dir = ".spina/cache"
+strict = false
+
 [renderers.macos]
 consumption_check = "enforce"
 i18n_helpers = ["ScenaLocalized.string", "string"]

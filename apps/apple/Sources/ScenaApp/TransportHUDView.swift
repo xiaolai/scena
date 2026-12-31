@@ -310,9 +310,10 @@ private struct CinemaScrubberRow: View {
                             let fracB = max(0, min(1, pointB / safeDuration))
                             let xB = fracB * trackWidth
                             let markerOffsetB = xB - markerHalf
+                            let loopWidth = max(ScenaTokens.Space.strokeCurve, xB - xA)
                             RoundedRectangle(cornerRadius: ScenaTokens.Radius.xs)
                                 .fill(ScenaTokens.Palette.abLoopRange)
-                                .frame(width: max(ScenaTokens.Space.strokeCurve, xB - xA), height: ScenaTokens.Space.abRangeHeight)
+                                .frame(width: loopWidth, height: ScenaTokens.Space.abRangeHeight)
                                 .offset(x: xA)
                                 .allowsHitTesting(false)
 

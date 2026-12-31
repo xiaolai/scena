@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "event_id": "20261231T123720Z-7209A1GV72HK01YW",
+  "idempotency_key": "sha256:d45b4a261a37611469bc2409841cb52a46857f0a030238d4db102fc43de5d059",
+  "kind": "ui_change",
+  "created_at": "2026-12-31T12:37:20.905Z",
+  "origin_tree_sha": "de63a5a05af40b350f41d3b50d4e004d9bfaefbd",
+  "origin_platforms": [
+    "macos"
+  ],
+  "capability_ids": [
+    "DESIGN_SYSTEM",
+    "UI-CIN-01"
+  ],
+  "summary": "Enable Spina Book 3 ledger locks (UX parity, arch boundaries, journal) and extract TransportHUDView loopWidth",
+  "taxonomy": [
+    "flow_interaction",
+    "structure_layout"
+  ],
+  "spec_refs": [],
+  "required_platforms": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "required_by_capability": {
+    "DESIGN_SYSTEM": [
+      "linux",
+      "macos",
+      "windows"
+    ],
+    "UI-CIN-01": [
+      "linux",
+      "windows"
+    ]
+  },
+  "auto_exempt_platforms": {},
+  "input_blobs": {
+    "apps/apple/Sources/ScenaApp/TransportHUDView.swift": "a1eb4d673f3b741cc465455ec5fa395f9625c20fc3eb089544182f06266d32a2",
+    "contracts/capabilities/UI-CIN-01.json": "69b10776e7ebaf5b4a963c21547ba41d5328da1defccc2f39644465c8d63e300",
+    "contracts/capabilities/UI-LIB-01.json": "611b547c4dcbd2fbfbff4601fda48e6ed3734d33f2815878c2a195e87afe6415",
+    "contracts/capabilities/UI-POD-01.json": "735f71a36c1fd5794d8b748dd234b62433a3dd89c6ffc348155b9fac883e2370",
+    "contracts/capabilities/UI-RAT-01.json": "a62b880b2941067556e37feb5ebc0655a20860e9a97df8c5be7da5891c19e3e7",
+    "contracts/capabilities/UI-REC-01.json": "6290cbbf776fc50061fa2db7bd5fa0da0cbb8b8a34fe5436cf03dce5da2fd5af",
+    "contracts/capabilities/UI-SET-01.json": "bc13a46ab26bb4194827eaf8b883ce9d035d091d2b182dbe78643d0b7a9a9afb",
+    "contracts/capabilities/UI-SYS-01.json": "71766266a63b3b159189c15825fec67cad9595b83441e3a0570e22feb2c6285a",
+    "contracts/capabilities/UI-WAL-01.json": "f3368bdfaa54fcae270754d547ee16deb300bddecea23001c26c2581c28f2f50",
+    "contracts/capabilities/UI-WCH-01.json": "691b55318a133f140c539556fc4c4abc992389a5def8b9f8ae1c694515645f17"
+  },
+  "sla_tier": "P0-MVP",
+  "due_at": "2027-01-07T12:37:20.905Z"
+}

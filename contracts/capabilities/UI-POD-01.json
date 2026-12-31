@@ -17,6 +17,43 @@
   "routes": [
     "podcasts"
   ],
+  "authoritative_layer": "core",
+  "layer_files": {
+    "core": [
+      "core/src/podcast.rs",
+      "core/src/podcast_opml.rs",
+      "core/src/podcast_store.rs",
+      "core/src/podcast_xiaoyuzhou.rs"
+    ]
+  },
+  "dispatch_ops": [
+    "podcast.parse_feed",
+    "podcast.parse_opml",
+    "podcast.parse_xiaoyuzhou_html",
+    "podcast_store.load",
+    "podcast_store.merge_episodes",
+    "podcast_store.save",
+    "podcast_store.update_progress"
+  ],
+  "actions": [
+    "add_feed",
+    "refresh_feeds",
+    "import_opml",
+    "export_opml",
+    "play_episode",
+    "download_episode_offline",
+    "delete_offline_download",
+    "mark_episode_played"
+  ],
+  "states": [
+    "empty",
+    "loading",
+    "shows_list",
+    "episodes_list",
+    "downloading",
+    "offline_ready",
+    "error"
+  ],
   "files": {
     "macos": [
       "apps/apple/Sources/PodcastsPlugin/PodcastFeedParser.swift",

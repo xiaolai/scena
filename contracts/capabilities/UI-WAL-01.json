@@ -18,6 +18,81 @@
   "routes": [
     "video_wall"
   ],
+  "authoritative_layer": "core",
+  "layer_files": {
+    "core": [
+      "core/src/wall.rs",
+      "core/src/wall_feeds.rs",
+      "core/src/wall_stores.rs"
+    ]
+  },
+  "dispatch_ops": [
+    "wall.compute_crossfade",
+    "wall.compute_frames",
+    "wall.compute_trim_window",
+    "wall.director_decide",
+    "wall.favorites_load",
+    "wall.favorites_save",
+    "wall.feed_build_args",
+    "wall.feed_prune_old",
+    "wall.feed_record_run",
+    "wall.feeds_load",
+    "wall.feeds_save",
+    "wall.paginate",
+    "wall.scan_folder",
+    "wall.shuffle_tiles",
+    "wall.taste_load",
+    "wall.taste_record_signal",
+    "wall.taste_save"
+  ],
+  "actions": [
+    "select_wall_layout",
+    "next_cut",
+    "toggle_favorite",
+    "bookmark_moment",
+    "shuffle_tiles",
+    "move_to_trash",
+    "undo_trash",
+    "open_folder",
+    "add_stream_url",
+    "fetch_feeds_now",
+    "toggle_director"
+  ],
+  "states": [
+    "empty",
+    "active_grid",
+    "stage_rail",
+    "spotlight",
+    "hero_display_open",
+    "director_enabled",
+    "muted_all"
+  ],
+  "shortcuts": [
+    {
+      "id": "wall_next_tile",
+      "bindings": {
+        "macos": "N",
+        "windows": "N",
+        "linux": "N"
+      }
+    },
+    {
+      "id": "wall_bookmark_moment",
+      "bindings": {
+        "macos": "B",
+        "windows": "B",
+        "linux": "B"
+      }
+    },
+    {
+      "id": "wall_undo_trash",
+      "bindings": {
+        "macos": "Cmd+Z",
+        "windows": "Ctrl+Z",
+        "linux": "Ctrl+Z"
+      }
+    }
+  ],
   "files": {
     "macos": [
       "apps/apple/Sources/TubeWallCore/DirectorScheduler.swift",

@@ -26,3 +26,4 @@ apps/windows/**/*.pdb
 # Generated Spina build/verification artifacts
 generated/artifacts/
 generated/abi-verified.json
+.spina/cache/

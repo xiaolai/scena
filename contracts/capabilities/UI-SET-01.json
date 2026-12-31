@@ -17,6 +17,33 @@
   "routes": [
     "settings"
   ],
+  "authoritative_layer": "core",
+  "layer_files": {
+    "core": [
+      "core/src/preferences.rs"
+    ]
+  },
+  "dispatch_ops": [
+    "preferences.load",
+    "preferences.save",
+    "preferences.validate"
+  ],
+  "actions": [
+    "select_ui_language",
+    "select_appearance_mode",
+    "configure_playback_defaults",
+    "configure_audio_subtitles",
+    "manage_channels",
+    "manage_library_folders",
+    "manage_ratings_providers",
+    "manage_plugins",
+    "check_for_updates"
+  ],
+  "states": [
+    "loaded",
+    "saving",
+    "validation_error"
+  ],
   "files": {
     "macos": [
       "apps/apple/Sources/ScenaApp/ChannelsSettingsSection.swift",

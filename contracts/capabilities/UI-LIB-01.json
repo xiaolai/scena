@@ -17,6 +17,38 @@
   "routes": [
     "library"
   ],
+  "authoritative_layer": "core",
+  "layer_files": {
+    "core": [
+      "core/src/library.rs",
+      "core/src/media.rs",
+      "core/src/media_nfo.rs"
+    ]
+  },
+  "dispatch_ops": [
+    "library.group_items",
+    "library.resolve_sidecar_artwork",
+    "library.scan_folder",
+    "media.parse_filename",
+    "media.parse_nfo"
+  ],
+  "actions": [
+    "add_folder",
+    "refresh_library",
+    "filter_media_type",
+    "search_library",
+    "open_item_detail",
+    "play_media_item",
+    "fix_match"
+  ],
+  "states": [
+    "empty",
+    "scanning",
+    "populated",
+    "filtered_empty",
+    "detail_open",
+    "error"
+  ],
   "files": {
     "macos": [
       "apps/apple/Sources/LibraryPlugin/EmbeddedMetadataReader.swift",

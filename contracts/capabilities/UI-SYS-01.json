@@ -24,6 +24,115 @@
     "mini_player",
     "tray"
   ],
+  "authoritative_layer": "shell",
+  "actions": [
+    "open_file",
+    "open_url",
+    "show_main_window",
+    "open_settings",
+    "open_shortcuts_sheet",
+    "toggle_mini_player",
+    "toggle_secret_plugins",
+    "navigate_back",
+    "navigate_forward",
+    "quick_switch_sidebar",
+    "find_in_view",
+    "hide_to_tray",
+    "quit_double_press",
+    {
+      "id": "mini_player_keep_above",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "waived": {
+        "linux": "linux-wayland-miniplayer-no-keep-above"
+      }
+    },
+    {
+      "id": "sparkle_auto_update",
+      "platforms": [
+        "macos"
+      ],
+      "waived": {
+        "windows": "windows-github-release-updater",
+        "linux": "linux-github-release-updater"
+      }
+    },
+    {
+      "id": "github_release_update_check",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    }
+  ],
+  "states": [
+    "window_visible",
+    "hidden_to_tray",
+    "quit_armed",
+    "mini_player_open",
+    "secret_plugins_revealed",
+    "update_available"
+  ],
+  "shortcuts": [
+    {
+      "id": "open_settings",
+      "bindings": {
+        "macos": "Cmd+,",
+        "windows": "Ctrl+,",
+        "linux": "Ctrl+,"
+      }
+    },
+    {
+      "id": "quit_double_press",
+      "bindings": {
+        "macos": "Cmd+Q",
+        "windows": "Ctrl+Q",
+        "linux": "Ctrl+Q"
+      }
+    },
+    {
+      "id": "toggle_secret_plugins",
+      "bindings": {
+        "macos": "Cmd+Option+Shift+H",
+        "windows": "Ctrl+Alt+Shift+H",
+        "linux": "Ctrl+Alt+Shift+H"
+      }
+    },
+    {
+      "id": "quick_switch_sidebar",
+      "bindings": {
+        "macos": "Cmd+1-9",
+        "windows": "Ctrl+1-9",
+        "linux": "Ctrl+1-9"
+      }
+    },
+    {
+      "id": "find_in_view",
+      "bindings": {
+        "macos": "Cmd+F",
+        "windows": "Ctrl+F",
+        "linux": "Ctrl+F"
+      }
+    },
+    {
+      "id": "navigate_back",
+      "bindings": {
+        "macos": "Cmd+[",
+        "windows": "Alt+Left",
+        "linux": "Alt+Left"
+      }
+    },
+    {
+      "id": "navigate_forward",
+      "bindings": {
+        "macos": "Cmd+]",
+        "windows": "Alt+Right",
+        "linux": "Alt+Right"
+      }
+    }
+  ],
   "files": {
     "macos": [
       "apps/apple/Sources/ScenaApp/AppModel+AudioAndPower.swift",

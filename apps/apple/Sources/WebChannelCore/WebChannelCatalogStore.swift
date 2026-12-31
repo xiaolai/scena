@@ -75,31 +75,30 @@ public final class WebChannelCatalogStore {
 
     public func isChannelEnabled(_ id: String) -> Bool {
         guard let resolvedID = channel(id: id)?.id ?? WebChannelCatalogValidation.nonEmpty(id) else { return false }
-        if let bridge = ScenaCoreBridge.shared {
-            let state: [String: Any] = [
-                "schemaVersion": 1,
-                "masterEnabled": true,
-                "enabledIds": [],
-                "disabledIds": Array(disabledChannelIDs),
-                "secretIds": [],
-                "pinnedIds": pinnedChannelIDs,
-                "channelOrder": channelOrder,
-                "extraAllowedHosts": [:],
-                "customChannels": [],
-                "migratedFromPluginsState": migratedFromPluginsState
+        guard let bridge = try? ScenaCoreBridge.requireShared() else { return false }
+        let state: [String: Any] = [
+            "schemaVersion": 1,
+            "masterEnabled": true,
+            "enabledIds": [],
+            "disabledIds": Array(disabledChannelIDs),
+            "secretIds": [],
+            "pinnedIds": pinnedChannelIDs,
+            "channelOrder": channelOrder,
+            "extraAllowedHosts": [:],
+            "customChannels": [],
+            "migratedFromPluginsState": migratedFromPluginsState
+        ]
+        guard let res = try? bridge.dispatch(
+            op: "channels_state.effective_enabled",
+            payload: [
+                "state": state,
+                "channelId": resolvedID,
+                "isSecretRevealed": false
             ]
-            if let res = try? bridge.dispatch(
-                op: "channels_state.effective_enabled",
-                payload: [
-                    "state": state,
-                    "channelId": resolvedID,
-                    "isSecretRevealed": false
-                ]
-            ), let enabled = res["enabled"] as? Bool {
-                return enabled
-            }
+        ), let enabled = res["enabled"] as? Bool else {
+            return false
         }
-        return !disabledChannelIDs.contains(resolvedID)
+        return enabled
     }
 
     public func isChannelPinned(_ id: String) -> Bool {

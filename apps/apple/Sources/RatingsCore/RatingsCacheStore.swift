@@ -82,7 +82,7 @@ public final class RatingsCacheStore: @unchecked Sendable {
 
     public func getPin(subjectKey: String) -> RatingsCachePin? {
         let hid = lock.withLock { handleID }
-        guard let hid, let bridge = ScenaCoreBridge.shared,
+        guard let hid, let bridge = try? ScenaCoreBridge.requireShared(),
               let data = try? bridge.dispatch(
                   op: "ratings_cache.get_pin",
                   payload: ["handleId": hid, "subjectKey": subjectKey]
@@ -95,7 +95,7 @@ public final class RatingsCacheStore: @unchecked Sendable {
 
     public func savePin(_ pin: RatingsCachePin) {
         let (hid, ro) = lock.withLock { (handleID, _isReadOnlyDueToNewerSchema) }
-        guard let hid, !ro, let bridge = ScenaCoreBridge.shared else { return }
+        guard let hid, !ro, let bridge = try? ScenaCoreBridge.requireShared() else { return }
         var payload: [String: Any] = [
             "handleId": hid,
             "subjectKey": pin.subjectKey,
@@ -112,7 +112,7 @@ public final class RatingsCacheStore: @unchecked Sendable {
 
     public func deletePin(subjectKey: String) {
         let (hid, ro) = lock.withLock { (handleID, _isReadOnlyDueToNewerSchema) }
-        guard let hid, !ro, let bridge = ScenaCoreBridge.shared else { return }
+        guard let hid, !ro, let bridge = try? ScenaCoreBridge.requireShared() else { return }
         _ = try? bridge.dispatch(
             op: "ratings_cache.delete_pin",
             payload: ["handleId": hid, "subjectKey": subjectKey]
@@ -121,7 +121,7 @@ public final class RatingsCacheStore: @unchecked Sendable {
 
     public func listPins() -> [RatingsCachePin] {
         let hid = lock.withLock { handleID }
-        guard let hid, let bridge = ScenaCoreBridge.shared,
+        guard let hid, let bridge = try? ScenaCoreBridge.requireShared(),
               let data = try? bridge.dispatch(op: "ratings_cache.list_pins", payload: ["handleId": hid]),
               let rows = data["pins"] as? [[String: Any]] else {
             return []
@@ -133,7 +133,7 @@ public final class RatingsCacheStore: @unchecked Sendable {
 
     public func getIDMap(normKey: String, now: Date = Date()) -> IDMapEntry? {
         let hid = lock.withLock { handleID }
-        guard let hid, let bridge = ScenaCoreBridge.shared,
+        guard let hid, let bridge = try? ScenaCoreBridge.requireShared(),
               let data = try? bridge.dispatch(
                   op: "ratings_cache.get_id_map",
                   payload: [
@@ -170,7 +170,7 @@ public final class RatingsCacheStore: @unchecked Sendable {
         posterURL: String? = nil
     ) {
         let (hid, ro) = lock.withLock { (handleID, _isReadOnlyDueToNewerSchema) }
-        guard let hid, !ro, let bridge = ScenaCoreBridge.shared else { return }
+        guard let hid, !ro, let bridge = try? ScenaCoreBridge.requireShared() else { return }
         var payload: [String: Any] = [
             "handleId": hid,
             "normKey": normKey,
@@ -191,7 +191,7 @@ public final class RatingsCacheStore: @unchecked Sendable {
 
     public func getDoubanCache(normKey: String, now: Date = Date()) -> DoubanCacheEntry? {
         let hid = lock.withLock { handleID }
-        guard let hid, let bridge = ScenaCoreBridge.shared,
+        guard let hid, let bridge = try? ScenaCoreBridge.requireShared(),
               let data = try? bridge.dispatch(
                   op: "ratings_cache.get_douban",
                   payload: [
@@ -230,7 +230,7 @@ public final class RatingsCacheStore: @unchecked Sendable {
         now: Date = Date()
     ) {
         let (hid, ro) = lock.withLock { (handleID, _isReadOnlyDueToNewerSchema) }
-        guard let hid, !ro, let bridge = ScenaCoreBridge.shared else { return }
+        guard let hid, !ro, let bridge = try? ScenaCoreBridge.requireShared() else { return }
         var payload: [String: Any] = [
             "handleId": hid,
             "normKey": normKey,
@@ -273,7 +273,7 @@ public final class RatingsCacheStore: @unchecked Sendable {
 
     public func getTMDbCache(cacheKey: String, now: Date = Date()) -> String? {
         let hid = lock.withLock { handleID }
-        guard let hid, let bridge = ScenaCoreBridge.shared,
+        guard let hid, let bridge = try? ScenaCoreBridge.requireShared(),
               let data = try? bridge.dispatch(
                   op: "ratings_cache.get_tmdb",
                   payload: [
@@ -289,7 +289,7 @@ public final class RatingsCacheStore: @unchecked Sendable {
 
     public func saveTMDbCache(cacheKey: String, payloadJSON: String, ttlSeconds: TimeInterval, now: Date = Date()) {
         let (hid, ro) = lock.withLock { (handleID, _isReadOnlyDueToNewerSchema) }
-        guard let hid, !ro, let bridge = ScenaCoreBridge.shared else { return }
+        guard let hid, !ro, let bridge = try? ScenaCoreBridge.requireShared() else { return }
         let payload: [String: Any] = [
             "handleId": hid,
             "cacheKey": cacheKey,

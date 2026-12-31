@@ -22,7 +22,7 @@ extension RatingsCacheStore {
 
     public func clearExpired(now: Date = Date()) {
         let (hid, ro) = lock.withLock { (handleID, _isReadOnlyDueToNewerSchema) }
-        guard let hid, !ro, let bridge = ScenaCoreBridge.shared else { return }
+        guard let hid, !ro, let bridge = try? ScenaCoreBridge.requireShared() else { return }
         _ = try? bridge.dispatch(
             op: "ratings_cache.clear_expired",
             payload: ["handleId": hid, "nowEpoch": Int64(now.timeIntervalSince1970)]
@@ -31,7 +31,7 @@ extension RatingsCacheStore {
 
     public func clearCachesPreservingPins() {
         let (hid, ro) = lock.withLock { (handleID, _isReadOnlyDueToNewerSchema) }
-        guard let hid, !ro, let bridge = ScenaCoreBridge.shared else { return }
+        guard let hid, !ro, let bridge = try? ScenaCoreBridge.requireShared() else { return }
         _ = try? bridge.dispatch(
             op: "ratings_cache.clear_caches_preserving_pins",
             payload: ["handleId": hid]

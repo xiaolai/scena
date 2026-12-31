@@ -83,7 +83,7 @@ public final class IMDbRatingsDatabase: @unchecked Sendable {
     /// Sub-millisecond B-tree primary key lookup for `tconst` (e.g. `tt1375666`).
     public func lookup(tconst: String) -> IMDbRatingRecord? {
         guard let clean = MediaIdentityNormalizer.extractIMDbID(from: tconst),
-              let bridge = ScenaCoreBridge.shared,
+              let bridge = try? ScenaCoreBridge.requireShared(),
               FileManager.default.fileExists(atPath: dbURL.path) else {
             return nil
         }
@@ -102,7 +102,7 @@ public final class IMDbRatingsDatabase: @unchecked Sendable {
 
     public func status() -> IMDbDatabaseStatus {
         guard FileManager.default.fileExists(atPath: dbURL.path),
-              let bridge = ScenaCoreBridge.shared,
+              let bridge = try? ScenaCoreBridge.requireShared(),
               let data = try? bridge.dispatch(op: "ratings_imdb.status", payload: ["dbPath": dbURL.path]),
               let exists = data["exists"] as? Bool, exists else {
             return IMDbDatabaseStatus(exists: false, dbPath: dbURL.path, rowCount: 0)
@@ -127,26 +127,24 @@ public final class IMDbRatingsDatabase: @unchecked Sendable {
     public func shouldAutoRefresh(enabled: Bool, now: Date = Date()) -> Bool {
         guard enabled else { return false }
         let st = status()
-        guard st.exists else { return false }
-        if let bridge = ScenaCoreBridge.shared {
-            let iso = ISO8601DateFormatter()
-            iso.formatOptions = [.withInternetDateTime]
-            var payload: [String: Any] = [
-                "action": "weekly_refresh_due",
-                "exists": st.exists,
-                "nowEpoch": Int64(now.timeIntervalSince1970)
-            ]
-            if let last = st.lastCheckedAt { payload["lastCheckedIso"] = iso.string(from: last) }
-            if let imp = st.importedAt { payload["importedAtIso"] = iso.string(from: imp) }
-            if let res = try? bridge.dispatch(op: "ratings_match.score_candidates", payload: payload),
-               let due = res["due"] as? Bool {
-                return due
-            }
+        guard st.exists,
+              let bridge = try? ScenaCoreBridge.requireShared() else {
+            return false
         }
-        guard let anchor = [st.lastCheckedAt, st.importedAt].compactMap({ $0 }).max() else {
-            return true
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime]
+        var payload: [String: Any] = [
+            "action": "weekly_refresh_due",
+            "exists": st.exists,
+            "nowEpoch": Int64(now.timeIntervalSince1970)
+        ]
+        if let last = st.lastCheckedAt { payload["lastCheckedIso"] = iso.string(from: last) }
+        if let imp = st.importedAt { payload["importedAtIso"] = iso.string(from: imp) }
+        guard let res = try? bridge.dispatch(op: "ratings_match.score_candidates", payload: payload),
+              let due = res["due"] as? Bool else {
+            return false
         }
-        return now.timeIntervalSince(anchor) >= Self.weeklyRefreshInterval
+        return due
     }
 
     public func refresh(force: Bool = false) async throws -> IMDbRefreshResult {
@@ -268,7 +266,7 @@ public final class IMDbRatingsDatabase: @unchecked Sendable {
 
     private func updateLastChecked(_ date: Date) {
         lock.withLock {
-            guard let bridge = ScenaCoreBridge.shared else { return }
+            guard let bridge = try? ScenaCoreBridge.requireShared() else { return }
             let stamp = ISO8601DateFormatter().string(from: date)
             _ = try? bridge.dispatch(
                 op: "ratings_imdb.update_last_checked",

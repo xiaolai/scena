@@ -113,34 +113,25 @@ public final class SleepTimerController {
         fireDate = nowFn().addingTimeInterval(totalSeconds)
         generation += 1
         let expectedGen = generation
-        let fadePlan: (effectiveFade: TimeInterval, waitBeforeFade: TimeInterval, stepSeconds: TimeInterval) = {
-            if let bridge = ScenaCoreBridge.shared,
-               let res = try? bridge.dispatch(
-                   op: "playback.sleep_fade",
-                   payload: [
-                       "totalSeconds": totalSeconds,
-                       "initialVolume": 1.0,
-                       "fadeDurationSeconds": fadeDurationSeconds,
-                       "fadeSteps": max(1, fadeSteps),
-                       "shouldFade": true
-                   ]
-               ),
-               let eff = (res["effectiveFadeSeconds"] as? NSNumber)?.doubleValue,
-               let wait = (res["waitBeforeFadeSeconds"] as? NSNumber)?.doubleValue,
-               let step = (res["stepSeconds"] as? NSNumber)?.doubleValue {
-                return (eff, wait, step)
-            }
-            let eff = totalSeconds >= fadeDurationSeconds * 2
-                ? fadeDurationSeconds
-                : min(fadeDurationSeconds, totalSeconds * 0.5)
-            let wait = max(0, totalSeconds - eff)
-            let stepsCount = max(1, fadeSteps)
-            return (eff, wait, eff > 0 ? eff / Double(stepsCount) : 0)
-        }()
-        let effectiveFade = fadePlan.effectiveFade
-        let waitBeforeFade = fadePlan.waitBeforeFade
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(
+            op: "playback.sleep_fade",
+            payload: [
+                "totalSeconds": totalSeconds,
+                "initialVolume": 1.0,
+                "fadeDurationSeconds": fadeDurationSeconds,
+                "fadeSteps": max(1, fadeSteps),
+                "shouldFade": true
+            ]
+        ),
+        let effectiveFade = (res["effectiveFadeSeconds"] as? NSNumber)?.doubleValue,
+        let waitBeforeFade = (res["waitBeforeFadeSeconds"] as? NSNumber)?.doubleValue,
+        let stepSeconds = (res["stepSeconds"] as? NSNumber)?.doubleValue else {
+            activePreset = .off
+            fireDate = nil
+            return
+        }
         let steps = max(1, fadeSteps)
-        let stepSeconds = fadePlan.stepSeconds
 
         timerTask = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -211,24 +202,21 @@ public final class SleepTimerController {
     /// Returns `true` if the sleep timer stopped playback (preventing auto-next or repeat).
     public func handleItemDidReachEnd() -> Bool {
         let sleepAtEnd = (activePreset == .endOfCurrentItem)
-        let shouldPause: Bool
-        if let bridge = ScenaCoreBridge.shared,
-           let res = try? bridge.dispatch(
-               op: "playback.handle_eof",
-               payload: [
-                   "sleepAtEndOfItem": sleepAtEnd,
-                   "autoNextEpisode": false,
-                   "loopEnabled": false,
-                   "playlistLength": 1,
-                   "currentIndex": 0
-               ]
-           ),
-           let paused = res["shouldPause"] as? Bool {
-            shouldPause = paused
-        } else {
-            shouldPause = sleepAtEnd
+        guard let bridge = try? ScenaCoreBridge.requireShared(),
+              let res = try? bridge.dispatch(
+                  op: "playback.handle_eof",
+                  payload: [
+                      "sleepAtEndOfItem": sleepAtEnd,
+                      "autoNextEpisode": false,
+                      "loopEnabled": false,
+                      "playlistLength": 1,
+                      "currentIndex": 0
+                  ]
+              ),
+              let shouldPause = res["shouldPause"] as? Bool,
+              shouldPause else {
+            return false
         }
-        guard shouldPause else { return false }
         cancel(restoreVolumeIfFading: false)
         onExpire()
         return true

@@ -268,7 +268,7 @@ public enum AudioDSPSettingsStore {
         do {
             let data = try Data(contentsOf: url)
             var decoded = try JSONDecoder().decode(AudioDSPSettings.self, from: data)
-            if let bridge = ScenaCoreBridge.shared,
+            if let bridge = try? ScenaCoreBridge.requireShared(),
                let res = try? bridge.dispatch(
                    op: "preferences.validate",
                    payload: [

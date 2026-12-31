@@ -39,7 +39,9 @@
     ],
     "windows": [
       "apps/windows/Services/LocalSecretStore.cs",
-      "apps/windows/Services/RatingsMetadataService.cs"
+      "apps/windows/Services/RatingsMetadataClients.cs",
+      "apps/windows/Services/RatingsMetadataService.cs",
+      "apps/windows/Services/WebChannelMediaIdentityParser.cs"
     ],
     "linux": [
       "apps/linux/internal/state/media_identity.go",

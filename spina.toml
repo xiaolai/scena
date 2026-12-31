@@ -46,7 +46,7 @@ min_token_keys = 95
 
 [renderers.linux]
 consumption_check = "enforce"
-min_token_keys = 16
+min_token_keys = 55
 
 [evidence]
 strict = false

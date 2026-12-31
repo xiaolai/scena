@@ -21,8 +21,6 @@
     "cornerRadius",
     "zIndex",
     "breakpoints",
-    "pairs",
-    "schema_version",
     "color"
   ],
   "i18n_prefixes": [
@@ -43,6 +41,7 @@
     "macos": [
       "apps/apple/Sources/ScenaDesignSystem/AdaptiveGlass.swift",
       "apps/apple/Sources/ScenaDesignSystem/ChannelIconBadge.swift",
+      "apps/apple/Sources/ScenaDesignSystem/ChannelSymbolLoader.swift",
       "apps/apple/Sources/ScenaDesignSystem/ChannelSymbolRenderer.swift",
       "apps/apple/Sources/ScenaDesignSystem/RatingPillView.swift",
       "apps/apple/Sources/ScenaDesignSystem/ScenaIconPresence.swift",

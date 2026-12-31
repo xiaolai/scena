@@ -44,6 +44,8 @@
     "windows": [
       "apps/windows/Services/VideoWallService.cs",
       "apps/windows/Services/WallLayoutHelper.cs",
+      "apps/windows/ViewModels/VideoWallTileViewModel.cs",
+      "apps/windows/ViewModels/VideoWallViewModel.DirectorAndCollections.cs",
       "apps/windows/ViewModels/VideoWallViewModel.cs",
       "apps/windows/Views/VideoWallPage.xaml",
       "apps/windows/Views/VideoWallPage.xaml.cs"

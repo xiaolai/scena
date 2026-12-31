@@ -1,5 +1,4 @@
 import CryptoKit
-import Darwin
 import Foundation
 import RatingsCore
 
@@ -151,70 +150,39 @@ public extension WatchHistoryStore {
     ]
 
     static func canonicalizePath(_ rawPath: String) -> String {
-        if let bridge = ScenaCoreBridge.shared,
-           let res = try? bridge.dispatch(
-               op: "watch_history.canonical_entry_id",
-               payload: ["kind": "local", "path": rawPath]
-           ),
-           let canonical = res["canonicalPath"] as? String {
-            return canonical
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(
+            op: "watch_history.canonical_entry_id",
+            payload: ["kind": "local", "path": rawPath]
+        ),
+        let canonical = res["canonicalPath"] as? String else {
+            fatalError("watch_history.canonical_entry_id failed in Rust core for path '\(rawPath)'")
         }
-        let expanded = (rawPath as NSString).expandingTildeInPath
-        let standardized = URL(fileURLWithPath: expanded).standardizedFileURL.path
-        if let resolved = realpath(standardized, nil) {
-            defer { free(resolved) }
-            return String(cString: resolved)
-        }
-        // Resolve the nearest existing ancestor so symlinked parent directories still match
-        // even when a leaf file does not exist yet or was deleted from disk.
-        var url = URL(fileURLWithPath: standardized)
-        var tailComponents: [String] = []
-        while url.path != "/" && !url.path.isEmpty {
-            if let resolved = realpath(url.path, nil) {
-                defer { free(resolved) }
-                var base = URL(fileURLWithPath: String(cString: resolved))
-                for component in tailComponents.reversed() {
-                    base.appendPathComponent(component)
-                }
-                return base.standardizedFileURL.path
-            }
-            let last = url.lastPathComponent
-            if last.isEmpty || last == "/" { break }
-            tailComponents.append(last)
-            url.deleteLastPathComponent()
-        }
-        return standardized
+        return canonical
     }
 
     static func isPath(_ candidatePath: String, insideFolder folderPath: String) -> Bool {
-        if let bridge = ScenaCoreBridge.shared,
-           let res = try? bridge.dispatch(
-               op: "watch_history.is_path_hidden",
-               payload: ["path": candidatePath, "hiddenFolders": [folderPath]]
-           ),
-           let hidden = res["hidden"] as? Bool {
-            return hidden
+        guard let bridge = try? ScenaCoreBridge.requireShared(),
+              let res = try? bridge.dispatch(
+                  op: "watch_history.is_path_hidden",
+                  payload: ["path": candidatePath, "hiddenFolders": [folderPath]]
+              ),
+              let hidden = res["hidden"] as? Bool else {
+            return true
         }
-        let candidate = canonicalizePath(candidatePath)
-        let folder = canonicalizePath(folderPath)
-        if folder == "/" {
-            return candidate.hasPrefix("/")
-        }
-        let normalizedFolder = folder.hasSuffix("/") ? String(folder.dropLast()) : folder
-        guard !normalizedFolder.isEmpty else { return false }
-        return candidate == normalizedFolder || candidate.hasPrefix(normalizedFolder + "/")
+        return hidden
     }
 
     static func localEntryID(for path: String) -> String {
-        if let bridge = ScenaCoreBridge.shared,
-           let res = try? bridge.dispatch(
-               op: "watch_history.canonical_entry_id",
-               payload: ["kind": "local", "path": path]
-           ),
-           let entryID = res["entryId"] as? String {
-            return entryID
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(
+            op: "watch_history.canonical_entry_id",
+            payload: ["kind": "local", "path": path]
+        ),
+        let entryID = res["entryId"] as? String else {
+            fatalError("watch_history.canonical_entry_id failed in Rust core for local path '\(path)'")
         }
-        return "file:\(canonicalizePath(path))"
+        return entryID
     }
 
     static func normalizeRemoteURL(_ rawURL: String) -> String? {
@@ -242,28 +210,27 @@ public extension WatchHistoryStore {
     }
 
     static func urlEntryID(for rawURL: String) -> String {
-        if let bridge = ScenaCoreBridge.shared,
-           let res = try? bridge.dispatch(
-               op: "watch_history.canonical_entry_id",
-               payload: ["kind": "url", "url": rawURL]
-           ),
-           let entryID = res["entryId"] as? String {
-            return entryID
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(
+            op: "watch_history.canonical_entry_id",
+            payload: ["kind": "url", "url": rawURL]
+        ),
+        let entryID = res["entryId"] as? String else {
+            fatalError("watch_history.canonical_entry_id failed in Rust core for url '\(rawURL)'")
         }
-        let normalized = normalizeRemoteURL(rawURL) ?? rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        return "url:\(normalized)"
+        return entryID
     }
 
     static func channelEntryID(pluginID: String, contentID: String) -> String {
-        if let bridge = ScenaCoreBridge.shared,
-           let res = try? bridge.dispatch(
-               op: "watch_history.canonical_entry_id",
-               payload: ["kind": "channel", "pluginId": pluginID, "contentId": contentID]
-           ),
-           let entryID = res["entryId"] as? String {
-            return entryID
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(
+            op: "watch_history.canonical_entry_id",
+            payload: ["kind": "channel", "pluginId": pluginID, "contentId": contentID]
+        ),
+        let entryID = res["entryId"] as? String else {
+            fatalError("watch_history.canonical_entry_id failed in Rust core for channel '\(pluginID):\(contentID)'")
         }
-        return "channel:\(pluginID.trimmingCharacters(in: .whitespacesAndNewlines)):\(contentID.trimmingCharacters(in: .whitespacesAndNewlines))"
+        return entryID
     }
 
     static func thumbnailFilename(for entryID: String) -> String {
@@ -293,39 +260,28 @@ public extension WatchHistoryStore {
     /// Computes effective stored provenance rank, protecting legacy `poster_*.png` files written
     /// before `coverProvenance` existed as `official_poster`.
     static func effectiveCoverProvenanceRank(for entry: WatchHistoryEntry) -> Int {
-        if let bridge = ScenaCoreBridge.shared {
-            var payload: [String: Any] = ["isIncoming": false]
-            if let provenance = entry.coverProvenance { payload["provenance"] = provenance }
-            if let artwork = entry.artworkPathOrURL { payload["artworkPathOrURL"] = artwork }
-            if let res = try? bridge.dispatch(op: "watch_history.provenance_rank", payload: payload),
-               let rank = (res["rank"] as? NSNumber)?.intValue {
-                return rank
-            }
+        let bridge = try! ScenaCoreBridge.requireShared()
+        var payload: [String: Any] = ["isIncoming": false]
+        if let provenance = entry.coverProvenance { payload["provenance"] = provenance }
+        if let artwork = entry.artworkPathOrURL { payload["artworkPathOrURL"] = artwork }
+        guard let res = try? bridge.dispatch(op: "watch_history.provenance_rank", payload: payload),
+              let rank = (res["rank"] as? NSNumber)?.intValue else {
+            fatalError("watch_history.provenance_rank failed in Rust core for stored entry '\(entry.id)'")
         }
-        if let raw = entry.coverProvenance?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
-            return coverProvenanceRank(raw)
-        }
-        if entry.localThumbnailFilename?.hasPrefix("poster_") == true {
-            return coverProvenanceRank("official_poster")
-        }
-        return 0
+        return rank
     }
 
     /// Computes incoming provenance rank, treating untyped (`nil`) writes as `snapshot` so a later
     /// generic frame can never overwrite a higher-ranked saved cover.
     static func incomingCoverProvenanceRank(_ provenance: String?) -> Int {
-        if let bridge = ScenaCoreBridge.shared {
-            var payload: [String: Any] = ["isIncoming": true]
-            if let provenance { payload["provenance"] = provenance }
-            if let res = try? bridge.dispatch(op: "watch_history.provenance_rank", payload: payload),
-               let rank = (res["rank"] as? NSNumber)?.intValue {
-                return rank
-            }
+        let bridge = try! ScenaCoreBridge.requireShared()
+        var payload: [String: Any] = ["isIncoming": true]
+        if let provenance { payload["provenance"] = provenance }
+        guard let res = try? bridge.dispatch(op: "watch_history.provenance_rank", payload: payload),
+              let rank = (res["rank"] as? NSNumber)?.intValue else {
+            fatalError("watch_history.provenance_rank failed in Rust core for incoming provenance")
         }
-        guard let raw = provenance?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
-            return coverProvenanceRank("snapshot")
-        }
-        return coverProvenanceRank(raw)
+        return rank
     }
 
     static func isGenericWebChannelTitle(

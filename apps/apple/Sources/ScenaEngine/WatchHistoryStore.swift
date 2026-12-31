@@ -52,23 +52,15 @@ public final class WatchHistoryStore {
     public func isPathHidden(_ rawPath: String) -> Bool {
         let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !canonicalHiddenFolders.isEmpty else { return false }
-        if let bridge = ScenaCoreBridge.shared,
-           let res = try? bridge.dispatch(
-               op: "watch_history.is_path_hidden",
-               payload: ["path": trimmed, "hiddenFolders": canonicalHiddenFolders]
-           ),
-           let hidden = res["hidden"] as? Bool {
-            return hidden
+        guard let bridge = try? ScenaCoreBridge.requireShared(),
+              let res = try? bridge.dispatch(
+                  op: "watch_history.is_path_hidden",
+                  payload: ["path": trimmed, "hiddenFolders": canonicalHiddenFolders]
+              ),
+              let hidden = res["hidden"] as? Bool else {
+            return true
         }
-        let candidate = cachedCanonicalPath(for: trimmed)
-        return canonicalHiddenFolders.contains { folder in
-            if folder == "/" {
-                return candidate.hasPrefix("/")
-            }
-            let normalizedFolder = folder.hasSuffix("/") ? String(folder.dropLast()) : folder
-            guard !normalizedFolder.isEmpty else { return false }
-            return candidate == normalizedFolder || candidate.hasPrefix(normalizedFolder + "/")
-        }
+        return hidden
     }
 
     public func shouldRecord(localPath: String?) -> Bool {
@@ -139,35 +131,19 @@ public final class WatchHistoryStore {
             if let normalizedAspect, existing.coverAspect == nil || existing.localThumbnailFilename == nil {
                 existing.coverAspect = normalizedAspect
             }
-            if let sanitizedArtwork {
-                if let bridge = ScenaCoreBridge.shared {
-                    var mergePayload: [String: Any] = ["incomingArtwork": sanitizedArtwork]
-                    if let existingArt = existing.artworkPathOrURL { mergePayload["existingArtwork"] = existingArt }
-                    if let existingProv = existing.coverProvenance { mergePayload["existingProvenance"] = existingProv }
-                    if let existingAsp = existing.coverAspect { mergePayload["existingAspect"] = existingAsp }
-                    if let normalizedProvenance { mergePayload["incomingProvenance"] = normalizedProvenance }
-                    if let normalizedAspect { mergePayload["incomingAspect"] = normalizedAspect }
-                    if let merged = try? bridge.dispatch(op: "watch_history.merge_cover", payload: mergePayload),
-                       (merged["accepted"] as? Bool) == true {
-                        existing.artworkPathOrURL = (merged["artworkPathOrUrl"] as? String) ?? sanitizedArtwork
-                        existing.coverProvenance = (merged["coverProvenance"] as? String) ?? existing.coverProvenance
-                        existing.coverAspect = (merged["coverAspect"] as? String) ?? existing.coverAspect
-                    }
-                } else {
-                    let keepsLocalThumb = existing.localThumbnailFilename != nil && sanitizedArtwork.lowercased().hasPrefix("https://")
-                    if !keepsLocalThumb {
-                        let incomingRank = Self.incomingCoverProvenanceRank(normalizedProvenance)
-                        let existingRank = Self.effectiveCoverProvenanceRank(for: existing)
-                        if existing.artworkPathOrURL == nil || existingRank == 0 || incomingRank >= existingRank {
-                            existing.artworkPathOrURL = sanitizedArtwork
-                            if let normalizedProvenance {
-                                existing.coverProvenance = normalizedProvenance
-                            }
-                            if let normalizedAspect {
-                                existing.coverAspect = normalizedAspect
-                            }
-                        }
-                    }
+            if let sanitizedArtwork,
+               let bridge = try? ScenaCoreBridge.requireShared() {
+                var mergePayload: [String: Any] = ["incomingArtwork": sanitizedArtwork]
+                if let existingArt = existing.artworkPathOrURL { mergePayload["existingArtwork"] = existingArt }
+                if let existingProv = existing.coverProvenance { mergePayload["existingProvenance"] = existingProv }
+                if let existingAsp = existing.coverAspect { mergePayload["existingAspect"] = existingAsp }
+                if let normalizedProvenance { mergePayload["incomingProvenance"] = normalizedProvenance }
+                if let normalizedAspect { mergePayload["incomingAspect"] = normalizedAspect }
+                if let merged = try? bridge.dispatch(op: "watch_history.merge_cover", payload: mergePayload),
+                   (merged["accepted"] as? Bool) == true {
+                    existing.artworkPathOrURL = (merged["artworkPathOrUrl"] as? String) ?? sanitizedArtwork
+                    existing.coverProvenance = (merged["coverProvenance"] as? String) ?? existing.coverProvenance
+                    existing.coverAspect = (merged["coverAspect"] as? String) ?? existing.coverAspect
                 }
             }
             if let cleanPos { existing.positionSeconds = cleanPos }
@@ -286,7 +262,7 @@ public final class WatchHistoryStore {
     }
 
     public func load() {
-        if let bridge = ScenaCoreBridge.shared,
+        if let bridge = try? ScenaCoreBridge.requireShared(),
            let res = try? bridge.dispatch(
                op: "watch_history.load",
                payload: ["filePath": fileURL.path, "maxEntries": maxEntries]

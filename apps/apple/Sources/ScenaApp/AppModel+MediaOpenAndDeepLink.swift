@@ -144,14 +144,11 @@ extension AppModel {
 
     @discardableResult
     public func handleDeepLink(_ url: URL) -> Bool {
-        let parsed: [String: Any]
-        if let bridge = ScenaCoreBridge.shared,
-           let res = try? bridge.dispatch(
-               op: "deeplink.parse",
-               payload: ["raw": url.absoluteString, "tabLayout": "apple"]
-           ) {
-            parsed = res
-        } else {
+        guard let bridge = try? ScenaCoreBridge.requireShared(),
+              let parsed = try? bridge.dispatch(
+                  op: "deeplink.parse",
+                  payload: ["raw": url.absoluteString, "tabLayout": "apple"]
+              ) else {
             return false
         }
         guard (parsed["valid"] as? Bool) == true,

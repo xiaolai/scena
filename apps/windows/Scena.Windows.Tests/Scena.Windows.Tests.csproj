@@ -22,7 +22,9 @@
   <ItemGroup>
     <Compile Include="..\Generated\SpinaKernelBridge.g.cs" Link="Generated\SpinaKernelBridge.g.cs" />
     <Compile Include="..\Generated\SpinaDefaults.g.cs" Link="Generated\SpinaDefaults.g.cs" />
-    <Compile Include="..\Models\ScenaModels.cs" Link="Models\ScenaModels.cs" />
+    <Compile Include="..\Models\ChannelModels.cs" Link="Models\ChannelModels.cs" />
+    <Compile Include="..\Models\LibraryAndRatingsModels.cs" Link="Models\LibraryAndRatingsModels.cs" />
+    <Compile Include="..\Models\PlaybackAndWallModels.cs" Link="Models\PlaybackAndWallModels.cs" />
     <Compile Include="..\Services\CoreKernelService.cs" Link="Services\CoreKernelService.cs" />
     <Compile Include="..\Services\D3D11GpuRenderer.cs" Link="Services\D3D11GpuRenderer.cs" />
     <Compile Include="..\Services\MpvNative.cs" Link="Services\MpvNative.cs" />
@@ -64,6 +66,8 @@
     <Compile Include="..\Services\WebChannelPolicyService.cs" Link="Services\WebChannelPolicyService.cs" />
     <Compile Include="..\Services\LocalSecretStore.cs" Link="Services\LocalSecretStore.cs" />
     <Compile Include="..\Services\RatingsMetadataService.cs" Link="Services\RatingsMetadataService.cs" />
+    <Compile Include="..\Services\WebChannelMediaIdentityParser.cs" Link="Services\WebChannelMediaIdentityParser.cs" />
+    <Compile Include="..\Services\RatingsMetadataClients.cs" Link="Services\RatingsMetadataClients.cs" />
     <Compile Include="..\Services\WallLayoutHelper.cs" Link="Services\WallLayoutHelper.cs" />
     <Compile Include="..\Services\WebChannelSessionPool.cs" Link="Services\WebChannelSessionPool.cs" />
   </ItemGroup>

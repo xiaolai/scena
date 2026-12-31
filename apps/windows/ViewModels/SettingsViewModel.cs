@@ -169,6 +169,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSystemTheme));
     }
 
+    public string ToggleOnLabel => LocalizedStrings.Get("a11y_on", "On");
+    public string ToggleOffLabel => LocalizedStrings.Get("a11y_off", "Off");
+
     public string UiLanguage
     {
         get => _uiLanguage;
@@ -188,6 +191,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             _uiLanguage = normalized;
             LocalizedStrings.SetLanguageOverride(normalized);
             OnPropertyChanged();
+            OnPropertyChanged(nameof(ToggleOnLabel));
+            OnPropertyChanged(nameof(ToggleOffLabel));
             _onLanguageChanged?.Invoke(normalized);
         }
     }

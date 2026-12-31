@@ -36,7 +36,7 @@
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/Icons/Square44x44Logo.targetsize-48.png" />
             </TitleBar.IconSource>
-            <TitleBar.Content>
+            <TitleBar.RightHeader>
                 <StackPanel Orientation="Horizontal"
                             Spacing="{StaticResource ScenaSpaceSm}"
                             HorizontalAlignment="Right"
@@ -51,7 +51,7 @@
                             AutomationProperties.AutomationId="TitleBarOpenFileButton"
                             AutomationProperties.Name="Open File"
                             ToolTipService.ToolTip="Open File…">
-                        <FontIcon Glyph="&#xE8E5;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
+                        <FontIcon Glyph="&#xE8E5;" FontSize="{StaticResource ScenaFontSizeIconMd}" />
                     </Button>
                     <Button x:Name="ImdbPillButton"
                             Click="ImdbPillButton_Click"
@@ -86,7 +86,7 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
-            </TitleBar.Content>
+            </TitleBar.RightHeader>
         </TitleBar>
 
         <InfoBar x:Name="StartupInfoBar"

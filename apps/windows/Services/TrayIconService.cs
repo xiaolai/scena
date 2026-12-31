@@ -101,6 +101,7 @@ public sealed class TrayIconService : IDisposable
     private bool _isAnimating;
     private bool _staticIconsApplied = true;
     private bool _added;
+    private bool _visible = true;
     private bool _stateSubscribed;
     private bool _disposed;
     private string _lastTip = "Scena";
@@ -179,7 +180,8 @@ public sealed class TrayIconService : IDisposable
                     _wtsRegistered = false;
                 }
             }
-            if (initiallyVisible)
+            _visible = initiallyVisible;
+            if (_visible)
             {
                 AddNotifyIcon();
             }
@@ -267,6 +269,7 @@ public sealed class TrayIconService : IDisposable
         _dispatcher.TryEnqueue(() =>
         {
             if (_disposed) return;
+            _visible = visible;
             if (visible && !_added)
             {
                 AddNotifyIcon();
@@ -566,10 +569,7 @@ public sealed class TrayIconService : IDisposable
     {
         if (_taskbarCreatedMessage != 0 && msg == _taskbarCreatedMessage && !_disposed)
         {
-            if (initiallyVisible)
-            {
-                AddNotifyIcon();
-            }
+            if (_visible) AddNotifyIcon();
             return IntPtr.Zero;
         }
         if (msg == WmAppTrayCallback && !_disposed)

@@ -81,6 +81,8 @@
                             <FontIcon Glyph="&#xE7F4;" />
                         </ctk:SettingsCard.HeaderIcon>
                         <ToggleSwitch IsOn="{x:Bind ViewModel.ShowTrayIcon, Mode=TwoWay}"
+                                      OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
+                                      OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
                                       AutomationProperties.AutomationId="SettingsShowTrayIconToggle"
                                       AutomationProperties.Name="Show system tray icon" />
                     </ctk:SettingsCard>
@@ -90,6 +92,8 @@
                             <FontIcon Glyph="&#xE737;" />
                         </ctk:SettingsCard.HeaderIcon>
                         <ToggleSwitch IsOn="{x:Bind ViewModel.CloseToTray, Mode=TwoWay}"
+                                      OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
+                                      OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
                                       AutomationProperties.AutomationId="SettingsCloseToTrayToggle"
                                       AutomationProperties.Name="Close window to system tray" />
                     </ctk:SettingsCard>
@@ -116,6 +120,8 @@
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="PauseHistoryCard" Header="" Description="">
                                 <ToggleSwitch IsOn="{x:Bind ViewModel.IsHistoryPaused, Mode=TwoWay}"
+                                              OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
+                                              OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
                                               AutomationProperties.AutomationId="SettingsPauseHistoryToggle"
                                               AutomationProperties.Name="Pause watch history" />
                             </ctk:SettingsCard>
@@ -174,6 +180,8 @@
                             <FontIcon Glyph="&#xE777;" />
                         </ctk:SettingsCard.HeaderIcon>
                         <ToggleSwitch IsOn="{x:Bind ViewModel.AutoCheckUpdates, Mode=TwoWay}"
+                                      OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
+                                      OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
                                       AutomationProperties.AutomationId="SettingsAutoCheckUpdatesToggle"
                                       AutomationProperties.Name="Automatically check for updates" />
                     </ctk:SettingsCard>
@@ -226,19 +234,19 @@
                     <ctk:SettingsExpander x:Name="QueueLoopExpander" Header="" Description="" IsExpanded="True">
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="AutoNextCard" Header="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.AutoNextEpisode, Mode=TwoWay}" AutomationProperties.AutomationId="AutoNextToggle" AutomationProperties.Name="Auto-Next Episode" />
+                                <ToggleSwitch IsOn="{x:Bind ViewModel.AutoNextEpisode, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="AutoNextToggle" AutomationProperties.Name="Auto-Next Episode" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="LoopCard" Header="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.LoopEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="LoopPlaybackToggle" AutomationProperties.Name="Loop Playback" />
+                                <ToggleSwitch IsOn="{x:Bind ViewModel.LoopEnabled, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="LoopPlaybackToggle" AutomationProperties.Name="Loop Playback" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="KeepMiniOnTopCard" Header="" Description="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.KeepMiniOnTop, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsKeepMiniOnTopToggle" AutomationProperties.Name="Keep Mini-Player always on top" />
+                                <ToggleSwitch IsOn="{x:Bind ViewModel.KeepMiniOnTop, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SettingsKeepMiniOnTopToggle" AutomationProperties.Name="Keep Mini-Player always on top" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="AutoPauseAudioFocusCard" Header="" Description="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.AutoPauseAudioFocus, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsAutoPauseAudioFocusToggle" AutomationProperties.Name="Pause other sources when switching playback" />
+                                <ToggleSwitch IsOn="{x:Bind ViewModel.AutoPauseAudioFocus, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SettingsAutoPauseAudioFocusToggle" AutomationProperties.Name="Pause other sources when switching playback" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SingleClickPauseCard" Header="" Description="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.SingleClickPause, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsSingleClickPauseToggle" AutomationProperties.Name="Single-click video to play or pause" />
+                                <ToggleSwitch IsOn="{x:Bind ViewModel.SingleClickPause, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SettingsSingleClickPauseToggle" AutomationProperties.Name="Single-click video to play or pause" />
                             </ctk:SettingsCard>
                         </ctk:SettingsExpander.Items>
                     </ctk:SettingsExpander>
@@ -249,7 +257,7 @@
                         </ctk:SettingsExpander.HeaderIcon>
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="AudioEqEnableCard" Header="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.AudioEQEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="AudioEqEnableToggle" AutomationProperties.Name="Enable 10-band EQ" />
+                                <ToggleSwitch IsOn="{x:Bind ViewModel.AudioEQEnabled, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="AudioEqEnableToggle" AutomationProperties.Name="Enable 10-band EQ" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="AudioEqPresetCard" Header="">
                                 <ComboBox x:Name="AudioEqPresetCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="AudioEqPresetCombo_SelectionChanged" AutomationProperties.AutomationId="AudioEqPresetCombo" AutomationProperties.Name="Audio EQ preset">
@@ -375,10 +383,10 @@
                                         AutomationProperties.AutomationId="SubMarginSlider" AutomationProperties.Name="Subtitle vertical margin percent" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SubSecondaryTopCard" Header="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.SecondarySubtitleTopAnchored, Mode=TwoWay}" AutomationProperties.AutomationId="SubSecondaryTopToggle" AutomationProperties.Name="Anchor secondary subtitle at top" />
+                                <ToggleSwitch IsOn="{x:Bind ViewModel.SecondarySubtitleTopAnchored, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SubSecondaryTopToggle" AutomationProperties.Name="Anchor secondary subtitle at top" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="ScreenshotSubsCard" Header="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.ScreenshotIncludeSubtitles, Mode=TwoWay}" AutomationProperties.AutomationId="ScreenshotSubsToggle" AutomationProperties.Name="Include subtitles in screenshots" />
+                                <ToggleSwitch IsOn="{x:Bind ViewModel.ScreenshotIncludeSubtitles, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="ScreenshotSubsToggle" AutomationProperties.Name="Include subtitles in screenshots" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SubResetStyleCard" Header="">
                                 <Button x:Name="SubResetStyleButton" Click="SubResetStyleButton_Click" Content="" AutomationProperties.AutomationId="SubResetStyleButton" AutomationProperties.Name="Reset subtitle style" />
@@ -409,6 +417,8 @@
                     </ctk:SettingsCard.HeaderIcon>
                     <ToggleSwitch x:Name="MasterChannelsToggle"
                                   IsOn="{x:Bind ViewModel.MasterChannelsEnabled, Mode=TwoWay}"
+                                  OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
+                                  OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
                                   AutomationProperties.AutomationId="MasterWebChannelsToggle"
                                   AutomationProperties.Name="Enable Web Channels master switch" />
                 </ctk:SettingsCard>
@@ -583,10 +593,10 @@
                         <NumberBox Minimum="0" Maximum="300" SmallChange="5" SpinButtonPlacementMode="Compact" Value="{x:Bind ViewModel.WallCooldownSec, Mode=TwoWay}" AutomationProperties.AutomationId="WallCooldownBox" AutomationProperties.Name="Director cooldown seconds" />
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="WallPreCueCard" Header="">
-                        <ToggleSwitch IsOn="{x:Bind ViewModel.WallPreCueEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="WallPreCueToggle" AutomationProperties.Name="Pre-cue highlights" />
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.WallPreCueEnabled, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="WallPreCueToggle" AutomationProperties.Name="Pre-cue highlights" />
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="WallCrossfadeCard" Header="">
-                        <ToggleSwitch IsOn="{x:Bind ViewModel.WallAudioCrossfade, Mode=TwoWay}" AutomationProperties.AutomationId="WallCrossfadeToggle" AutomationProperties.Name="Audio crossfade" />
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.WallAudioCrossfade, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="WallCrossfadeToggle" AutomationProperties.Name="Audio crossfade" />
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="WallFavoritesCard" Header="">
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}">
@@ -704,6 +714,8 @@
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="ImdbWeeklyRefreshCard" Header="" Description="">
                                 <ToggleSwitch IsOn="{x:Bind ViewModel.ImdbAutoRefreshWeekly, Mode=TwoWay}"
+                                              OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
+                                              OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
                                               AutomationProperties.AutomationId="ImdbWeeklyRefreshToggle"
                                               AutomationProperties.Name="Auto-refresh IMDb index weekly" />
                             </ctk:SettingsCard>
@@ -766,11 +778,15 @@
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="DoubanPillCard" Header="" Description="">
                                 <ToggleSwitch IsOn="{x:Bind ViewModel.DoubanEnabled, Mode=TwoWay}"
+                                              OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
+                                              OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
                                               AutomationProperties.AutomationId="DoubanRatingsToggle"
                                               AutomationProperties.Name="Show Douban pill in title bar" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="DoubanLookupCard" Header="" Description="">
                                 <ToggleSwitch IsOn="{x:Bind ViewModel.DoubanLookupEnabled, Mode=TwoWay}"
+                                              OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
+                                              OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
                                               AutomationProperties.AutomationId="DoubanLookupToggle"
                                               AutomationProperties.Name="Enable opt-in Douban lookup" />
                             </ctk:SettingsCard>

@@ -78,6 +78,8 @@ private final class CachedWebChannelSession {
     let coordinator: WebChannelCoordinator
     let state: WebChannelSessionState
     var observations: [NSKeyValueObservation] = []
+    var playbackRevision: UInt64 = 0
+    var playingFrames: [String: WebChannelSessionPool.MediaActivity] = [:]
     var lastActivatedAt: Date
     var lastMediaIdentityProbe: (key: String, timestamp: Date)?
 
@@ -210,6 +212,24 @@ public final class WebChannelSessionPool {
     public private(set) var isAnyChannelPlaying: Bool = false
     public private(set) var isAnyAudibleChannelPlaying: Bool = false
     public private(set) var playingChannelIDs: Set<String> = []
+    private var videoPlayingByChannel: [String: Bool] = [:]
+
+    /// Nil for idle or catalog previews, true for audio alone, false for any playing video.
+    public var playingChannelsAreAudioOnly: Bool? {
+        var hasAudio = false
+        for id in playingChannelIDs {
+            if id == WebChannelCatalog.netflixID, !pipOrExternalPlaybackChannelIDs.contains(id),
+               let url = statesByID[id]?.currentURL, !WebChannelWatchURLParser.matchesWatchURL(url, descriptor: WebChannelCatalog.netflix) {
+                continue
+            }
+            // Fall back to the channel category only when WebKit cannot inspect the player.
+            let descriptor = descriptorsByID[id]
+            let audioChannel = Self.isAudioPlaybackChannel(descriptor) || descriptor?.resolvedCategory == .reading
+            if videoPlayingByChannel[id] ?? !audioChannel { return false }
+            hasAudio = true
+        }
+        return hasAudio ? true : nil
+    }
     public private(set) var audiblePlayingChannelIDs: Set<String> = []
     public private(set) var mutedChannelIDs: Set<String> = []
     public private(set) var pipOrExternalPlaybackChannelIDs: Set<String> = []
@@ -360,11 +380,17 @@ public final class WebChannelSessionPool {
     var playbackStateProbe: @MainActor (WKWebView) async -> WKMediaPlaybackState = { webView in
         await webView.requestMediaPlaybackState()
     }
+    struct MediaActivity: Sendable {
+        let playing: Bool
+        let videoPlaying: Bool
+        let audible: Bool
+    }
+
     @ObservationIgnored
-    var audibleMediaProbe: @MainActor (WKWebView) async -> Bool? = { webView in
+    var mediaActivityProbe: @MainActor (WKWebView) async -> MediaActivity? = { webView in
         await withCheckedContinuation { continuation in
             let resumed = OSAllocatedUnfairLock(initialState: false)
-            let finish: @Sendable (Bool?) -> Void = { value in
+            let finish: @Sendable (MediaActivity?) -> Void = { value in
                 let shouldResume = resumed.withLock { done -> Bool in
                     if done { return false }
                     done = true
@@ -379,10 +405,17 @@ public final class WebChannelSessionPool {
                 finish(nil)
             }
             webView.evaluateJavaScript(
-                "window.__scenaMedia && typeof window.__scenaMedia.hasAudibleMedia === 'function' ? window.__scenaMedia.hasAudibleMedia() : null"
+                "window.__scenaMedia?.activity?.() ?? null"
             ) { value, _ in
+                if let dict = value as? [String: Any],
+                   let playing = dict["playing"] as? Bool,
+                   let videoPlaying = dict["videoPlaying"] as? Bool,
+                   let audible = dict["audible"] as? Bool {
+                    finish(MediaActivity(playing: playing, videoPlaying: videoPlaying, audible: audible))
+                } else {
+                    finish(nil)
+                }
                 timeoutTask.cancel()
-                finish(value as? Bool)
             }
         }
     }
@@ -817,6 +850,7 @@ public final class WebChannelSessionPool {
     (() => {
         if (window.__scenaMediaInstalled) { return; }
         window.__scenaMediaInstalled = true;
+        const frameID = window === window.top ? 'main' : Math.random().toString(36).slice(2);
         const trackedMedia = new WeakSet();
         const mediaRefs = [];
         const audioCtxRefs = [];
@@ -983,8 +1017,8 @@ public final class WebChannelSessionPool {
 
         function isPiPOrExternalActive(mediaList) {
             try {
-                if (document.pictureInPictureElement) { return true; }
                 const list = mediaList || Array.from(allMediaSet(false));
+                if (document.pictureInPictureElement && list.includes(document.pictureInPictureElement)) { return true; }
                 return list.some(el => {
                     try {
                         return el.webkitPresentationMode === 'picture-in-picture'
@@ -1000,20 +1034,39 @@ public final class WebChannelSessionPool {
             return (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? v : 0;
         }
 
+        // Sample live elements after the event debounce. A resolved play() promise or a
+        // site's Media Session metadata can still say "playing" after the user paused.
+        function activity(mediaList) {
+            // Child documents report their own events. Counting them here would
+            // leave a second, stale main-frame entry when a child pauses.
+            mediaList = mediaList.filter(el => el.ownerDocument === document);
+            if (!mediaList.length) { return null; }
+            const active = mediaList.filter(el =>
+                !el.paused && !el.ended && !el.error && el.playbackRate !== 0);
+            const watchPlayer = mediaList.some(el => el.tagName === 'VIDEO' && el.isConnected && el.closest('.watch-video'));
+            const videoPlaying = active.some(el => el.tagName === 'VIDEO' && (
+                isPiPOrExternalActive([el]) || (el.isConnected && (!watchPlayer || el.closest('.watch-video')))
+            ));
+            return {
+                playing: videoPlaying || active.some(el => el.tagName === 'AUDIO'),
+                videoPlaying,
+                audible: active.some(isElementAudible)
+            };
+        }
+
         function readSnapshot(eventHint, playingHint, sourceEl) {
             let playing = !!playingHint;
+            let videoPlaying = null;
             let audible = false;
             let title = '';
             let artist = '';
             let artwork = '';
             let duration = 0;
             let currentTime = 0;
-            let mediaSessionPlaying = false;
             try {
                 const ms = navigator.mediaSession;
                 if (eventHint !== 'pause' && eventHint !== 'ended' && ms && ms.playbackState === 'playing') {
                     playing = true;
-                    mediaSessionPlaying = true;
                 }
                 const meta = ms && ms.metadata;
                 if (meta) {
@@ -1031,29 +1084,22 @@ public final class WebChannelSessionPool {
             let anyUnmuted = false;
             try {
                 const mediaList = Array.from(allMediaSet(false));
-                const playingEls = mediaList.filter(el => !el.paused && !el.ended);
-                const primary = sourceEl || playingEls[0] || mediaList[0];
+                const live = activity(mediaList);
+                const primary = sourceEl || mediaList.find(el => !el.paused && !el.ended) || mediaList[0];
                 if (primary) {
                     duration = safeNum(primary.duration);
                     currentTime = safeNum(primary.currentTime);
-                    if (eventHint !== 'pause' && eventHint !== 'ended' && !primary.paused && !primary.ended) {
-                        playing = true;
-                    }
                 }
-                if (playingEls.length > 0) {
-                    audible = playingEls.some(el => isElementAudible(el));
-                    anyUnmuted = playingEls.some(el => !el.muted && el.volume > 0);
-                } else if (sourceEl) {
-                    audible = isElementAudible(sourceEl);
-                    anyUnmuted = !sourceEl.muted && sourceEl.volume > 0;
-                } else {
-                    // Never infer audible=true from navigator.mediaSession.playbackState alone when no media element is playing.
-                    audible = false;
+                if (live) {
+                    playing = live.playing;
+                    videoPlaying = live.videoPlaying;
+                    audible = live.audible;
+                    anyUnmuted = audible;
                 }
                 pipOrExternal = isPiPOrExternalActive(mediaList);
             } catch (e) {}
             lastAudible = audible;
-            return { event: eventHint, playing, audible, anyUnmuted, pipOrExternal, title, artist, artwork, duration, currentTime };
+            return { event: eventHint, frameID, playing, videoPlaying, audible, anyUnmuted, pipOrExternal, title, artist, artwork, duration, currentTime };
         }
 
         function postNow(payload) {
@@ -1077,6 +1123,12 @@ public final class WebChannelSessionPool {
             }, 16);
         }
 
+        window.addEventListener('pagehide', () => {
+            clearTimeout(pendingTimer);
+            pendingTimer = null;
+            lastPlaying = false;
+            postNow({ event: 'pause', frameID, playing: false });
+        });
         ['play', 'playing'].forEach(evt => {
             try {
                 document.addEventListener(evt, e => {
@@ -1085,16 +1137,12 @@ public final class WebChannelSessionPool {
                 }, true);
             } catch (e) {}
         });
-        ['pause', 'ended'].forEach(evt => {
+        ['pause', 'ended', 'emptied', 'error'].forEach(evt => {
             try {
                 document.addEventListener(evt, e => {
-                    let anyStillPlaying = false;
-                    try {
-                        allMediaSet().forEach(el => {
-                            if (el !== (e && e.target) && !el.paused && !el.ended) { anyStillPlaying = true; }
-                        });
-                    } catch (err) {}
-                    schedulePost(evt, anyStillPlaying, e && e.target);
+                    if (!(e.target instanceof HTMLMediaElement)) { return; }
+                    recordMedia(e.target);
+                    schedulePost(evt, false, e.target);
                 }, true);
             } catch (e) {}
         });
@@ -1250,14 +1298,12 @@ public final class WebChannelSessionPool {
                 } catch (e) {}
                 return false;
             },
+            activity() {
+                return activity(Array.from(allMediaSet(false)));
+            },
             hasAudibleMedia() {
-                try {
-                    const playingEls = Array.from(allMediaSet(false)).filter(el => !el.paused && !el.ended);
-                    if (playingEls.length > 0) {
-                        return playingEls.some(el => isElementAudible(el));
-                    }
-                } catch (e) {}
-                return null;
+                const live = this.activity();
+                return live?.playing ? live.audible : null;
             },
             nextTrack() {
                 const exactSelectors = [
@@ -1313,6 +1359,16 @@ public final class WebChannelSessionPool {
         };
     })();
     """
+
+    private func syncFrameActivity(_ session: CachedWebChannelSession, for channelID: String) {
+        let frames = session.playingFrames.values
+        videoPlayingByChannel[channelID] = frames.contains(where: \.videoPlaying)
+        if frames.contains(where: \.audible) {
+            silentPlaybackChannelIDs.remove(channelID)
+        } else {
+            silentPlaybackChannelIDs.insert(channelID)
+        }
+    }
 
     func handleMediaScriptMessage(_ body: Any, for channelID: String, isMainFrame: Bool = true) {
         guard let dict = body as? [String: Any] else { return }
@@ -1379,6 +1435,11 @@ public final class WebChannelSessionPool {
             }
         }
 
+        // Pause belongs to its own frame. A paused ad must not stop a playing parent
+        // and a paused embedded player must not wait for the next WebKit poll.
+        let session = sessionsByID[channelID]
+        let frameID = isMainFrame ? "main" : "child-" + (dict["frameID"] as? String ?? "unknown")
+        session?.playbackRevision &+= 1
         if isPlaying {
             let descriptor = sessionsByID[channelID]?.descriptor ?? descriptorsByID[channelID]
             let isHiddenVideo = channelID != activeChannelID
@@ -1395,10 +1456,17 @@ public final class WebChannelSessionPool {
                 }
                 return
             }
-            if let explicitAudible = dict["audible"] as? Bool, !explicitAudible {
-                silentPlaybackChannelIDs.insert(channelID)
+            let audible = dict["audible"] as? Bool ?? true
+            if let session, let video = dict["videoPlaying"] as? Bool {
+                session.playingFrames[frameID] = MediaActivity(playing: true, videoPlaying: video, audible: audible)
+                syncFrameActivity(session, for: channelID)
             } else {
-                silentPlaybackChannelIDs.remove(channelID)
+                videoPlayingByChannel[channelID] = dict["videoPlaying"] as? Bool
+                if audible {
+                    silentPlaybackChannelIDs.remove(channelID)
+                } else {
+                    silentPlaybackChannelIDs.insert(channelID)
+                }
             }
             var next = playingChannelIDs
             next.insert(channelID)
@@ -1412,7 +1480,14 @@ public final class WebChannelSessionPool {
                     await self?.probeWatchHistoryIfNeeded(channelID: channelID, webView: webView, force: shouldForce)
                 }
             }
-        } else if isMainFrame, (event == "pause" || event == "ended" || explicitPlaying == false) {
+        } else if event == "pause" || event == "ended" || explicitPlaying == false {
+            let wasPlaying = session?.playingFrames.removeValue(forKey: frameID) != nil
+            if !isMainFrame && !wasPlaying { return }
+            if let session, !session.playingFrames.isEmpty {
+                syncFrameActivity(session, for: channelID)
+                recomputeAudiblePlayingChannels(notifyNewlyAudible: false)
+                return
+            }
             silentPlaybackChannelIDs.remove(channelID)
             if playingChannelIDs.contains(channelID) {
                 var remaining = playingChannelIDs
@@ -2088,6 +2163,7 @@ public final class WebChannelSessionPool {
             },
             onDidCommit: { [weak self] _ in
                 guard let self else { return }
+                self.sessionsByID[descriptor.id]?.playbackRevision &+= 1
                 self.silentPlaybackChannelIDs.remove(descriptor.id)
                 self.pipOrExternalPlaybackChannelIDs.remove(descriptor.id)
                 if self.playingChannelIDs.contains(descriptor.id) {
@@ -2696,6 +2772,7 @@ public final class WebChannelSessionPool {
         let entries = sessionsByID.map { ($0.key, $0.value.webView) }
         guard !entries.isEmpty, !Task.isCancelled else { return [] }
         let expectedByID = Dictionary(uniqueKeysWithValues: entries.map { ($0.0, ObjectIdentifier($0.1)) })
+        let revisions = sessionsByID.mapValues(\.playbackRevision)
         let timeout = playbackProbeTimeout
         let probe = playbackStateProbe
 
@@ -2762,7 +2839,7 @@ public final class WebChannelSessionPool {
                 }
             }
             beforeFinalPollFilterForTesting?()
-            let audibleProbe = audibleMediaProbe
+            let activityProbe = mediaActivityProbe
             for channelID in active {
                 guard !Task.isCancelled else {
                     active.removeAll()
@@ -2770,12 +2847,16 @@ public final class WebChannelSessionPool {
                 }
                 if let webView = sessionsByID[channelID]?.webView,
                    ObjectIdentifier(webView) == expectedByID[channelID] {
-                    if let hasAudible = await audibleProbe(webView) {
-                        if hasAudible {
-                            silentPlaybackChannelIDs.remove(channelID)
-                        } else {
-                            silentPlaybackChannelIDs.insert(channelID)
+                    if let live = await activityProbe(webView),
+                       let session = sessionsByID[channelID], session.webView === webView,
+                       session.playbackRevision == revisions[channelID] {
+                        // A main-frame probe cannot inspect cross-origin child players.
+                        session.playingFrames["main"] = live.playing ? live : nil
+                        if session.playingFrames.isEmpty {
+                            active.remove(channelID)
+                            continue
                         }
+                        syncFrameActivity(session, for: channelID)
                     }
                     await probeWatchHistoryIfNeeded(channelID: channelID, webView: webView)
                 }
@@ -2784,10 +2865,14 @@ public final class WebChannelSessionPool {
             taskList.cancelAll()
         }
         guard !Task.isCancelled else { return [] }
-        return active.filter { channelID in
-            guard let currentWebView = sessionsByID[channelID]?.webView else { return false }
-            return ObjectIdentifier(currentWebView) == expectedByID[channelID]
-        }
+        // Never let a slow poll undo a newer play, pause, or navigation.
+        return Set(sessionsByID.compactMap { id, session in
+            guard ObjectIdentifier(session.webView) == expectedByID[id],
+                  session.playbackRevision == revisions[id] else {
+                return playingChannelIDs.contains(id) ? id : nil
+            }
+            return active.contains(id) ? id : nil
+        })
     }
 
     private func probePlaybackStateWithTimeout(
@@ -3489,7 +3574,12 @@ public final class WebChannelSessionPool {
     }
 
     func setPlayingChannelIDs(_ ids: Set<String>, allowFocusWhenNoActiveChannel: Bool = true) {
-        let stoppedAny = !playingChannelIDs.subtracting(ids).isEmpty
+        let stopped = playingChannelIDs.subtracting(ids)
+        for id in stopped {
+            sessionsByID[id]?.playbackRevision &+= 1
+            sessionsByID[id]?.playingFrames.removeAll()
+            videoPlayingByChannel.removeValue(forKey: id)
+        }
         silentPlaybackChannelIDs.formIntersection(ids)
         pipOrExternalPlaybackChannelIDs.formIntersection(ids)
         if playingChannelIDs != ids {
@@ -3503,7 +3593,7 @@ public final class WebChannelSessionPool {
             notifyNewlyAudible: true,
             allowFocusWhenNoActiveChannel: allowFocusWhenNoActiveChannel
         )
-        if stoppedAny && sessionsByID.count > maxLiveWebViews {
+        if !stopped.isEmpty && sessionsByID.count > maxLiveWebViews {
             evictSessionsToFit(targetMaxCount: maxLiveWebViews, excluding: activeChannelID)
         }
     }

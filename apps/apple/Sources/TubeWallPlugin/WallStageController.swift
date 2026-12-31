@@ -1845,9 +1845,7 @@ public final class WallStageController {
             if let existing = tilesByID[key] {
                 existing.metadata = entry.metadata
                 existing.setStageActive(isStageActive)
-                if isStageActive && !existing.isPlaying {
-                    existing.start()
-                }
+                // Refreshing the source list must preserve an explicit pause.
                 return existing
             }
             let tile = WallTileController(

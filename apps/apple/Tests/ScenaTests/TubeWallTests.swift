@@ -407,6 +407,7 @@ struct TubeWallTests {
             try await Task.sleep(for: .milliseconds(25))
         }
         #expect(controller.visibleTiles.count == 2)
+        #expect(controller.visibleTiles.allSatisfy { !$0.isPlaying })
         #expect(!wall.isAnyTilePlaying)
         #expect(!observedChange.withLock { $0 })
 

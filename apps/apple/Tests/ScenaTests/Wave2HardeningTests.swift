@@ -52,6 +52,9 @@ struct Wave2HardeningTests {
         #expect(PlaybackPowerAssertionController.resolveLevel(
             cinemaPlaying: false, cinemaAudioOnly: false, tubeWallPlaying: false, playingWebChannelIsAudioOnly: true
         ) == .audioOnly)
+        #expect(PlaybackPowerAssertionController.resolveLevel(
+            cinemaPlaying: true, cinemaAudioOnly: true, tubeWallPlaying: false, playingWebChannelIsAudioOnly: false
+        ) == .video)
 
         controller.update(level: .video)
         #expect(backend.begins.count == 1)

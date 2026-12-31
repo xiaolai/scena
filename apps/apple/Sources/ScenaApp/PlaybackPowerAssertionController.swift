@@ -61,16 +61,10 @@ public final class PlaybackPowerAssertionController {
         tubeWallPlaying: Bool,
         playingWebChannelIsAudioOnly: Bool?
     ) -> PlaybackPowerAssertionLevel {
-        if tubeWallPlaying {
+        if tubeWallPlaying || (cinemaPlaying && !cinemaAudioOnly) || playingWebChannelIsAudioOnly == false {
             return .video
         }
-        if cinemaPlaying {
-            return cinemaAudioOnly ? .audioOnly : .video
-        }
-        if let webIsAudio = playingWebChannelIsAudioOnly {
-            return webIsAudio ? .audioOnly : .video
-        }
-        return .none
+        return cinemaPlaying || playingWebChannelIsAudioOnly == true ? .audioOnly : .none
     }
 
     public func update(level: PlaybackPowerAssertionLevel) {

@@ -79,11 +79,12 @@ public final class AVFoundationBackend: MediaEngine {
         player.allowsExternalPlayback = true
         // Note: AVPlayer.usesExternalPlaybackWhileExternalScreenIsActive is unavailable on macOS SDK.
         installPeriodicObserver()
-        timeControlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] avPlayer, _ in
-            let status = avPlayer.timeControlStatus
-            let playing = Self.shouldEmitPlaying(timeControlStatus: status)
+        timeControlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
             Task { @MainActor [weak self] in
                 guard let self, let url = self.currentURL else { return }
+                // A pause may have happened while this callback was queued.
+                let status = self.player.timeControlStatus
+                let playing = Self.shouldEmitPlaying(timeControlStatus: status)
                 if status == .playing {
                     self.startupDeadlineTask?.cancel()
                     self.startupDeadlineTask = nil
@@ -984,7 +985,7 @@ public final class AVFoundationBackend: MediaEngine {
     ) -> Any {
         player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { time in
             let seconds = time.seconds.isFinite ? max(0, time.seconds) : 0
-            let isPlaying = player.rate != 0 || player.timeControlStatus == .playing
+            let isPlaying = Self.shouldEmitPlaying(timeControlStatus: player.timeControlStatus)
             onTick(seconds, isPlaying)
         }
     }

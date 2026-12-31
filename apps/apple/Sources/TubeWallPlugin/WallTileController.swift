@@ -20,7 +20,7 @@ public final class WallTileController: Identifiable {
 
     public var currentTime: Double = 0
     public var duration: Double = 0
-    public var isPlaying: Bool = true {
+    public var isPlaying: Bool = false {
         didSet {
             if oldValue != isPlaying {
                 onPlaybackStateChanged?()

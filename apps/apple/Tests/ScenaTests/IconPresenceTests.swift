@@ -489,7 +489,7 @@ struct IconPresenceTests {
         let _ = app.webChannelPool.webView(for: desc, pluginDirectoryURL: nil)
         defer { app.webChannelPool.releaseAllSessions() }
         app.webChannelPool.playbackStateProbe = { _ in .playing }
-        app.webChannelPool.audibleMediaProbe = { _ in true }
+        app.webChannelPool.mediaActivityProbe = { _ in .init(playing: true, videoPlaying: true, audible: true) }
         app.webChannelPool.markChannelActive(desc.id)
         app.webChannelPool.handleMediaScriptMessage([
             "event": "playing",
@@ -605,7 +605,7 @@ struct IconPresenceTests {
         let _ = app.webChannelPool.webView(for: desc, pluginDirectoryURL: nil)
         defer { app.webChannelPool.releaseAllSessions() }
         app.webChannelPool.playbackStateProbe = { _ in .playing }
-        app.webChannelPool.audibleMediaProbe = { _ in true }
+        app.webChannelPool.mediaActivityProbe = { _ in .init(playing: true, videoPlaying: true, audible: true) }
         app.webChannelPool.markChannelActive(desc.id)
         app.webChannelPool.handleMediaScriptMessage([
             "event": "playing",
@@ -683,7 +683,7 @@ struct IconPresenceTests {
         let _ = app.webChannelPool.webView(for: desc, pluginDirectoryURL: nil)
         defer { app.webChannelPool.releaseAllSessions() }
         app.webChannelPool.playbackStateProbe = { _ in .playing }
-        app.webChannelPool.audibleMediaProbe = { _ in true }
+        app.webChannelPool.mediaActivityProbe = { _ in .init(playing: true, videoPlaying: true, audible: true) }
         app.webChannelPool.markChannelActive(desc.id)
         app.webChannelPool.handleMediaScriptMessage([
             "event": "playing",

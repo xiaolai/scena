@@ -70,17 +70,17 @@ struct Cycle4PolishTests {
         #expect(!pool.isAnyChannelPlaying)
         #expect(!pool.isAnyAudibleChannelPlaying)
 
-        // 4. Polling path checks audibleMediaProbe so muted autoplay trailers stay silent across polls.
+        // 4. Polling path checks mediaActivityProbe so muted autoplay trailers stay silent across polls.
         let dummy = WebChannelSessionPool(observeSystemLifecycle: false)
         _ = dummy.webView(for: desc, pluginDirectoryURL: nil)
         dummy.playbackStateProbe = { _ in .playing }
-        dummy.audibleMediaProbe = { _ in false }
+        dummy.mediaActivityProbe = { _ in .init(playing: true, videoPlaying: true, audible: false) }
         let polledSilent = await dummy.pollPlayingChannelIDsOnce()
         dummy.setPlayingChannelIDs(polledSilent)
         #expect(dummy.isAnyChannelPlaying)
         #expect(!dummy.isAnyAudibleChannelPlaying)
 
-        dummy.audibleMediaProbe = { _ in true }
+        dummy.mediaActivityProbe = { _ in .init(playing: true, videoPlaying: true, audible: true) }
         let polledAudible = await dummy.pollPlayingChannelIDsOnce()
         dummy.setPlayingChannelIDs(polledAudible)
         #expect(dummy.isAnyAudibleChannelPlaying)

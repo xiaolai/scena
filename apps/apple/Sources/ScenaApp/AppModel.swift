@@ -1159,20 +1159,11 @@ public final class AppModel {
     }
 
     public func syncPowerAssertion() {
-        let playingWebIsAudio: Bool?
-        if webChannelPool.playingChannelIDs.isEmpty {
-            playingWebIsAudio = nil
-        } else {
-            playingWebIsAudio = webChannelPool.playingChannelIDs.allSatisfy { id in
-                let cat = webChannelsPlugin.catalogStore.descriptor(for: id)?.resolvedCategory
-                return cat == .music || cat == .reading
-            }
-        }
         let level = PlaybackPowerAssertionController.resolveLevel(
             cinemaPlaying: session.isPlaying,
             cinemaAudioOnly: session.isAudioOnly,
             tubeWallPlaying: tubeWallPlugin.isAnyTilePlaying,
-            playingWebChannelIsAudioOnly: playingWebIsAudio
+            playingWebChannelIsAudioOnly: webChannelPool.playingChannelsAreAudioOnly
         )
         powerAssertionController.update(level: level)
     }
@@ -1181,11 +1172,8 @@ public final class AppModel {
         guard !isShutdown, !isObservingPowerState else { return }
         isObservingPowerState = true
         withObservationTracking {
-            _ = session.isPlaying
-            _ = session.currentURL
-            _ = session.tracks
-            _ = tubeWallPlugin.isAnyTilePlaying
-            _ = webChannelPool.playingChannelIDs
+            // Track the exact inputs, including media changes within a still-active channel.
+            syncPowerAssertion()
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, !self.isShutdown else { return }
@@ -1193,7 +1181,6 @@ public final class AppModel {
                 self.observeAndSyncPowerAssertion()
             }
         }
-        syncPowerAssertion()
     }
 
     private func pausePlayingMediaIfNeededForDisconnect() -> Bool {

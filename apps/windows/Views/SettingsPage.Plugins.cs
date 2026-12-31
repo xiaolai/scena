@@ -11,9 +11,9 @@ public sealed partial class SettingsPage
 {
     private void ApplyPluginsAndScheduleLocalization()
     {
-        ExternalPluginsHeadingText.Text = LocalizedStrings.Get("plugins_externalStdioHeading", "External Stdio Plugins");
-        RefreshPluginsButton.Content = LocalizedStrings.Get("action_refresh", "Refresh");
-        ImportPluginButton.Content = LocalizedStrings.Get("plugins_importManifest", "Import plugin.json…");
+        ExternalPluginsHeadingText.Text = LocalizedStrings.Get("plugins_sectionCore", "Core & Extension Plugins");
+        RefreshPluginsButton.Content = LocalizedStrings.Get("toolbar_refresh", "Refresh");
+        ImportPluginButton.Content = LocalizedStrings.Get("plugins_import", "Import…");
         ScheduleWallFeedsButton.Content = LocalizedStrings.Get("wall_scheduleDaily", "Schedule Daily");
         UnscheduleWallFeedsButton.Content = LocalizedStrings.Get("wall_unscheduleDaily", "Unschedule");
     }

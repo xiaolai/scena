@@ -43,6 +43,13 @@ type channelConfigDialog struct {
 	onRemove     func(gtk.Button)
 }
 
+func formatFolderCount(count int) string {
+	if count == 1 {
+		return state.Tr("settings.folderCountOne", "1 folder")
+	}
+	return fmt.Sprintf(state.Tr("settings.folderCountOther", "%d folders"), count)
+}
+
 func newChannelPrefRow(h *PreferencesDialogHolder, ch models.ChannelInfo) *channelPrefRow {
 	hosts := strings.ToLower(strings.Join(ch.Descriptor.AllowedHosts, " "))
 	cr := &channelPrefRow{
@@ -579,7 +586,7 @@ func (h *PreferencesDialogHolder) Refresh() {
 			h.hiddenFolderRowsBox.Append(&row.Widget)
 		}
 		if h.addHiddenFolderRow != nil {
-			h.addHiddenFolderRow.SetSubtitle(escMarkup(fmt.Sprintf("%d", len(h.hiddenFolderPaths))))
+			h.addHiddenFolderRow.SetSubtitle(escMarkup(formatFolderCount(len(h.hiddenFolderPaths))))
 		}
 	}
 	h.clearSecExitRow.SetActive(snap.ClearSecretOnExit)
@@ -711,7 +718,7 @@ func (h *PreferencesDialogHolder) Refresh() {
 		h.masterBanner.SetVisible(!masterOn)
 	}
 
-	h.addFolderRow.SetSubtitle(escMarkup(fmt.Sprintf("%d", len(snap.LibraryFolders))))
+	h.addFolderRow.SetSubtitle(escMarkup(formatFolderCount(len(snap.LibraryFolders))))
 	clearListBoxChildren(h.folderRowsBox)
 	h.folderPaths = slices.Clone(snap.LibraryFolders)
 	h.folderRowsBox.SetVisible(len(h.folderPaths) > 0)

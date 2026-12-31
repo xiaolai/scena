@@ -3147,6 +3147,14 @@
     "value": "Enable Wall to configure layouts, Director pacing, collections, and feeds.",
     "description": "Empty state description when Video Wall is disabled"
   },
+  "settings.folderCountOne": {
+    "value": "1 folder",
+    "description": "Singular folder count subtitle in preferences"
+  },
+  "settings.folderCountOther": {
+    "value": "%d folders",
+    "description": "Plural folder count subtitle in preferences"
+  },
   "settings.general": {
     "value": "General",
     "description": "Settings General tab"

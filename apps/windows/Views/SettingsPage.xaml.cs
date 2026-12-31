@@ -185,7 +185,7 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         ImportChannelButton.Content = LocalizedStrings.Get("settings_winSettingspageImportChannelJson", "Import Channel JSON…");
         ResetSharedProfileButton.Content = LocalizedStrings.Get("settings_resetSharedProfile", "Reset Shared Profile…");
 
-        string pluginsDir = ChannelCatalogService.DefaultUserPluginsDirectory;
+        string pluginsDir = ViewModel.ExternalPluginsDirectoryText;
         string windowsScenaDir = Path.GetDirectoryName(pluginsDir)
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Scena");
         PluginsHintText.Text = LocalizedStrings.Format(

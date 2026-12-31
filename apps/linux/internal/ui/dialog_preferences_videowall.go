@@ -24,7 +24,7 @@ func (h *PreferencesDialogHolder) buildVideoWallPage(dlg *adw.PreferencesDialog)
 
 	// Director & Layout group (P03, P11, P17).
 	grp := adw.NewPreferencesGroup()
-	grp.SetTitle(state.Tr("wall.directorAndLayoutSection", "Director & Layout"))
+	grp.SetTitle(escMarkup(state.Tr("wall.directorAndLayoutSection", "Director & Layout")))
 
 	layoutRow := adw.NewComboRow()
 	layoutRow.SetTitle(state.Tr("wall.layout", "Grid Layout"))
@@ -213,7 +213,7 @@ func (h *PreferencesDialogHolder) buildVideoWallPage(dlg *adw.PreferencesDialog)
 
 	// Favorites & Taste Profile group (P14).
 	favGrp := adw.NewPreferencesGroup()
-	favGrp.SetTitle(state.Tr("wall.favoritesAndTrimSection", "Favorites & Clip Trim"))
+	favGrp.SetTitle(escMarkup(state.Tr("wall.favoritesAndTrimSection", "Favorites & Clip Trim")))
 
 	favDirRow := adw.NewActionRow()
 	favDirRow.SetTitle(state.Tr("wall.favoritesFolder", "Favorites Folder"))
@@ -275,10 +275,10 @@ func (h *PreferencesDialogHolder) buildVideoWallPage(dlg *adw.PreferencesDialog)
 
 	// Feeds & Schedule group (P12).
 	feedGrp := adw.NewPreferencesGroup()
-	feedGrp.SetTitle(state.Tr("wall.feedsSchedule", "Feeds & Schedule"))
+	feedGrp.SetTitle(escMarkup(state.Tr("wall.feedsSchedule", "Feeds & Schedule")))
 
 	feedCtrlRow := adw.NewActionRow()
-	feedCtrlRow.SetTitle(state.Tr("wall.feedsAndScheduleSection", "Feeds & Schedule"))
+	feedCtrlRow.SetTitle(escMarkup(state.Tr("wall.feedsAndScheduleSection", "Feeds & Schedule")))
 	feedBtns := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceXS)
 	feedBtns.SetValign(gtk.AlignCenterValue)
 

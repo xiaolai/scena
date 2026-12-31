@@ -3147,6 +3147,14 @@
     "value": "启用展屏以配置布局、导播节奏、合集和订阅源。",
     "description": "Empty state description when Video Wall is disabled"
   },
+  "settings.folderCountOne": {
+    "value": "1 个文件夹",
+    "description": "Singular folder count subtitle in preferences"
+  },
+  "settings.folderCountOther": {
+    "value": "%d 个文件夹",
+    "description": "Plural folder count subtitle in preferences"
+  },
   "settings.general": {
     "value": "通用",
     "description": "Settings General tab"

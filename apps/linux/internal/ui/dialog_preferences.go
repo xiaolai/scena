@@ -344,7 +344,14 @@ func (h *PreferencesDialogHolder) buildGeneralPage(dlg *adw.PreferencesDialog) {
 
 	trayAnimRow := adw.NewComboRow()
 	trayAnimRow.SetTitle(state.Tr("settings.trayAnimationStyle", "Tray icon animation"))
-	trayAnimRow.SetSubtitle(state.Tr("settings.trayAnimationStyleDescription", "Animate the tray icon while media is playing. The app icon stays static."))
+	trayAnimDesc := state.Tr("settings.trayAnimationStyleDescription", "Animate the tray icon while media is playing. The app icon stays static.")
+	trayAnimShort := trayAnimDesc
+	if idx := strings.IndexByte(trayAnimDesc, '.'); idx > 0 {
+		trayAnimShort = trayAnimDesc[:idx+1]
+	}
+	trayAnimRow.SetSubtitle(trayAnimShort)
+	trayAnimRow.SetSubtitleLines(2)
+	trayAnimRow.SetTooltipText(trayAnimDesc)
 	trayAnimRow.SetModel(gtk.NewStringList([]string{
 		state.Tr("settings.trayAnimation.buildEcho", "Build & Echo"),
 		state.Tr("settings.trayAnimation.depthShimmer", "Depth Shimmer"),

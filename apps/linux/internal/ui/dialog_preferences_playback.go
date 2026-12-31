@@ -14,7 +14,7 @@ import (
 func (h *PreferencesDialogHolder) buildHistoryPrivacyGroup(page *adw.PreferencesPage) {
 	// Watch History & Privacy group (P20).
 	privacyGrp := adw.NewPreferencesGroup()
-	privacyGrp.SetTitle(state.Tr("settings.historyPrivacy", "Watch History & Privacy"))
+	privacyGrp.SetTitle(escMarkup(state.Tr("settings.historyPrivacy", "Watch History & Privacy")))
 
 	pauseHistRow := adw.NewSwitchRow()
 	pauseHistRow.SetTitle(state.Tr("settings.pauseHistory", "Pause Watch History"))

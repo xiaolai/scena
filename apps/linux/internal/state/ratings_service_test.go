@@ -355,7 +355,7 @@ func TestPreferencesVolumeRange200Percent(t *testing.T) {
 		t.Fatalf("Update volume=2.5: %v", err)
 	}
 	clamped := NewPreferencesStore(cfgDir, dataDir)
-	if got := clamped.Snapshot().Volume; got != 0.85 {
-		t.Fatalf("expected invalid Volume 2.5 reset to 0.85, got %v", got)
+	if got := clamped.Snapshot().Volume; got != 2.0 {
+		t.Fatalf("expected invalid Volume 2.5 clamped to 2.0, got %v", got)
 	}
 }

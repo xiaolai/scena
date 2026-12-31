@@ -561,30 +561,18 @@ public struct WebChannelDescriptor: Codable, Sendable, Equatable, Identifiable {
         return Self.sharedDefaultDataStoreID
     }
 
-    /// Deterministic RFC 4122 v5-formatted UUID derived via SHA-256 from the channel ID.
-    /// Used for the per-channel isolated profile option and unique store-ID validation.
+    /// Deterministic RFC 4122 v5-formatted UUID derived via Rust core (`webchannel.deterministic_uuid`).
     public static func deterministicStoreUUID(for channelID: String) -> UUID {
-        if let bridge = ScenaCoreBridge.shared,
-           let res = try? bridge.dispatch(
-               op: "webchannel.deterministic_uuid",
-               payload: ["channelID": channelID]
-           ),
-           let uuidStr = res["uuid"] as? String,
-           let parsed = UUID(uuidString: uuidStr) {
-            return parsed
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(
+            op: "webchannel.deterministic_uuid",
+            payload: ["channelID": channelID]
+        ),
+        let uuidStr = res["uuid"] as? String,
+        let parsed = UUID(uuidString: uuidStr) else {
+            fatalError("webchannel.deterministic_uuid failed in Rust core for '\(channelID)'")
         }
-        let normalized = "scena.webchannel:\(channelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())"
-        var digest = PureSHA256.hash(Array(normalized.utf8))
-        // RFC 4122 version 5 (0x5) and variant 1 (0b10xx) bit masks.
-        digest[6] = (digest[6] & 0x0F) | 0x50
-        digest[8] = (digest[8] & 0x3F) | 0x80
-        let uuidBytes: uuid_t = (
-            digest[0], digest[1], digest[2], digest[3],
-            digest[4], digest[5], digest[6], digest[7],
-            digest[8], digest[9], digest[10], digest[11],
-            digest[12], digest[13], digest[14], digest[15]
-        )
-        return UUID(uuid: uuidBytes)
+        return parsed
     }
 
     private static let multiTenantCDNHosts: [String] = [

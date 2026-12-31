@@ -54,8 +54,9 @@ func TestWallFavoritesStoreRoundTripAndCorruptGuard(t *testing.T) {
 	if err := corrupt.SetFavorite("/videos/c.mp4", true); err == nil {
 		t.Fatal("expected writes refused on corrupt favorites store")
 	}
-	if _, err := os.Stat(path + ".corrupt.bak"); err != nil {
-		t.Fatalf("expected backup created: %v", err)
+	matches, err := filepath.Glob(filepath.Join(filepath.Dir(path), "wall-favorites.corrupt.*.json"))
+	if _, bakErr := os.Stat(path + ".corrupt.bak"); bakErr != nil && (err != nil || len(matches) == 0) {
+		t.Fatalf("expected corrupt backup created, got bakErr=%v matches=%v", bakErr, matches)
 	}
 }
 

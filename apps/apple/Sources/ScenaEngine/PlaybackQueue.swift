@@ -319,7 +319,7 @@ public final class PlaybackQueue {
             payload: ["path": trimmed, "hiddenFolders": canonicalHiddenFolders]
         ),
         let hidden = res["hidden"] as? Bool else {
-            return false
+            return true
         }
         return hidden
     }

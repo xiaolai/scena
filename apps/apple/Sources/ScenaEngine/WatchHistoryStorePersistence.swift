@@ -47,11 +47,3 @@ extension JSONDecoder {
         return decoder
     }
 }
-
-extension JSONDecoder {
-    static var watchHistoryDecoder: JSONDecoder {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return decoder
-    }
-}

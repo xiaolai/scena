@@ -574,6 +574,7 @@ struct PluginCoverContractTests {
                 drmProtected: false,
                 coverStrategies: [.urlTemplate, .ogImage, .domSelector],
                 coverURLTemplates: [.init(urlRegex: #"[?&]asin=([A-Z0-9]{10})"#, template: "https://m.media-amazon.com/images/P/$1.01.LZZZZZZZ.jpg")],
+                domSelectors: .init(coverImage: ["img.cover"]),
                 carryCoverAcrossRoutes: true,
                 enrichment: .book
             )

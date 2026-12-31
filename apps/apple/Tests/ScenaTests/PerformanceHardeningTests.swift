@@ -176,7 +176,7 @@ struct PerformanceHardeningTests {
                     mediaKind: mediaKind,
                     coverAspect: .landscape,
                     drmProtected: false,
-                    coverStrategies: []
+                    coverStrategies: [.ogImage]
                 )
             )
         }
@@ -310,7 +310,7 @@ struct PerformanceHardeningTests {
                     mediaKind: mediaKind,
                     coverAspect: .landscape,
                     drmProtected: false,
-                    coverStrategies: []
+                    coverStrategies: [.ogImage]
                 )
             )
         }

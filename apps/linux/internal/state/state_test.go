@@ -42,9 +42,9 @@ func TestPreferencesCorruptBackupFailClosed(t *testing.T) {
 	if store.CorruptError() == "" {
 		t.Fatal("expected corrupt error notice")
 	}
-	matches, err := filepath.Glob(p + ".corrupt.*")
-	if err != nil || len(matches) == 0 {
-		t.Fatalf("expected corrupt backup file matching %s.corrupt.*: %v", p, err)
+	matches, err := filepath.Glob(filepath.Join(filepath.Dir(p), "preferences.corrupt.*.json"))
+	if _, bakErr := os.Stat(p + ".corrupt.bak"); bakErr != nil && (err != nil || len(matches) == 0) {
+		t.Fatalf("expected corrupt backup file created, got bakErr=%v matches=%v", bakErr, matches)
 	}
 }
 
@@ -61,9 +61,9 @@ func TestPodcastStoreFailClosedWhenCorrupt(t *testing.T) {
 	if err := ps.RemoveShow("pod-1"); err == nil {
 		t.Fatal("expected write refused while paused")
 	}
-	matches, err := filepath.Glob(p + ".corrupt.*")
-	if err != nil || len(matches) == 0 {
-		t.Fatalf("expected backup matching %s.corrupt.*: %v", p, err)
+	matches, err := filepath.Glob(filepath.Join(filepath.Dir(p), "podcasts.corrupt.*.json"))
+	if _, bakErr := os.Stat(p + ".corrupt.bak"); bakErr != nil && (err != nil || len(matches) == 0) {
+		t.Fatalf("expected backup created, got bakErr=%v matches=%v", bakErr, matches)
 	}
 }
 

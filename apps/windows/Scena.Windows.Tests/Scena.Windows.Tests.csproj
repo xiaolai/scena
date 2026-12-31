@@ -26,7 +26,12 @@
     <Compile Include="..\Services\CoreKernelService.cs" Link="Services\CoreKernelService.cs" />
     <Compile Include="..\Services\D3D11GpuRenderer.cs" Link="Services\D3D11GpuRenderer.cs" />
     <Compile Include="..\Services\MpvNative.cs" Link="Services\MpvNative.cs" />
+    <Compile Include="..\Services\StreamStartupPolicy.cs" Link="Services\StreamStartupPolicy.cs" />
+    <Compile Include="..\Services\BandwidthMemoryStore.cs" Link="Services\BandwidthMemoryStore.cs" />
+    <Compile Include="..\Services\MpvModels.cs" Link="Services\MpvModels.cs" />
     <Compile Include="..\Services\MpvPlayerService.cs" Link="Services\MpvPlayerService.cs" />
+    <Compile Include="..\Services\MpvPlayerService.Playback.cs" Link="Services\MpvPlayerService.Playback.cs" />
+    <Compile Include="..\Services\MpvPlayerService.RenderLoop.cs" Link="Services\MpvPlayerService.RenderLoop.cs" />
     <Compile Include="..\Services\ChannelCatalogService.cs" Link="Services\ChannelCatalogService.cs" />
     <Compile Include="..\Services\ChannelIconService.cs" Link="Services\ChannelIconService.cs" />
     <Compile Include="..\Services\ChannelsStateService.cs" Link="Services\ChannelsStateService.cs" />
@@ -42,7 +47,13 @@
     <Compile Include="..\Services\UpdateCheckCache.cs" Link="Services\UpdateCheckCache.cs" />
     <Compile Include="..\Services\TrayAnimationPolicy.cs" Link="Services\TrayAnimationPolicy.cs" />
     <Compile Include="..\Services\CliRunner.cs" Link="Services\CliRunner.cs" />
-    <Compile Include="..\Services\AppStateServices.cs" Link="Services\AppStateServices.cs" />
+    <Compile Include="..\Services\AppPreferencesStore.cs" Link="Services\AppPreferencesStore.cs" />
+    <Compile Include="..\Services\WatchHistoryService.cs" Link="Services\WatchHistoryService.cs" />
+    <Compile Include="..\Services\LocalLibraryService.cs" Link="Services\LocalLibraryService.cs" />
+    <Compile Include="..\Services\RatingsService.cs" Link="Services\RatingsService.cs" />
+    <Compile Include="..\Services\QuitProtectionPolicy.cs" Link="Services\QuitProtectionPolicy.cs" />
+    <Compile Include="..\Services\ReelFrameDecoder.cs" Link="Services\ReelFrameDecoder.cs" />
+    <Compile Include="..\Services\UpdateCheckerService.cs" Link="Services\UpdateCheckerService.cs" />
     <Compile Include="..\Services\LocalizedStrings.cs" Link="Services\LocalizedStrings.cs" />
     <Compile Include="..\Services\DeepLinkRouter.cs" Link="Services\DeepLinkRouter.cs" />
     <Compile Include="..\Services\PlaybackCoordinator.cs" Link="Services\PlaybackCoordinator.cs" />

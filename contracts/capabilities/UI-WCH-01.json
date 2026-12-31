@@ -21,7 +21,14 @@
   "files": {
     "macos": [
       "apps/apple/Sources/ScenaApp/AddWebChannelSheet.swift",
+      "apps/apple/Sources/StreamingChannelsPlugin/WebChannelAuthPopup.swift",
+      "apps/apple/Sources/StreamingChannelsPlugin/WebChannelCoordinator.swift",
       "apps/apple/Sources/StreamingChannelsPlugin/WebChannelMediaIdentityJS.swift",
+      "apps/apple/Sources/StreamingChannelsPlugin/WebChannelPlaybackPolling.swift",
+      "apps/apple/Sources/StreamingChannelsPlugin/WebChannelPoolLifecycle.swift",
+      "apps/apple/Sources/StreamingChannelsPlugin/WebChannelSessionConfig.swift",
+      "apps/apple/Sources/StreamingChannelsPlugin/WebChannelSessionMediaBridge.swift",
+      "apps/apple/Sources/StreamingChannelsPlugin/WebChannelSessionNavigation.swift",
       "apps/apple/Sources/StreamingChannelsPlugin/WebChannelSessionPool.swift",
       "apps/apple/Sources/StreamingChannelsPlugin/WebChannelSettingsView.swift",
       "apps/apple/Sources/StreamingChannelsPlugin/WebChannelStageView.swift",
@@ -44,6 +51,9 @@
       "apps/windows/Services/ChannelsStateService.cs",
       "apps/windows/Services/WebChannelPolicyService.cs",
       "apps/windows/Services/WebChannelSessionPool.cs",
+      "apps/windows/ViewModels/WebChannelStageViewModel.cs",
+      "apps/windows/Views/WebChannelStagePage.FindAndZoom.cs",
+      "apps/windows/Views/WebChannelStagePage.WebViewEvents.cs",
       "apps/windows/Views/WebChannelStagePage.xaml",
       "apps/windows/Views/WebChannelStagePage.xaml.cs"
     ],

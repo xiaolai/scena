@@ -1,14 +1,14 @@
 {
   "lock_schema_version": 2,
   "spina_version": "0.7.0",
-  "contract_sha256": "a5fbf84bd2fe614710dae3b17f427c504a3b8ca5799ab27a4a061c16d33a5032",
+  "contract_sha256": "f118404cb7041d5bffc1ce7d9eaaf7def4cfc85feb26a9fe132b6180c8a449af",
   "domains": {
     "tokens_sha256": "2e0606feb6080d7c5fa75b7b5c30160d9e3325f2475a3e89b7d02725ce8234ff",
     "i18n_sha256": "b66f52a345f12ff715a9165541e6dd4b4efaa53d3519c9d909012efc121a4f9a",
     "adaptive_sha256": "a92390250953ddcddcf9bd8e247c496b0a030fd5e63a267076f4dd9e603df8a6",
     "abi_sha256": "3764f8c0cd995303990293b8339bdfc7002dfe2754c37d9c00c34b48eb2f4804",
     "schema_sha256": "a80ac57439f8e7b40de9b7d84c0c24ed2489ed9e35114c86e73f9f951fe4d6f9",
-    "variances_sha256": "f8574934023d60a6afbc2c7d150bdc342ea415411a4895b0a5f23adea2a57fdf"
+    "variances_sha256": "c94b16431e822f3e466b5b7991ccd6ce151f8467c7b22533c0583914c0b26990"
   },
   "contracts": {
     "contracts/coverage.json": "2a8b69f25518269b1eefa76d0a7b6ab36637b2a2a32d2aeaa6043d08a8094e3d",
@@ -17,7 +17,7 @@
     "contracts/schema_v1.json": "110f3361d8e7d68f526ac756e76dae43848823034434c6315578e5bbdb80d3cf",
     "contracts/tokens/contrast-pairs.json": "5cd06461eacdd8ed6c0ccc2302d3fe2f0c5b79f22313254beab14db6c872af43",
     "contracts/tokens.json": "70efe958279b5bbbdc33447246b1019b6a756b9043904a418bae42d986a185d6",
-    "contracts/variances.json": "e5c7e625f44ebe487863288035d13c61db3ebdad1bbe7f8c617eea3fd348c139"
+    "contracts/variances.json": "46731caf523d5db4627e1c5b7e6a5b168bcfb7f3a1e532c493e5cee1b8429e38"
   },
   "paths": {
     "apple": "apps/apple",

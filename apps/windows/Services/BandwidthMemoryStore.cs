@@ -1,0 +1,195 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Scena.Windows.Services;
+
+public sealed class BandwidthMemoryStore
+{
+    public sealed class Sample
+    {
+        [JsonPropertyName("ewmaBps")]
+        public double EwmaBps { get; init; }
+
+        [JsonPropertyName("updatedAtEpochSec")]
+        public double UpdatedAtEpochSec { get; init; }
+    }
+
+    private readonly object _lock = new();
+    private readonly string? _filePath;
+    private Dictionary<string, Sample> _samples = new(StringComparer.Ordinal);
+    private bool _isDirty;
+    private bool _hasPersistedOnce;
+    private double _lastPersistEpochSec;
+    private int _persistWriteCount;
+
+    public int PersistWriteCount
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _persistWriteCount;
+            }
+        }
+    }
+
+    public static string? GetDefaultFilePath()
+    {
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(localAppData))
+        {
+            return null;
+        }
+        return Path.Combine(localAppData, "Scena", "bandwidth-memory.json");
+    }
+
+    public BandwidthMemoryStore(string? filePath = null)
+    {
+        _filePath = string.IsNullOrWhiteSpace(filePath) ? null : filePath.Trim();
+        LoadFromDisk();
+    }
+
+    public void RecordSample(string? host, double bitsPerSecond, double? nowEpochSec = null, bool isPrivate = false)
+    {
+        if (isPrivate)
+        {
+            return;
+        }
+        double now = nowEpochSec ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        if (!double.IsFinite(now)
+            || !double.IsFinite(bitsPerSecond)
+            || bitsPerSecond <= 0
+            || bitsPerSecond > StreamStartupPolicy.MaxValidSampleBitrateBps)
+        {
+            return;
+        }
+
+        lock (_lock)
+        {
+            UpdateLocked(StreamStartupPolicy.GlobalBandwidthKey, bitsPerSecond, now);
+            string? normHost = StreamStartupPolicy.NormalizeHost(host);
+            if (normHost is not null)
+            {
+                UpdateLocked(normHost, bitsPerSecond, now);
+            }
+            _isDirty = true;
+            if (!_hasPersistedOnce
+                || now < _lastPersistEpochSec
+                || (now - _lastPersistEpochSec) >= StreamStartupPolicy.BandwidthPersistIntervalSeconds)
+            {
+                PersistLocked(now);
+            }
+        }
+    }
+
+    public void Flush(double? nowEpochSec = null)
+    {
+        double now = nowEpochSec ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        lock (_lock)
+        {
+            if (_isDirty)
+            {
+                PersistLocked(now);
+            }
+        }
+    }
+
+    public double? GetEstimatedBitrateBps(string? host, double? nowEpochSec = null)
+    {
+        double now = nowEpochSec ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        if (!double.IsFinite(now))
+        {
+            return null;
+        }
+        lock (_lock)
+        {
+            string? normHost = StreamStartupPolicy.NormalizeHost(host);
+            if (normHost is not null
+                && _samples.TryGetValue(normHost, out Sample? hostSample)
+                && IsFresh(hostSample, now))
+            {
+                return hostSample.EwmaBps;
+            }
+            if (_samples.TryGetValue(StreamStartupPolicy.GlobalBandwidthKey, out Sample? globalSample)
+                && IsFresh(globalSample, now))
+            {
+                return globalSample.EwmaBps;
+            }
+            return null;
+        }
+    }
+
+    private void UpdateLocked(string key, double sampleBps, double now)
+    {
+        double next = sampleBps;
+        if (_samples.TryGetValue(key, out Sample? existing) && IsFresh(existing, now))
+        {
+            next = (StreamStartupPolicy.EwmaAlpha * sampleBps) + ((1.0 - StreamStartupPolicy.EwmaAlpha) * existing.EwmaBps);
+        }
+        _samples[key] = new Sample
+        {
+            EwmaBps = next,
+            UpdatedAtEpochSec = now,
+        };
+    }
+
+    private void LoadFromDisk()
+    {
+        if (_filePath is null || !File.Exists(_filePath))
+        {
+            return;
+        }
+        try
+        {
+            string json = File.ReadAllText(_filePath);
+            var decoded = JsonSerializer.Deserialize<Dictionary<string, Sample>>(json);
+            if (decoded is not null)
+            {
+                _samples = decoded;
+            }
+        }
+        catch
+        {
+            // Ignore unreadable cache file cleanly.
+        }
+    }
+
+    private void PersistLocked(double now)
+    {
+        if (_filePath is null)
+        {
+            return;
+        }
+        string temp = $"{_filePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            string? dir = Path.GetDirectoryName(_filePath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+            string json = JsonSerializer.Serialize(_samples);
+            File.WriteAllText(temp, json);
+            File.Move(temp, _filePath, overwrite: true);
+            _isDirty = false;
+            _hasPersistedOnce = true;
+            _lastPersistEpochSec = now;
+            _persistWriteCount++;
+        }
+        catch
+        {
+            try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+            // Ignore read-only/transient cache write errors cleanly.
+        }
+    }
+
+    private static bool IsFresh(Sample sample, double now)
+    {
+        if (!double.IsFinite(sample.EwmaBps) || sample.EwmaBps <= 0 || !double.IsFinite(sample.UpdatedAtEpochSec))
+        {
+            return false;
+        }
+        double age = now - sample.UpdatedAtEpochSec;
+        return age >= 0 && age < StreamStartupPolicy.BandwidthDecayTtlSeconds;
+    }
+}

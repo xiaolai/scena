@@ -32,7 +32,11 @@
       "apps/apple/Sources/TubeWallPlugin/DualHeroWindowController.swift",
       "apps/apple/Sources/TubeWallPlugin/TubeWallPlugin.swift",
       "apps/apple/Sources/TubeWallPlugin/TubeWallSettingsView.swift",
+      "apps/apple/Sources/TubeWallPlugin/WallStageController+Curation.swift",
+      "apps/apple/Sources/TubeWallPlugin/WallStageController+FeedsAndLaunchd.swift",
+      "apps/apple/Sources/TubeWallPlugin/WallStageController+SourcesAndDirector.swift",
       "apps/apple/Sources/TubeWallPlugin/WallStageController.swift",
+      "apps/apple/Sources/TubeWallPlugin/WallStageModels.swift",
       "apps/apple/Sources/TubeWallPlugin/WallStageView.swift",
       "apps/apple/Sources/TubeWallPlugin/WallTileController.swift",
       "apps/apple/Sources/TubeWallPlugin/WallTileView.swift"

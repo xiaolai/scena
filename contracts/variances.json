@@ -107,7 +107,7 @@
       "id": "windows-github-release-updater",
       "platform": "windows",
       "files": [
-        "apps/windows/Services/AppStateServices.cs"
+        "apps/windows/Services/UpdateCheckerService.cs"
       ],
       "contract_key": "updates.installer",
       "reason": "Sparkle Ed25519 is macOS-only; Windows uses an ETag-cached GitHub Releases checker with a browser download link.",

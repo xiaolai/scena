@@ -19,11 +19,17 @@
   ],
   "files": {
     "macos": [
+      "apps/apple/Sources/ScenaApp/ChannelsSettingsSection.swift",
       "apps/apple/Sources/ScenaApp/LibraryRatingsSettingsSection.swift",
+      "apps/apple/Sources/ScenaApp/PluginsSettingsSection.swift",
       "apps/apple/Sources/ScenaApp/SettingsView.swift",
       "apps/apple/Sources/ScenaDesignSystem/UILanguageOption.swift"
     ],
     "windows": [
+      "apps/windows/ViewModels/SettingsRowModels.cs",
+      "apps/windows/ViewModels/SettingsViewModel.AudioSubtitles.cs",
+      "apps/windows/ViewModels/SettingsViewModel.Channels.cs",
+      "apps/windows/ViewModels/SettingsViewModel.RatingsAndWall.cs",
       "apps/windows/ViewModels/SettingsViewModel.cs",
       "apps/windows/Views/SettingsPage.xaml",
       "apps/windows/Views/SettingsPage.xaml.cs"

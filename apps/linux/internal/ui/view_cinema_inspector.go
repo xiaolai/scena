@@ -120,7 +120,7 @@ func NewCinemaInspector(c *CinemaView) *CinemaInspector {
 	root.Append(&hdr.Widget)
 
 	// Segmented tabs.
-	tabRow := gtk.NewBox(gtk.OrientationHorizontalValue, 2)
+	tabRow := gtk.NewBox(gtk.OrientationHorizontalValue, SpinaSpacePx("strokeCurve", 2))
 	tabLabels := []string{
 		state.Tr("inspector.tabAudio", "Audio"),
 		state.Tr("inspector.tabVideo", "Video"),
@@ -190,7 +190,7 @@ func (ins *CinemaInspector) SelectTab(name string) {
 }
 
 func (ins *CinemaInspector) buildEQColumn(idx int, grid *gtk.Grid) {
-	col := gtk.NewBox(gtk.OrientationVerticalValue, 2)
+	col := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("strokeCurve", 2))
 	col.SetHexpand(true)
 	col.SetHalign(gtk.AlignCenterValue)
 	dbLbl := gtk.NewLabel("0")
@@ -530,7 +530,7 @@ func (ins *CinemaInspector) buildSubsTab() *gtk.Box {
 	box := gtk.NewBox(gtk.OrientationVerticalValue, SpaceSM)
 
 	// Live Subtitle Studio preview stage.
-	prevStage := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+	prevStage := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("none", 0))
 	prevStage.AddCssClass("scena-sub-preview-stage")
 	prevStage.SetValign(gtk.AlignCenterValue)
 	prevLbl := gtk.NewLabel(state.Tr("subtitle.linuxPreviewSample", "The quick brown fox jumps · 字幕实时预览"))
@@ -922,10 +922,10 @@ func (ins *CinemaInspector) Refresh() {
 				ins.chapTimes = append(ins.chapTimes, ch.Time)
 				row := gtk.NewListBoxRow()
 				hb := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceXS)
-				hb.SetMarginTop(6)
-				hb.SetMarginBottom(6)
-				hb.SetMarginStart(8)
-				hb.SetMarginEnd(8)
+				hb.SetMarginTop(SpinaSpacePx("rowPadV", 6))
+				hb.SetMarginBottom(SpinaSpacePx("rowPadV", 6))
+				hb.SetMarginStart(SpinaSpacePx("sm", 8))
+				hb.SetMarginEnd(SpinaSpacePx("sm", 8))
 				lbl := gtk.NewLabel(ch.Title)
 				lbl.SetXalign(0)
 				lbl.SetHexpand(true)
@@ -947,10 +947,10 @@ func (ins *CinemaInspector) Refresh() {
 			row := gtk.NewListBoxRow()
 			lbl := gtk.NewLabel(filepath.Base(q))
 			lbl.SetXalign(0)
-			lbl.SetMarginTop(6)
-			lbl.SetMarginBottom(6)
-			lbl.SetMarginStart(8)
-			lbl.SetMarginEnd(8)
+			lbl.SetMarginTop(SpinaSpacePx("rowPadV", 6))
+			lbl.SetMarginBottom(SpinaSpacePx("rowPadV", 6))
+			lbl.SetMarginStart(SpinaSpacePx("sm", 8))
+			lbl.SetMarginEnd(SpinaSpacePx("sm", 8))
 			lbl.SetEllipsize(pango.EllipsizeEndValue)
 			if i == ins.cinema.queueIdx {
 				lbl.AddCssClass("heading")

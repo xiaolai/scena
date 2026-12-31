@@ -206,7 +206,7 @@ public sealed partial class CinemaStagePage : Page, IStagePageActions
                 Height = 6,
                 RadiusX = 3,
                 RadiusY = 3,
-                Fill = LookupThemeBrush("ScenaAbLoopRangeBrush"),
+                Fill = LookupThemeBrush("ScenaBrushAbLoopRange"),
             };
             Canvas.SetLeft(range, xA);
             Canvas.SetTop(range, Math.Max(0, (h - 6) * 0.5));
@@ -221,7 +221,7 @@ public sealed partial class CinemaStagePage : Page, IStagePageActions
             {
                 Width = 1,
                 Height = 10,
-                Fill = LookupThemeBrush("ScenaCinemaTextBrush"),
+                Fill = LookupThemeBrush("ScenaBrushCinemaText"),
                 Opacity = 0.72,
             };
             Canvas.SetLeft(tick, x);
@@ -778,8 +778,8 @@ public sealed partial class CinemaStagePage : Page, IStagePageActions
             "bold" => Microsoft.UI.Text.FontWeights.Bold,
             _ => Microsoft.UI.Text.FontWeights.SemiBold,
         };
-        var fgBrush = ParseColorBrush(spec.TextColorHex, "ScenaCinemaTextBrush");
-        var secBrush = ParseColorBrush(spec.TextColorHex, "ScenaCinemaSubTextBrush");
+        var fgBrush = ParseColorBrush(spec.TextColorHex, "ScenaBrushCinemaText");
+        var secBrush = ParseColorBrush(spec.TextColorHex, "ScenaBrushCinemaSubText");
 
         PrimarySubtitleTextBlock.FontFamily = family;
         PrimarySubtitleShadow.FontFamily = family;
@@ -816,10 +816,10 @@ public sealed partial class CinemaStagePage : Page, IStagePageActions
         Microsoft.UI.Xaml.Media.Brush transparent = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
         Microsoft.UI.Xaml.Media.Brush bg = isShadow
             ? transparent
-            : LookupThemeBrush(isHighContrast ? "ScenaSubtitleHighContrastBrush" : "ScenaCinemaScrimBrush");
+            : LookupThemeBrush(isHighContrast ? "ScenaBrushSubtitleHighContrast" : "ScenaBrushCinemaScrim");
         Microsoft.UI.Xaml.Media.Brush border = isShadow
             ? transparent
-            : LookupThemeBrush(isHighContrast ? "ScenaSubtitleHighContrastRimBrush" : "ScenaCinemaRimBrush");
+            : LookupThemeBrush(isHighContrast ? "ScenaBrushSubtitleHighContrastRim" : "ScenaBrushCinemaRim");
         Thickness borderThickness = isShadow ? new Thickness(0) : new Thickness(1);
         Thickness padding = isShadow ? new Thickness(4, 2, 4, 2) : new Thickness(14, 6, 14, 6);
         CornerRadius radius = isHighContrast ? new CornerRadius(4) : new CornerRadius(10);

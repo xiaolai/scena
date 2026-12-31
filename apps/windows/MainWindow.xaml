@@ -41,22 +41,22 @@
                             Spacing="{StaticResource ScenaSpaceSm}"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center"
-                            Margin="{StaticResource ScenaMarginTopBarTrailing}">
+                            Margin="{StaticResource ScenaThicknessMarginTopBarTrailing}">
                     <Button x:Name="TitleBarOpenFileButton"
                             Click="TitleBarOpenFileButton_Click"
-                            Padding="{StaticResource ScenaPadIconButton}"
+                            Padding="{StaticResource ScenaThicknessPadIconButton}"
                             CornerRadius="{StaticResource ControlCornerRadius}"
                             Background="Transparent"
                             BorderThickness="0"
                             AutomationProperties.AutomationId="TitleBarOpenFileButton"
                             AutomationProperties.Name="Open File"
                             ToolTipService.ToolTip="Open File…">
-                        <FontIcon Glyph="&#xE8E5;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                        <FontIcon Glyph="&#xE8E5;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                     </Button>
                     <Button x:Name="ImdbPillButton"
                             Click="ImdbPillButton_Click"
                             Visibility="{x:Bind BoolToVisibility(ViewModel.IsImdbPillVisible), Mode=OneWay}"
-                            Padding="{StaticResource ScenaPadPill}"
+                            Padding="{StaticResource ScenaThicknessPadPill}"
                             CornerRadius="{StaticResource ControlCornerRadius}"
                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -64,7 +64,7 @@
                             AutomationProperties.AutomationId="TopBarImdbPill"
                             AutomationProperties.Name="IMDb Title Rating"
                             ToolTipService.ToolTip="{x:Bind ViewModel.ImdbPillTooltip, Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaDimSix}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceRowPadV}" VerticalAlignment="Center">
                             <views:ChannelIconView Slug="imdb" IconSize="13" VerticalAlignment="Center" />
                             <TextBlock Text="{x:Bind ViewModel.ImdbPillText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
                         </StackPanel>
@@ -72,7 +72,7 @@
                     <Button x:Name="DoubanPillButton"
                             Click="DoubanPillButton_Click"
                             Visibility="{x:Bind BoolToVisibility(ViewModel.IsDoubanPillVisible), Mode=OneWay}"
-                            Padding="{StaticResource ScenaPadPill}"
+                            Padding="{StaticResource ScenaThicknessPadPill}"
                             CornerRadius="{StaticResource ControlCornerRadius}"
                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -80,7 +80,7 @@
                             AutomationProperties.AutomationId="TopBarDoubanPill"
                             AutomationProperties.Name="Douban Title Rating"
                             ToolTipService.ToolTip="{x:Bind ViewModel.DoubanPillTooltip, Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaDimSix}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceRowPadV}" VerticalAlignment="Center">
                             <views:ChannelIconView Slug="douban" IconSize="13" VerticalAlignment="Center" />
                             <TextBlock x:Name="DoubanPillText" Text="{x:Bind ViewModel.DoubanPillText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
                         </StackPanel>
@@ -91,7 +91,7 @@
 
         <InfoBar x:Name="StartupInfoBar"
                  Grid.Row="1"
-                 Margin="{StaticResource ScenaMarginBanner}"
+                 Margin="{StaticResource ScenaThicknessMarginBanner}"
                  Severity="Warning"
                  IsClosable="True"
                  IsOpen="{x:Bind ViewModel.IsBannerOpen, Mode=TwoWay}"

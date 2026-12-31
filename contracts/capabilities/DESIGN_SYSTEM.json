@@ -16,6 +16,13 @@
     "shadow",
     "fontSize",
     "motion",
+    "opacity",
+    "thickness",
+    "cornerRadius",
+    "zIndex",
+    "breakpoints",
+    "pairs",
+    "schema_version",
     "color"
   ],
   "i18n_prefixes": [
@@ -44,7 +51,6 @@
       "apps/apple/Sources/ScenaDesignSystem/TheaterChromePolicy.swift"
     ],
     "windows": [
-      "apps/windows/Resources/ScenaLayoutTokens.xaml",
       "apps/windows/Services/ChannelIconService.cs",
       "apps/windows/Services/LocalizedStrings.cs",
       "apps/windows/Views/ChannelIconView.cs",

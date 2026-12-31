@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "pairs": [
+    {
+      "id": "on-background-on-background",
+      "fg": "onBackground",
+      "bg": "background",
+      "level": "AA",
+      "kind": "text"
+    },
+    {
+      "id": "on-background-on-surface",
+      "fg": "onBackground",
+      "bg": "surface",
+      "level": "AA",
+      "kind": "text"
+    },
+    {
+      "id": "on-surface-on-surface",
+      "fg": "onSurface",
+      "bg": "surface",
+      "level": "AA",
+      "kind": "text"
+    },
+    {
+      "id": "on-surface-on-chrome",
+      "fg": "onSurface",
+      "bg": "chrome",
+      "level": "AA",
+      "kind": "text"
+    },
+    {
+      "id": "on-primary-on-primary",
+      "fg": "onPrimary",
+      "bg": "primary",
+      "level": "AA",
+      "kind": "text"
+    },
+    {
+      "id": "primary-on-surface-ui",
+      "fg": "primary",
+      "bg": "surface",
+      "level": "AA",
+      "kind": "ui"
+    },
+    {
+      "id": "cinema-text-on-cinema-surface",
+      "fg": "cinemaText",
+      "bg": "cinemaSurface",
+      "level": "AA",
+      "kind": "text"
+    },
+    {
+      "id": "cinema-subtext-on-cinema-surface",
+      "fg": "cinemaSubText",
+      "bg": "cinemaSurface",
+      "level": "AA",
+      "kind": "text"
+    },
+    {
+      "id": "card-overlay-text-on-cinema-surface",
+      "fg": "cardOverlayText",
+      "bg": "cinemaSurface",
+      "level": "AA",
+      "kind": "text"
+    },
+    {
+      "id": "bookmark-gold-on-cinema-surface-ui",
+      "fg": "bookmarkGold",
+      "bg": "cinemaSurface",
+      "level": "AA",
+      "kind": "ui"
+    },
+    {
+      "id": "curve-accent-on-cinema-surface-ui",
+      "fg": "curveAccent",
+      "bg": "cinemaSurface",
+      "level": "AA",
+      "kind": "ui"
+    },
+    {
+      "id": "anticipation-amber-on-cinema-surface-ui",
+      "fg": "anticipationAmber",
+      "bg": "cinemaSurface",
+      "level": "AA",
+      "kind": "ui"
+    },
+    {
+      "id": "favorite-rose-on-cinema-surface-ui",
+      "fg": "favoriteRose",
+      "bg": "cinemaSurface",
+      "level": "AA",
+      "kind": "ui"
+    },
+    {
+      "id": "super-favorite-violet-on-cinema-surface-ui",
+      "fg": "superFavoriteViolet",
+      "bg": "cinemaSurface",
+      "level": "AA",
+      "kind": "ui"
+    }
+  ]
+}

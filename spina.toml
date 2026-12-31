@@ -9,9 +9,10 @@ audio_rt = false
 timeline_diff = "none"
 
 [contracts]
-tokens = "dtcg"
+tokens = "dtcg-extended"
 i18n = "json"
 schema = "json-lossless"
+forbid_parallel_token_files = true
 
 [paths]
 apple = "apps/apple"
@@ -36,13 +37,16 @@ routes_file = "contracts/routes.json"
 [renderers.macos]
 consumption_check = "enforce"
 i18n_helpers = ["ScenaLocalized.string", "string"]
+min_token_keys = 280
 
 [renderers.windows]
 consumption_check = "enforce"
 i18n_helpers = ["LocalizedStrings.Get", "LocalizedStrings.Format"]
+min_token_keys = 95
 
 [renderers.linux]
 consumption_check = "enforce"
+min_token_keys = 16
 
 [evidence]
 strict = false

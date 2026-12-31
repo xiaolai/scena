@@ -65,11 +65,11 @@ public extension SubtitleTextColor {
     var swiftUIColor: Color {
         switch self {
         case .white:
-            return Color.white
+            return ScenaTokens.Palette.cinemaText
         case .cinemaYellow:
-            return Color(red: 0xFF / 255.0, green: 0xD6 / 255.0, blue: 0x0A / 255.0)
+            return ScenaTokens.Palette.subtitleYellow
         case .cyan:
-            return Color(red: 0x64 / 255.0, green: 0xD2 / 255.0, blue: 0xFF / 255.0)
+            return ScenaTokens.Palette.subtitleCyan
         }
     }
 }
@@ -284,13 +284,13 @@ public struct SubtitleStyledText: View {
         switch backdrop {
         case .cinemaShadow:
             baseText
-                .shadow(color: Color.black.opacity(0.95), radius: 2.4, x: 0, y: 1)
+                .shadow(color: ScenaTokens.Palette.subtitleShadow, radius: ScenaTokens.Shadow.sm, x: ScenaTokens.Space.none, y: ScenaTokens.Space.strokeThin)
         case .translucentPill:
             baseText
                 .padding(.horizontal, padH)
                 .padding(.vertical, padV)
                 .background(
-                    Color.black.opacity(0.58),
+                    ScenaTokens.Palette.cinemaSurface.opacity(ScenaTokens.Opacity.subtitleScrim),
                     in: RoundedRectangle(cornerRadius: ScenaTokens.Radius.subtitle, style: .continuous)
                 )
         case .highContrastBox:
@@ -298,7 +298,7 @@ public struct SubtitleStyledText: View {
                 .padding(.horizontal, padH)
                 .padding(.vertical, padV)
                 .background(
-                    Color.black.opacity(0.88),
+                    ScenaTokens.Palette.subtitleHighContrast,
                     in: RoundedRectangle(cornerRadius: ScenaTokens.Radius.subtitle, style: .continuous)
                 )
         }

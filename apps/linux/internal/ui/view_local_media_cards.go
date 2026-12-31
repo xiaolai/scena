@@ -16,7 +16,7 @@ import (
 
 func (v *LocalMediaView) appendPosterCard(ge libraryGridEntry, idx int) {
 	it := ge.rep
-	card := gtk.NewBox(gtk.OrientationVerticalValue, 6)
+	card := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("rowPadV", 6))
 	card.AddCssClass("scena-poster-card")
 	card.SetValign(gtk.AlignStartValue)
 	setA11yLabel(card, it.Title)
@@ -30,7 +30,7 @@ func (v *LocalMediaView) appendPosterCard(ge libraryGridEntry, idx int) {
 	overlay.AddCssClass("scena-art-frame")
 	overlay.SetOverflow(gtk.OverflowHiddenValue)
 
-	bg := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+	bg := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("none", 0))
 	switch idx % 3 {
 	case 1:
 		bg.AddCssClass("scena-poster-slot-alt")
@@ -69,8 +69,8 @@ func (v *LocalMediaView) appendPosterCard(ge libraryGridEntry, idx int) {
 			pic.SetVexpand(true)
 			if needsBackdrop {
 				pic.SetContentFit(gtk.ContentFitContainValue)
-				pic.SetMarginStart(6)
-				pic.SetMarginEnd(6)
+				pic.SetMarginStart(SpinaSpacePx("rowPadV", 6))
+				pic.SetMarginEnd(SpinaSpacePx("rowPadV", 6))
 			} else {
 				pic.SetContentFit(gtk.ContentFitCoverValue)
 			}
@@ -85,14 +85,14 @@ func (v *LocalMediaView) appendPosterCard(ge libraryGridEntry, idx int) {
 		}
 		ic := gtk.NewImageFromIconName(iconName)
 		ic.AddCssClass("scena-plate-icon")
-		ic.SetPixelSize(42)
+		ic.SetPixelSize(SpinaSpacePx("wallTimeBadgeWidth", 42))
 		ic.SetOpacity(0.55)
 		ic.SetHalign(gtk.AlignCenterValue)
 		ic.SetValign(gtk.AlignCenterValue)
 		overlay.AddOverlay(&ic.Widget)
 	}
 
-	scrim := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+	scrim := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("none", 0))
 	scrim.AddCssClass("scena-art-scrim")
 	scrim.SetHexpand(true)
 	scrim.SetVexpand(true)
@@ -113,16 +113,16 @@ func (v *LocalMediaView) appendPosterCard(ge libraryGridEntry, idx int) {
 		epLbl.AddCssClass("numeric")
 		epLbl.SetHalign(gtk.AlignStartValue)
 		epLbl.SetValign(gtk.AlignStartValue)
-		epLbl.SetMarginTop(6)
-		epLbl.SetMarginStart(6)
+		epLbl.SetMarginTop(SpinaSpacePx("rowPadV", 6))
+		epLbl.SetMarginStart(SpinaSpacePx("rowPadV", 6))
 		overlay.AddOverlay(&epLbl.Widget)
 	} else if v.app.Prefs.IsLocalWatched(it.Path) {
 		wLbl := gtk.NewLabel(state.Tr("library.watched", "Watched"))
 		wLbl.AddCssClass("scena-watched-pill")
 		wLbl.SetHalign(gtk.AlignStartValue)
 		wLbl.SetValign(gtk.AlignStartValue)
-		wLbl.SetMarginTop(6)
-		wLbl.SetMarginStart(6)
+		wLbl.SetMarginTop(SpinaSpacePx("rowPadV", 6))
+		wLbl.SetMarginStart(SpinaSpacePx("rowPadV", 6))
 		overlay.AddOverlay(&wLbl.Widget)
 	}
 
@@ -133,17 +133,17 @@ func (v *LocalMediaView) appendPosterCard(ge libraryGridEntry, idx int) {
 		rLbl.AddCssClass("numeric")
 		rLbl.SetHalign(gtk.AlignEndValue)
 		rLbl.SetValign(gtk.AlignStartValue)
-		rLbl.SetMarginTop(6)
-		rLbl.SetMarginEnd(6)
+		rLbl.SetMarginTop(SpinaSpacePx("rowPadV", 6))
+		rLbl.SetMarginEnd(SpinaSpacePx("rowPadV", 6))
 		overlay.AddOverlay(&rLbl.Widget)
 	}
 
 	// Bottom quality tag / duration badge over scrim.
-	bottomRow := gtk.NewBox(gtk.OrientationHorizontalValue, 4)
+	bottomRow := gtk.NewBox(gtk.OrientationHorizontalValue, SpinaSpacePx("xs", 4))
 	bottomRow.SetHalign(gtk.AlignStartValue)
 	bottomRow.SetValign(gtk.AlignEndValue)
-	bottomRow.SetMarginBottom(10)
-	bottomRow.SetMarginStart(6)
+	bottomRow.SetMarginBottom(SpinaSpacePx("wallGutter", 10))
+	bottomRow.SetMarginStart(SpinaSpacePx("rowPadV", 6))
 	if len(it.SourceTags) > 0 {
 		qLbl := gtk.NewLabel(it.SourceTags[0])
 		qLbl.AddCssClass("scena-quality-pill")

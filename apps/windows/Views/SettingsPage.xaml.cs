@@ -602,7 +602,7 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         bool isHighContrast = string.Equals(spec.BackdropStyle, "highContrastBox", StringComparison.OrdinalIgnoreCase);
         SubStudioPreviewPill.Background = isShadow
             ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent)
-            : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[isHighContrast ? "ScenaSubtitleHighContrastBrush" : "ScenaCinemaScrimBrush"];
+            : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[isHighContrast ? "ScenaBrushSubtitleHighContrast" : "ScenaBrushCinemaScrim"];
         SubStudioPreviewPill.BorderThickness = isShadow ? new Thickness(0) : new Thickness(1);
         SubStudioPreviewPill.CornerRadius = new CornerRadius(isHighContrast ? 4 : 10);
         bool atTop = string.Equals(spec.VerticalPosition, "top", StringComparison.OrdinalIgnoreCase);

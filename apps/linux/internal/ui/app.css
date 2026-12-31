@@ -5,23 +5,23 @@
   font-size: 10.5px;
   letter-spacing: 0.06em;
   opacity: 0.62;
-  padding: 12px 12px 4px 12px;
+  padding: {{spina:space.md}} {{spina:space.md}} {{spina:space.xs}} {{spina:space.md}};
 }
 
 .scena-hero-card {
   background-color: @card_bg_color;
   border: 1px solid @borders;
-  border-radius: 14px;
-  padding: 16px;
+  border-radius: {{spina:radius.wallHero}};
+  padding: {{spina:space.base}};
 }
 
 /* Editorial media & poster cards with crisp hover elevation */
 .scena-media-card {
   background-color: @card_bg_color;
   border: 1px solid alpha(@borders, 0.75);
-  border-radius: 12px;
-  padding: 8px;
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  border-radius: {{spina:radius.md}};
+  padding: {{spina:space.sm}};
+  transition: border-color {{spina:motion.fast}} ease, background-color {{spina:motion.fast}} ease, box-shadow {{spina:motion.fast}} ease;
 }
 
 .scena-media-card:hover {
@@ -33,9 +33,9 @@
 .scena-poster-card {
   background-color: @card_bg_color;
   border: 1px solid alpha(@borders, 0.68);
-  border-radius: 12px;
-  padding: 6px;
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  border-radius: {{spina:radius.md}};
+  padding: {{spina:space.rowPadV}};
+  transition: border-color {{spina:motion.fast}} ease, background-color {{spina:motion.fast}} ease, box-shadow {{spina:motion.fast}} ease;
 }
 
 .scena-poster-card:hover {
@@ -52,21 +52,21 @@
   background-image: linear-gradient(155deg, mix(@scena_icon_indigo_top, @scena_dark_surface, 0.35), @scena_dark_background);
   border-radius: 9px;
   min-width: 150px;
-  min-height: 112px;
+  min-height: {{spina:space.subtitlePreviewHeight}};
 }
 
 .scena-poster-slot-alt {
   background-image: linear-gradient(155deg, mix(@scena_primary, @scena_dark_surface, 0.62), @scena_dark_background);
   border-radius: 9px;
   min-width: 150px;
-  min-height: 112px;
+  min-height: {{spina:space.subtitlePreviewHeight}};
 }
 
 .scena-poster-slot-warm {
   background-image: linear-gradient(155deg, mix(@scena_anticipation_amber, @scena_dark_surface, 0.68), @scena_dark_background);
   border-radius: 9px;
   min-width: 150px;
-  min-height: 112px;
+  min-height: {{spina:space.subtitlePreviewHeight}};
 }
 
 .scena-art-scrim {
@@ -77,14 +77,14 @@
 .scena-channel-plate {
   background-color: alpha(@window_fg_color, 0.08);
   border: 1px solid alpha(@window_fg_color, 0.14);
-  border-radius: 8px;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  border-radius: {{spina:radius.sm}};
+  transition: background-color {{spina:motion.fast}} ease, border-color {{spina:motion.fast}} ease;
 }
 
 .scena-plate-fallback {
   background-color: alpha(@scena_dark_on_background, 0.12);
   border: 1px solid alpha(@scena_dark_on_background, 0.22);
-  border-radius: 16px;
+  border-radius: {{spina:radius.lg}};
   color: @scena_dark_on_background;
 }
 
@@ -96,7 +96,7 @@
   background-color: @scena_dark_bookmark_gold;
   color: @scena_dark_background;
   border-radius: 6px;
-  padding: 2px 6px;
+  padding: {{spina:space.badgePadV}} {{spina:space.rowPadV}};
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.01em;
@@ -106,7 +106,7 @@
   background-color: @scena_dark_primary;
   color: @scena_dark_background;
   border-radius: 6px;
-  padding: 2px 6px;
+  padding: {{spina:space.badgePadV}} {{spina:space.rowPadV}};
   font-size: 10.5px;
   font-weight: 800;
 }
@@ -116,7 +116,7 @@
   color: @scena_on_primary;
   border: 1px solid alpha(@scena_on_primary, 0.18);
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: {{spina:space.badgePadV}} {{spina:space.sm}};
   font-size: 10.5px;
   font-weight: 600;
 }
@@ -125,7 +125,7 @@
   background-color: @scena_primary;
   color: @scena_on_primary;
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: {{spina:space.badgePadV}} {{spina:space.sm}};
   font-size: 10.5px;
   font-weight: 700;
 }
@@ -154,7 +154,7 @@
   color: @warning_color;
   border-radius: 6px;
   padding: 2px 7px;
-  font-size: 11px;
+  font-size: {{spina:fontSize.caption}};
   font-weight: 600;
 }
 
@@ -162,7 +162,7 @@
   background-color: alpha(@window_fg_color, 0.08);
   color: alpha(@window_fg_color, 0.72);
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: {{spina:space.badgePadV}} {{spina:space.sm}};
   font-size: 10.5px;
   font-weight: 600;
 }
@@ -171,7 +171,7 @@
   background-color: alpha(@scena_primary, 0.16);
   color: @accent_color;
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: {{spina:space.badgePadV}} {{spina:space.sm}};
   font-size: 10.5px;
   font-weight: 700;
 }
@@ -182,55 +182,55 @@
   border: 1px solid alpha(@scena_on_primary, 0.22);
   border-radius: 999px;
   padding: 3px 10px;
-  font-size: 11px;
+  font-size: {{spina:fontSize.caption}};
   font-weight: 600;
 }
 
 .scena-progress-edge {
-  margin: 0px;
-  padding: 0px;
-  min-height: 4px;
+  margin: {{spina:space.none}};
+  padding: {{spina:space.none}};
+  min-height: {{spina:space.wallProgressTrackHeight}};
 }
 
 .scena-progress-edge trough {
-  min-height: 4px;
-  border-radius: 0px;
+  min-height: {{spina:space.wallProgressTrackHeight}};
+  border-radius: {{spina:space.none}};
   background-color: alpha(@scena_dark_on_background, 0.24);
 }
 
 .scena-progress-edge progress {
-  min-height: 4px;
-  border-radius: 0px;
+  min-height: {{spina:space.wallProgressTrackHeight}};
+  border-radius: {{spina:space.none}};
   background-color: @scena_dark_primary;
 }
 
 /* Full-bleed dark theater canvases locked to #0A0B0E even in Light Adwaita */
 .scena-cinema-root {
-  background-color: @scena_dark_background;
+  background-color: @scena_dark_cinema_surface;
 }
 
 .scena-stage-frame {
-  background-color: @scena_dark_background;
-  border-radius: 10px;
+  background-color: @scena_dark_cinema_surface;
+  border-radius: {{spina:radius.subtitle}};
 }
 
 .scena-cinema-title {
-  color: @scena_dark_on_background;
+  color: @scena_dark_cinema_text;
 }
 
 .scena-cinema-dim {
-  color: alpha(@scena_dark_on_background, 0.68);
+  color: @scena_dark_cinema_sub_text;
 }
 
 /* Subtitle overlay ALWAYS white text over translucent dark scrim in BOTH Light & Dark */
 .scena-subtitle-overlay {
-  background-color: alpha(@scena_dark_background, 0.82);
-  color: @scena_on_primary;
-  border-radius: 8px;
-  padding: 6px 16px;
-  font-size: 18px;
+  background-color: @scena_dark_subtitle_high_contrast;
+  color: @scena_dark_cinema_text;
+  border-radius: {{spina:radius.sm}};
+  padding: {{spina:space.rowPadV}} {{spina:space.base}};
+  font-size: {{spina:fontSize.subtitleSecondary}};
   font-weight: 600;
-  margin-bottom: 18px;
+  margin-bottom: {{spina:space.osdIconSize}};
 }
 
 /* Video Wall locked to dark #0A0B0E canvas */
@@ -241,10 +241,10 @@
 .scena-wall-tile {
   background-color: @scena_dark_surface;
   border: 1px solid alpha(@scena_dark_on_background, 0.12);
-  border-radius: 12px;
-  padding: 10px;
+  border-radius: {{spina:radius.md}};
+  padding: {{spina:space.wallGutter}};
   color: @scena_dark_on_background;
-  transition: border-color 140ms ease;
+  transition: border-color {{spina:motion.fast}} ease;
 }
 
 .scena-wall-tile:hover {
@@ -254,14 +254,14 @@
 .scena-wall-tile-active {
   background-color: @scena_dark_surface;
   border: 2px solid @scena_dark_primary;
-  border-radius: 12px;
+  border-radius: {{spina:radius.md}};
   padding: 9px;
   color: @scena_dark_on_background;
 }
 
 .scena-wall-canvas {
   background-color: @scena_dark_background;
-  border-radius: 8px;
+  border-radius: {{spina:radius.sm}};
   min-height: 150px;
 }
 
@@ -278,17 +278,17 @@
   border: 1px solid alpha(@borders, 0.85);
   border-radius: 999px;
   padding: 3px 12px;
-  font-size: 12px;
+  font-size: {{spina:fontSize.footnote}};
 }
 
 .scena-toolbar-strip {
-  padding: 6px 10px;
+  padding: {{spina:space.rowPadV}} {{spina:space.wallGutter}};
   background-color: @headerbar_bg_color;
   border-bottom: 1px solid alpha(@borders, 0.8);
 }
 
 .scena-web-toolbar {
-  padding: 4px 8px;
+  padding: {{spina:space.xs}} {{spina:space.sm}};
   background-color: @headerbar_bg_color;
   border-bottom: 1px solid alpha(@borders, 0.8);
 }
@@ -297,7 +297,7 @@
   background-color: @scena_dark_chrome;
   color: @scena_dark_on_background;
   border-top: 1px solid alpha(@scena_dark_on_background, 0.10);
-  padding: 8px 14px;
+  padding: {{spina:space.sm}} {{spina:space.subtitlePadH}};
 }
 
 .scena-transport-bar label,
@@ -309,8 +309,8 @@
   background-color: alpha(@success_bg_color, 0.16);
   color: @success_color;
   border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 11px;
+  padding: {{spina:space.badgePadV}} {{spina:space.sm}};
+  font-size: {{spina:fontSize.caption}};
   font-weight: 600;
 }
 
@@ -318,10 +318,10 @@
   background-color: alpha(@window_fg_color, 0.06);
   border: 1px solid alpha(@borders, 0.85);
   border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 12px;
+  padding: {{spina:space.xs}} {{spina:space.wallGutter}};
+  font-size: {{spina:fontSize.footnote}};
   font-weight: 500;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: background-color {{spina:motion.fast}} ease, border-color {{spina:motion.fast}} ease;
 }
 
 .scena-folder-chip:hover {
@@ -334,8 +334,8 @@
   color: @scena_on_primary;
   border: 1px solid @scena_primary;
   border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 12px;
+  padding: {{spina:space.xs}} {{spina:space.wallGutter}};
+  font-size: {{spina:fontSize.footnote}};
   font-weight: 600;
 }
 
@@ -358,29 +358,29 @@
 }
 
 .scena-sidebar-row {
-  padding: 4px 6px;
+  padding: {{spina:space.xs}} {{spina:space.rowPadV}};
 }
 
 .scena-cover-image {
   border-radius: 9px;
 }
 
-.scena-sub-sm { font-size: 14px; }
-.scena-sub-md { font-size: 18px; }
-.scena-sub-lg { font-size: 22px; }
+.scena-sub-sm { font-size: {{spina:fontSize.osd}}; }
+.scena-sub-md { font-size: {{spina:fontSize.subtitleSecondary}}; }
+.scena-sub-lg { font-size: {{spina:fontSize.subtitlePrimary}}; }
 .scena-sub-xl { font-size: 26px; }
 
 .scena-heat-pill {
   background-color: alpha(@scena_anticipation_amber, 0.22);
   color: @scena_dark_anticipation_amber;
   border-radius: 6px;
-  padding: 2px 6px;
-  font-size: 11px;
+  padding: {{spina:space.badgePadV}} {{spina:space.rowPadV}};
+  font-size: {{spina:fontSize.caption}};
   font-weight: 600;
 }
 
 .scena-filter-bar {
-  padding: 6px 12px;
+  padding: {{spina:space.rowPadV}} {{spina:space.md}};
 }
 
 /* Wave C2 — HeaderBar contextual rating pills */
@@ -407,7 +407,7 @@
   background-color: alpha(@window_fg_color, 0.06);
   border: 1px solid alpha(@borders, 0.85);
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: {{spina:space.xs}} {{spina:space.wallGutter}};
 }
 
 .scena-provider-chip:hover {
@@ -437,7 +437,7 @@
   padding: 1px 7px;
   font-size: 10.5px;
   font-weight: 700;
-  min-width: 18px;
+  min-width: {{spina:space.osdIconSize}};
 }
 
 .scena-count-badge-accent {
@@ -447,7 +447,7 @@
   padding: 1px 7px;
   font-size: 10.5px;
   font-weight: 700;
-  min-width: 18px;
+  min-width: {{spina:space.osdIconSize}};
 }
 
 .scena-live-dot {
@@ -455,18 +455,18 @@
 }
 
 .scena-sidebar-mute {
-  min-width: 24px;
-  min-height: 24px;
-  padding: 0px 4px;
+  min-width: {{spina:space.miniControlSize}};
+  min-height: {{spina:space.miniControlSize}};
+  padding: {{spina:space.none}} {{spina:space.xs}};
 }
 
 /* Cinema & Video Wall floating dark glass HUD — ALWAYS dark even in Light Mode */
 .scena-hud-glass {
-  background-color: alpha(@scena_dark_chrome, 0.84);
-  color: @scena_dark_on_background;
-  border: 1px solid alpha(@scena_dark_on_background, 0.16);
-  border-radius: 14px;
-  padding: 6px 12px;
+  background-color: @scena_dark_cinema_hud;
+  color: @scena_dark_cinema_text;
+  border: 1px solid @scena_dark_cinema_rim;
+  border-radius: {{spina:radius.wallHero}};
+  padding: {{spina:space.rowPadV}} {{spina:space.md}};
   box-shadow: 0 10px 28px alpha(@scena_dark_background, 0.55);
 }
 
@@ -490,7 +490,7 @@
   border: 1px solid alpha(@scena_dark_on_background, 0.22);
   border-radius: 999px;
   padding: 8px 18px;
-  font-size: 14px;
+  font-size: {{spina:fontSize.osd}};
   font-weight: 700;
 }
 
@@ -499,7 +499,7 @@
   background-color: alpha(@scena_dark_surface, 0.96);
   color: @scena_dark_on_background;
   border-left: 1px solid alpha(@scena_dark_on_background, 0.12);
-  padding: 12px;
+  padding: {{spina:space.md}};
 }
 
 .scena-inspector-panel label {
@@ -509,12 +509,12 @@
 .scena-inspector-card {
   background-color: alpha(@scena_dark_on_background, 0.05);
   border: 1px solid alpha(@scena_dark_on_background, 0.10);
-  border-radius: 10px;
-  padding: 10px;
+  border-radius: {{spina:radius.subtitle}};
+  padding: {{spina:space.wallGutter}};
 }
 
 .scena-eq-slider {
-  min-height: 112px;
+  min-height: {{spina:space.subtitlePreviewHeight}};
 }
 
 .scena-eq-label {
@@ -525,9 +525,9 @@
 .scena-sub-preview-stage {
   background-image: linear-gradient(155deg, @scena_icon_indigo_top, @scena_dark_background);
   border: 1px solid alpha(@scena_dark_on_background, 0.14);
-  border-radius: 10px;
+  border-radius: {{spina:radius.subtitle}};
   min-height: 82px;
-  padding: 10px;
+  padding: {{spina:space.wallGutter}};
 }
 
 .scena-sub-box-none {
@@ -536,7 +536,7 @@
 
 .scena-sub-box-soft {
   background-color: alpha(@scena_dark_background, 0.54);
-  border-radius: 8px;
+  border-radius: {{spina:radius.sm}};
 }
 
 .scena-sub-box-outline {
@@ -562,21 +562,21 @@
 .scena-wall-tile-clean {
   background-color: @scena_dark_background;
   border: 1px solid alpha(@scena_dark_on_background, 0.08);
-  border-radius: 12px;
+  border-radius: {{spina:radius.md}};
   color: @scena_dark_on_background;
 }
 
 .scena-wall-tile-stage {
   background-color: @scena_dark_background;
   border: 2px solid @scena_dark_primary;
-  border-radius: 12px;
+  border-radius: {{spina:radius.md}};
   color: @scena_dark_on_background;
 }
 
 .scena-wall-tile-next {
   background-color: @scena_dark_background;
   border: 2px solid @scena_dark_anticipation_amber;
-  border-radius: 12px;
+  border-radius: {{spina:radius.md}};
   color: @scena_dark_on_background;
 }
 
@@ -600,12 +600,12 @@
 
 .scena-wall-tile-overlay-top {
   background-image: linear-gradient(to bottom, alpha(@scena_dark_background, 0.78), alpha(@scena_dark_background, 0.0));
-  padding: 8px 10px;
+  padding: {{spina:space.sm}} {{spina:space.wallGutter}};
 }
 
 .scena-wall-tile-overlay-bottom {
   background-image: linear-gradient(to top, alpha(@scena_dark_background, 0.88), alpha(@scena_dark_background, 0.0));
-  padding: 8px 10px;
+  padding: {{spina:space.sm}} {{spina:space.wallGutter}};
 }
 
 .scena-wall-tile-overlay-top label,
@@ -617,46 +617,46 @@
 /* Podcasts master-detail polish */
 .scena-podcast-dot {
   color: @scena_primary;
-  font-size: 11px;
+  font-size: {{spina:fontSize.caption}};
 }
 
 .scena-podcast-notes {
   background-color: alpha(@window_fg_color, 0.04);
-  border-radius: 8px;
-  padding: 8px 12px;
+  border-radius: {{spina:radius.sm}};
+  padding: {{spina:space.sm}} {{spina:space.md}};
   margin: 4px 12px 8px 46px;
 }
 
 .scena-podcast-miniplayer {
   background-color: @headerbar_bg_color;
   border-top: 1px solid alpha(@borders, 0.85);
-  padding: 8px 14px;
+  padding: {{spina:space.sm}} {{spina:space.subtitlePadH}};
 }
 
 /* WebChannel 2px loading bar & floating Ctrl+F bar */
 .scena-web-progress {
-  min-height: 2px;
-  margin: 0px;
-  padding: 0px;
+  min-height: {{spina:space.webProgressHeight}};
+  margin: {{spina:space.none}};
+  padding: {{spina:space.none}};
 }
 
 .scena-web-progress trough {
-  min-height: 2px;
-  border-radius: 0px;
+  min-height: {{spina:space.webProgressHeight}};
+  border-radius: {{spina:space.none}};
   background-color: transparent;
 }
 
 .scena-web-progress progress {
-  min-height: 2px;
-  border-radius: 0px;
+  min-height: {{spina:space.webProgressHeight}};
+  border-radius: {{spina:space.none}};
   background-color: @scena_primary;
 }
 
 .scena-find-bar {
   background-color: @headerbar_bg_color;
   border: 1px solid @borders;
-  border-radius: 12px;
-  padding: 6px 8px;
+  border-radius: {{spina:radius.md}};
+  padding: {{spina:space.rowPadV}} {{spina:space.sm}};
   box-shadow: 0 8px 20px alpha(@scena_dark_background, 0.24);
 }
 
@@ -665,8 +665,8 @@
   background-color: alpha(@window_fg_color, 0.08);
   border: 1px solid alpha(@borders, 0.9);
   border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 11px;
+  padding: {{spina:space.badgePadV}} {{spina:space.sm}};
+  font-size: {{spina:fontSize.caption}};
   font-weight: 700;
 }
 
@@ -687,7 +687,7 @@
   border-radius: 18px;
   padding: 28px 36px;
   box-shadow: 0 18px 42px alpha(@scena_dark_background, 0.52);
-  min-width: 320px;
+  min-width: {{spina:space.stageMinHeight}};
 }
 
 .scena-audio-stage-art {

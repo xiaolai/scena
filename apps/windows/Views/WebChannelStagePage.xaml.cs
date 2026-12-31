@@ -544,7 +544,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
     private void ApplyLightsDownVisual(bool enabled)
     {
         ChannelRootGrid.Background = enabled
-            ? (Brush)Application.Current.Resources["ScenaCinemaSurfaceBrush"]
+            ? (Brush)Application.Current.Resources["ScenaBrushCinemaSurface"]
             : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         WebStageHost.Padding = enabled ? new Thickness(0) : new Thickness(0);
     }

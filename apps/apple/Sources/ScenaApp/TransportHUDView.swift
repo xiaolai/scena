@@ -311,8 +311,8 @@ private struct CinemaScrubberRow: View {
                             let xB = fracB * trackWidth
                             let markerOffsetB = xB - markerHalf
                             RoundedRectangle(cornerRadius: ScenaTokens.Radius.xs)
-                                .fill(Color.accentColor.opacity(0.32))
-                                .frame(width: max(2, xB - xA), height: ScenaTokens.Space.abRangeHeight)
+                                .fill(ScenaTokens.Palette.abLoopRange)
+                                .frame(width: max(ScenaTokens.Space.strokeCurve, xB - xA), height: ScenaTokens.Space.abRangeHeight)
                                 .offset(x: xA)
                                 .allowsHitTesting(false)
 
@@ -335,7 +335,7 @@ private struct CinemaScrubberRow: View {
                             let frac = max(0, min(1, chapter.startTime / safeDuration))
                             if frac > 0.005 && frac < 0.995 {
                                 Rectangle()
-                                    .fill(Color.primary.opacity(0.5))
+                                    .fill(Color.primary.opacity(ScenaTokens.Opacity.miniScrimTop))
                                     .frame(width: ScenaTokens.Space.chapterTickWidth, height: ScenaTokens.Space.chapterTickHeight)
                                     .offset(x: frac * trackWidth)
                                     .allowsHitTesting(false)

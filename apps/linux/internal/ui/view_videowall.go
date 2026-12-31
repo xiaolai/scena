@@ -209,8 +209,8 @@ func NewVideoWallView(app *AppController, mw *MainWindow) *VideoWallView {
 
 	// Container 1: Grid (1x2, 2x2, 2x3).
 	grid := gtk.NewGrid()
-	grid.SetColumnSpacing(SpaceSM)
-	grid.SetRowSpacing(SpaceSM)
+	grid.SetColumnSpacing(uint32(SpaceSM))
+	grid.SetRowSpacing(uint32(SpaceSM))
 	grid.SetColumnHomogeneous(true)
 	grid.SetRowHomogeneous(true)
 	grid.SetMarginTop(SpaceSM)

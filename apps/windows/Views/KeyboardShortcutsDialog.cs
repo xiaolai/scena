@@ -206,7 +206,7 @@ public static class KeyboardShortcutsDialog
         {
             Title = LocalizedStrings.Get("shortcuts_title", "Keyboard Shortcuts"),
             RequestedTheme = theme,
-            Background = dark ? ResolveThemeBrush("ScenaCinemaHudBrush", theme, global::Windows.UI.Color.FromArgb(245, 24, 27, 34), global::Windows.UI.Color.FromArgb(255, 248, 249, 251)) : null,
+            Background = dark ? ResolveThemeBrush("ScenaBrushCinemaHud", theme, global::Windows.UI.Color.FromArgb(245, 24, 27, 34), global::Windows.UI.Color.FromArgb(255, 248, 249, 251)) : null,
             Content = new ScrollViewer
             {
                 MaxHeight = 460,

@@ -96,7 +96,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 		defW, defH = int32(snap.WindowWidth), int32(snap.WindowHeight)
 	}
 	win.SetDefaultSize(defW, defH)
-	win.SetSizeRequest(WindowMinWidth, WindowMinHeight)
+	win.SetSizeRequest(int32(WindowMinWidth), int32(WindowMinHeight))
 	mw.Win = win
 	mw.fullscreenNotify.watchBool(&win.Object, win.IsFullscreen, func(fs bool) {
 		if mw.App != nil && mw.App.SNI != nil {

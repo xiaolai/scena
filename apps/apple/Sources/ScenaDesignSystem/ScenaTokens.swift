@@ -13,94 +13,148 @@ public enum ScenaTokens {
     public typealias Defaults = SpinaDefaults
 
     public enum Opacity {
-        public static let hairline: Double = 0.22
-        public static let subtleFill: Double = 0.12
-        public static let badgeFill: Double = 0.18
-        public static let cardStroke: Double = 0.14
-        public static let curveFill: Double = 0.28
-        public static let curveStroke: Double = 0.92
-        public static let overlayBackdrop: Double = 0.72
-        public static let wallScrim: Double = 0.62
-        public static let wallChipFill: Double = 0.24
-        public static let wallRimIdle: Double = 0.18
-        public static let wallRimActive: Double = 0.85
-        public static let wallRimGlowLow: Double = 0.45
-        public static let wallRimGlowHigh: Double = 1.0
-        public static let wallMutedDim: Double = 0.55
-        public static let liveDotActive: Double = 0.95
-        public static let subtitleScrim: Double = 0.72
-        public static let hudScrimBottom: Double = 0.74
-        public static let miniScrimTop: Double = 0.55
-        public static let miniScrimBottom: Double = 0.72
-        public static let chromeVisible: Double = 1.0
-        public static let chromeHidden: Double = 0.0
+        public static let hairline: Double = Double(SpinaGenerated.ScenaTokens.Opacity.hairline)
+        public static let subtleFill: Double = Double(SpinaGenerated.ScenaTokens.Opacity.subtleFill)
+        public static let badgeFill: Double = Double(SpinaGenerated.ScenaTokens.Opacity.badgeFill)
+        public static let cardStroke: Double = Double(SpinaGenerated.ScenaTokens.Opacity.cardStroke)
+        public static let curveFill: Double = Double(SpinaGenerated.ScenaTokens.Opacity.curveFill)
+        public static let curveStroke: Double = Double(SpinaGenerated.ScenaTokens.Opacity.curveStroke)
+        public static let overlayBackdrop: Double = Double(SpinaGenerated.ScenaTokens.Opacity.overlayBackdrop)
+        public static let wallScrim: Double = Double(SpinaGenerated.ScenaTokens.Opacity.wallScrim)
+        public static let wallChipFill: Double = Double(SpinaGenerated.ScenaTokens.Opacity.wallChipFill)
+        public static let wallRimIdle: Double = Double(SpinaGenerated.ScenaTokens.Opacity.wallRimIdle)
+        public static let wallRimActive: Double = Double(SpinaGenerated.ScenaTokens.Opacity.wallRimActive)
+        public static let wallRimGlowLow: Double = Double(SpinaGenerated.ScenaTokens.Opacity.wallRimGlowLow)
+        public static let wallRimGlowHigh: Double = Double(SpinaGenerated.ScenaTokens.Opacity.wallRimGlowHigh)
+        public static let wallMutedDim: Double = Double(SpinaGenerated.ScenaTokens.Opacity.wallMutedDim)
+        public static let liveDotActive: Double = Double(SpinaGenerated.ScenaTokens.Opacity.liveDotActive)
+        public static let subtitleScrim: Double = Double(SpinaGenerated.ScenaTokens.Opacity.subtitleScrim)
+        public static let hudScrimBottom: Double = Double(SpinaGenerated.ScenaTokens.Opacity.hudScrimBottom)
+        public static let miniScrimTop: Double = Double(SpinaGenerated.ScenaTokens.Opacity.miniScrimTop)
+        public static let miniScrimBottom: Double = Double(SpinaGenerated.ScenaTokens.Opacity.miniScrimBottom)
+        public static let chromeVisible: Double = Double(SpinaGenerated.ScenaTokens.Opacity.chromeVisible)
+        public static let chromeHidden: Double = Double(SpinaGenerated.ScenaTokens.Opacity.chromeHidden)
+    }
+
+    public enum ZIndex {
+        public static let base: Double = Double(SpinaGenerated.ScenaTokens.ZIndex.base)
+        public static let hud: Double = Double(SpinaGenerated.ScenaTokens.ZIndex.hud)
+        public static let modal: Double = Double(SpinaGenerated.ScenaTokens.ZIndex.modal)
+        public static let toast: Double = Double(SpinaGenerated.ScenaTokens.ZIndex.toast)
     }
 
     public enum Palette {
-        private static func color(hex: UInt32) -> Color {
-            Color(
-                red: Double((hex >> 16) & 0xFF) / 255.0,
-                green: Double((hex >> 8) & 0xFF) / 255.0,
-                blue: Double(hex & 0xFF) / 255.0
+        private static func nsColor(argb: UInt32) -> NSColor {
+            NSColor(
+                srgbRed: CGFloat((argb >> 16) & 0xFF) / 255.0,
+                green: CGFloat((argb >> 8) & 0xFF) / 255.0,
+                blue: CGFloat(argb & 0xFF) / 255.0,
+                alpha: CGFloat((argb >> 24) & 0xFF) / 255.0
             )
         }
 
-        public static let curveAccent = color(hex: SpinaGenerated.ScenaTokens.DarkColorHex.curveAccent)
-        public static let bookmarkGold = color(hex: SpinaGenerated.ScenaTokens.DarkColorHex.bookmarkGold)
-        public static let anticipationAmber = color(hex: SpinaGenerated.ScenaTokens.DarkColorHex.anticipationAmber)
-        public static let favoriteRose = color(hex: SpinaGenerated.ScenaTokens.DarkColorHex.favoriteRose)
-        public static let superFavoriteViolet = color(hex: SpinaGenerated.ScenaTokens.DarkColorHex.superFavoriteViolet)
-        public static let cinemaStage = color(hex: SpinaGenerated.ScenaTokens.DarkColorHex.background)
-        public static let obsidianSurface = color(hex: SpinaGenerated.ScenaTokens.DarkColorHex.surface)
-        public static let obsidianChrome = color(hex: SpinaGenerated.ScenaTokens.DarkColorHex.chrome)
+        private static func color(argb: UInt32) -> Color {
+            Color(
+                .sRGB,
+                red: Double((argb >> 16) & 0xFF) / 255.0,
+                green: Double((argb >> 8) & 0xFF) / 255.0,
+                blue: Double(argb & 0xFF) / 255.0,
+                opacity: Double((argb >> 24) & 0xFF) / 255.0
+            )
+        }
+
+        private static func dynamicColor(lightARGB: UInt32, darkARGB: UInt32) -> Color {
+            let light = nsColor(argb: lightARGB)
+            let dark = nsColor(argb: darkARGB)
+            return Color(nsColor: NSColor(name: nil) { appearance in
+                let match = appearance.bestMatch(from: [
+                    .darkAqua,
+                    .vibrantDark,
+                    .accessibilityHighContrastDarkAqua,
+                    .accessibilityHighContrastVibrantDark,
+                    .aqua,
+                    .vibrantLight,
+                    .accessibilityHighContrastAqua,
+                    .accessibilityHighContrastVibrantLight,
+                ])
+                switch match {
+                case .darkAqua, .vibrantDark, .accessibilityHighContrastDarkAqua, .accessibilityHighContrastVibrantDark:
+                    return dark
+                default:
+                    return light
+                }
+            })
+        }
+
+        public static let curveAccent = dynamicColor(
+            lightARGB: SpinaGenerated.ScenaTokens.LightColorARGB.curveAccent,
+            darkARGB: SpinaGenerated.ScenaTokens.DarkColorARGB.curveAccent
+        )
+        public static let bookmarkGold = dynamicColor(
+            lightARGB: SpinaGenerated.ScenaTokens.LightColorARGB.bookmarkGold,
+            darkARGB: SpinaGenerated.ScenaTokens.DarkColorARGB.bookmarkGold
+        )
+        public static let anticipationAmber = dynamicColor(
+            lightARGB: SpinaGenerated.ScenaTokens.LightColorARGB.anticipationAmber,
+            darkARGB: SpinaGenerated.ScenaTokens.DarkColorARGB.anticipationAmber
+        )
+        public static let favoriteRose = dynamicColor(
+            lightARGB: SpinaGenerated.ScenaTokens.LightColorARGB.favoriteRose,
+            darkARGB: SpinaGenerated.ScenaTokens.DarkColorARGB.favoriteRose
+        )
+        public static let superFavoriteViolet = dynamicColor(
+            lightARGB: SpinaGenerated.ScenaTokens.LightColorARGB.superFavoriteViolet,
+            darkARGB: SpinaGenerated.ScenaTokens.DarkColorARGB.superFavoriteViolet
+        )
+        public static let cinemaStage = color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.background)
+        public static let obsidianSurface = color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.surface)
+        public static let obsidianChrome = color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.chrome)
+        public static let cinemaSurface = color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.cinemaSurface)
+        public static let cinemaText = color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.cinemaText)
+        public static let cinemaSubText = color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.cinemaSubText)
+        public static let subtitleShadow = color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.subtitleShadow)
+        public static let subtitleHighContrast = color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.subtitleHighContrast)
+        public static let subtitleYellow = color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.bookmarkGold)
+        public static let subtitleCyan = color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.primary)
+        public static let abLoopRange = color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.abLoopRange)
 
         public static func canvasBackground(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
-                ? color(hex: SpinaGenerated.ScenaTokens.DarkColorHex.background)
-                : color(hex: SpinaGenerated.ScenaTokens.LightColorHex.background)
+                ? color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.background)
+                : color(argb: SpinaGenerated.ScenaTokens.LightColorARGB.background)
         }
 
         public static func cardSurface(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
-                ? color(hex: SpinaGenerated.ScenaTokens.DarkColorHex.surface)
-                : color(hex: SpinaGenerated.ScenaTokens.LightColorHex.surface)
+                ? color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.surface)
+                : color(argb: SpinaGenerated.ScenaTokens.LightColorARGB.surface)
         }
 
         public static func chromeBackground(for colorScheme: ColorScheme) -> Color {
             colorScheme == .dark
-                ? color(hex: SpinaGenerated.ScenaTokens.DarkColorHex.chrome)
-                : color(hex: SpinaGenerated.ScenaTokens.LightColorHex.chrome)
+                ? color(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.chrome)
+                : color(argb: SpinaGenerated.ScenaTokens.LightColorARGB.chrome)
         }
 
-        public static let obsidianUnderPageNSColor = NSColor(
-            srgbRed: CGFloat((SpinaGenerated.ScenaTokens.DarkColorHex.background >> 16) & 0xFF) / 255.0,
-            green: CGFloat((SpinaGenerated.ScenaTokens.DarkColorHex.background >> 8) & 0xFF) / 255.0,
-            blue: CGFloat(SpinaGenerated.ScenaTokens.DarkColorHex.background & 0xFF) / 255.0,
-            alpha: 1.0
-        )
+        public static let obsidianUnderPageNSColor = nsColor(argb: SpinaGenerated.ScenaTokens.DarkColorARGB.background)
 
-        public static let lightUnderPageNSColor = NSColor(
-            srgbRed: CGFloat((SpinaGenerated.ScenaTokens.LightColorHex.background >> 16) & 0xFF) / 255.0,
-            green: CGFloat((SpinaGenerated.ScenaTokens.LightColorHex.background >> 8) & 0xFF) / 255.0,
-            blue: CGFloat(SpinaGenerated.ScenaTokens.LightColorHex.background & 0xFF) / 255.0,
-            alpha: 1.0
-        )
+        public static let lightUnderPageNSColor = nsColor(argb: SpinaGenerated.ScenaTokens.LightColorARGB.background)
 
         public static func underPageNSColor(for colorScheme: ColorScheme) -> NSColor {
             colorScheme == .dark ? obsidianUnderPageNSColor : lightUnderPageNSColor
         }
 
-        private static func makeSRGB(_ value: UInt32) -> CGColor {
+        private static func makeSRGB(_ argb: UInt32) -> CGColor {
             CGColor(
-                srgbRed: CGFloat((value >> 16) & 0xFF) / 255.0,
-                green: CGFloat((value >> 8) & 0xFF) / 255.0,
-                blue: CGFloat(value & 0xFF) / 255.0,
-                alpha: 1.0
+                srgbRed: CGFloat((argb >> 16) & 0xFF) / 255.0,
+                green: CGFloat((argb >> 8) & 0xFF) / 255.0,
+                blue: CGFloat(argb & 0xFF) / 255.0,
+                alpha: CGFloat((argb >> 24) & 0xFF) / 255.0
             )
         }
 
-        public static let iconIndigoTopCG = makeSRGB(SpinaGenerated.ScenaTokens.DarkColorHex.iconIndigoTop)
-        public static let iconIndigoBottomCG = makeSRGB(SpinaGenerated.ScenaTokens.DarkColorHex.iconIndigoBottom)
+        public static let iconIndigoTopCG = makeSRGB(SpinaGenerated.ScenaTokens.DarkColorARGB.iconIndigoTop)
+        public static let iconIndigoBottomCG = makeSRGB(SpinaGenerated.ScenaTokens.DarkColorARGB.iconIndigoBottom)
 
         public static let windowBackground = Color(nsColor: .windowBackgroundColor)
         public static let controlBackground = Color(nsColor: .controlBackgroundColor)

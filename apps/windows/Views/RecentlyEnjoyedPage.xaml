@@ -6,7 +6,7 @@
     xmlns:vm="using:Scena.Windows.ViewModels"
     xmlns:local="using:Scena.Windows.Views"
     Background="Transparent">
-    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="{StaticResource ScenaPadPage}" RowSpacing="{StaticResource ScenaSpaceBase}">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="{StaticResource ScenaThicknessPadPage}" RowSpacing="{StaticResource ScenaSpaceBase}">
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup>
                 <VisualState x:Name="HistoryNarrowState">
@@ -44,7 +44,7 @@
 
         <!-- Header & filter bar -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceSm}">
-            <StackPanel Spacing="{StaticResource ScenaDimTwo}">
+            <StackPanel Spacing="{StaticResource ScenaSpaceStrokeCurve}">
                 <TextBlock x:Name="PageTitleText"
                            Text=""
                            Style="{StaticResource TitleTextBlockStyle}" />
@@ -58,7 +58,7 @@
             </StackPanel>
             <AutoSuggestBox x:Name="SearchBox"
                             Grid.Column="1"
-                            Width="{StaticResource ScenaDimSearchWidthLg}"
+                            Width="{StaticResource ScenaSpaceSearchWidthLg}"
                             VerticalAlignment="Center"
                             PlaceholderText=""
                             QueryIcon="Find"
@@ -71,8 +71,8 @@
                     Click="PauseHistoryButton_Click"
                     AutomationProperties.AutomationId="HistoryPauseToggleButton"
                     AutomationProperties.Name="Pause or resume watch history">
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaDimSix}">
-                    <FontIcon x:Name="PauseHistoryIcon" Glyph="&#xE769;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceRowPadV}">
+                    <FontIcon x:Name="PauseHistoryIcon" Glyph="&#xE769;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                     <TextBlock x:Name="PauseHistoryLabel" Text="" />
                 </StackPanel>
             </Button>
@@ -83,7 +83,7 @@
                     IsEnabled="{x:Bind ViewModel.HasEntries, Mode=OneWay}"
                     AutomationProperties.AutomationId="HistoryClearButton"
                     AutomationProperties.Name="Clear watch history">
-                <FontIcon Glyph="&#xE74D;" FontSize="{StaticResource ScenaDimGlyphMd}" />
+                <FontIcon Glyph="&#xE74D;" FontSize="{StaticResource ScenaSpaceGlyphMd}" />
             </Button>
         </Grid>
 
@@ -188,12 +188,12 @@
                                            Opacity="0.68"
                                            Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(HasArtwork), Mode=OneWay}"
                                            Source="{x:Bind local:ImageSourceHelper.FromUrlOrPathBlurred(ArtworkUrl), Mode=OneWay}" />
-                                    <Border Background="{ThemeResource ScenaCardAtmosphereScrimBrush}"
+                                    <Border Background="{ThemeResource ScenaBrushCardAtmosphereScrim}"
                                             Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(HasArtwork), Mode=OneWay}" />
 
                                     <!-- Plated rounded squircle brand emblem fallback -->
-                                    <Border Width="{StaticResource ScenaDimEmblemSize}"
-                                            Height="{StaticResource ScenaDimEmblemSize}"
+                                    <Border Width="{StaticResource ScenaSpaceEmblemSize}"
+                                            Height="{StaticResource ScenaSpaceEmblemSize}"
                                             CornerRadius="{StaticResource ScenaCornerSquircle}"
                                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -219,7 +219,7 @@
                                             VerticalAlignment="Center"
                                             Margin="0,6"
                                             CornerRadius="{StaticResource ControlCornerRadius}"
-                                            BorderBrush="{ThemeResource ScenaCinemaRimBrush}"
+                                            BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                             BorderThickness="1"
                                             Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(ShowPosterArtwork), Mode=OneWay}">
                                         <Image Width="82"
@@ -232,7 +232,7 @@
                                             VerticalAlignment="Center"
                                             Margin="0,6"
                                             CornerRadius="8"
-                                            BorderBrush="{ThemeResource ScenaCinemaRimBrush}"
+                                            BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                             BorderThickness="1"
                                             Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(ShowSquareArtwork), Mode=OneWay}">
                                         <Image Width="116"
@@ -248,15 +248,15 @@
                                             Opacity="0"
                                             HorizontalAlignment="Left"
                                             VerticalAlignment="Top"
-                                            Margin="{StaticResource ScenaMarginBadgeSm}"
-                                            Padding="{StaticResource ScenaPadTiny}"
-                                            Background="{ThemeResource ScenaCardOverlayPillBrush}"
-                                            BorderBrush="{ThemeResource ScenaCinemaRimBrush}"
+                                            Margin="{StaticResource ScenaThicknessMarginBadgeSm}"
+                                            Padding="{StaticResource ScenaThicknessPadTiny}"
+                                            Background="{ThemeResource ScenaBrushCardOverlayPill}"
+                                            BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                             BorderThickness="1"
                                             ToolTipService.ToolTip="{x:Bind local:RecentlyEnjoyedPage.RemoveHistoryLabel}"
                                             AutomationProperties.AutomationId="HistoryRemoveEntryButton"
                                             AutomationProperties.Name="{x:Bind local:RecentlyEnjoyedPage.RemoveHistoryLabel}">
-                                        <FontIcon Glyph="&#xE711;" FontSize="{StaticResource ScenaDimGlyphMicro}" Foreground="{ThemeResource ScenaCardOverlayTextBrush}" />
+                                        <FontIcon Glyph="&#xE711;" FontSize="{StaticResource ScenaSpaceGlyphMicro}" Foreground="{ThemeResource ScenaBrushCardOverlayText}" />
                                     </Button>
 
                                     <!-- Top-right IMDb / Watched pill -->
@@ -264,28 +264,28 @@
                                                 Spacing="{StaticResource ScenaSpaceXs}"
                                                 HorizontalAlignment="Right"
                                                 VerticalAlignment="Top"
-                                                Margin="{StaticResource ScenaMarginBadgeMd}">
-                                        <Border Padding="{StaticResource ScenaPadBadge}"
+                                                Margin="{StaticResource ScenaThicknessMarginBadgeMd}">
+                                        <Border Padding="{StaticResource ScenaThicknessPadBadge}"
                                                 CornerRadius="{StaticResource ControlCornerRadius}"
-                                                Background="{ThemeResource ScenaCardOverlayPillBrush}"
-                                                BorderBrush="{ThemeResource ScenaCinemaRimBrush}"
+                                                Background="{ThemeResource ScenaBrushCardOverlayPill}"
+                                                BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                                 BorderThickness="1"
                                                 Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(HasImdbBadge), Mode=OneWay}">
                                             <TextBlock Text="{x:Bind ImdbBadge, Mode=OneWay}"
                                                        Style="{StaticResource CaptionTextBlockStyle}"
                                                        Foreground="{ThemeResource ScenaBrushBookmarkGold}" />
                                         </Border>
-                                        <Border Padding="{StaticResource ScenaPadBadge}"
+                                        <Border Padding="{StaticResource ScenaThicknessPadBadge}"
                                                 CornerRadius="{StaticResource ControlCornerRadius}"
-                                                Background="{ThemeResource ScenaCardOverlayPillBrush}"
-                                                BorderBrush="{ThemeResource ScenaCinemaRimBrush}"
+                                                Background="{ThemeResource ScenaBrushCardOverlayPill}"
+                                                BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                                 BorderThickness="1"
                                                 Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(IsCompleted)}">
-                                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                                <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource ScenaDimGlyphMicro}" Foreground="{ThemeResource ScenaCardOverlayTextBrush}" />
+                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceXs}">
+                                                <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource ScenaSpaceGlyphMicro}" Foreground="{ThemeResource ScenaBrushCardOverlayText}" />
                                                 <TextBlock Text="{x:Bind WatchedBadgeText}"
                                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                                           Foreground="{ThemeResource ScenaCardOverlayTextBrush}" />
+                                                           Foreground="{ThemeResource ScenaBrushCardOverlayText}" />
                                             </StackPanel>
                                         </Border>
                                     </StackPanel>
@@ -293,18 +293,18 @@
                                     <!-- Bottom-left Resume on <Channel> pill when no progress bar -->
                                     <Border HorizontalAlignment="Left"
                                             VerticalAlignment="Bottom"
-                                            Margin="{StaticResource ScenaMarginBadgeMd}"
+                                            Margin="{StaticResource ScenaThicknessMarginBadgeMd}"
                                             Padding="7,3"
                                             CornerRadius="{StaticResource ControlCornerRadius}"
-                                            Background="{ThemeResource ScenaCardOverlayPillBrush}"
-                                            BorderBrush="{ThemeResource ScenaCinemaRimBrush}"
+                                            Background="{ThemeResource ScenaBrushCardOverlayPill}"
+                                            BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                             BorderThickness="1"
                                             Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(ShowResumePill)}">
                                         <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <FontIcon Glyph="&#xE768;" FontSize="9" Foreground="{ThemeResource ScenaCardOverlayTextBrush}" />
+                                            <FontIcon Glyph="&#xE768;" FontSize="9" Foreground="{ThemeResource ScenaBrushCardOverlayText}" />
                                             <TextBlock Text="{x:Bind ResumePillText}"
                                                        Style="{StaticResource CaptionTextBlockStyle}"
-                                                       Foreground="{ThemeResource ScenaCardOverlayTextBrush}"
+                                                       Foreground="{ThemeResource ScenaBrushCardOverlayText}"
                                                        MaxLines="1"
                                                        TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
@@ -316,11 +316,11 @@
                                             Margin="8,0,8,8"
                                             Padding="5,2"
                                             CornerRadius="{StaticResource ControlCornerRadius}"
-                                            Background="{ThemeResource ScenaCardOverlayPillBrush}"
+                                            Background="{ThemeResource ScenaBrushCardOverlayPill}"
                                             Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(HasDurationLabel)}">
                                         <TextBlock Text="{x:Bind DurationLabel}"
                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Foreground="{ThemeResource ScenaCardOverlayTextBrush}" />
+                                                   Foreground="{ThemeResource ScenaBrushCardOverlayText}" />
                                     </Border>
 
                                     <!-- Edge-to-edge bottom accent progress bar -->
@@ -329,15 +329,15 @@
                                                  Minimum="0"
                                                  Maximum="1"
                                                  Value="{x:Bind ProgressFraction}"
-                                                 Height="{StaticResource ScenaDimProgressHeight}"
+                                                 Height="{StaticResource ScenaSpaceProgressHeight}"
                                                  MinHeight="3"
                                                  CornerRadius="0"
-                                                 Background="{ThemeResource ScenaCardProgressTrackBrush}"
+                                                 Background="{ThemeResource ScenaBrushCardProgressTrack}"
                                                  Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(HasProgressBar)}" />
                                 </Grid>
 
                                 <!-- Card footer metadata -->
-                                <StackPanel Grid.Row="1" Padding="10,8,10,9" Spacing="{StaticResource ScenaDimTwo}">
+                                <StackPanel Grid.Row="1" Padding="10,8,10,9" Spacing="{StaticResource ScenaSpaceStrokeCurve}">
                                     <TextBlock Text="{x:Bind Title}"
                                                Style="{StaticResource BodyStrongTextBlockStyle}"
                                                TextTrimming="CharacterEllipsis"
@@ -363,15 +363,15 @@
             <Border Visibility="{x:Bind BoolToVisibility(ViewModel.IsEmpty), Mode=OneWay}"
                     VerticalAlignment="Center"
                     HorizontalAlignment="Center"
-                    MaxWidth="{StaticResource ScenaDimEmptyMaxWidthMd}"
-                    Padding="{StaticResource ScenaPadEmpty}"
+                    MaxWidth="{StaticResource ScenaSpaceEmptyMaxWidthMd}"
+                    Padding="{StaticResource ScenaThicknessPadEmpty}"
                     CornerRadius="{StaticResource OverlayCornerRadius}"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1">
-                <StackPanel Spacing="{StaticResource ScenaDimTen}" HorizontalAlignment="Center">
+                <StackPanel Spacing="{StaticResource ScenaSpaceWallGutter}" HorizontalAlignment="Center">
                     <FontIcon Glyph="&#xE81C;"
-                              FontSize="{StaticResource ScenaDimGlyphXl}"
+                              FontSize="{StaticResource ScenaSpaceGlyphXl}"
                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                               HorizontalAlignment="Center" />
                     <TextBlock x:Name="EmptyTitleText"

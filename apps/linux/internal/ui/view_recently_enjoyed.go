@@ -64,7 +64,7 @@ func NewRecentlyEnjoyedView(app *AppController, mw *MainWindow) *RecentlyEnjoyed
 		filter:     "all",
 	}
 
-	root := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+	root := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("none", 0))
 	v.Root = root
 
 	barScroll := gtk.NewScrolledWindow()
@@ -95,7 +95,7 @@ func NewRecentlyEnjoyedView(app *AppController, mw *MainWindow) *RecentlyEnjoyed
 	bar.Append(&btnListen.Widget)
 	bar.Append(&btnRead.Widget)
 
-	spacer := gtk.NewBox(gtk.OrientationHorizontalValue, 0)
+	spacer := gtk.NewBox(gtk.OrientationHorizontalValue, SpinaSpacePx("none", 0))
 	spacer.SetHexpand(true)
 	bar.Append(&spacer.Widget)
 
@@ -161,8 +161,8 @@ func NewRecentlyEnjoyedView(app *AppController, mw *MainWindow) *RecentlyEnjoyed
 	flow := gtk.NewFlowBox()
 	flow.SetSelectionMode(gtk.SelectionNoneValue)
 	flow.SetActivateOnSingleClick(true)
-	flow.SetColumnSpacing(SpaceMD)
-	flow.SetRowSpacing(SpaceMD)
+	flow.SetColumnSpacing(uint32(SpaceMD))
+	flow.SetRowSpacing(uint32(SpaceMD))
 	flow.SetMinChildrenPerLine(1)
 	flow.SetMaxChildrenPerLine(6)
 	flow.SetHomogeneous(true)
@@ -414,7 +414,7 @@ func (v *RecentlyEnjoyedView) entryChannelLabel(entry coreabi.WatchHistoryEntry)
 }
 
 func (v *RecentlyEnjoyedView) appendCard(entry coreabi.WatchHistoryEntry, idx int, now time.Time) {
-	card := gtk.NewBox(gtk.OrientationVerticalValue, 6)
+	card := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("rowPadV", 6))
 	card.AddCssClass("scena-media-card")
 	card.SetValign(gtk.AlignStartValue)
 	setA11yLabel(card, entry.Title)
@@ -434,7 +434,7 @@ func (v *RecentlyEnjoyedView) appendCard(entry coreabi.WatchHistoryEntry, idx in
 	overlay.AddCssClass("scena-art-frame")
 	overlay.SetOverflow(gtk.OverflowHiddenValue)
 
-	slot := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+	slot := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("none", 0))
 	switch idx % 3 {
 	case 1:
 		slot.AddCssClass("scena-poster-slot-alt")
@@ -462,17 +462,17 @@ func (v *RecentlyEnjoyedView) appendCard(entry coreabi.WatchHistoryEntry, idx in
 	pic.SetVexpand(true)
 	if aspect == "poster" || aspect == "square" {
 		pic.SetContentFit(gtk.ContentFitContainValue)
-		pic.SetMarginTop(6)
-		pic.SetMarginBottom(6)
-		pic.SetMarginStart(10)
-		pic.SetMarginEnd(10)
+		pic.SetMarginTop(SpinaSpacePx("rowPadV", 6))
+		pic.SetMarginBottom(SpinaSpacePx("rowPadV", 6))
+		pic.SetMarginStart(SpinaSpacePx("wallGutter", 10))
+		pic.SetMarginEnd(SpinaSpacePx("wallGutter", 10))
 	} else {
 		pic.SetContentFit(gtk.ContentFitCoverValue)
 	}
 	pic.SetVisible(false)
 
 	// Plated rounded-square brand emblem fallback (matches macOS ChannelIconBadge.history).
-	plate := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+	plate := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("none", 0))
 	plate.AddCssClass("scena-plate-fallback")
 	plate.SetSizeRequest(60, 60)
 	plate.SetHalign(gtk.AlignCenterValue)
@@ -480,7 +480,7 @@ func (v *RecentlyEnjoyedView) appendCard(entry coreabi.WatchHistoryEntry, idx in
 	plate.SetVexpand(true)
 	plateIcon := gtk.NewImageFromIconName(chIcon)
 	plateIcon.AddCssClass("scena-plate-icon")
-	plateIcon.SetPixelSize(30)
+	plateIcon.SetPixelSize(SpinaSpacePx("wallTileBarHeight", 30))
 	plateIcon.SetHexpand(true)
 	plateIcon.SetVexpand(true)
 	plateIcon.SetHalign(gtk.AlignCenterValue)
@@ -496,7 +496,7 @@ func (v *RecentlyEnjoyedView) appendCard(entry coreabi.WatchHistoryEntry, idx in
 	artStack.AddOverlay(&plate.Widget)
 
 	// Subtle bottom vignette scrim keeps progress/pill overlays crisp.
-	scrim := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+	scrim := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("none", 0))
 	scrim.AddCssClass("scena-art-scrim")
 	scrim.SetHexpand(true)
 	scrim.SetVexpand(true)
@@ -536,7 +536,7 @@ func (v *RecentlyEnjoyedView) appendCard(entry coreabi.WatchHistoryEntry, idx in
 	}
 
 	// Top-right IMDb rating badge (crisp gold pill; also enriched asynchronously when missing).
-	rBox := gtk.NewBox(gtk.OrientationHorizontalValue, 4)
+	rBox := gtk.NewBox(gtk.OrientationHorizontalValue, SpinaSpacePx("xs", 4))
 	rBox.SetHalign(gtk.AlignEndValue)
 	rBox.SetValign(gtk.AlignStartValue)
 	rBox.SetMarginTop(SpaceSM)
@@ -607,7 +607,7 @@ func (v *RecentlyEnjoyedView) appendCard(entry coreabi.WatchHistoryEntry, idx in
 		overlay.AddOverlay(&pb.Widget)
 	} else {
 		// Clean "Resume on <Channel>" pill only when there is no progress bar.
-		resumeBox := gtk.NewBox(gtk.OrientationHorizontalValue, 4)
+		resumeBox := gtk.NewBox(gtk.OrientationHorizontalValue, SpinaSpacePx("xs", 4))
 		resumeBox.SetHalign(gtk.AlignStartValue)
 		resumeBox.SetValign(gtk.AlignEndValue)
 		resumeBox.SetMarginBottom(SpaceSM)
@@ -673,10 +673,10 @@ func (v *RecentlyEnjoyedView) applyCoverInPlace(entryID, localPath string) {
 	}
 	if needsBackdrop {
 		widgets.pic.SetContentFit(gtk.ContentFitContainValue)
-		widgets.pic.SetMarginTop(6)
-		widgets.pic.SetMarginBottom(6)
-		widgets.pic.SetMarginStart(10)
-		widgets.pic.SetMarginEnd(10)
+		widgets.pic.SetMarginTop(SpinaSpacePx("rowPadV", 6))
+		widgets.pic.SetMarginBottom(SpinaSpacePx("rowPadV", 6))
+		widgets.pic.SetMarginStart(SpinaSpacePx("wallGutter", 10))
+		widgets.pic.SetMarginEnd(SpinaSpacePx("wallGutter", 10))
 		if widgets.backdrop != nil {
 			if blurTex := makeBlurBackdropTexture(localPath, 64, 40); blurTex != nil {
 				widgets.backdrop.SetPaintable(blurTex)

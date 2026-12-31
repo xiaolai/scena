@@ -7,7 +7,7 @@
     xmlns:vm="using:Scena.Windows.ViewModels"
     xmlns:local="using:Scena.Windows.Views"
     Background="Transparent">
-    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="{StaticResource ScenaPadPage}" RowSpacing="{StaticResource ScenaDimFourteen}">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="{StaticResource ScenaThicknessPadPage}" RowSpacing="{StaticResource ScenaSpaceCardGap}">
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup>
                 <VisualState x:Name="LibraryNarrowState">
@@ -53,8 +53,8 @@
         </VisualStateManager.VisualStateGroups>
 
         <!-- Header & Actions -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource ScenaDimTen}">
-            <StackPanel Spacing="{StaticResource ScenaDimTwo}">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceWallGutter}">
+            <StackPanel Spacing="{StaticResource ScenaSpaceStrokeCurve}">
                 <TextBlock x:Name="PageTitleText"
                            Text=""
                            Style="{StaticResource TitleTextBlockStyle}" />
@@ -66,8 +66,8 @@
             </StackPanel>
             <ProgressRing x:Name="ScanProgressRing"
                           Grid.Column="1"
-                          Width="{StaticResource ScenaDimRing}"
-                          Height="{StaticResource ScenaDimRing}"
+                          Width="{StaticResource ScenaSpaceDimRing}"
+                          Height="{StaticResource ScenaSpaceDimRing}"
                           VerticalAlignment="Center"
                           IsActive="{x:Bind ViewModel.IsScanning, Mode=OneWay}"
                           Visibility="{x:Bind BoolToVisibility(ViewModel.IsScanning), Mode=OneWay}"
@@ -75,7 +75,7 @@
                           AutomationProperties.Name="Scanning local media folders" />
             <AutoSuggestBox x:Name="SearchBox"
                             Grid.Column="2"
-                            Width="{StaticResource ScenaDimSearchWidthMd}"
+                            Width="{StaticResource ScenaSpaceSearchWidthMd}"
                             VerticalAlignment="Center"
                             PlaceholderText=""
                             QueryIcon="Find"
@@ -84,7 +84,7 @@
                             AutomationProperties.Name="Search local media library" />
             <Button x:Name="AddFolderButton" Grid.Column="3" VerticalAlignment="Center" Click="AddFolderButton_Click" Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="LibraryAddFolderButton" AutomationProperties.Name="Add media folder">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}">
-                    <FontIcon Glyph="&#xE8F4;" FontSize="{StaticResource ScenaDimGlyphMd}" />
+                    <FontIcon Glyph="&#xE8F4;" FontSize="{StaticResource ScenaSpaceGlyphMd}" />
                     <TextBlock x:Name="AddFolderLabel" Text="" />
                 </StackPanel>
             </Button>
@@ -111,20 +111,20 @@
                               VerticalAlignment="Center">
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Folders, Mode=OneWay}">
                         <ItemsRepeater.Layout>
-                            <StackLayout Orientation="Horizontal" Spacing="{StaticResource ScenaDimSix}" />
+                            <StackLayout Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceRowPadV}" />
                         </ItemsRepeater.Layout>
                         <ItemsRepeater.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
-                                <Border Padding="{StaticResource ScenaPadChip}"
+                                <Border Padding="{StaticResource ScenaThicknessPadChip}"
                                         CornerRadius="{StaticResource ControlCornerRadius}"
                                         Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                         BorderThickness="1">
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaDimSix}">
-                                        <FontIcon Glyph="&#xE8B7;" FontSize="{StaticResource ScenaDimGlyphSm}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock Text="{x:Bind}" Style="{StaticResource CaptionTextBlockStyle}" MaxWidth="{StaticResource ScenaDimChipMaxWidth}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        <Button Click="RemoveFolderButton_Click" Tag="{x:Bind}" Padding="{StaticResource ScenaPadTiny}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="RemoveLibraryFolderButton" AutomationProperties.Name="Remove folder">
-                                            <FontIcon Glyph="&#xE711;" FontSize="{StaticResource ScenaDimGlyphMicro}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceRowPadV}">
+                                        <FontIcon Glyph="&#xE8B7;" FontSize="{StaticResource ScenaSpaceGlyphSm}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Text="{x:Bind}" Style="{StaticResource CaptionTextBlockStyle}" MaxWidth="{StaticResource ScenaSpaceChipMaxWidth}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <Button Click="RemoveFolderButton_Click" Tag="{x:Bind}" Padding="{StaticResource ScenaThicknessPadTiny}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="RemoveLibraryFolderButton" AutomationProperties.Name="Remove folder">
+                                            <FontIcon Glyph="&#xE711;" FontSize="{StaticResource ScenaSpaceGlyphMicro}" />
                                         </Button>
                                     </StackPanel>
                                 </Border>
@@ -142,12 +142,12 @@
                         AutomationProperties.AutomationId="LibraryShowDrillInBar">
                 <Button x:Name="BackFromShowButton"
                         Click="BackFromShowButton_Click"
-                        Padding="10,4"
+                        Padding="{StaticResource ScenaThicknessPadPill}"
                         CornerRadius="{StaticResource ControlCornerRadius}"
                         AutomationProperties.AutomationId="LibraryShowBackButton"
                         AutomationProperties.Name="Back to all shows">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE72B;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceRowPadV}">
+                        <FontIcon Glyph="&#xE72B;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                         <TextBlock x:Name="BackFromShowLabel" Text="" Style="{StaticResource CaptionTextBlockStyle}" />
                     </StackPanel>
                 </Button>
@@ -157,7 +157,7 @@
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.SeasonChips, Mode=OneWay}"
                                Visibility="{x:Bind BoolToVisibility(ViewModel.HasSeasonChips), Mode=OneWay}">
                     <ItemsRepeater.Layout>
-                        <StackLayout Orientation="Horizontal" Spacing="6" />
+                        <StackLayout Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceRowPadV}" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:SeasonChipItem">
@@ -205,8 +205,8 @@
                           AutomationProperties.Name="Local media items">
                     <GridView.ItemTemplate>
                         <DataTemplate x:DataType="services:LibraryCardEntry">
-                            <Border Width="{StaticResource ScenaDimLibraryCardWidth}"
-                                    Margin="{StaticResource ScenaMarginGridCard}"
+                            <Border Width="{StaticResource ScenaSpaceLibraryCardWidth}"
+                                    Margin="{StaticResource ScenaThicknessMarginGridCard}"
                                     CornerRadius="{StaticResource OverlayCornerRadius}"
                                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -268,14 +268,14 @@
                                 </Border.ContextFlyout>
 
                                 <Grid RowDefinitions="Auto,Auto,Auto">
-                                    <Grid Height="{StaticResource ScenaDimLibraryPosterHeight}"
+                                    <Grid Height="{StaticResource ScenaSpaceLibraryPosterHeight}"
                                           CornerRadius="{StaticResource ScenaCornerTileTop}"
                                           Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                         <Image Stretch="UniformToFill"
                                                Opacity="0.45"
                                                Source="{x:Bind local:ImageSourceHelper.FromUrlOrPathBlurred(PosterPath)}" />
                                         <FontIcon Glyph="&#xE8B2;"
-                                                  FontSize="{StaticResource ScenaDimGlyphHero}"
+                                                  FontSize="{StaticResource ScenaSpaceGlyphHero}"
                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                                   HorizontalAlignment="Center"
                                                   VerticalAlignment="Center" />
@@ -284,11 +284,11 @@
 
                                         <!-- Top-left: Watched / Pin / TV Show unwatched pills -->
                                         <StackPanel Orientation="Horizontal"
-                                                    Spacing="4"
+                                                    Spacing="{StaticResource ScenaSpaceXs}"
                                                     HorizontalAlignment="Left"
                                                     VerticalAlignment="Top"
-                                                    Margin="{StaticResource ScenaMarginBadgeSm}">
-                                            <Border Padding="6,2"
+                                                    Margin="{StaticResource ScenaThicknessMarginBadgeSm}">
+                                            <Border Padding="{StaticResource ScenaThicknessPadBadge}"
                                                     CornerRadius="{StaticResource ControlCornerRadius}"
                                                     Background="{ThemeResource AccentFillColorDefaultBrush}"
                                                     Visibility="{x:Bind local:LibraryPage.BoolToVis(HasUnwatchedPill)}">
@@ -298,34 +298,34 @@
                                             </Border>
                                             <Border Padding="5,2"
                                                     CornerRadius="{StaticResource ControlCornerRadius}"
-                                                    Background="{ThemeResource ScenaCardOverlayPillBrush}"
-                                                    BorderBrush="{ThemeResource ScenaCinemaRimBrush}"
+                                                    Background="{ThemeResource ScenaBrushCardOverlayPill}"
+                                                    BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                                     BorderThickness="1"
                                                     Visibility="{x:Bind local:LibraryPage.BoolToVis(IsWatched)}">
-                                                <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource ScenaDimGlyphMicro}" Foreground="{ThemeResource ScenaCardOverlayTextBrush}" />
+                                                <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource ScenaSpaceGlyphMicro}" Foreground="{ThemeResource ScenaBrushCardOverlayText}" />
                                             </Border>
                                             <Border Padding="5,2"
                                                     CornerRadius="{StaticResource ControlCornerRadius}"
-                                                    Background="{ThemeResource ScenaCardOverlayPillBrush}"
-                                                    BorderBrush="{ThemeResource ScenaCinemaRimBrush}"
+                                                    Background="{ThemeResource ScenaBrushCardOverlayPill}"
+                                                    BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                                     BorderThickness="1"
                                                     Visibility="{x:Bind local:LibraryPage.BoolToVis(IsPinned)}">
-                                                <FontIcon Glyph="&#xE718;" FontSize="{StaticResource ScenaDimGlyphMicro}" Foreground="{ThemeResource ScenaBrushBookmarkGold}" />
+                                                <FontIcon Glyph="&#xE718;" FontSize="{StaticResource ScenaSpaceGlyphMicro}" Foreground="{ThemeResource ScenaBrushBookmarkGold}" />
                                             </Border>
                                         </StackPanel>
 
                                         <!-- Top-right: Season/Ep/Year badge -->
                                         <Border HorizontalAlignment="Right"
                                                 VerticalAlignment="Top"
-                                                Margin="{StaticResource ScenaMarginBadgeSm}"
-                                                Padding="{StaticResource ScenaPadBadge}"
+                                                Margin="{StaticResource ScenaThicknessMarginBadgeSm}"
+                                                Padding="{StaticResource ScenaThicknessPadBadge}"
                                                 CornerRadius="{StaticResource ControlCornerRadius}"
-                                                Background="{ThemeResource ScenaCardOverlayPillBrush}"
-                                                BorderBrush="{ThemeResource ScenaCinemaRimBrush}"
+                                                Background="{ThemeResource ScenaBrushCardOverlayPill}"
+                                                BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                                 BorderThickness="1">
                                             <TextBlock Text="{x:Bind TopRightBadge}"
                                                        Style="{StaticResource CaptionTextBlockStyle}"
-                                                       Foreground="{ThemeResource ScenaCardOverlayTextBrush}" />
+                                                       Foreground="{ThemeResource ScenaBrushCardOverlayText}" />
                                         </Border>
 
                                         <!-- Bottom-right: Duration badge -->
@@ -334,11 +334,11 @@
                                                 Margin="0,0,6,8"
                                                 Padding="5,2"
                                                 CornerRadius="{StaticResource ControlCornerRadius}"
-                                                Background="{ThemeResource ScenaCardOverlayPillBrush}"
+                                                Background="{ThemeResource ScenaBrushCardOverlayPill}"
                                                 Visibility="{x:Bind local:LibraryPage.BoolToVis(HasDurationBadge)}">
                                             <TextBlock Text="{x:Bind DurationBadge}"
                                                        Style="{StaticResource CaptionTextBlockStyle}"
-                                                       Foreground="{ThemeResource ScenaCardOverlayTextBrush}" />
+                                                       Foreground="{ThemeResource ScenaBrushCardOverlayText}" />
                                         </Border>
 
                                         <!-- Edge-to-edge bottom accent progress bar -->
@@ -347,10 +347,10 @@
                                                      Minimum="0"
                                                      Maximum="1"
                                                      Value="{x:Bind ProgressFraction}"
-                                                     Height="{StaticResource ScenaDimProgressHeight}"
+                                                     Height="{StaticResource ScenaSpaceProgressHeight}"
                                                      MinHeight="3"
                                                      CornerRadius="0"
-                                                     Background="{ThemeResource ScenaCardProgressTrackBrush}"
+                                                     Background="{ThemeResource ScenaBrushCardProgressTrack}"
                                                      Visibility="{x:Bind local:LibraryPage.BoolToVis(HasProgressBar)}" />
                                     </Grid>
                                     <TextBlock Grid.Row="1"
@@ -374,14 +374,14 @@
                 <Border Visibility="{x:Bind BoolToVisibility(ViewModel.IsEmpty), Mode=OneWay}"
                         VerticalAlignment="Center"
                         HorizontalAlignment="Center"
-                        MaxWidth="{StaticResource ScenaDimEmptyMaxWidthSm}"
-                        Padding="{StaticResource ScenaPadEmptySm}"
+                        MaxWidth="{StaticResource ScenaSpaceEmptyMaxWidthSm}"
+                        Padding="{StaticResource ScenaThicknessPadEmptySm}"
                         CornerRadius="{StaticResource OverlayCornerRadius}"
                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1">
-                    <StackPanel Spacing="{StaticResource ScenaDimTen}" HorizontalAlignment="Center">
-                        <FontIcon Glyph="&#xE8B7;" FontSize="{StaticResource ScenaDimGlyphXl}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" />
+                    <StackPanel Spacing="{StaticResource ScenaSpaceWallGutter}" HorizontalAlignment="Center">
+                        <FontIcon Glyph="&#xE8B7;" FontSize="{StaticResource ScenaSpaceGlyphXl}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" />
                         <TextBlock Text="{x:Bind ViewModel.EmptyTitleText, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
                         <TextBlock Text="{x:Bind ViewModel.EmptySubtitleText, Mode=OneWay}"
                                    Style="{StaticResource BodyTextBlockStyle}"
@@ -403,53 +403,53 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled"
                                   Visibility="{x:Bind BoolToVisibility(ViewModel.HasSelectedItem), Mode=OneWay}">
-                        <StackPanel Spacing="{StaticResource ScenaDimTen}">
+                        <StackPanel Spacing="{StaticResource ScenaSpaceWallGutter}">
                             <!-- Cinematic Hero backdrop + inset poster -->
                             <Grid x:Name="InspectorHeroBorder"
                                   RequestedTheme="Dark"
                                   Height="178"
                                   CornerRadius="{StaticResource ScenaCornerTileTop}"
-                                  Background="{ThemeResource ScenaCinemaHudBrush}">
+                                  Background="{ThemeResource ScenaBrushCinemaHud}">
                                 <Image Stretch="UniformToFill"
                                        Opacity="0.85"
                                        Source="{x:Bind local:ImageSourceHelper.FromUrlOrPathBlurred(ViewModel.SelectedItem.PosterPath), Mode=OneWay}" />
-                                <Border Background="{ThemeResource ScenaCardAtmosphereScrimBrush}" />
-                                <Border Background="{ThemeResource ScenaCinemaScrimBrush}"
+                                <Border Background="{ThemeResource ScenaBrushCardAtmosphereScrim}" />
+                                <Border Background="{ThemeResource ScenaBrushCinemaScrim}"
                                         Opacity="0.45"
                                         VerticalAlignment="Bottom"
                                         Height="76" />
                                 <Grid ColumnDefinitions="Auto,*"
-                                      ColumnSpacing="12"
+                                      ColumnSpacing="{StaticResource ScenaSpaceMd}"
                                       VerticalAlignment="Bottom"
                                       Padding="14,12">
                                     <Border Width="82"
                                             Height="122"
                                             CornerRadius="{StaticResource ControlCornerRadius}"
                                             Background="{ThemeResource SubtleFillColorTertiaryBrush}"
-                                            BorderBrush="{ThemeResource ScenaCinemaRimBrush}"
+                                            BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                             BorderThickness="1">
                                         <Grid>
-                                            <FontIcon Glyph="&#xE8B2;" FontSize="{StaticResource ScenaDimGlyphLg}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <FontIcon Glyph="&#xE8B2;" FontSize="{StaticResource ScenaSpaceGlyphLg}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             <Image Stretch="UniformToFill" Source="{x:Bind local:ImageSourceHelper.FromUrlOrPath(ViewModel.SelectedItem.PosterPath), Mode=OneWay}" />
                                         </Grid>
                                     </Border>
                                     <StackPanel Grid.Column="1"
                                                 VerticalAlignment="Bottom"
-                                                Spacing="4">
+                                                Spacing="{StaticResource ScenaSpaceXs}">
                                         <TextBlock Text="{x:Bind ViewModel.SelectedItem.DisplayTitle, Mode=OneWay}"
                                                    Style="{StaticResource BodyStrongTextBlockStyle}"
-                                                   Foreground="{ThemeResource ScenaCardOverlayTextBrush}"
+                                                   Foreground="{ThemeResource ScenaBrushCardOverlayText}"
                                                    TextWrapping="Wrap"
                                                    MaxLines="2" />
                                         <TextBlock Text="{x:Bind ViewModel.SelectedSubtitle, Mode=OneWay}"
                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                   Foreground="{ThemeResource ScenaCinemaSubTextBrush}"
+                                                   Foreground="{ThemeResource ScenaBrushCinemaSubText}"
                                                    TextWrapping="Wrap" />
                                         <Border HorizontalAlignment="Left"
-                                                Padding="6,2"
+                                                Padding="{StaticResource ScenaThicknessPadBadge}"
                                                 CornerRadius="{StaticResource ControlCornerRadius}"
-                                                Background="{ThemeResource ScenaCardOverlayPillBrush}"
-                                                BorderBrush="{ThemeResource ScenaCinemaRimBrush}"
+                                                Background="{ThemeResource ScenaBrushCardOverlayPill}"
+                                                BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                                 BorderThickness="1"
                                                 Visibility="{x:Bind BoolToVisibility(ViewModel.SelectedHasImdb), Mode=OneWay}">
                                             <TextBlock Text="{x:Bind ViewModel.SelectedItem.FormattedImdbBadge, Mode=OneWay}"
@@ -460,7 +460,7 @@
                                 </Grid>
                             </Grid>
 
-                            <StackPanel Padding="16,2,16,16" Spacing="{StaticResource ScenaDimTen}">
+                            <StackPanel Padding="16,2,16,16" Spacing="{StaticResource ScenaSpaceWallGutter}">
                                 <Button x:Name="PlayInCinemaButton"
                                         Click="PlayInCinemaButton_Click"
                                         Style="{StaticResource AccentButtonStyle}"
@@ -468,12 +468,12 @@
                                         AutomationProperties.AutomationId="LibraryPlayInCinemaButton"
                                         AutomationProperties.Name="Play selected item in Cinema">
                                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}" HorizontalAlignment="Center">
-                                        <FontIcon Glyph="&#xE768;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                                        <FontIcon Glyph="&#xE768;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                                         <TextBlock x:Name="PlayInCinemaLabel" Text="" />
                                     </StackPanel>
                                 </Button>
 
-                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource ScenaSpaceSm}">
                                     <Button x:Name="FixMatchButton"
                                             Grid.Column="0"
                                             Click="FixMatchButton_Click"
@@ -510,11 +510,11 @@
                                             <DataTemplate x:DataType="services:WatchAvailabilityProvider">
                                                 <Button Tag="{x:Bind}"
                                                         Click="AvailableProviderButton_Click"
-                                                        Padding="8,4"
+                                                        Padding="{StaticResource ScenaThicknessPadChip}"
                                                         CornerRadius="{StaticResource ControlCornerRadius}"
                                                         AutomationProperties.AutomationId="LibraryAvailableProviderButton"
                                                         AutomationProperties.Name="{x:Bind A11yName}">
-                                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceRowPadV}" VerticalAlignment="Center">
                                                         <local:ChannelIconView Slug="{x:Bind IconSlug}" IconSize="13" VerticalAlignment="Center" />
                                                         <TextBlock Text="{x:Bind DisplayChipText}" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
                                                     </StackPanel>

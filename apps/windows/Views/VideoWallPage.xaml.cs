@@ -178,7 +178,7 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
     {
         var root = new Border
         {
-            Background = LookupBrush("ScenaCinemaSurfaceBrush"),
+            Background = LookupBrush("ScenaBrushCinemaSurface"),
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(12),
         };
@@ -188,7 +188,7 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         {
             Glyph = tile.IsWebTile ? "\uE774" : "\uE714",
             FontSize = 30,
-            Foreground = LookupBrush("ScenaCinemaSubTextBrush"),
+            Foreground = LookupBrush("ScenaBrushCinemaSubText"),
             Opacity = 0.45,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
@@ -219,15 +219,15 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
             Margin = new Thickness(10),
             Padding = new Thickness(8, 3, 8, 3),
             CornerRadius = new CornerRadius(8),
-            Background = LookupBrush("ScenaCardOverlayPillBrush"),
-            BorderBrush = LookupBrush("ScenaCinemaRimBrush"),
+            Background = LookupBrush("ScenaBrushCardOverlayPill"),
+            BorderBrush = LookupBrush("ScenaBrushCinemaRim"),
             BorderThickness = new Thickness(1),
             Opacity = 0.9,
             Child = new TextBlock
             {
                 Text = LocalizedStrings.Get("wall_onStage", "On Stage"),
                 Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-                Foreground = LookupBrush("ScenaCinemaTextBrush"),
+                Foreground = LookupBrush("ScenaBrushCinemaText"),
             },
         };
         grid.Children.Add(onStageBadge);
@@ -245,7 +245,7 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
             {
                 Text = LocalizedStrings.Get("wall_winVideowallpageUpNext", "Up Next"),
                 Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-                Foreground = LookupBrush("ScenaCinemaSurfaceBrush"),
+                Foreground = LookupBrush("ScenaBrushCinemaSurface"),
             },
         };
         grid.Children.Add(upNextBadge);
@@ -255,8 +255,8 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         {
             VerticalAlignment = VerticalAlignment.Bottom,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Background = LookupBrush("ScenaCinemaHudBrush"),
-            BorderBrush = LookupBrush("ScenaCinemaRimBrush"),
+            Background = LookupBrush("ScenaBrushCinemaHud"),
+            BorderBrush = LookupBrush("ScenaBrushCinemaRim"),
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(10, 6, 10, 6),
             Opacity = 0.0,
@@ -292,7 +292,7 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         var trackBg = new Rectangle
         {
             Height = 4,
-            Fill = LookupBrush("ScenaCinemaRimBrush"),
+            Fill = LookupBrush("ScenaBrushCinemaRim"),
             RadiusX = 2,
             RadiusY = 2,
         };
@@ -328,7 +328,7 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         {
             Text = tile.Title,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-            Foreground = LookupBrush("ScenaCinemaTextBrush"),
+            Foreground = LookupBrush("ScenaBrushCinemaText"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
             MaxLines = 1,
@@ -336,24 +336,24 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         Grid.SetColumn(titleBlock, 0);
         bar.Children.Add(titleBlock);
 
-        var audioIcon = new FontIcon { Glyph = tile.AudioGlyph, FontSize = 12, Foreground = LookupBrush("ScenaCinemaTextBrush") };
+        var audioIcon = new FontIcon { Glyph = tile.AudioGlyph, FontSize = 12, Foreground = LookupBrush("ScenaBrushCinemaText") };
         var audioBtn = MakeTileIconButton(audioIcon, "Switch audio to tile");
         audioBtn.Click += (_, _) => { ViewModel.SelectAudioTile(tile); SyncHeroSurface(); };
         Grid.SetColumn(audioBtn, 1);
         bar.Children.Add(audioBtn);
 
-        var playIcon = new FontIcon { Glyph = tile.PlayPauseGlyph, FontSize = 12, Foreground = LookupBrush("ScenaCinemaTextBrush") };
+        var playIcon = new FontIcon { Glyph = tile.PlayPauseGlyph, FontSize = 12, Foreground = LookupBrush("ScenaBrushCinemaText") };
         var playBtn = MakeTileIconButton(playIcon, "Play or pause tile");
         playBtn.Click += (_, _) => tile.TogglePlayPause();
         Grid.SetColumn(playBtn, 2);
         bar.Children.Add(playBtn);
 
-        var cinemaBtn = MakeTileIconButton(new FontIcon { Glyph = "\uE740", FontSize = 12, Foreground = LookupBrush("ScenaCinemaTextBrush") }, "Open in Cinema");
+        var cinemaBtn = MakeTileIconButton(new FontIcon { Glyph = "\uE740", FontSize = 12, Foreground = LookupBrush("ScenaBrushCinemaText") }, "Open in Cinema");
         cinemaBtn.Click += (_, _) => OpenTileInCinemaOrWeb(tile);
         Grid.SetColumn(cinemaBtn, 3);
         bar.Children.Add(cinemaBtn);
 
-        var removeBtn = MakeTileIconButton(new FontIcon { Glyph = "\uE711", FontSize = 10, Foreground = LookupBrush("ScenaCinemaTextBrush") }, "Remove tile");
+        var removeBtn = MakeTileIconButton(new FontIcon { Glyph = "\uE711", FontSize = 10, Foreground = LookupBrush("ScenaBrushCinemaText") }, "Remove tile");
         removeBtn.Click += (_, _) =>
         {
             if (_heroTile == tile) { _heroTile.DetachHeroSurface(); _heroTile = null; }
@@ -470,7 +470,7 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
             host.UpNextBadge.Opacity = 1.0;
             // Clean borderless video at rest!
             host.Root.BorderThickness = new Thickness(host.IsHovered ? 1 : 0);
-            host.Root.BorderBrush = LookupBrush("ScenaCinemaRimBrush");
+            host.Root.BorderBrush = LookupBrush("ScenaBrushCinemaRim");
         }
         RenderScrubberAndDiamonds(host.ScrubberTrack, host.ScrubberFill, host.Tile);
     }

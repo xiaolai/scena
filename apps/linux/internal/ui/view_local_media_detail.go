@@ -242,8 +242,8 @@ func newLibraryDetailDialog(v *LocalMediaView) *libraryDetailDialog {
 	genreBox := gtk.NewBox(gtk.OrientationVerticalValue, SpaceXS)
 	genreFlow := gtk.NewFlowBox()
 	genreFlow.SetSelectionMode(gtk.SelectionNoneValue)
-	genreFlow.SetColumnSpacing(SpaceXS)
-	genreFlow.SetRowSpacing(SpaceXS)
+	genreFlow.SetColumnSpacing(uint32(SpaceXS))
+	genreFlow.SetRowSpacing(uint32(SpaceXS))
 	genreBox.Append(&genreFlow.Widget)
 	d.genreBox = genreBox
 	d.genreFlow = genreFlow
@@ -255,8 +255,8 @@ func newLibraryDetailDialog(v *LocalMediaView) *libraryDetailDialog {
 	castHdr.SetXalign(0)
 	castFlow := gtk.NewFlowBox()
 	castFlow.SetSelectionMode(gtk.SelectionNoneValue)
-	castFlow.SetColumnSpacing(SpaceXS)
-	castFlow.SetRowSpacing(SpaceXS)
+	castFlow.SetColumnSpacing(uint32(SpaceXS))
+	castFlow.SetRowSpacing(uint32(SpaceXS))
 	castBox.Append(&castHdr.Widget)
 	castBox.Append(&castFlow.Widget)
 	d.castBox = castBox
@@ -268,8 +268,8 @@ func newLibraryDetailDialog(v *LocalMediaView) *libraryDetailDialog {
 	availGrp.SetDescription(state.Tr("availability.emptyNoTMDbKey", "Add a free TMDb API key in Preferences → Ratings to check streaming availability."))
 	availFlow := gtk.NewFlowBox()
 	availFlow.SetSelectionMode(gtk.SelectionNoneValue)
-	availFlow.SetColumnSpacing(SpaceXS)
-	availFlow.SetRowSpacing(SpaceXS)
+	availFlow.SetColumnSpacing(uint32(SpaceXS))
+	availFlow.SetRowSpacing(uint32(SpaceXS))
 	availFlow.SetMarginTop(SpaceXS)
 	availGrp.Add(&availFlow.Widget)
 	d.availGrp = availGrp

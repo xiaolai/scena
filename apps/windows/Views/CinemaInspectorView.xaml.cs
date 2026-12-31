@@ -64,7 +64,7 @@ public sealed partial class CinemaInspectorView : UserControl
                 Text = "0",
                 FontSize = 9,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Foreground = (Brush)Application.Current.Resources["ScenaCinemaSubTextBrush"],
+                Foreground = (Brush)Application.Current.Resources["ScenaBrushCinemaSubText"],
             };
             var slider = new Slider
             {
@@ -92,7 +92,7 @@ public sealed partial class CinemaInspectorView : UserControl
                 Text = AudioDspPresets.FrequencyLabels[i],
                 FontSize = 9,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Foreground = (Brush)Application.Current.Resources["ScenaCinemaSubTextBrush"],
+                Foreground = (Brush)Application.Current.Resources["ScenaBrushCinemaSubText"],
             };
 
             Grid.SetRow(valLabel, 0);
@@ -178,7 +178,7 @@ public sealed partial class CinemaInspectorView : UserControl
         AudioBoostValueText.Text = $"{Math.Round(volPercent)}%";
         AudioBoostValueText.Foreground = volPercent > 100.5
             ? (Brush)Application.Current.Resources["ScenaBrushAnticipationAmber"]
-            : (Brush)Application.Current.Resources["ScenaCinemaTextBrush"];
+            : (Brush)Application.Current.Resources["ScenaBrushCinemaText"];
     }
 
     private void LocalizeEqPresetItems()

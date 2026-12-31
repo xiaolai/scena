@@ -114,7 +114,7 @@ func NewPodcastsView(app *AppController, mw *MainWindow) *PodcastsView {
 		dlProgress: map[string]float64{},
 	}
 
-	root := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+	root := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("none", 0))
 	v.Root = root
 	v.setupEpisodeActions()
 
@@ -142,7 +142,7 @@ func NewPodcastsView(app *AppController, mw *MainWindow) *PodcastsView {
 	refreshBtn.ConnectClicked(&v.onRefreshAll)
 	bar.Append(&refreshBtn.Widget)
 
-	sp := gtk.NewBox(gtk.OrientationHorizontalValue, 0)
+	sp := gtk.NewBox(gtk.OrientationHorizontalValue, SpinaSpacePx("none", 0))
 	sp.SetHexpand(true)
 	bar.Append(&sp.Widget)
 
@@ -226,7 +226,7 @@ func NewPodcastsView(app *AppController, mw *MainWindow) *PodcastsView {
 	v.epHeroArt = heroArt
 	hero.Append(&heroArt.Widget)
 
-	heroMeta := gtk.NewBox(gtk.OrientationVerticalValue, 4)
+	heroMeta := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("xs", 4))
 	heroMeta.SetHexpand(true)
 	epTitle := gtk.NewLabel("")
 	epTitle.AddCssClass("title-2")
@@ -326,7 +326,7 @@ func NewPodcastsView(app *AppController, mw *MainWindow) *PodcastsView {
 	v.epFilterBtns[1].ConnectToggled(&v.onFilterUnplay)
 	v.epFilterBtns[2].ConnectToggled(&v.onFilterDL)
 
-	fSpacer := gtk.NewBox(gtk.OrientationHorizontalValue, 0)
+	fSpacer := gtk.NewBox(gtk.OrientationHorizontalValue, SpinaSpacePx("none", 0))
 	fSpacer.SetHexpand(true)
 	filtRow.Append(&fSpacer.Widget)
 
@@ -621,14 +621,14 @@ func (v *PodcastsView) rebuildShowRows() {
 	for _, s := range v.shows {
 		row := gtk.NewListBoxRow()
 		box := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceSM)
-		box.SetMarginTop(6)
-		box.SetMarginBottom(6)
-		box.SetMarginStart(8)
-		box.SetMarginEnd(8)
+		box.SetMarginTop(SpinaSpacePx("rowPadV", 6))
+		box.SetMarginBottom(SpinaSpacePx("rowPadV", 6))
+		box.SetMarginStart(SpinaSpacePx("sm", 8))
+		box.SetMarginEnd(SpinaSpacePx("sm", 8))
 
 		if s.ArtworkURL != nil && *s.ArtworkURL != "" {
 			img := gtk.NewImage()
-			img.SetPixelSize(44)
+			img.SetPixelSize(SpinaSpacePx("miniArt", 44))
 			img.SetValign(gtk.AlignCenterValue)
 			img.AddCssClass("scena-cover-image")
 			img.SetVisible(false)
@@ -636,11 +636,11 @@ func (v *PodcastsView) rebuildShowRows() {
 			applyImageAsync(v.covers, v.app, *s.ArtworkURL, img)
 		} else {
 			ic := gtk.NewImageFromIconName("audio-input-microphone-symbolic")
-			ic.SetPixelSize(28)
+			ic.SetPixelSize(SpinaSpacePx("glyphHero", 28))
 			box.Append(&ic.Widget)
 		}
 
-		meta := gtk.NewBox(gtk.OrientationVerticalValue, 2)
+		meta := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("strokeCurve", 2))
 		meta.SetHexpand(true)
 		t := gtk.NewLabel(s.Title)
 		t.SetXalign(0)

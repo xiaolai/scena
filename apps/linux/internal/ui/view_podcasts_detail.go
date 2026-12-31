@@ -169,13 +169,13 @@ func (v *PodcastsView) buildMiniPlayerBar() *gtk.Box {
 	bar.SetVisible(false)
 
 	pic := gtk.NewImage()
-	pic.SetPixelSize(40)
+	pic.SetPixelSize(SpinaSpacePx("podcastRowArtworkSize", 40))
 	pic.SetValign(gtk.AlignCenterValue)
 	pic.AddCssClass("scena-cover-image")
 	v.miniArtPic = pic
 	bar.Append(&pic.Widget)
 
-	meta := gtk.NewBox(gtk.OrientationVerticalValue, 2)
+	meta := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("strokeCurve", 2))
 	meta.SetHexpand(true)
 	tLbl := gtk.NewLabel("")
 	tLbl.AddCssClass("heading")
@@ -361,11 +361,11 @@ func (v *PodcastsView) appendEpisodeRow(idx int, ep coreabi.PodcastEpisode, snap
 
 	row := gtk.NewListBoxRow()
 	row.SetActivatable(true)
-	outer := gtk.NewBox(gtk.OrientationVerticalValue, 4)
-	outer.SetMarginTop(8)
-	outer.SetMarginBottom(8)
-	outer.SetMarginStart(10)
-	outer.SetMarginEnd(10)
+	outer := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("xs", 4))
+	outer.SetMarginTop(SpinaSpacePx("sm", 8))
+	outer.SetMarginBottom(SpinaSpacePx("sm", 8))
+	outer.SetMarginStart(SpinaSpacePx("wallGutter", 10))
+	outer.SetMarginEnd(SpinaSpacePx("wallGutter", 10))
 
 	main := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceSM)
 
@@ -387,7 +387,7 @@ func (v *PodcastsView) appendEpisodeRow(idx int, ep coreabi.PodcastEpisode, snap
 	}
 	if artURL != "" {
 		img := gtk.NewImage()
-		img.SetPixelSize(42)
+		img.SetPixelSize(SpinaSpacePx("wallTimeBadgeWidth", 42))
 		img.SetValign(gtk.AlignCenterValue)
 		img.AddCssClass("scena-cover-image")
 		img.SetVisible(false)
@@ -395,7 +395,7 @@ func (v *PodcastsView) appendEpisodeRow(idx int, ep coreabi.PodcastEpisode, snap
 		applyImageAsync(v.covers, v.app, artURL, img)
 	}
 
-	textCol := gtk.NewBox(gtk.OrientationVerticalValue, 2)
+	textCol := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("strokeCurve", 2))
 	textCol.SetHexpand(true)
 	title := gtk.NewLabel(ep.Title)
 	title.SetXalign(0)
@@ -429,13 +429,13 @@ func (v *PodcastsView) appendEpisodeRow(idx int, ep coreabi.PodcastEpisode, snap
 	if downloading {
 		pb := gtk.NewProgressBar()
 		pb.SetFraction(dlFrac)
-		pb.SetMarginTop(2)
+		pb.SetMarginTop(SpinaSpacePx("strokeCurve", 2))
 		textCol.Append(&pb.Widget)
 	}
 	main.Append(&textCol.Widget)
 
 	// Per-episode action buttons routed via ep.* SimpleActionGroup (zero Connect* in loops!).
-	actions := gtk.NewBox(gtk.OrientationHorizontalValue, 2)
+	actions := gtk.NewBox(gtk.OrientationHorizontalValue, SpinaSpacePx("strokeCurve", 2))
 	actions.SetValign(gtk.AlignCenterValue)
 
 	makeBtn := func(icon, tip, act string) *gtk.Button {
@@ -467,7 +467,7 @@ func (v *PodcastsView) appendEpisodeRow(idx int, ep coreabi.PodcastEpisode, snap
 	} else if strings.TrimSpace(ep.Summary) != "" {
 		notesText = ep.Summary
 	}
-	notesBox := gtk.NewBox(gtk.OrientationVerticalValue, 4)
+	notesBox := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("xs", 4))
 	notesBox.AddCssClass("scena-podcast-notes")
 	nLbl := gtk.NewLabel(notesText)
 	nLbl.SetXalign(0)

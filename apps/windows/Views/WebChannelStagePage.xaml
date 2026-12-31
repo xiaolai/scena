@@ -57,30 +57,30 @@
               Height="40"
               ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
               ColumnSpacing="{StaticResource ScenaSpaceXs}"
-              Padding="{StaticResource ScenaPadToolbar}"
+              Padding="{StaticResource ScenaThicknessPadToolbar}"
               Background="Transparent"
               BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
               BorderThickness="0,0,0,1">
             <Button x:Name="BackButton" Click="BackButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelBackButton" AutomationProperties.Name="Go back">
-                <FontIcon Glyph="&#xE72B;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <FontIcon Glyph="&#xE72B;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
             <Button x:Name="ForwardButton" Grid.Column="1" Click="ForwardButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelForwardButton" AutomationProperties.Name="Go forward">
-                <FontIcon Glyph="&#xE72A;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <FontIcon Glyph="&#xE72A;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
             <Button x:Name="ReloadButton" Grid.Column="2" Click="ReloadButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelReloadButton" AutomationProperties.Name="Reload page">
-                <FontIcon Glyph="&#xE72C;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <FontIcon Glyph="&#xE72C;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
             <Button x:Name="HomeButton" Grid.Column="3" Click="HomeButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelHomeButton" AutomationProperties.Name="Channel home">
-                <FontIcon Glyph="&#xE80F;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <FontIcon Glyph="&#xE80F;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
 
             <Border Grid.Column="4"
-                    Padding="{StaticResource ScenaPadAddress}"
+                    Padding="{StaticResource ScenaThicknessPadAddress}"
                     CornerRadius="{StaticResource ControlCornerRadius}"
                     Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                     VerticalAlignment="Center">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource ScenaSpaceSm}">
-                    <FontIcon Glyph="&#xE72E;" FontSize="{StaticResource ScenaDimGlyphMicro}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <FontIcon Glyph="&#xE72E;" FontSize="{StaticResource ScenaSpaceGlyphMicro}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="AddressTextBlock"
                                Grid.Column="1"
                                Text=""
@@ -100,7 +100,7 @@
                     Grid.Column="5"
                     Visibility="Collapsed"
                     Click="ImdbOverlayBadge_Click"
-                    Padding="{StaticResource ScenaPadPill}"
+                    Padding="{StaticResource ScenaThicknessPadPill}"
                     VerticalAlignment="Center"
                     CornerRadius="{StaticResource ControlCornerRadius}"
                     Background="{ThemeResource SubtleFillColorSecondaryBrush}"
@@ -108,7 +108,7 @@
                     BorderThickness="1"
                     AutomationProperties.AutomationId="ChannelImdbBadge"
                     AutomationProperties.Name="Open live IMDb rating">
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaDimSix}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceRowPadV}" VerticalAlignment="Center">
                     <local:ChannelIconView Slug="imdb" IconSize="12" VerticalAlignment="Center" />
                     <TextBlock x:Name="ImdbOverlayText" Text="" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
                 </StackPanel>
@@ -130,7 +130,7 @@
                     BorderThickness="0"
                     AutomationProperties.AutomationId="ChannelZoomOutButton"
                     AutomationProperties.Name="Zoom out">
-                <FontIcon Glyph="&#xE71F;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <FontIcon Glyph="&#xE71F;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
 
             <Button x:Name="ZoomInButton"
@@ -141,7 +141,7 @@
                     BorderThickness="0"
                     AutomationProperties.AutomationId="ChannelZoomInButton"
                     AutomationProperties.Name="Zoom in">
-                <FontIcon Glyph="&#xE8A3;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <FontIcon Glyph="&#xE8A3;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
 
             <ToggleButton x:Name="LightsDownToggle"
@@ -150,7 +150,7 @@
                           Padding="6,4"
                           AutomationProperties.AutomationId="ChannelLightsDownToggle"
                           AutomationProperties.Name="Lights-down theater backdrop">
-                <FontIcon Glyph="&#xE708;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <FontIcon Glyph="&#xE708;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </ToggleButton>
 
             <Button x:Name="CopyLinkButton"
@@ -161,7 +161,7 @@
                     BorderThickness="0"
                     AutomationProperties.AutomationId="ChannelCopyLinkButton"
                     AutomationProperties.Name="Copy current link">
-                <FontIcon Glyph="&#xE8C8;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <FontIcon Glyph="&#xE8C8;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
 
             <Button x:Name="SendToWallButton"
@@ -172,7 +172,7 @@
                     BorderThickness="0"
                     AutomationProperties.AutomationId="ChannelSendToWallButton"
                     AutomationProperties.Name="Send to Wall">
-                <FontIcon Glyph="&#xE714;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <FontIcon Glyph="&#xE714;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
 
             <Button x:Name="SignOutButton"
@@ -183,7 +183,7 @@
                     BorderThickness="0"
                     AutomationProperties.AutomationId="ChannelSignOutButton"
                     AutomationProperties.Name="Sign out or clear channel session">
-                <FontIcon Glyph="&#xE8F8;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <FontIcon Glyph="&#xE8F8;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
 
             <Button x:Name="OpenExternalButton"
@@ -194,7 +194,7 @@
                     BorderThickness="0"
                     AutomationProperties.AutomationId="ChannelOpenExternalButton"
                     AutomationProperties.Name="Open in browser">
-                <FontIcon Glyph="&#xE8A7;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <FontIcon Glyph="&#xE8A7;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
 
             <Button x:Name="MoreOptionsButton"
@@ -205,14 +205,14 @@
                     Flyout="{StaticResource ChannelMoreMenuFlyout}"
                     AutomationProperties.AutomationId="ChannelMoreOptionsButton"
                     AutomationProperties.Name="Channel options">
-                <FontIcon Glyph="&#xE712;" FontSize="{StaticResource ScenaDimGlyphSm}" />
+                <FontIcon Glyph="&#xE712;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
         </Grid>
 
         <!-- One-time legacy per-channel profile migration notice -->
         <InfoBar x:Name="LegacyProfileInfoBar"
                  Grid.Row="1"
-                 Margin="{StaticResource ScenaMarginStageBanner}"
+                 Margin="{StaticResource ScenaThicknessMarginStageBanner}"
                  Severity="Informational"
                  IsClosable="True"
                  IsOpen="False"
@@ -223,7 +223,7 @@
         <!-- Runtime missing / fail-closed InfoBar -->
         <InfoBar x:Name="RuntimeInfoBar"
                  Grid.Row="2"
-                 Margin="{StaticResource ScenaMarginStageBanner}"
+                 Margin="{StaticResource ScenaThicknessMarginStageBanner}"
                  Severity="Error"
                  IsClosable="False"
                  IsOpen="False"
@@ -233,7 +233,7 @@
         <!-- Process / Navigation error recovery InfoBar with Retry -->
         <InfoBar x:Name="RecoveryInfoBar"
                  Grid.Row="3"
-                 Margin="{StaticResource ScenaMarginStageBanner}"
+                 Margin="{StaticResource ScenaThicknessMarginStageBanner}"
                  Severity="Error"
                  IsClosable="True"
                  IsOpen="False"
@@ -251,7 +251,7 @@
         <!-- Blocked host InfoBar with Allow Host & Open in Browser -->
         <InfoBar x:Name="BlockedHostInfoBar"
                  Grid.Row="4"
-                 Margin="{StaticResource ScenaMarginStageBanner}"
+                 Margin="{StaticResource ScenaThicknessMarginStageBanner}"
                  Severity="Warning"
                  IsClosable="True"
                  IsOpen="False"
@@ -261,7 +261,7 @@
                 <Button x:Name="AllowHostButton" Click="AllowHostButton_Click" Content="" AutomationProperties.AutomationId="AllowBlockedHostButton" AutomationProperties.Name="Allow blocked host" />
             </InfoBar.ActionButton>
             <InfoBar.Content>
-                <Button x:Name="OpenBlockedExternalButton" Click="OpenBlockedExternalButton_Click" Content="" Margin="{StaticResource ScenaMarginTopBarTrailing}" AutomationProperties.AutomationId="OpenBlockedExternalButton" AutomationProperties.Name="Open blocked URL in browser" />
+                <Button x:Name="OpenBlockedExternalButton" Click="OpenBlockedExternalButton_Click" Content="" Margin="{StaticResource ScenaThicknessMarginTopBarTrailing}" AutomationProperties.AutomationId="OpenBlockedExternalButton" AutomationProperties.Name="Open blocked URL in browser" />
             </InfoBar.Content>
         </InfoBar>
 
@@ -288,13 +288,13 @@
                     VerticalAlignment="Top"
                     Width="{StaticResource ScenaSpaceWebFindBarWidth}"
                     Margin="0,10,16,0"
-                    Padding="8,6"
-                    CornerRadius="10"
+                    Padding="{StaticResource ScenaThicknessPadIconButton}"
+                    CornerRadius="{StaticResource ScenaCornerSubtitle}"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
                     AutomationProperties.AutomationId="WebChannelFindBar">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceXs}">
                     <TextBox x:Name="FindTextBox"
                              PlaceholderText="Find in page…"
                              KeyDown="FindTextBox_KeyDown"
@@ -302,10 +302,10 @@
                              AutomationProperties.AutomationId="WebChannelFindTextBox"
                              AutomationProperties.Name="Find in page" />
                     <Button Grid.Column="1" Click="FindPrevButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindPrevButton" AutomationProperties.Name="Previous match">
-                        <FontIcon Glyph="&#xE70E;" FontSize="11" />
+                        <FontIcon Glyph="&#xE70E;" FontSize="{StaticResource ScenaFontSizeCaption}" />
                     </Button>
                     <Button Grid.Column="2" Click="FindNextButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindNextButton" AutomationProperties.Name="Next match">
-                        <FontIcon Glyph="&#xE70D;" FontSize="11" />
+                        <FontIcon Glyph="&#xE70D;" FontSize="{StaticResource ScenaFontSizeCaption}" />
                     </Button>
                     <Button Grid.Column="3" Click="FindCloseButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindCloseButton" AutomationProperties.Name="Close find bar">
                         <FontIcon Glyph="&#xE711;" FontSize="10" />

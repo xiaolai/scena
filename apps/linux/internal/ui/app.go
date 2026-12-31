@@ -577,12 +577,12 @@ func (a *AppController) captureWindowSnapshot(outPath string) error {
 		if a.Opts.Width > 0 {
 			w = float64(a.Opts.Width)
 		} else {
-			w = WindowDefaultWidth
+			w = float64(WindowDefaultWidth)
 		}
 		if a.Opts.Height > 0 {
 			h = float64(a.Opts.Height)
 		} else {
-			h = WindowDefaultHeight
+			h = float64(WindowDefaultHeight)
 		}
 	}
 	// Capture visible PreferencesDialog directly when open (AdwDialog renders outside Win root on some backends).

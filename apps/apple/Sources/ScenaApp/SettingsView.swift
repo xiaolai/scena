@@ -409,9 +409,9 @@ public struct SettingsView: View {
             ZStack(alignment: previewAlignment) {
                 LinearGradient(
                     colors: [
-                        Color(white: 0.72),
-                        Color(white: 0.28),
-                        Color(white: 0.08)
+                        ScenaTokens.Palette.cinemaSubText,
+                        ScenaTokens.Palette.cinemaSurface.opacity(ScenaTokens.Opacity.wallScrim),
+                        ScenaTokens.Palette.cinemaSurface
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
@@ -756,7 +756,7 @@ public struct SettingsView: View {
                                 onRemove: { pendingRemoval = .channel(channel) }
                             )
                             .disabled(!masterEnabled)
-                            .opacity(masterEnabled ? 1.0 : 0.65)
+                            .opacity(masterEnabled ? ScenaTokens.Opacity.chromeVisible : ScenaTokens.Opacity.wallScrim)
                             .onAppear {
                                 ChannelSymbolLoader.shared.ensureExternalSymbolLoaded(for: channel.directoryURL)
                             }

@@ -86,6 +86,16 @@ fn handle_load(payload: Value) -> Result<Value, CoreError> {
             "shows": parsed
         })
     } else if let Some(mut obj) = parsed.as_object().cloned() {
+        if !obj.contains_key("schemaVersion") {
+            if let Some(legacy_ver) = obj.remove("SchemaVersion") {
+                obj.insert("schemaVersion".into(), legacy_ver);
+            }
+        }
+        if !obj.contains_key("shows") {
+            if let Some(legacy_shows) = obj.remove("Shows") {
+                obj.insert("shows".into(), legacy_shows);
+            }
+        }
         let ver = obj
             .get("schemaVersion")
             .and_then(Value::as_i64)
@@ -139,6 +149,16 @@ fn handle_save(payload: Value) -> Result<Value, CoreError> {
     };
 
     if let Some(obj) = doc.as_object_mut() {
+        if !obj.contains_key("schemaVersion") {
+            if let Some(legacy_ver) = obj.remove("SchemaVersion") {
+                obj.insert("schemaVersion".into(), legacy_ver);
+            }
+        }
+        if !obj.contains_key("shows") {
+            if let Some(legacy_shows) = obj.remove("Shows") {
+                obj.insert("shows".into(), legacy_shows);
+            }
+        }
         obj.insert("schemaVersion".into(), json!(CURRENT_SCHEMA_VERSION));
         obj.entry("shows".to_string()).or_insert_with(|| json!([]));
     }
@@ -402,5 +422,32 @@ mod tests {
         .unwrap();
         assert_eq!(r2["isPlayed"], false);
         assert_eq!(r2["positionSeconds"], 0.0);
+    }
+
+    #[test]
+    fn normalizes_legacy_windows_pascal_case_keys_on_load_and_save() {
+        let dir = std::env::temp_dir().join(format!("scena-podstore-legacy-{}", unique_id_hex()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("subscriptions.json");
+        fs::write(
+            &file,
+            r#"{"SchemaVersion":1,"Shows":[{"id":"p1","title":"Legacy"}]}"#,
+        )
+        .unwrap();
+
+        let loaded = handle_load(json!({ "filePath": file })).unwrap();
+        assert_eq!(loaded["exists"], true);
+        assert_eq!(loaded["corrupt"], false);
+        assert_eq!(loaded["document"]["schemaVersion"], 1);
+        assert_eq!(loaded["document"]["shows"][0]["id"], "p1");
+
+        handle_save(json!({
+            "filePath": file,
+            "document": { "SchemaVersion": 1, "Shows": [{ "id": "p2", "title": "Saved Legacy" }] }
+        }))
+        .unwrap();
+        let reloaded = handle_load(json!({ "filePath": file })).unwrap();
+        assert_eq!(reloaded["document"]["shows"][0]["id"], "p2");
+        let _ = fs::remove_dir_all(&dir);
     }
 }

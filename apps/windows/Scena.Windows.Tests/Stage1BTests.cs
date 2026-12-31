@@ -319,8 +319,9 @@ public sealed class Stage1BTests : IDisposable
         Assert.Equal(0, CliRunner.Execute(["--doctor", "--json"], outDoc, new StringWriter(), supportDir));
         using (var doc = JsonDocument.Parse(outDoc.ToString()))
         {
-            Assert.True(doc.RootElement.GetProperty("kernelAvailable").GetBoolean());
-            Assert.Equal(31, doc.RootElement.GetProperty("channelsCount").GetInt32());
+            Assert.True(doc.RootElement.GetProperty("healthy").GetBoolean());
+            Assert.True(doc.RootElement.GetProperty("core").GetProperty("ok").GetBoolean());
+            Assert.Equal(31, doc.RootElement.GetProperty("extras").GetProperty("channelsCount").GetInt32());
         }
 
         var outPlug = new StringWriter();

@@ -15,6 +15,7 @@ public sealed class PodcastService
     {
         WriteIndented = true,
         PropertyNameCaseInsensitive = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
     private static readonly HttpClient SharedHttp = new()

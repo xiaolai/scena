@@ -93,10 +93,7 @@ fn is_non_content_route(host: &str, lower_id: &str, trimmed_path: &str) -> bool 
 
     let is_soundcloud =
         lower_id == "com.scenaplayer.plugin.soundcloud" || host_matches(host, "soundcloud.com");
-    if is_soundcloud && SOUNDCLOUD_NON_CONTENT_FIRST_SEGMENTS.contains(&first) {
-        return true;
-    }
-    false
+    is_soundcloud && SOUNDCLOUD_NON_CONTENT_FIRST_SEGMENTS.contains(&first)
 }
 
 pub fn matches_watch_url(raw_url: &str, descriptor: &WebChannelDescriptor) -> bool {

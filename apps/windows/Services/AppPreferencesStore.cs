@@ -154,6 +154,8 @@ public sealed class AppPreferencesStore
         {
             try
             {
+                value.TrayAnimationStyle = value.ResolveTrayAnimationStyle();
+                value.DockAnimationEnabled = !string.Equals(value.TrayAnimationStyle, "off", StringComparison.OrdinalIgnoreCase);
                 var node = JsonSerializer.SerializeToNode(value, JsonOptions);
                 var validated = kernel.DispatchData("preferences.validate", new { preferences = node });
                 var normalized = validated.TryGetProperty("normalized", out var normEl)

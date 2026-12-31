@@ -171,7 +171,7 @@ public static class CliRunner
             {
                 app = "Scena",
                 platform = "windows",
-                version = typeof(CliRunner).Assembly.GetName().Version?.ToString() ?? "0.2.0",
+                version = typeof(CliRunner).Assembly.GetName().Version?.ToString() ?? "0.2.1",
             };
             WriteOutput(stdout, asJson, payload, $"{payload.app} ({payload.platform}) {payload.version}");
             return 0;
@@ -259,7 +259,7 @@ public static class CliRunner
             d3d11Error: d3dProbe.Error);
         string? ytdlp = ExternalStdioPluginService.LocateBinary("yt-dlp");
         var imdb = kernel.IsAvailable ? new RatingsService(kernel, prefs).GetIMDbStatus() : new IMDbStatusResult();
-        string version = typeof(CliRunner).Assembly.GetName().Version?.ToString() ?? "0.2.0";
+        string version = typeof(CliRunner).Assembly.GetName().Version?.ToString() ?? "0.2.1";
         var pluginErrors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pe in pluginHost.DiscoveryErrors)
         {

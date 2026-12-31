@@ -43,6 +43,18 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.2.1" date="2026-12-31">
+      <description>
+        <p>WebChannel fullscreen fix, Rust-core-first thin shells, and cross-platform polish:</p>
+        <ul>
+          <li>Fixed WebChannel HTML5 fullscreen black screen across all channels on macOS, Windows (WebView2), and Linux (CEF + GTK4)</li>
+          <li>Expanded shared Rust core to 86/86 dispatch ops across all 3 platforms and decomposed shell monoliths below 1,000 LOC</li>
+          <li>Renamed Video Wall / 视频墙 to Wall / 展屏 across all platforms</li>
+          <li>Polished Windows 11 Liquid Glass titlebar/badges/Plugins i18n and Linux GNOME Pango markup escaping, folder counts, and hero icons</li>
+          <li>Migrated design tokens to DTCG-extended and enabled Spina Book 3 UX and architecture invariants</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-31">
       <description>
         <p>Liquid Glass Ribbon icons, full 3-platform parity, and live UI language switcher:</p>

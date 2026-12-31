@@ -67,6 +67,9 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
         ToolTipService.SetToolTip(SignOutButton, LocalizedStrings.Get("webChannel_signOut", "Sign Out / Clear Session"));
         ToolTipService.SetToolTip(OpenExternalButton, LocalizedStrings.Get("webChannel_openInBrowser", "Open in System Browser"));
         ToolTipService.SetToolTip(MoreOptionsButton, LocalizedStrings.Get("webChannel_more", "Channel Actions"));
+        ToolTipService.SetToolTip(FindPrevButton, LocalizedStrings.Get("tray_previousTrack", "Previous match (Shift+Enter)"));
+        ToolTipService.SetToolTip(FindNextButton, LocalizedStrings.Get("tray_nextTrack", "Next match (Enter)"));
+        ToolTipService.SetToolTip(FindCloseButton, LocalizedStrings.Get("panel_close", "Close (Esc)"));
 
         LightsDownToggle.IsChecked = ViewModel.IsLightsDown;
         ApplyLightsDownVisual(ViewModel.IsLightsDown);

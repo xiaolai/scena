@@ -12,6 +12,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly Action _onCatalogChanged;
     private readonly Action _onRatingsChanged;
     private readonly Action<bool>? _onDockAnimationChanged;
+    private readonly Action<bool>? _onShowTrayIconChanged;
     private readonly Action<string>? _onTrayAnimationStyleChanged;
     private readonly Action<string>? _onLanguageChanged;
     private readonly Action<string>? _onChannelSessionInvalidated;
@@ -33,6 +34,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string _doubanBreakerSummary = string.Empty;
     private bool _isDoubanBreakerTripped;
     private bool _closeToTray;
+    private bool _showTrayIcon = Spina.Generated.SpinaDefaults.ShowMenuBarIcon;
+    private bool _keepMiniOnTop = Spina.Generated.SpinaDefaults.MiniPlayerAlwaysOnTop;
+    private bool _autoPauseAudioFocus = Spina.Generated.SpinaDefaults.AutoPauseAudioFocus;
+    private bool _singleClickPause = Spina.Generated.SpinaDefaults.SingleClickPause;
     private bool _dockAnimationEnabled = Spina.Generated.SpinaDefaults.DockAnimationEnabled;
     private string _trayAnimationStyle = Spina.Generated.SpinaDefaults.DockAnimationEnabled ? "build_echo" : "off";
     private bool _masterChannelsEnabled;
@@ -319,6 +324,78 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    public bool ShowTrayIcon
+    {
+        get => _showTrayIcon;
+        set
+        {
+            if (_showTrayIcon == value) return;
+            if (!_services.Preferences.Update(p => p.ShowTrayIcon = value))
+            {
+                ReportError("Failed to save system tray icon visibility preference.");
+                OnPropertyChanged();
+                return;
+            }
+            _showTrayIcon = value;
+            _onShowTrayIconChanged?.Invoke(value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool KeepMiniOnTop
+    {
+        get => _keepMiniOnTop;
+        set
+        {
+            if (_keepMiniOnTop == value) return;
+            if (!_services.Preferences.Update(p => p.MiniPlayerAlwaysOnTop = value))
+            {
+                ReportError("Failed to save mini-player always-on-top preference.");
+                OnPropertyChanged();
+                return;
+            }
+            _keepMiniOnTop = value;
+            OnPropertyChanged();
+            _services.NotifyPreferencesChanged();
+        }
+    }
+
+    public bool AutoPauseAudioFocus
+    {
+        get => _autoPauseAudioFocus;
+        set
+        {
+            if (_autoPauseAudioFocus == value) return;
+            if (!_services.Preferences.Update(p => p.AutoPauseAudioFocus = value))
+            {
+                ReportError("Failed to save audio focus preference.");
+                OnPropertyChanged();
+                return;
+            }
+            _autoPauseAudioFocus = value;
+            OnPropertyChanged();
+            _services.NotifyPreferencesChanged();
+        }
+    }
+
+    public bool SingleClickPause
+    {
+        get => _singleClickPause;
+        set
+        {
+            if (_singleClickPause == value) return;
+            if (!_services.Preferences.Update(p => p.SingleClickPause = value))
+            {
+                ReportError("Failed to save single-click pause preference.");
+                OnPropertyChanged();
+                return;
+            }
+            _singleClickPause = value;
+            OnPropertyChanged();
+            _services.NotifyPreferencesChanged();
+        }
+    }
+
     public bool DockAnimationEnabled
     {
         get => _dockAnimationEnabled;
@@ -386,13 +463,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         Action<bool>? onDockAnimationChanged = null,
         Action<string>? onChannelSessionInvalidated = null,
         Action<string>? onTrayAnimationStyleChanged = null,
-        Action<string>? onLanguageChanged = null)
+        Action<string>? onLanguageChanged = null,
+        Action<bool>? onShowTrayIconChanged = null)
     {
         _services = services;
         _onThemeChanged = onThemeChanged;
         _onCatalogChanged = onCatalogChanged;
         _onRatingsChanged = onRatingsChanged;
         _onDockAnimationChanged = onDockAnimationChanged;
+        _onShowTrayIconChanged = onShowTrayIconChanged;
         _onTrayAnimationStyleChanged = onTrayAnimationStyleChanged;
         _onLanguageChanged = onLanguageChanged;
         _onChannelSessionInvalidated = onChannelSessionInvalidated;
@@ -410,6 +489,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         _imdbAutoRefreshWeekly = services.Preferences.Current.ImdbAutoRefreshWeekly;
         _autoCheckUpdates = services.Preferences.Current.AutoCheckUpdates;
         _closeToTray = services.Preferences.Current.CloseToTray;
+        _showTrayIcon = services.Preferences.Current.ShowTrayIcon;
+        _keepMiniOnTop = services.Preferences.Current.MiniPlayerAlwaysOnTop;
+        _autoPauseAudioFocus = services.Preferences.Current.AutoPauseAudioFocus;
+        _singleClickPause = services.Preferences.Current.SingleClickPause;
         _trayAnimationStyle = services.Preferences.Current.ResolveTrayAnimationStyle();
         _dockAnimationEnabled = _trayAnimationStyle != "off";
         _masterChannelsEnabled = services.ChannelsState.MasterEnabled;

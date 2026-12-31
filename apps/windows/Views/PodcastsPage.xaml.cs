@@ -56,6 +56,14 @@ public sealed partial class PodcastsPage : Page, IStagePageActions
         PodcastOverflowRefreshItem.Text = LocalizedStrings.Get("tray_refreshFeedsShortcut", "Refresh feeds (F5)");
         PodcastBack15Text.Text = LocalizedStrings.Get("cinema_back15Short", "-15s");
         PodcastFwd30Text.Text = LocalizedStrings.Get("cinema_forward30Short", "+30s");
+        ToolTipService.SetToolTip(SearchPodcastsButton, LocalizedStrings.Get("podcasts_searchTitle", "Search Podcasts"));
+        ToolTipService.SetToolTip(RefreshButton, LocalizedStrings.Get("tray_refreshFeedsShortcut", "Refresh feeds (F5)"));
+        ToolTipService.SetToolTip(PodcastsOverflowButton, LocalizedStrings.Get("webChannel_more", "More actions"));
+        ToolTipService.SetToolTip(HeaderVoiceClarityToggle, LocalizedStrings.Get("podcasts_winPodcastspageVoice", "Voice Clarity EQ"));
+        ToolTipService.SetToolTip(UnsubscribeButton, LocalizedStrings.Get("podcasts_unsubscribe", "Unsubscribe"));
+        ToolTipService.SetToolTip(PodcastBack15Button, LocalizedStrings.Get("cinema_back15Short", "Skip back 15 seconds"));
+        ToolTipService.SetToolTip(PodcastPlayPauseButton, LocalizedStrings.Get("tray_playPause", "Play / Pause"));
+        ToolTipService.SetToolTip(PodcastFwd30Button, LocalizedStrings.Get("cinema_forward30Short", "Skip forward 30 seconds"));
 
         PodcastSeekSlider.AddHandler(PointerPressedEvent, new PointerEventHandler(PodcastSeekSlider_PointerPressed), handledEventsToo: true);
         PodcastSeekSlider.AddHandler(PointerReleasedEvent, new PointerEventHandler(PodcastSeekSlider_PointerReleased), handledEventsToo: true);

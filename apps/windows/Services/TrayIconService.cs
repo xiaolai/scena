@@ -136,7 +136,8 @@ public sealed class TrayIconService : IDisposable
         Func<IReadOnlyList<(string Id, string Title)>>? getRecents = null,
         Action<string>? onOpenRecent = null,
         string? animationStyle = null,
-        Action? onOpenFile = null)
+        Action? onOpenFile = null,
+        bool initiallyVisible = true)
     {
         _ownerHwnd = ownerHwnd;
         _coordinator = coordinator;
@@ -178,7 +179,10 @@ public sealed class TrayIconService : IDisposable
                     _wtsRegistered = false;
                 }
             }
-            AddNotifyIcon();
+            if (initiallyVisible)
+            {
+                AddNotifyIcon();
+            }
         }
         catch (Exception ex)
         {
@@ -253,6 +257,27 @@ public sealed class TrayIconService : IDisposable
                 {
                     ApplyAnimFrame(_animFrame % _trayAnimIcons.Count);
                 }
+            }
+        });
+    }
+
+    public void SetVisible(bool visible)
+    {
+        if (_disposed) return;
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (_disposed) return;
+            if (visible && !_added)
+            {
+                AddNotifyIcon();
+                ReconcileAnimation();
+            }
+            else if (!visible && _added)
+            {
+                StopAnimationAndRestoreStatic();
+                var nid = new NotifyIconDataW { cbSize = (uint)Marshal.SizeOf<NotifyIconDataW>(), hWnd = _ownerHwnd, uID = 1 };
+                _ = Shell_NotifyIconW(NimDelete, ref nid);
+                _added = false;
             }
         });
     }
@@ -384,7 +409,7 @@ public sealed class TrayIconService : IDisposable
             if (_animTimer is null)
             {
                 _animTimer = _dispatcher.CreateTimer();
-                _animTimer.Interval = TimeSpan.FromMilliseconds(100);
+                _animTimer.Interval = TimeSpan.FromMilliseconds(80);
                 _animTimer.IsRepeating = true;
                 _animTimer.Tick += (_, _) =>
                 {
@@ -541,7 +566,10 @@ public sealed class TrayIconService : IDisposable
     {
         if (_taskbarCreatedMessage != 0 && msg == _taskbarCreatedMessage && !_disposed)
         {
-            AddNotifyIcon();
+            if (initiallyVisible)
+            {
+                AddNotifyIcon();
+            }
             return IntPtr.Zero;
         }
         if (msg == WmAppTrayCallback && !_disposed)

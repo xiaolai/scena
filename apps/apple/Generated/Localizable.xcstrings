@@ -12835,6 +12835,24 @@
         }
       }
     },
+    "settings.addLocalTile": {
+      "comment": "Tooltip for Wall dock add local tile icon button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add local video tile"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加本地视频分屏"
+          }
+        }
+      }
+    },
     "settings.addedChannelFormat": {
       "comment": "Added web channel banner message",
       "extractionState": "manual",
@@ -13047,6 +13065,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "切换播放时自动暂停其他来源"
+          }
+        }
+      }
+    },
+    "settings.autoPauseAudioFocusDesc": {
+      "comment": "Description for auto-pause audio focus toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically pause other Scena playback sources when starting a new one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启动新的播放来源时自动暂停其他来源。"
           }
         }
       }
@@ -13825,6 +13861,24 @@
         }
       }
     },
+    "settings.doubanEndpointPlaceholder": {
+      "comment": "Placeholder for custom Douban endpoint URL",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://movie.douban.com/j/subject_suggest"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://movie.douban.com/j/subject_suggest"
+          }
+        }
+      }
+    },
     "settings.doubanEndpointTitle": {
       "comment": "Title for custom Douban endpoint field",
       "extractionState": "manual",
@@ -13965,6 +14019,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "可选豆瓣 Bearer 令牌"
+          }
+        }
+      }
+    },
+    "settings.doubanTokenPlaceholder": {
+      "comment": "Placeholder for optional Douban Bearer token",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional Bearer token"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可选 Bearer 令牌"
           }
         }
       }
@@ -14577,6 +14649,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "迷你播放器始终置顶"
+          }
+        }
+      }
+    },
+    "settings.keepMiniOnTopDesc": {
+      "comment": "Description for Mini-Player always-on-top toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Float the compact Mini-Player above other windows."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让迷你播放器窗口始终浮在其他窗口之上。"
           }
         }
       }
@@ -16615,6 +16705,42 @@
         }
       }
     },
+    "settings.showTrayIcon": {
+      "comment": "Toggle visibility of the Windows system tray icon",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show system tray icon"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示系统托盘图标"
+          }
+        }
+      }
+    },
+    "settings.showTrayIconDesc": {
+      "comment": "Description for Windows system tray icon visibility toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Scena accessible from the taskbar notification area."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在任务栏通知区域显示 Scena 图标以便快速访问。"
+          }
+        }
+      }
+    },
     "settings.signOutChannel": {
       "comment": "Button label for signing out of a channel",
       "extractionState": "manual",
@@ -16647,6 +16773,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "单击视频画面播放或暂停"
+          }
+        }
+      }
+    },
+    "settings.singleClickPauseDesc": {
+      "comment": "Description for single-click pause toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle play/pause on single click; double-click toggles fullscreen."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单击视频画面切换播放或暂停；双击切换全屏。"
           }
         }
       }
@@ -17511,6 +17655,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "音量"
+          }
+        }
+      }
+    },
+    "settings.wallFeedUrlPlaceholder": {
+      "comment": "Placeholder for Wall feed URL field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://..."
           }
         }
       }

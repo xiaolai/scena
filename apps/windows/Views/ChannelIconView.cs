@@ -142,7 +142,7 @@ public static class ChannelIconFactory
         {
             return resBrush;
         }
-        return new SolidColorBrush(isDark ? Color.FromArgb(255, 244, 244, 245) : Color.FromArgb(255, 24, 24, 27));
+        return SpinaResources.Brush("ScenaBrushOnBackground", isDark ? ElementTheme.Dark : ElementTheme.Light);
     }
 
     public static string ResolveTintHex(bool isDarkTheme)
@@ -158,9 +158,9 @@ public static class ChannelIconFactory
         }
         catch
         {
-            // Fallback to light/dark hex.
+            // Fallback to theme token hex.
         }
-        return isDarkTheme ? "#F4F4F5" : "#1B1B1F";
+        return SpinaResources.ColorHex("ScenaColorOnBackground", isDarkTheme ? ElementTheme.Dark : ElementTheme.Light);
     }
 
     /// <summary>

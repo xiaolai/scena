@@ -63,6 +63,7 @@ public sealed class PlaybackCoordinator
 
     public event EventHandler<PlaybackSnapshot>? StateChanged;
     public event EventHandler<PlaybackSourceKind>? ActiveSourceChanged;
+    public Func<bool>? ShouldAutoPauseOthers { get; set; }
 
     public PlaybackSnapshot Snapshot
     {
@@ -189,21 +190,25 @@ public sealed class PlaybackCoordinator
         }
 
         long gen;
+        bool autoPauseOthers = ShouldAutoPauseOthers?.Invoke() ?? true;
         List<Action> toStop = [];
         lock (_gate)
         {
             gen = Interlocked.Increment(ref _activationGeneration);
-            foreach (var (otherKind, reg) in _sources)
+            if (autoPauseOthers)
             {
-                if (otherKind != kind)
+                foreach (var (otherKind, reg) in _sources)
                 {
-                    toStop.Add(reg.PauseOrStop);
+                    if (otherKind != kind)
+                    {
+                        toStop.Add(reg.PauseOrStop);
+                    }
                 }
-            }
-            // Mark outgoing source paused immediately before invoking external callbacks.
-            if (_snapshot.SourceKind != kind && _snapshot.IsPlaying)
-            {
-                _snapshot = _snapshot with { IsPlaying = false };
+                // Mark outgoing source paused immediately before invoking external callbacks.
+                if (_snapshot.SourceKind != kind && _snapshot.IsPlaying)
+                {
+                    _snapshot = _snapshot with { IsPlaying = false };
+                }
             }
         }
 

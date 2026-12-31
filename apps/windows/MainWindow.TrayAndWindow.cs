@@ -69,7 +69,8 @@ public sealed partial class MainWindow
             {
                 RestoreWindowFromTray();
                 await ShowOpenFilePickerAsync();
-            }));
+            }),
+            initiallyVisible: _services.Preferences.Current.ShowTrayIcon);
     }
 
     public async Task ShowOpenFilePickerAsync()

@@ -12,11 +12,11 @@
             BorderThickness="1,0,0,0"
             AutomationProperties.AutomationId="CinemaInspectorPanel">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Padding="14" Spacing="{StaticResource ScenaSpaceBase}">
+            <StackPanel Padding="{StaticResource ScenaThicknessPadDrawer}" Spacing="{StaticResource ScenaSpaceBase}">
                 <!-- Header -->
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock x:Name="InspectorHeaderText" Text="Inspector" Style="{StaticResource BodyStrongTextBlockStyle}" Foreground="{ThemeResource ScenaBrushCinemaText}" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Click="CloseButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="CinemaInspectorCloseButton" AutomationProperties.Name="Close inspector">
+                    <Button Grid.Column="1" Click="CloseButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Close inspector" AutomationProperties.AutomationId="CinemaInspectorCloseButton" AutomationProperties.Name="Close inspector">
                         <FontIcon Glyph="&#xE711;" FontSize="{StaticResource ScenaFontSizeCaption}" Foreground="{ThemeResource ScenaBrushCinemaSubText}" />
                     </Button>
                 </Grid>
@@ -24,7 +24,7 @@
                 <!-- Media Info -->
                 <StackPanel Spacing="{StaticResource ScenaSpaceRowPadV}">
                     <TextBlock x:Name="MediaInfoHeader" Text="Media Info" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource ScenaBrushCinemaSubText}" />
-                    <Border CornerRadius="{StaticResource ScenaCornerSubtitle}" Background="{ThemeResource ScenaBrushCardOverlayPill}" BorderBrush="{ThemeResource ScenaBrushCinemaRim}" BorderThickness="1" Padding="10,8">
+                    <Border CornerRadius="{StaticResource ScenaCornerSubtitle}" Background="{ThemeResource ScenaBrushCardOverlayPill}" BorderBrush="{ThemeResource ScenaBrushCinemaRim}" BorderThickness="1" Padding="{StaticResource ScenaThicknessPadInspectorCard}">
                         <StackPanel Spacing="{StaticResource ScenaSpaceXs}">
                             <TextBlock x:Name="MediaTitleText" Text="—" Style="{StaticResource BodyStrongTextBlockStyle}" Foreground="{ThemeResource ScenaBrushCinemaText}" TextWrapping="Wrap" MaxLines="2" />
                             <TextBlock x:Name="MediaBadgeText" Text="—" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource ScenaBrushCinemaSubText}" TextWrapping="Wrap" />
@@ -37,7 +37,7 @@
                 <StackPanel Spacing="{StaticResource ScenaSpaceSm}">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock x:Name="AudioHeader" Text="Audio &amp; 10-Band EQ" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource ScenaBrushCinemaSubText}" VerticalAlignment="Center" />
-                        <ToggleSwitch x:Name="EqEnableToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="EqEnableToggle_Toggled" AutomationProperties.AutomationId="InspectorEqToggle" AutomationProperties.Name="Enable 10-band EQ" />
+                        <ToggleSwitch x:Name="EqEnableToggle" Grid.Column="1" MinWidth="{StaticResource ScenaSpaceNone}" OnContent="" OffContent="" Toggled="EqEnableToggle_Toggled" AutomationProperties.AutomationId="InspectorEqToggle" AutomationProperties.Name="Enable 10-band EQ" />
                     </Grid>
 
                     <ComboBox x:Name="EqPresetCombo" HorizontalAlignment="Stretch" SelectionChanged="EqPresetCombo_SelectionChanged" AutomationProperties.AutomationId="InspectorEqPresetCombo" AutomationProperties.Name="EQ Preset">
@@ -52,12 +52,12 @@
                     </ComboBox>
 
                     <!-- 10 vertical EQ band sliders built cleanly in code-behind for crisp alignment -->
-                    <Border CornerRadius="{StaticResource ScenaCornerSubtitle}" Background="{ThemeResource ScenaBrushCardOverlayPill}" BorderBrush="{ThemeResource ScenaBrushCinemaRim}" BorderThickness="1" Padding="6,8">
-                        <Grid x:Name="EqBandsGrid" Height="132" AutomationProperties.AutomationId="InspectorEqBandsGrid" />
+                    <Border CornerRadius="{StaticResource ScenaCornerSubtitle}" Background="{ThemeResource ScenaBrushCardOverlayPill}" BorderBrush="{ThemeResource ScenaBrushCinemaRim}" BorderThickness="1" Padding="{StaticResource ScenaThicknessPadInspectorEq}">
+                        <Grid x:Name="EqBandsGrid" Height="{StaticResource ScenaSpaceInspectorEqGridHeight}" AutomationProperties.AutomationId="InspectorEqBandsGrid" />
                     </Border>
 
                     <!-- Audio Boost 0–200% (amber above 100%) -->
-                    <StackPanel Spacing="3">
+                    <StackPanel Spacing="{StaticResource ScenaSpaceMicroGap}">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock x:Name="AudioBoostLabel" Text="Audio Boost" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource ScenaBrushCinemaSubText}" />
                             <TextBlock x:Name="AudioBoostValueText" Grid.Column="1" Text="100%" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource ScenaBrushCinemaText}" />
@@ -69,7 +69,7 @@
                     <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceXs}">
                         <TextBlock x:Name="AudioDelayLabel" Text="Audio Delay" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource ScenaBrushCinemaSubText}" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Tag="-50" Click="AudioDelayStep_Click" Padding="{StaticResource ScenaThicknessPadBadge}" Content="-50" AutomationProperties.AutomationId="InspectorDelayMinus50" AutomationProperties.Name="Audio delay minus 50ms" />
-                        <TextBlock x:Name="AudioDelayValueText" Grid.Column="2" Text="0ms" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource ScenaBrushCinemaText}" VerticalAlignment="Center" MinWidth="54" TextAlignment="Center" />
+                        <TextBlock x:Name="AudioDelayValueText" Grid.Column="2" Text="0ms" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource ScenaBrushCinemaText}" VerticalAlignment="Center" MinWidth="{StaticResource ScenaSpaceTimeBadgeMinWidth}" TextAlignment="Center" />
                         <Button Grid.Column="3" Tag="50" Click="AudioDelayStep_Click" Padding="{StaticResource ScenaThicknessPadBadge}" Content="+50" AutomationProperties.AutomationId="InspectorDelayPlus50" AutomationProperties.Name="Audio delay plus 50ms" />
                     </Grid>
 

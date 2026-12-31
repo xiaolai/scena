@@ -2851,6 +2851,10 @@
     "value": "添加本地媒体文件夹",
     "description": "Button to add a local media folder"
   },
+  "settings.addLocalTile": {
+    "value": "添加本地视频分屏",
+    "description": "Tooltip for Wall dock add local tile icon button"
+  },
   "settings.addedChannelFormat": {
     "value": "已添加“%@”。",
     "description": "Added web channel banner message"
@@ -2898,6 +2902,10 @@
   "settings.autoPauseAudioFocus": {
     "value": "切换播放时自动暂停其他来源",
     "description": "Toggle automatic audio focus pausing"
+  },
+  "settings.autoPauseAudioFocusDesc": {
+    "value": "启动新的播放来源时自动暂停其他来源。",
+    "description": "Description for auto-pause audio focus toggle"
   },
   "settings.autoPauseOnOutputDisconnect": {
     "value": "耳机断开时暂停播放",
@@ -3071,6 +3079,10 @@
     "value": "自定义豆瓣 HTTPS 接口地址",
     "description": "Accessibility label for custom Douban endpoint"
   },
+  "settings.doubanEndpointPlaceholder": {
+    "value": "https://movie.douban.com/j/subject_suggest",
+    "description": "Placeholder for custom Douban endpoint URL"
+  },
   "settings.doubanEndpointTitle": {
     "value": "自定义豆瓣接口地址（可选 HTTPS）",
     "description": "Title for custom Douban endpoint field"
@@ -3102,6 +3114,10 @@
   "settings.doubanTokenA11y": {
     "value": "可选豆瓣 Bearer 令牌",
     "description": "Accessibility label for Douban bearer token"
+  },
+  "settings.doubanTokenPlaceholder": {
+    "value": "可选 Bearer 令牌",
+    "description": "Placeholder for optional Douban Bearer token"
   },
   "settings.doubanTokenTitle": {
     "value": "豆瓣 Bearer 令牌（可选）",
@@ -3238,6 +3254,10 @@
   "settings.keepMiniOnTop": {
     "value": "迷你播放器始终置顶",
     "description": "Mini-player floating level toggle"
+  },
+  "settings.keepMiniOnTopDesc": {
+    "value": "让迷你播放器窗口始终浮在其他窗口之上。",
+    "description": "Description for Mini-Player always-on-top toggle"
   },
   "settings.language": {
     "value": "语言",
@@ -3691,6 +3711,14 @@
     "value": "显示菜单栏图标",
     "description": "Toggle Scena NSStatusItem menu bar presence"
   },
+  "settings.showTrayIcon": {
+    "value": "显示系统托盘图标",
+    "description": "Toggle visibility of the Windows system tray icon"
+  },
+  "settings.showTrayIconDesc": {
+    "value": "在任务栏通知区域显示 Scena 图标以便快速访问。",
+    "description": "Description for Windows system tray icon visibility toggle"
+  },
   "settings.signOutChannel": {
     "value": "退出登录 / 清除此频道会话",
     "description": "Button label for signing out of a channel"
@@ -3698,6 +3726,10 @@
   "settings.singleClickPause": {
     "value": "单击视频画面播放或暂停",
     "description": "Toggle single-click pause on Cinema video stage"
+  },
+  "settings.singleClickPauseDesc": {
+    "value": "单击视频画面切换播放或暂停；双击切换全屏。",
+    "description": "Description for single-click pause toggle"
   },
   "settings.standardWeb": {
     "value": "标准网页",
@@ -3890,6 +3922,10 @@
   "settings.volume": {
     "value": "音量",
     "description": "Volume label"
+  },
+  "settings.wallFeedUrlPlaceholder": {
+    "value": "https://...",
+    "description": "Placeholder for Wall feed URL field"
   },
   "settings.watchHistory": {
     "value": "观看历史",

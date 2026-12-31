@@ -76,6 +76,15 @@
                         </StackPanel>
                     </ctk:SettingsCard>
 
+                    <ctk:SettingsCard x:Name="ShowTrayIconCard" Header="" Description="">
+                        <ctk:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE7F4;" />
+                        </ctk:SettingsCard.HeaderIcon>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.ShowTrayIcon, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="SettingsShowTrayIconToggle"
+                                      AutomationProperties.Name="Show system tray icon" />
+                    </ctk:SettingsCard>
+
                     <ctk:SettingsCard x:Name="CloseToTrayCard" Header="" Description="">
                         <ctk:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE737;" />
@@ -192,6 +201,11 @@
                         <ctk:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE8B7;" />
                         </ctk:SettingsCard.HeaderIcon>
+                        <Button x:Name="RevealSupportFolderButton"
+                                Click="RevealSupportFolderButton_Click"
+                                Content=""
+                                AutomationProperties.AutomationId="RevealSupportFolderButton"
+                                AutomationProperties.Name="Reveal support folder in Explorer" />
                     </ctk:SettingsCard>
                 </StackPanel>
             </ScrollViewer>
@@ -216,6 +230,15 @@
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="LoopCard" Header="">
                                 <ToggleSwitch IsOn="{x:Bind ViewModel.LoopEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="LoopPlaybackToggle" AutomationProperties.Name="Loop Playback" />
+                            </ctk:SettingsCard>
+                            <ctk:SettingsCard x:Name="KeepMiniOnTopCard" Header="" Description="">
+                                <ToggleSwitch IsOn="{x:Bind ViewModel.KeepMiniOnTop, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsKeepMiniOnTopToggle" AutomationProperties.Name="Keep Mini-Player always on top" />
+                            </ctk:SettingsCard>
+                            <ctk:SettingsCard x:Name="AutoPauseAudioFocusCard" Header="" Description="">
+                                <ToggleSwitch IsOn="{x:Bind ViewModel.AutoPauseAudioFocus, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsAutoPauseAudioFocusToggle" AutomationProperties.Name="Pause other sources when switching playback" />
+                            </ctk:SettingsCard>
+                            <ctk:SettingsCard x:Name="SingleClickPauseCard" Header="" Description="">
+                                <ToggleSwitch IsOn="{x:Bind ViewModel.SingleClickPause, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsSingleClickPauseToggle" AutomationProperties.Name="Single-click video to play or pause" />
                             </ctk:SettingsCard>
                         </ctk:SettingsExpander.Items>
                     </ctk:SettingsExpander>
@@ -255,7 +278,7 @@
                             <!-- Live Gradient Subtitle Studio Preview Canvas -->
                             <ctk:SettingsCard x:Name="SubPreviewCard" Header="" Description="">
                                 <Border x:Name="SubStudioPreviewCanvas"
-                                        Width="320"
+                                        Width="{StaticResource ScenaSpaceSettingsSubPreviewWidth}"
                                         Height="{StaticResource ScenaSpaceSubtitlePreviewHeight}"
                                         CornerRadius="{StaticResource ScenaCornerTile}"
                                         BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
@@ -268,12 +291,12 @@
                                             <GradientStop Color="{ThemeResource ScenaColorIconIndigoBottom}" Offset="1.0" />
                                         </LinearGradientBrush>
                                     </Border.Background>
-                                    <Grid Padding="12">
+                                    <Grid Padding="{StaticResource ScenaThicknessPadPreview}">
                                         <Border x:Name="SubStudioPreviewPill"
                                                 HorizontalAlignment="Center"
                                                 VerticalAlignment="Bottom"
-                                                Margin="0,0,0,8"
-                                                Padding="12,5"
+                                                Margin="{StaticResource ScenaThicknessMarginPreviewPill}"
+                                                Padding="{StaticResource ScenaThicknessPadPreviewPill}"
                                                 CornerRadius="{StaticResource ScenaCornerSubtitle}"
                                                 Background="{ThemeResource ScenaBrushCinemaScrim}"
                                                 BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
@@ -294,6 +317,14 @@
                                         </Border>
                                     </Grid>
                                 </Border>
+                            </ctk:SettingsCard>
+                            <ctk:SettingsCard x:Name="SubSizePresetsCard" Header="">
+                                <local:WrapPanel HorizontalSpacing="{StaticResource ScenaSpaceXs}" VerticalSpacing="{StaticResource ScenaSpaceXs}">
+                                    <Button x:Name="SubSizeSmallButton" Tag="24" Click="SubSizePresetButton_Click" Padding="{StaticResource ScenaThicknessPadChip}" Content="" AutomationProperties.AutomationId="SubSizeSmallButton" />
+                                    <Button x:Name="SubSizeMediumButton" Tag="34" Click="SubSizePresetButton_Click" Padding="{StaticResource ScenaThicknessPadChip}" Content="" AutomationProperties.AutomationId="SubSizeMediumButton" />
+                                    <Button x:Name="SubSizeLargeButton" Tag="44" Click="SubSizePresetButton_Click" Padding="{StaticResource ScenaThicknessPadChip}" Content="" AutomationProperties.AutomationId="SubSizeLargeButton" />
+                                    <Button x:Name="SubSizeXlButton" Tag="54" Click="SubSizePresetButton_Click" Padding="{StaticResource ScenaThicknessPadChip}" Content="" AutomationProperties.AutomationId="SubSizeXlButton" />
+                                </local:WrapPanel>
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SubFontSizeCard" Header="">
                                 <Slider Width="{StaticResource ScenaSpaceSliderWidth}" Minimum="14" Maximum="72" StepFrequency="2"
@@ -348,6 +379,9 @@
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="ScreenshotSubsCard" Header="">
                                 <ToggleSwitch IsOn="{x:Bind ViewModel.ScreenshotIncludeSubtitles, Mode=TwoWay}" AutomationProperties.AutomationId="ScreenshotSubsToggle" AutomationProperties.Name="Include subtitles in screenshots" />
+                            </ctk:SettingsCard>
+                            <ctk:SettingsCard x:Name="SubResetStyleCard" Header="">
+                                <Button x:Name="SubResetStyleButton" Click="SubResetStyleButton_Click" Content="" AutomationProperties.AutomationId="SubResetStyleButton" AutomationProperties.Name="Reset subtitle style" />
                             </ctk:SettingsCard>
                         </ctk:SettingsExpander.Items>
                     </ctk:SettingsExpander>
@@ -416,7 +450,7 @@
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1">
                                 <StackPanel Spacing="{StaticResource ScenaSpaceRowPadV}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceSm}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource ScenaSpaceSm}">
                                         <Border Width="{StaticResource ScenaSpaceBrandBadgeSize}"
                                                 Height="{StaticResource ScenaSpaceBrandBadgeSize}"
                                                 CornerRadius="{StaticResource ScenaCornerIconBadge}"
@@ -432,12 +466,15 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" Spacing="{StaticResource ScenaSpaceStrokeCurve}" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceRowPadV}">
-                                                <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                                <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{x:Bind OriginLabel}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
                                             </StackPanel>
                                             <TextBlock Text="{x:Bind Info.PluginId}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceStrokeCurve}" VerticalAlignment="Center">
+                                        <ToggleSwitch Grid.Column="2" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" OnContent="{x:Bind ToggleOnLabel}" OffContent="{x:Bind ToggleOffLabel}" MinWidth="{StaticResource ScenaSpaceNone}" VerticalAlignment="Center" AutomationProperties.AutomationId="ChannelToggleSwitch" AutomationProperties.Name="{x:Bind EnableAutomationName}" />
+                                    </Grid>
+                                    <local:WrapPanel HorizontalSpacing="{StaticResource ScenaSpaceSm}" VerticalSpacing="{StaticResource ScenaSpaceXs}">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceStrokeCurve}" VerticalAlignment="Center">
                                             <Button Tag="{x:Bind}" Click="MoveChannelUpButton_Click" Padding="{StaticResource ScenaThicknessPadTiny}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelMoveUpButton" AutomationProperties.Name="{x:Bind MoveUpAutomationName}">
                                                 <FontIcon Glyph="&#xE70E;" FontSize="{StaticResource ScenaSpaceGlyphMicro}" />
                                             </Button>
@@ -445,18 +482,17 @@
                                                 <FontIcon Glyph="&#xE70D;" FontSize="{StaticResource ScenaSpaceGlyphMicro}" />
                                             </Button>
                                         </StackPanel>
-                                        <ToggleButton Grid.Column="3" IsChecked="{x:Bind IsPinned, Mode=TwoWay}" Padding="{StaticResource ScenaThicknessPadIconButton}" ToolTipService.ToolTip="{x:Bind PinAutomationName}" AutomationProperties.AutomationId="ChannelPinToggle" AutomationProperties.Name="{x:Bind PinAutomationName}">
+                                        <ToggleButton IsChecked="{x:Bind IsPinned, Mode=TwoWay}" Padding="{StaticResource ScenaThicknessPadIconButton}" ToolTipService.ToolTip="{x:Bind PinAutomationName}" AutomationProperties.AutomationId="ChannelPinToggle" AutomationProperties.Name="{x:Bind PinAutomationName}">
                                             <FontIcon Glyph="&#xE718;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                                         </ToggleButton>
-                                        <ToggleButton Grid.Column="4" IsChecked="{x:Bind IsSecret, Mode=TwoWay}" Padding="{StaticResource ScenaThicknessPadIconButton}" ToolTipService.ToolTip="{x:Bind SecretAutomationName}" AutomationProperties.AutomationId="ChannelSecretToggle" AutomationProperties.Name="{x:Bind SecretAutomationName}">
+                                        <ToggleButton IsChecked="{x:Bind IsSecret, Mode=TwoWay}" Padding="{StaticResource ScenaThicknessPadIconButton}" ToolTipService.ToolTip="{x:Bind SecretAutomationName}" AutomationProperties.AutomationId="ChannelSecretToggle" AutomationProperties.Name="{x:Bind SecretAutomationName}">
                                             <FontIcon Glyph="&#xE72E;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                                         </ToggleButton>
-                                        <ToggleSwitch Grid.Column="5" IsOn="{x:Bind UseIsolatedProfile, Mode=TwoWay}" OnContent="{x:Bind ToggleIsoLabel}" OffContent="{x:Bind ToggleSsoLabel}" MinWidth="{StaticResource ScenaSpaceNone}" VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind ProfileBadgeLabel, Mode=OneWay}" AutomationProperties.AutomationId="ChannelIsolateToggleSwitch" AutomationProperties.Name="{x:Bind IsolateAutomationName}" />
-                                        <ToggleSwitch Grid.Column="6" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" OnContent="{x:Bind ToggleOnLabel}" OffContent="{x:Bind ToggleOffLabel}" MinWidth="{StaticResource ScenaSpaceNone}" VerticalAlignment="Center" AutomationProperties.AutomationId="ChannelToggleSwitch" AutomationProperties.Name="{x:Bind EnableAutomationName}" />
-                                        <Button Grid.Column="7" Tag="{x:Bind}" Click="RemoveCustomChannelButton_Click" Visibility="{x:Bind local:SettingsPage.BoolToVis(IsCustom)}" Padding="{StaticResource ScenaThicknessPadIconButton}" AutomationProperties.AutomationId="RemoveCustomChannelButton" AutomationProperties.Name="{x:Bind RemoveCustomAutomationName}">
+                                        <ToggleSwitch IsOn="{x:Bind UseIsolatedProfile, Mode=TwoWay}" OnContent="{x:Bind ToggleIsoLabel}" OffContent="{x:Bind ToggleSsoLabel}" MinWidth="{StaticResource ScenaSpaceNone}" VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind ProfileBadgeLabel, Mode=OneWay}" AutomationProperties.AutomationId="ChannelIsolateToggleSwitch" AutomationProperties.Name="{x:Bind IsolateAutomationName}" />
+                                        <Button Tag="{x:Bind}" Click="RemoveCustomChannelButton_Click" Visibility="{x:Bind local:SettingsPage.BoolToVis(IsCustom)}" Padding="{StaticResource ScenaThicknessPadIconButton}" AutomationProperties.AutomationId="RemoveCustomChannelButton" AutomationProperties.Name="{x:Bind RemoveCustomAutomationName}">
                                             <FontIcon Glyph="&#xE74D;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                                         </Button>
-                                    </Grid>
+                                    </local:WrapPanel>
                                     <ItemsRepeater ItemsSource="{x:Bind ExtraHosts, Mode=OneWay}" Visibility="{x:Bind local:SettingsPage.BoolToVis(HasExtraHosts), Mode=OneWay}">
                                         <ItemsRepeater.Layout>
                                             <StackLayout Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceRowPadV}" />
@@ -578,14 +614,14 @@
                                 AutomationProperties.Name="Fetch Wall feeds now" />
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="AddWallFeedCard" Header="">
-                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}">
-                                    <TextBox x:Name="WallFeedNameBox" Width="130" PlaceholderText="Name" AutomationProperties.AutomationId="WallFeedNameBox" />
-                                    <TextBox x:Name="WallFeedUrlBox" Width="220" PlaceholderText="https://..." AutomationProperties.AutomationId="WallFeedUrlBox" />
-                                    <ComboBox x:Name="WallFeedDailyCountCombo" SelectedIndex="0" Width="76" AutomationProperties.AutomationId="WallFeedDailyCountCombo">
+                                <local:WrapPanel HorizontalSpacing="{StaticResource ScenaSpaceSm}" VerticalSpacing="{StaticResource ScenaSpaceXs}">
+                                    <TextBox x:Name="WallFeedNameBox" Width="{StaticResource ScenaSpaceWallFeedNameWidth}" PlaceholderText="" AutomationProperties.AutomationId="WallFeedNameBox" />
+                                    <TextBox x:Name="WallFeedUrlBox" Width="{StaticResource ScenaSpaceWallFeedUrlWidth}" PlaceholderText="" AutomationProperties.AutomationId="WallFeedUrlBox" />
+                                    <ComboBox x:Name="WallFeedDailyCountCombo" SelectedIndex="0" Width="{StaticResource ScenaSpaceWallFeedDailyWidth}" AutomationProperties.AutomationId="WallFeedDailyCountCombo">
                                         <ComboBoxItem Content="9/d" Tag="9" />
                                         <ComboBoxItem Content="16/d" Tag="16" />
                                     </ComboBox>
-                                    <ComboBox x:Name="WallFeedQualityCombo" SelectedIndex="1" Width="88" AutomationProperties.AutomationId="WallFeedQualityCombo">
+                                    <ComboBox x:Name="WallFeedQualityCombo" SelectedIndex="1" Width="{StaticResource ScenaSpaceMetadataLabelWidth}" AutomationProperties.AutomationId="WallFeedQualityCombo">
                                         <ComboBoxItem Content="720p" Tag="720" />
                                         <ComboBoxItem Content="1080p" Tag="1080" />
                                     </ComboBox>
@@ -594,7 +630,7 @@
                                             Style="{StaticResource AccentButtonStyle}"
                                             Content=""
                                             AutomationProperties.AutomationId="AddWallFeedButton" />
-                                </StackPanel>
+                                </local:WrapPanel>
                             </ctk:SettingsCard>
                         </ctk:SettingsExpander.Items>
                     </ctk:SettingsExpander>
@@ -683,8 +719,8 @@
                             <ctk:SettingsCard x:Name="TmdbApiKeyCard" Header="" Description="">
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}">
                                     <PasswordBox x:Name="TmdbApiKeyBox"
-                                                 Width="210"
-                                                 PlaceholderText="v3 key or v4 Bearer token"
+                                                 Width="{StaticResource ScenaSpaceSettingsKeyInputWidth}"
+                                                 PlaceholderText=""
                                                  AutomationProperties.AutomationId="TmdbApiKeyPasswordBox"
                                                  AutomationProperties.Name="TMDb API key or Bearer token" />
                                     <Button x:Name="SaveTmdbKeyButton"
@@ -739,8 +775,9 @@
                                               AutomationProperties.Name="Enable opt-in Douban lookup" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="DoubanEndpointCard" Header="" Description="">
-                                <TextBox Width="260"
-                                         PlaceholderText="https://movie.douban.com/j/subject_suggest"
+                                <TextBox x:Name="DoubanEndpointBox"
+                                         Width="{StaticResource ScenaSpaceChipMaxWidth}"
+                                         PlaceholderText=""
                                          Text="{x:Bind ViewModel.DoubanCustomEndpoint, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          AutomationProperties.AutomationId="DoubanEndpointTextBox"
                                          AutomationProperties.Name="Custom Douban HTTPS endpoint" />
@@ -748,8 +785,8 @@
                             <ctk:SettingsCard x:Name="DoubanTokenCard" Header="" Description="">
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}">
                                     <PasswordBox x:Name="DoubanTokenBox"
-                                                 Width="180"
-                                                 PlaceholderText="Optional Bearer token"
+                                                 Width="{StaticResource ScenaSpaceSliderWidth}"
+                                                 PlaceholderText=""
                                                  AutomationProperties.AutomationId="DoubanTokenPasswordBox"
                                                  AutomationProperties.Name="Douban Bearer token" />
                                     <Button x:Name="SaveDoubanTokenButton"

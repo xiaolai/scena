@@ -412,13 +412,13 @@ public sealed partial class MainWindow
         {
             var muteBtn = new Button
             {
-                Padding = new Thickness(4, 1, 4, 1),
+                Padding = SpinaResources.Thickness("ScenaThicknessPadMuteBtn"),
                 Background = new SolidColorBrush(Colors.Transparent),
-                BorderThickness = new Thickness(0),
+                BorderThickness = SpinaResources.Thickness("ScenaThicknessNone"),
                 Content = new FontIcon
                 {
                     Glyph = isMuted ? "\uE74F" : "\uE995",
-                    FontSize = 11,
+                    FontSize = SpinaResources.Double("ScenaFontSizeCaption", 11),
                     Foreground = (Brush)Application.Current.Resources[isMuted ? "TextFillColorSecondaryBrush" : "ScenaBrushPrimary"],
                 },
             };
@@ -488,14 +488,14 @@ public sealed partial class MainWindow
             grid.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
             var pill = new Border
             {
-                CornerRadius = new CornerRadius(9),
-                Padding = new Thickness(6, 1, 6, 1),
+                CornerRadius = SpinaResources.CornerRadius("ScenaCornerPill"),
+                Padding = SpinaResources.Thickness("ScenaThicknessPadBadgePill"),
                 Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock
                 {
                     Text = countBadge.Value > 99 ? "99+" : countBadge.Value.ToString(),
-                    FontSize = 10,
+                    FontSize = SpinaResources.Double("ScenaFontSizeBadge", 10),
                     Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
                 },
             };
@@ -766,6 +766,11 @@ public sealed partial class MainWindow
     public void OnTrayAnimationStyleChanged(string style)
     {
         _trayIcon?.SetAnimationStyle(style);
+    }
+
+    public void OnShowTrayIconChanged(bool visible)
+    {
+        _trayIcon?.SetVisible(visible);
     }
 
     private void AppTitleBar_PaneToggleRequested(TitleBar sender, object args)

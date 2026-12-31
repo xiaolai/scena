@@ -35,6 +35,9 @@ public sealed class AppPreferences
     public string ImdbLastAutoRefreshCheckIso { get; set; } = string.Empty;
     public bool AutoCheckUpdates { get; set; } = true;
     public bool CloseToTray { get; set; } = true;
+    public bool ShowTrayIcon { get; set; } = Spina.Generated.SpinaDefaults.ShowMenuBarIcon;
+    public bool AutoPauseAudioFocus { get; set; } = Spina.Generated.SpinaDefaults.AutoPauseAudioFocus;
+    public bool SingleClickPause { get; set; } = Spina.Generated.SpinaDefaults.SingleClickPause;
     public bool DockAnimationEnabled { get; set; } = Spina.Generated.SpinaDefaults.DockAnimationEnabled;
     public string? TrayAnimationStyle { get; set; }
 

@@ -71,9 +71,13 @@ public sealed partial class CinemaStagePage
         Microsoft.UI.Xaml.Media.Brush border = isShadow
             ? transparent
             : LookupThemeBrush(isHighContrast ? "ScenaBrushSubtitleHighContrastRim" : "ScenaBrushCinemaRim");
-        Thickness borderThickness = isShadow ? new Thickness(0) : new Thickness(1);
-        Thickness padding = isShadow ? new Thickness(4, 2, 4, 2) : new Thickness(14, 6, 14, 6);
-        CornerRadius radius = isHighContrast ? new CornerRadius(4) : new CornerRadius(10);
+        Thickness borderThickness = isShadow
+            ? SpinaResources.Thickness("ScenaThicknessNone")
+            : SpinaResources.Thickness("ScenaThicknessStrokeThin");
+        Thickness padding = isShadow
+            ? SpinaResources.Thickness("ScenaThicknessPadTinyIcon")
+            : SpinaResources.Thickness("ScenaThicknessPadSubtitlePill");
+        CornerRadius radius = SpinaResources.CornerRadius(isHighContrast ? "ScenaCornerXs" : "ScenaCornerSubtitle");
 
         foreach (var overlay in new[] { SubtitleOverlayBorder, TopSecondarySubtitleBorder, TopPrimarySubtitleBorder, TopStackedSecondaryBorder })
         {
@@ -94,17 +98,16 @@ public sealed partial class CinemaStagePage
         double surfaceH = CinemaVideoSurface.ActualHeight > 0 ? CinemaVideoSurface.ActualHeight : 560;
         var layout = SubtitleOverlayHelper.ResolveOverlayLayout(spec, surfaceH);
         TopSubtitlesHost.Spacing = layout.DualGapPx;
-        TopSubtitlesHost.Margin = new Thickness(24, layout.TopMarginPx, 24, 0);
+        double padX = SpinaResources.Double("ScenaSpaceXl", 24);
+        TopSubtitlesHost.Margin = new Thickness(padX, layout.TopMarginPx, padX, 0);
         // Smooth subtitle lift: stay cleanly above floating bottom HUD when visible, settle down when hidden.
         double bottomOffset = _hudVisible ? Math.Max(layout.BottomMarginPx, 118.0) : layout.BottomMarginPx;
         SubtitleOverlayBorder.VerticalAlignment = VerticalAlignment.Bottom;
-        SubtitleOverlayBorder.Margin = new Thickness(24, 0, 24, bottomOffset);
+        SubtitleOverlayBorder.Margin = new Thickness(padX, 0, padX, bottomOffset);
     }
 
     private static Microsoft.UI.Xaml.Media.Brush LookupThemeBrush(string key) =>
-        Application.Current.Resources.TryGetValue(key, out object? res) && res is Microsoft.UI.Xaml.Media.Brush b
-            ? b
-            : new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        SpinaResources.Brush(key);
 
     private static Microsoft.UI.Xaml.Media.Brush ParseColorBrush(string hex, string fallbackKey)
     {
@@ -113,18 +116,15 @@ public sealed partial class CinemaStagePage
             string clean = hex.TrimStart('#');
             if (clean.Length == 6)
             {
-                byte r = Convert.ToByte(clean[..2], 16);
-                byte g = Convert.ToByte(clean[2..4], 16);
-                byte b = Convert.ToByte(clean[4..6], 16);
-                return new Microsoft.UI.Xaml.Media.SolidColorBrush(global::Windows.UI.Color.FromArgb(255, r, g, b));
+                return new Microsoft.UI.Xaml.Media.SolidColorBrush(
+                    (global::Windows.UI.Color)Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(
+                        typeof(global::Windows.UI.Color), "#" + clean));
             }
             if (clean.Length == 8)
             {
-                byte a = Convert.ToByte(clean[..2], 16);
-                byte r = Convert.ToByte(clean[2..4], 16);
-                byte g = Convert.ToByte(clean[4..6], 16);
-                byte b = Convert.ToByte(clean[6..8], 16);
-                return new Microsoft.UI.Xaml.Media.SolidColorBrush(global::Windows.UI.Color.FromArgb(a, r, g, b));
+                return new Microsoft.UI.Xaml.Media.SolidColorBrush(
+                    (global::Windows.UI.Color)Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(
+                        typeof(global::Windows.UI.Color), "#" + clean));
             }
         }
         catch

@@ -182,17 +182,29 @@ public static class SubtitleOverlayHelper
             prefs.SecondarySubtitleTopAnchored);
     }
 
+    /// <summary>
+    /// Centralized user-configurable subtitle text color defaults (distinct from UI chrome theme tokens).
+    /// </summary>
+    public static class TextColorPalette
+    {
+        public const string White = "#F8FAFC";
+        public const string Yellow = "#FFE066";
+        public const string Cyan = "#7DE2F5";
+        public const string Green = "#8BE28B";
+        public const string WarmWhite = "#FFF5E1";
+    }
+
     public static string ResolveTextColorHex(string? raw)
     {
         string token = raw?.Trim().ToLowerInvariant() ?? string.Empty;
         return token switch
         {
-            "yellow" or "gold" => "#FFE066",
-            "cyan" => "#7DE2F5",
-            "green" => "#8BE28B",
-            "warmwhite" or "ivory" => "#FFF5E1",
+            "yellow" or "gold" => TextColorPalette.Yellow,
+            "cyan" => TextColorPalette.Cyan,
+            "green" => TextColorPalette.Green,
+            "warmwhite" or "ivory" => TextColorPalette.WarmWhite,
             _ when token.StartsWith('#') && (token.Length == 7 || token.Length == 9) => token.ToUpperInvariant(),
-            _ => "#F8FAFC",
+            _ => TextColorPalette.White,
         };
     }
 

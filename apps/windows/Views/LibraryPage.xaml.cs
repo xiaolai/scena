@@ -34,6 +34,8 @@ public sealed partial class LibraryPage : Page, IStagePageActions
         PageSubtitleText.Text = LocalizedStrings.Get("library_winLibrarypageParsedByRustCore", "Parsed by Rust core filename & NFO engine with sidecar posters, TV show grouping, and offline IMDb lookups.");
         SearchBox.PlaceholderText = LocalizedStrings.Get("library_searchVideos", "Search library");
         AddFolderLabel.Text = LocalizedStrings.Get("settings_addLibraryFolder", "Add Folder");
+        ToolTipService.SetToolTip(AddFolderButton, LocalizedStrings.Get("settings_addLibraryFolder", "Add Folder"));
+        ToolTipService.SetToolTip(BackFromShowButton, LocalizedStrings.Get("library_backToLibrary", "Back"));
         FilterAllItem.Text = LocalizedStrings.Get("library_filterAllMedia", "All");
         FilterMoviesItem.Text = LocalizedStrings.Get("library_filterMovies", "Movies");
         FilterTvItem.Text = LocalizedStrings.Get("library_filterTVShows", "TV Shows");

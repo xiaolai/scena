@@ -2851,6 +2851,10 @@
     "value": "Add Local Media Folder",
     "description": "Button to add a local media folder"
   },
+  "settings.addLocalTile": {
+    "value": "Add local video tile",
+    "description": "Tooltip for Wall dock add local tile icon button"
+  },
   "settings.addedChannelFormat": {
     "value": "Added \"%@\".",
     "description": "Added web channel banner message"
@@ -2898,6 +2902,10 @@
   "settings.autoPauseAudioFocus": {
     "value": "Pause other sources when switching playback",
     "description": "Toggle automatic audio focus pausing"
+  },
+  "settings.autoPauseAudioFocusDesc": {
+    "value": "Automatically pause other Scena playback sources when starting a new one.",
+    "description": "Description for auto-pause audio focus toggle"
   },
   "settings.autoPauseOnOutputDisconnect": {
     "value": "Pause playback when headphones disconnect",
@@ -3071,6 +3079,10 @@
     "value": "Custom Douban HTTPS endpoint",
     "description": "Accessibility label for custom Douban endpoint"
   },
+  "settings.doubanEndpointPlaceholder": {
+    "value": "https://movie.douban.com/j/subject_suggest",
+    "description": "Placeholder for custom Douban endpoint URL"
+  },
   "settings.doubanEndpointTitle": {
     "value": "Custom Douban Endpoint (optional HTTPS)",
     "description": "Title for custom Douban endpoint field"
@@ -3102,6 +3114,10 @@
   "settings.doubanTokenA11y": {
     "value": "Optional Douban Bearer token",
     "description": "Accessibility label for Douban bearer token"
+  },
+  "settings.doubanTokenPlaceholder": {
+    "value": "Optional Bearer token",
+    "description": "Placeholder for optional Douban Bearer token"
   },
   "settings.doubanTokenTitle": {
     "value": "Douban Bearer Token (optional)",
@@ -3238,6 +3254,10 @@
   "settings.keepMiniOnTop": {
     "value": "Keep Mini-Player always on top",
     "description": "Mini-player floating level toggle"
+  },
+  "settings.keepMiniOnTopDesc": {
+    "value": "Float the compact Mini-Player above other windows.",
+    "description": "Description for Mini-Player always-on-top toggle"
   },
   "settings.language": {
     "value": "Language",
@@ -3691,6 +3711,14 @@
     "value": "Show menu bar icon",
     "description": "Toggle Scena NSStatusItem menu bar presence"
   },
+  "settings.showTrayIcon": {
+    "value": "Show system tray icon",
+    "description": "Toggle visibility of the Windows system tray icon"
+  },
+  "settings.showTrayIconDesc": {
+    "value": "Keep Scena accessible from the taskbar notification area.",
+    "description": "Description for Windows system tray icon visibility toggle"
+  },
   "settings.signOutChannel": {
     "value": "Sign out / Clear session for this channel",
     "description": "Button label for signing out of a channel"
@@ -3698,6 +3726,10 @@
   "settings.singleClickPause": {
     "value": "Single-click video to play or pause",
     "description": "Toggle single-click pause on Cinema video stage"
+  },
+  "settings.singleClickPauseDesc": {
+    "value": "Toggle play/pause on single click; double-click toggles fullscreen.",
+    "description": "Description for single-click pause toggle"
   },
   "settings.standardWeb": {
     "value": "Standard Web",
@@ -3890,6 +3922,10 @@
   "settings.volume": {
     "value": "Volume",
     "description": "Volume label"
+  },
+  "settings.wallFeedUrlPlaceholder": {
+    "value": "https://...",
+    "description": "Placeholder for Wall feed URL field"
   },
   "settings.watchHistory": {
     "value": "Watch History",

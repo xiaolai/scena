@@ -82,7 +82,7 @@ public static class KeyboardShortcutsDialog
         return ElementTheme.Dark;
     }
 
-    private static Brush ResolveThemeBrush(string key, ElementTheme theme, global::Windows.UI.Color darkFallback, global::Windows.UI.Color lightFallback)
+    private static Brush ResolveThemeBrush(string key, ElementTheme theme, string fallbackTokenKey)
     {
         string dictKey = theme == ElementTheme.Dark ? "Dark" : "Light";
         if (Application.Current.Resources.ThemeDictionaries.TryGetValue(dictKey, out var obj)
@@ -102,7 +102,7 @@ public static class KeyboardShortcutsDialog
                 return mb;
             }
         }
-        return new SolidColorBrush(theme == ElementTheme.Dark ? darkFallback : lightFallback);
+        return SpinaResources.Brush(fallbackTokenKey, theme);
     }
 
     public static async Task ShowAsync(XamlRoot xamlRoot, string focus = "all")
@@ -110,83 +110,64 @@ public static class KeyboardShortcutsDialog
         ElementTheme theme = ResolveDialogTheme(xamlRoot, focus);
         bool dark = theme == ElementTheme.Dark;
 
-        var accentBrush = ResolveThemeBrush(
-            "AccentTextFillColorPrimaryBrush",
-            theme,
-            global::Windows.UI.Color.FromArgb(255, 96, 205, 255),
-            global::Windows.UI.Color.FromArgb(255, 0, 95, 184));
-        var cardBg = ResolveThemeBrush(
-            "SubtleFillColorSecondaryBrush",
-            theme,
-            global::Windows.UI.Color.FromArgb(20, 255, 255, 255),
-            global::Windows.UI.Color.FromArgb(14, 0, 0, 0));
-        var cardBorder = ResolveThemeBrush(
-            "CardStrokeColorDefaultBrush",
-            theme,
-            global::Windows.UI.Color.FromArgb(40, 255, 255, 255),
-            global::Windows.UI.Color.FromArgb(24, 0, 0, 0));
-        var keyCapBg = ResolveThemeBrush(
-            "CardBackgroundFillColorDefaultBrush",
-            theme,
-            global::Windows.UI.Color.FromArgb(36, 255, 255, 255),
-            global::Windows.UI.Color.FromArgb(255, 255, 255, 255));
-        var keyCapBorder = ResolveThemeBrush(
-            "ControlStrokeColorDefaultBrush",
-            theme,
-            global::Windows.UI.Color.FromArgb(64, 255, 255, 255),
-            global::Windows.UI.Color.FromArgb(40, 0, 0, 0));
-        var textPrimary = ResolveThemeBrush(
-            "TextFillColorPrimaryBrush",
-            theme,
-            global::Windows.UI.Color.FromArgb(255, 245, 247, 250),
-            global::Windows.UI.Color.FromArgb(255, 24, 26, 30));
+        var accentBrush = ResolveThemeBrush("AccentTextFillColorPrimaryBrush", theme, "ScenaBrushPrimary");
+        var cardBg = ResolveThemeBrush("SubtleFillColorSecondaryBrush", theme, "ScenaBrushSurface");
+        var cardBorder = ResolveThemeBrush("CardStrokeColorDefaultBrush", theme, "ScenaBrushCinemaRim");
+        var keyCapBg = ResolveThemeBrush("CardBackgroundFillColorDefaultBrush", theme, "ScenaBrushChrome");
+        var keyCapBorder = ResolveThemeBrush("ControlStrokeColorDefaultBrush", theme, "ScenaBrushCinemaRim");
+        var textPrimary = ResolveThemeBrush("TextFillColorPrimaryBrush", theme, "ScenaBrushOnBackground");
 
-        var rootStack = new StackPanel { Spacing = 14, MinWidth = 500, RequestedTheme = theme };
+        var rootStack = new StackPanel
+        {
+            Spacing = SpinaResources.Double("ScenaSpaceCardGap", 14),
+            MinWidth = SpinaResources.Double("ScenaSpaceShortcutsDialogMinWidth", 500),
+            RequestedTheme = theme,
+        };
 
         foreach (var category in BuildCatalog(focus))
         {
-            var section = new StackPanel { Spacing = 6 };
+            var section = new StackPanel { Spacing = SpinaResources.Double("ScenaSpaceRowPadV", 6) };
             section.Children.Add(new TextBlock
             {
                 Text = category.Title,
-                Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+                Style = SpinaResources.Style("BodyStrongTextBlockStyle"),
                 Foreground = accentBrush,
             });
 
             var card = new Border
             {
-                CornerRadius = new CornerRadius(10),
+                CornerRadius = SpinaResources.CornerRadius("ScenaCornerDialogCard"),
                 Background = cardBg,
                 BorderBrush = cardBorder,
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(12, 8, 12, 8),
+                BorderThickness = SpinaResources.Thickness("ScenaThicknessStrokeThin"),
+                Padding = SpinaResources.Thickness("ScenaThicknessPadDialogCard"),
             };
-            var rows = new StackPanel { Spacing = 6 };
+            var rows = new StackPanel { Spacing = SpinaResources.Double("ScenaSpaceRowPadV", 6) };
             foreach (var entry in category.Items)
             {
-                var row = new Grid { ColumnSpacing = 12 };
+                var row = new Grid { ColumnSpacing = SpinaResources.Double("ScenaSpaceMd", 12) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 var desc = new TextBlock
                 {
                     Text = entry.Description,
-                    Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                    Style = SpinaResources.Style("CaptionTextBlockStyle"),
                     Foreground = textPrimary,
                     VerticalAlignment = VerticalAlignment.Center,
                 };
                 var keyCap = new Border
                 {
-                    CornerRadius = new CornerRadius(5),
+                    CornerRadius = SpinaResources.CornerRadius("ScenaCornerKeyCap"),
                     Background = keyCapBg,
                     BorderBrush = keyCapBorder,
-                    BorderThickness = new Thickness(1),
-                    Padding = new Thickness(8, 2, 8, 2),
+                    BorderThickness = SpinaResources.Thickness("ScenaThicknessStrokeThin"),
+                    Padding = SpinaResources.Thickness("ScenaThicknessPadKeyCap"),
                     Child = new TextBlock
                     {
                         Text = entry.Keys,
                         FontFamily = new FontFamily("Consolas"),
-                        Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                        Style = SpinaResources.Style("CaptionTextBlockStyle"),
                         Foreground = textPrimary,
                         VerticalAlignment = VerticalAlignment.Center,
                     },
@@ -206,10 +187,10 @@ public static class KeyboardShortcutsDialog
         {
             Title = LocalizedStrings.Get("shortcuts_title", "Keyboard Shortcuts"),
             RequestedTheme = theme,
-            Background = dark ? ResolveThemeBrush("ScenaBrushCinemaHud", theme, global::Windows.UI.Color.FromArgb(245, 24, 27, 34), global::Windows.UI.Color.FromArgb(255, 248, 249, 251)) : null,
+            Background = dark ? ResolveThemeBrush("ScenaBrushCinemaHud", theme, "ScenaBrushCinemaHud") : null,
             Content = new ScrollViewer
             {
-                MaxHeight = 460,
+                MaxHeight = SpinaResources.Double("ScenaSpaceShortcutsDialogMaxHeight", 460),
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 RequestedTheme = theme,
                 Content = rootStack,

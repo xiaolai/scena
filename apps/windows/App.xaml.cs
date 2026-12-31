@@ -267,7 +267,10 @@ public sealed class AppServices : IDisposable
         Library = new LocalLibraryService(Kernel, Preferences);
         Ratings = new RatingsService(Kernel, Preferences);
 
-        Playback = new PlaybackCoordinator();
+        Playback = new PlaybackCoordinator
+        {
+            ShouldAutoPauseOthers = () => Preferences.Current.AutoPauseAudioFocus,
+        };
         CinemaPlayer = new MpvPlayerService(MpvRenderMode.Video);
         PodcastPlayer = new MpvPlayerService(MpvRenderMode.AudioOnly);
 

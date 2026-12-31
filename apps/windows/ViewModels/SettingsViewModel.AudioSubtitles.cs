@@ -183,4 +183,42 @@ public sealed partial class SettingsViewModel
             OnPropertyChanged();
         }
     }
+
+    public void ApplySubtitleSizePreset(double pointSize) => SubtitleFontSize = pointSize;
+
+    public void ResetSubtitleStyle()
+    {
+        if (!_services.Preferences.Update(p =>
+            {
+                p.SubtitleFontFamily = Spina.Generated.SpinaDefaults.SubtitleFontFamily;
+                p.SubtitleFontSize = Spina.Generated.SpinaDefaults.SubtitleFontSize;
+                p.SubtitleFontWeight = Spina.Generated.SpinaDefaults.SubtitleFontWeight;
+                p.SubtitleTextColor = Spina.Generated.SpinaDefaults.SubtitleTextColor;
+                p.SubtitleBackdropStyle = Spina.Generated.SpinaDefaults.SubtitleBackdropStyle;
+                p.SubtitleVerticalPosition = Spina.Generated.SpinaDefaults.SubtitleVerticalPosition;
+                p.SubtitleVerticalMarginPercent = Spina.Generated.SpinaDefaults.SubtitleVerticalMarginPercent;
+                p.SecondarySubtitleTopAnchored = Spina.Generated.SpinaDefaults.SecondarySubtitleTopAnchored;
+            }))
+        {
+            ReportError("Failed to reset subtitle style.");
+            return;
+        }
+        _subtitleFontFamily = Spina.Generated.SpinaDefaults.SubtitleFontFamily;
+        _subtitleFontSize = Spina.Generated.SpinaDefaults.SubtitleFontSize;
+        _subtitleFontWeight = Spina.Generated.SpinaDefaults.SubtitleFontWeight;
+        _subtitleTextColor = Spina.Generated.SpinaDefaults.SubtitleTextColor;
+        _subtitleBackdropStyle = Spina.Generated.SpinaDefaults.SubtitleBackdropStyle;
+        _subtitleVerticalPosition = Spina.Generated.SpinaDefaults.SubtitleVerticalPosition;
+        _subtitleVerticalMarginPercent = Spina.Generated.SpinaDefaults.SubtitleVerticalMarginPercent;
+        _secondarySubtitleTopAnchored = Spina.Generated.SpinaDefaults.SecondarySubtitleTopAnchored;
+        OnPropertyChanged(nameof(SubtitleFontFamily));
+        OnPropertyChanged(nameof(SubtitleFontSize));
+        OnPropertyChanged(nameof(SubtitleFontWeight));
+        OnPropertyChanged(nameof(SubtitleTextColor));
+        OnPropertyChanged(nameof(SubtitleBackdropStyle));
+        OnPropertyChanged(nameof(SubtitleVerticalPosition));
+        OnPropertyChanged(nameof(SubtitleVerticalMarginPercent));
+        OnPropertyChanged(nameof(SecondarySubtitleTopAnchored));
+        _services.NotifyPreferencesChanged();
+    }
 }

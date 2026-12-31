@@ -237,7 +237,7 @@ public sealed partial class CinemaInspectorView : UserControl
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(8, 5, 8, 5),
+                Padding = SpinaResources.Thickness("ScenaThicknessPadChapterBtn"),
                 Content = $"{SubtitleOverlayHelper.FormatTimestamp(ch.TimeSeconds)}  ·  {ch.Title}",
             };
             double target = ch.TimeSeconds;
@@ -268,23 +268,23 @@ public sealed partial class CinemaInspectorView : UserControl
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
-                Background = new SolidColorBrush(item.IsCurrent
-                    ? global::Windows.UI.Color.FromArgb(64, 77, 163, 255)
-                    : Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
-                Padding = new Thickness(6, 4, 6, 4),
+                Background = item.IsCurrent
+                    ? SpinaResources.Brush("ScenaBrushQueueActiveFill")
+                    : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = SpinaResources.Thickness("ScenaThicknessNone"),
+                Padding = SpinaResources.Thickness("ScenaThicknessPadCompactIcon"),
                 Content = new TextBlock
                 {
                     Text = item.Title,
-                    Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                    Style = SpinaResources.Style("CaptionTextBlockStyle"),
                     TextTrimming = TextTrimming.CharacterEllipsis,
                 },
             };
             labelBtn.Click += (_, _) => { _vm.PlayQueueIndex(idx); RebuildQueue(); };
 
-            var upBtn = new Button { Content = "↑", Padding = new Thickness(5, 2, 5, 2), IsEnabled = idx > 0 };
+            var upBtn = new Button { Content = "↑", Padding = SpinaResources.Thickness("ScenaThicknessPadQueueBtn"), IsEnabled = idx > 0 };
             upBtn.Click += (_, _) => { _vm.MoveQueueItem(idx, -1); RebuildQueue(); };
-            var dnBtn = new Button { Content = "↓", Padding = new Thickness(5, 2, 5, 2), IsEnabled = idx + 1 < _vm.QueueItems.Count };
+            var dnBtn = new Button { Content = "↓", Padding = SpinaResources.Thickness("ScenaThicknessPadQueueBtn"), IsEnabled = idx + 1 < _vm.QueueItems.Count };
             dnBtn.Click += (_, _) => { _vm.MoveQueueItem(idx, 1); RebuildQueue(); };
 
             Grid.SetColumn(labelBtn, 0);

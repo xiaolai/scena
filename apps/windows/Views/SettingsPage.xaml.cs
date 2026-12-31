@@ -41,7 +41,8 @@ public sealed partial class SettingsPage : Page, IStagePageActions
                 ApplyLocalization();
                 SyncCombosFromViewModel();
                 WindowHelper.MainWindow?.ApplyLanguage();
-            });
+            },
+            onShowTrayIconChanged: visible => WindowHelper.MainWindow?.OnShowTrayIconChanged(visible));
         InitializeComponent();
         ApplyLocalization();
         bool isDarkIcons = MainWindow.ResolveEffectiveIsDark(WindowHelper.MainWindow?.ActiveTheme ?? App.Services.Preferences.Current.Theme);
@@ -90,6 +91,8 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         LangZhHansItem.Content = LocalizedStrings.Get("settings_languageChineseSimplified", "简体中文");
         LanguageRestartHintText.Text = LocalizedStrings.Get("settings_languageRestartHint", "Some system menus update after relaunching Scena.");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UiLanguageCombo, LocalizedStrings.Get("settings_language", "Language"));
+        ShowTrayIconCard.Header = LocalizedStrings.Get("settings_showTrayIcon", "Show system tray icon");
+        ShowTrayIconCard.Description = LocalizedStrings.Get("settings_showTrayIconDesc", "Keep Scena accessible from the taskbar notification area.");
         CloseToTrayCard.Header = LocalizedStrings.Get("settings_winSettingspageCloseToSystemTray", "Close to System Tray");
         CloseToTrayCard.Description = LocalizedStrings.Get("settings_winSettingspageKeepPlayingInBackground", "Keep playing in background when closing the window; quit from the tray menu to exit.");
         DockAnimationCard.Header = LocalizedStrings.Get("settings_trayAnimationStyle", "Tray icon animation");
@@ -110,6 +113,7 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         CheckUpdatesButton.Content = LocalizedStrings.Get("updates_checkForUpdates", "Check for Updates…");
         OpenReleaseButton.Content = LocalizedStrings.Get("updates_openReleasePage", "View Release");
         SupportDirCard.Header = LocalizedStrings.Get("settings_appSupportDir", "App Support Directory");
+        RevealSupportFolderButton.Content = LocalizedStrings.Get("settings_revealSupportFolder", "Reveal");
         SettingsClearHistoryButton.Content = LocalizedStrings.Get("settings_clearHistory", "Clear History…");
         AddHiddenFolderButton.Content = LocalizedStrings.Get("settings_addHiddenFolder", "Add Folder…");
 
@@ -120,6 +124,12 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         QueueLoopExpander.Header = LocalizedStrings.Get("settings_winSettingspageQueueLoopBehavior", "Queue & Loop Behavior");
         AutoNextCard.Header = LocalizedStrings.Get("settings_autoNextEpisode", "Auto-Next Episode");
         LoopCard.Header = LocalizedStrings.Get("settings_winSettingspageLoopPlayback", "Loop Playback");
+        KeepMiniOnTopCard.Header = LocalizedStrings.Get("settings_keepMiniOnTop", "Keep Mini-Player always on top");
+        KeepMiniOnTopCard.Description = LocalizedStrings.Get("settings_keepMiniOnTopDesc", "Float the compact Mini-Player above other windows.");
+        AutoPauseAudioFocusCard.Header = LocalizedStrings.Get("settings_autoPauseAudioFocus", "Pause other sources when switching playback");
+        AutoPauseAudioFocusCard.Description = LocalizedStrings.Get("settings_autoPauseAudioFocusDesc", "Automatically pause other Scena playback sources when starting a new one.");
+        SingleClickPauseCard.Header = LocalizedStrings.Get("settings_singleClickPause", "Single-click video to play or pause");
+        SingleClickPauseCard.Description = LocalizedStrings.Get("settings_singleClickPauseDesc", "Toggle play/pause on single click; double-click toggles fullscreen.");
         AudioDspExpander.Header = LocalizedStrings.Get("audio_dspSection", "Audio DSP");
         AudioDspExpander.Description = LocalizedStrings.Get("settings_winSettingspageRealTimeMpv10", "Real-time mpv 10-band EQ preset and audio delay.");
         AudioEqEnableCard.Header = LocalizedStrings.Get("audio_eqEnable", "10-Band EQ");
@@ -136,6 +146,11 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         SubtitleStudioExpander.Description = LocalizedStrings.Get("settings_winSettingspageCustomizeFontFamilySize", "Customize font family, size, weight, color, backdrop style, and position.");
         SubPreviewCard.Header = LocalizedStrings.Get("settings_winSettingspageLivePreview", "Live Preview");
         SubPreviewCard.Description = LocalizedStrings.Get("settings_winSettingspageUpdatesReflectLiveOn", "Updates reflect live on the Cinema dual-subtitle stage.");
+        SubSizePresetsCard.Header = LocalizedStrings.Get("subtitle_sizePresets", "Presets");
+        SubSizeSmallButton.Content = LocalizedStrings.Get("subtitle_sizeSmall", "Small");
+        SubSizeMediumButton.Content = LocalizedStrings.Get("subtitle_sizeMedium", "Medium");
+        SubSizeLargeButton.Content = LocalizedStrings.Get("subtitle_sizeLarge", "Large");
+        SubSizeXlButton.Content = LocalizedStrings.Get("subtitle_sizeExtraLarge", "Extra Large");
         SubFontSizeCard.Header = LocalizedStrings.Get("subtitle_size", "Size");
         SubFontFamilyCard.Header = LocalizedStrings.Get("subtitle_fontFamily", "Font Family");
         SubFontSystemItem.Content = LocalizedStrings.Get("settings_appearanceSystem", "System");
@@ -160,6 +175,8 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         SubMarginCard.Header = LocalizedStrings.Get("subtitle_verticalMargin", "Vertical Margin (%)");
         SubSecondaryTopCard.Header = LocalizedStrings.Get("subtitle_secondaryTopAnchored", "Anchor Secondary Subtitle at Top");
         ScreenshotSubsCard.Header = LocalizedStrings.Get("settings_winSettingspageIncludeSubtitlesInScreenshot", "Include Subtitles in Screenshots");
+        SubResetStyleCard.Header = LocalizedStrings.Get("subtitle_resetStyle", "Reset Style");
+        SubResetStyleButton.Content = LocalizedStrings.Get("subtitle_resetStyle", "Reset Style");
 
         LegacyProfileInfoBar.Title = LocalizedStrings.Get("settings_winSettingspageSharedSsoProfileMigration", "Shared SSO Profile Migration");
         MasterChannelsCard.Header = LocalizedStrings.Get("settings_masterWebChannels", "Enable Web Channels");
@@ -203,6 +220,8 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         FetchWallFeedsButton.Content = LocalizedStrings.Get("wall_fetchNow", "Fetch Now");
         AddWallFeedCard.Header = LocalizedStrings.Get("wall_addFeedBucket", "Add Feed");
         AddWallFeedButton.Content = LocalizedStrings.Get("wall_addFeedBucket", "Add Feed");
+        WallFeedNameBox.PlaceholderText = LocalizedStrings.Get("settings_name", "Name");
+        WallFeedUrlBox.PlaceholderText = LocalizedStrings.Get("settings_wallFeedUrlPlaceholder", "https://...");
 
         ImdbIndexExpander.Header = LocalizedStrings.Get("settings_ratingsImdbSection", "IMDb Ratings Index");
         DownloadImdbButton.Content = LocalizedStrings.Get("settings_winSettingspageDownloadUpdate", "Download & Update");
@@ -227,8 +246,10 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         DoubanLookupCard.Description = LocalizedStrings.Get("settings_ratingsPolicyNote", "Disabled by default. Offline IMDb stays strictly local.");
         DoubanEndpointCard.Header = LocalizedStrings.Get("settings_winSettingspageCustomHttpsEndpointOptional", "Custom HTTPS Endpoint (Optional)");
         DoubanEndpointCard.Description = LocalizedStrings.Get("settings_winSettingspageLeaveEmptyToUse", "Leave empty to use default polite subject_suggest.");
+        DoubanEndpointBox.PlaceholderText = LocalizedStrings.Get("settings_doubanEndpointPlaceholder", "https://movie.douban.com/j/subject_suggest");
         DoubanTokenCard.Header = LocalizedStrings.Get("settings_winSettingspageBearerTokenOptional", "Bearer Token (Optional)");
         DoubanTokenCard.Description = LocalizedStrings.Get("settings_winSettingspageOptionalTokenSentTo", "Optional token sent to your configured endpoint (DPAPI-protected).");
+        DoubanTokenBox.PlaceholderText = LocalizedStrings.Get("settings_doubanTokenPlaceholder", "Optional Bearer token");
         SaveDoubanTokenButton.Content = LocalizedStrings.Get("wall_save", "Save");
         ClearDoubanTokenButton.Content = LocalizedStrings.Get("toolbar_clearHistory", "Clear");
         RatingsCacheMaintCard.Header = LocalizedStrings.Get("settings_winSettingspageRatingsCacheMaintenance", "Ratings Cache Maintenance");
@@ -590,11 +611,8 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         string hex = spec.TextColorHex.TrimStart('#');
         if (hex.Length == 6)
         {
-            var c = global::Windows.UI.Color.FromArgb(
-                255,
-                Convert.ToByte(hex[..2], 16),
-                Convert.ToByte(hex[2..4], 16),
-                Convert.ToByte(hex[4..6], 16));
+            var c = (global::Windows.UI.Color)Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(
+                typeof(global::Windows.UI.Color), "#" + hex);
             SubStudioPreviewPrimary.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(c);
         }
 
@@ -602,13 +620,44 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         bool isHighContrast = string.Equals(spec.BackdropStyle, "highContrastBox", StringComparison.OrdinalIgnoreCase);
         SubStudioPreviewPill.Background = isShadow
             ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent)
-            : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[isHighContrast ? "ScenaBrushSubtitleHighContrast" : "ScenaBrushCinemaScrim"];
-        SubStudioPreviewPill.BorderThickness = isShadow ? new Thickness(0) : new Thickness(1);
-        SubStudioPreviewPill.CornerRadius = new CornerRadius(isHighContrast ? 4 : 10);
+            : SpinaResources.Brush(isHighContrast ? "ScenaBrushSubtitleHighContrast" : "ScenaBrushCinemaScrim");
+        SubStudioPreviewPill.BorderThickness = SpinaResources.Thickness(isShadow ? "ScenaThicknessNone" : "ScenaThicknessStrokeThin");
+        SubStudioPreviewPill.CornerRadius = SpinaResources.CornerRadius(isHighContrast ? "ScenaCornerXs" : "ScenaCornerSubtitle");
         bool atTop = string.Equals(spec.VerticalPosition, "top", StringComparison.OrdinalIgnoreCase);
         double offset = Math.Clamp(spec.VerticalMarginPercent * 0.7, 2, 20);
         SubStudioPreviewPill.VerticalAlignment = atTop ? VerticalAlignment.Top : VerticalAlignment.Bottom;
         SubStudioPreviewPill.Margin = atTop ? new Thickness(0, offset, 0, 0) : new Thickness(0, 0, 0, offset);
+    }
+
+    private void SubSizePresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && double.TryParse(btn.Tag as string, out double size))
+        {
+            ViewModel.ApplySubtitleSizePreset(size);
+        }
+    }
+
+    private void SubResetStyleButton_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.ResetSubtitleStyle();
+        SyncCombosFromViewModel();
+    }
+
+    private void RevealSupportFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        string dir = App.Services.Preferences.SupportDirectory;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{dir}\"")
+            {
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex)
+        {
+            ViewModel.ReportError($"Failed to open support folder: {ex.Message}");
+        }
     }
 
     private async void ImportImdbButton_Click(object sender, RoutedEventArgs e)

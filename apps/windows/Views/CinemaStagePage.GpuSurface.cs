@@ -110,8 +110,49 @@ public sealed partial class CinemaStagePage
         }
     }
 
+    private void VideoSurface_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (!ViewModel.HasMediaLoaded || !App.Services.Preferences.Current.SingleClickPause)
+        {
+            return;
+        }
+        if (e.OriginalSource is FrameworkElement fe
+            && (IsDescendantOf(fe, TopFloatingHud) || IsDescendantOf(fe, BottomFloatingHud)))
+        {
+            return;
+        }
+        _singleTapTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
+        _singleTapTimer.Stop();
+        _singleTapTimer.Tick -= OnSingleTapTimerTick;
+        _singleTapTimer.Tick += OnSingleTapTimerTick;
+        _singleTapTimer.Start();
+    }
+
+    private void OnSingleTapTimerTick(object? sender, object e)
+    {
+        _singleTapTimer?.Stop();
+        if (_isActive && App.Services.Preferences.Current.SingleClickPause)
+        {
+            _ = TryToggleSpacePlayPause();
+        }
+    }
+
+    private static bool IsDescendantOf(DependencyObject? node, DependencyObject ancestor)
+    {
+        while (node is not null)
+        {
+            if (ReferenceEquals(node, ancestor))
+            {
+                return true;
+            }
+            node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node);
+        }
+        return false;
+    }
+
     private void VideoSurface_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
+        _singleTapTimer?.Stop();
         SetFullscreen(!ViewModel.IsFullscreen);
     }
 }

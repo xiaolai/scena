@@ -31,17 +31,17 @@
                         <Setter Target="EpisodesRow.Height" Value="*" />
                         <Setter Target="EpisodesPaneBorder.(Grid.Row)" Value="1" />
                         <Setter Target="EpisodesPaneBorder.(Grid.Column)" Value="0" />
-                        <Setter Target="FeedUrlBox.MinWidth" Value="120" />
-                        <Setter Target="FeedUrlBox.MaxWidth" Value="170" />
+                        <Setter Target="FeedUrlBox.MinWidth" Value="{StaticResource ScenaSpacePodcastFeedCompactMinWidth}" />
+                        <Setter Target="FeedUrlBox.MaxWidth" Value="{StaticResource ScenaSpaceRegionMinWidth}" />
                         <Setter Target="PageSubtitleText.Visibility" Value="Collapsed" />
                         <Setter Target="PodcastsSecondaryInlineActions.Visibility" Value="Collapsed" />
                         <Setter Target="PodcastsOverflowButton.Visibility" Value="Visible" />
-                        <Setter Target="PodcastSeekSlider.Width" Value="90" />
+                        <Setter Target="PodcastSeekSlider.Width" Value="{StaticResource ScenaSpacePodcastSliderNarrowWidth}" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="PodcastsWideState">
                     <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="960" />
+                        <AdaptiveTrigger MinWindowWidth="{StaticResource ScenaBreakpointMedium}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
                         <Setter Target="ShowsCol.Width" Value="248" />
@@ -53,7 +53,7 @@
                         <Setter Target="PageSubtitleText.Visibility" Value="Visible" />
                         <Setter Target="PodcastsSecondaryInlineActions.Visibility" Value="Visible" />
                         <Setter Target="PodcastsOverflowButton.Visibility" Value="Collapsed" />
-                        <Setter Target="PodcastSeekSlider.Width" Value="180" />
+                        <Setter Target="PodcastSeekSlider.Width" Value="{StaticResource ScenaSpaceSliderWidth}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
@@ -154,11 +154,11 @@
                                     </StackPanel>
                                     <Border Grid.Column="2"
                                             VerticalAlignment="Center"
-                                            CornerRadius="9"
-                                            Padding="6,1"
+                                            CornerRadius="{StaticResource ScenaCornerPill}"
+                                            Padding="{StaticResource ScenaThicknessPadBadgePill}"
                                             Background="{ThemeResource AccentFillColorDefaultBrush}"
                                             Visibility="{x:Bind local:PodcastsPage.BoolToVis(HasUnplayed), Mode=OneWay}">
-                                        <TextBlock Text="{x:Bind UnplayedLabel, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                        <TextBlock Text="{x:Bind UnplayedLabel, Mode=OneWay}" FontSize="{StaticResource ScenaFontSizeBadge}" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
                                     </Border>
                                 </Grid>
                             </DataTemplate>
@@ -174,7 +174,7 @@
                 <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource ScenaSpaceMd}">
                     <!-- Show Header -->
                     <Grid Visibility="{x:Bind BoolToVisibility(ViewModel.HasSelectedShow), Mode=OneWay}" ColumnDefinitions="64,*,Auto,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceMd}">
-                        <Border Width="64" Height="64" CornerRadius="{StaticResource ScenaCornerSubtitle}" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                        <Border Width="{StaticResource ScenaSpacePodcastArtworkHeader}" Height="{StaticResource ScenaSpacePodcastArtworkHeader}" CornerRadius="{StaticResource ScenaCornerSubtitle}" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                             <Grid>
                                 <FontIcon Glyph="&#xE720;" FontSize="{StaticResource ScenaSpaceGlyphHero}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 <Image Stretch="UniformToFill" Source="{x:Bind local:ImageSourceHelper.FromUrlOrPath(ViewModel.SelectedShow.ArtworkUrl), Mode=OneWay}" />
@@ -187,7 +187,7 @@
 
                         <ComboBox x:Name="ShowSpeedComboBox"
                                   Grid.Column="2"
-                                  MinWidth="74"
+                                  MinWidth="{StaticResource ScenaSpacePodcastSpeedMinWidth}"
                                   VerticalAlignment="Center"
                                   SelectionChanged="PodcastSpeedComboBox_SelectionChanged"
                                   AutomationProperties.AutomationId="PodcastShowSpeedComboBox"
@@ -216,7 +216,7 @@
                             </StackPanel>
                         </ToggleButton>
 
-                        <Button Grid.Column="4" Click="UnsubscribeButton_Click" VerticalAlignment="Center" AutomationProperties.AutomationId="PodcastUnsubscribeButton" AutomationProperties.Name="Unsubscribe from show">
+                        <Button x:Name="UnsubscribeButton" Grid.Column="4" Click="UnsubscribeButton_Click" VerticalAlignment="Center" AutomationProperties.AutomationId="PodcastUnsubscribeButton" AutomationProperties.Name="Unsubscribe from show">
                             <FontIcon Glyph="&#xE74D;" FontSize="{StaticResource ScenaSpaceGlyphMd}" />
                         </Button>
                     </Grid>
@@ -231,7 +231,7 @@
                         <AutoSuggestBox x:Name="EpisodeSearchBox"
                                         Grid.Column="1"
                                         HorizontalAlignment="Right"
-                                        Width="220"
+                                        Width="{StaticResource ScenaSpaceWallFeedUrlWidth}"
                                         VerticalAlignment="Center"
                                         QueryIcon="Find"
                                         PlaceholderText="Search episodes…"
@@ -271,16 +271,16 @@
                                     <StackPanel Spacing="{StaticResource ScenaSpaceSm}">
                                         <Grid ColumnDefinitions="Auto,44,*,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceWallGutter}">
                                             <!-- Unplayed blue dot -->
-                                            <Ellipse Width="7"
-                                                     Height="7"
+                                            <Ellipse Width="{StaticResource ScenaSpaceDotUnplayed}"
+                                                     Height="{StaticResource ScenaSpaceDotUnplayed}"
                                                      VerticalAlignment="Center"
                                                      Fill="{ThemeResource ScenaBrushPrimary}"
                                                      Opacity="{x:Bind local:PodcastsPage.UnplayedDotOpacity(IsUnplayed), Mode=OneWay}" />
 
                                             <!-- Artwork thumbnail -->
-                                            <Border Grid.Column="1" Width="44" Height="44" CornerRadius="6" Background="{ThemeResource LayerFillColorAltBrush}">
+                                            <Border Grid.Column="1" Width="{StaticResource ScenaSpaceMiniArt}" Height="{StaticResource ScenaSpaceMiniArt}" CornerRadius="{StaticResource ScenaCornerThumb}" Background="{ThemeResource LayerFillColorAltBrush}">
                                                 <Grid>
-                                                    <FontIcon Glyph="&#xE720;" FontSize="16" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    <FontIcon Glyph="&#xE720;" FontSize="{StaticResource ScenaFontSizeIconMd}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                     <Image Stretch="UniformToFill" Source="{x:Bind local:ImageSourceHelper.FromUrlOrPath(ArtworkUrl)}" />
                                                 </Grid>
                                             </Border>
@@ -291,8 +291,8 @@
                                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}">
                                                     <TextBlock Text="{x:Bind PublishedDateLabel}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{x:Bind local:PodcastsPage.BoolToVis(HasPublishedDate)}" />
                                                     <TextBlock Text="{x:Bind DurationLabel}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                                    <Border CornerRadius="4" Padding="5,1" Background="{ThemeResource SubtleFillColorTertiaryBrush}" Visibility="{x:Bind local:PodcastsPage.BoolToVis(HasResumeBadge), Mode=OneWay}">
-                                                        <TextBlock Text="{x:Bind ResumeBadgeLabel, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                                    <Border CornerRadius="{StaticResource ScenaCornerXs}" Padding="{StaticResource ScenaThicknessPadBadgeTight}" Background="{ThemeResource SubtleFillColorTertiaryBrush}" Visibility="{x:Bind local:PodcastsPage.BoolToVis(HasResumeBadge), Mode=OneWay}">
+                                                        <TextBlock Text="{x:Bind ResumeBadgeLabel, Mode=OneWay}" FontSize="{StaticResource ScenaFontSizeBadge}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                                                     </Border>
                                                 </StackPanel>
                                                 <TextBlock Text="{x:Bind Summary}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
@@ -313,7 +313,7 @@
 
                                             <!-- Download / Progress / Delete -->
                                             <Grid Grid.Column="4" VerticalAlignment="Center">
-                                                <ProgressRing Width="18" Height="18" IsActive="{x:Bind IsDownloading, Mode=OneWay}" Visibility="{x:Bind local:PodcastsPage.BoolToVis(IsDownloading), Mode=OneWay}" />
+                                                <ProgressRing Width="{StaticResource ScenaSpaceDimRing}" Height="{StaticResource ScenaSpaceDimRing}" IsActive="{x:Bind IsDownloading, Mode=OneWay}" Visibility="{x:Bind local:PodcastsPage.BoolToVis(IsDownloading), Mode=OneWay}" />
                                                 <Button Tag="{x:Bind}" Click="DownloadEpisodeButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" Visibility="{x:Bind local:PodcastsPage.BoolToVis(ShowDownloadButton), Mode=OneWay}" ToolTipService.ToolTip="Download for offline playback" AutomationProperties.AutomationId="PodcastDownloadEpisodeButton" AutomationProperties.Name="Download episode">
                                                     <FontIcon Glyph="&#xE896;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                                                 </Button>
@@ -329,6 +329,7 @@
                                                     Style="{StaticResource AccentButtonStyle}"
                                                     Padding="{StaticResource ScenaThicknessPadIconButton}"
                                                     VerticalAlignment="Center"
+                                                    ToolTipService.ToolTip="Play episode"
                                                     AutomationProperties.AutomationId="PodcastPlayEpisodeButton"
                                                     AutomationProperties.Name="Play episode">
                                                 <FontIcon Glyph="&#xE768;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
@@ -336,8 +337,8 @@
                                         </Grid>
 
                                         <!-- Expandable Inline Show Notes Drawer -->
-                                        <Border CornerRadius="8"
-                                                Padding="12,8"
+                                        <Border CornerRadius="{StaticResource ScenaCornerSm}"
+                                                Padding="{StaticResource ScenaThicknessPadDialogCard}"
                                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                                 BorderThickness="1"
@@ -366,9 +367,9 @@
         <!-- Bottom Audio Mini-Player Bar with Episode Artwork -->
         <Border Grid.Row="3" Padding="{StaticResource ScenaThicknessPadMiniBar}" CornerRadius="{StaticResource OverlayCornerRadius}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Visibility="{x:Bind BoolToVisibility(ViewModel.HasActiveEpisode), Mode=OneWay}" AutomationProperties.AutomationId="PodcastMiniPlayerBar">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceMd}">
-                <Border Width="{StaticResource ScenaSpaceMiniArt}" Height="{StaticResource ScenaSpaceMiniArt}" CornerRadius="6" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                <Border Width="{StaticResource ScenaSpaceMiniArt}" Height="{StaticResource ScenaSpaceMiniArt}" CornerRadius="{StaticResource ScenaCornerThumb}" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                     <Grid>
-                        <FontIcon Glyph="&#xE720;" FontSize="16" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <FontIcon Glyph="&#xE720;" FontSize="{StaticResource ScenaFontSizeIconMd}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Image Stretch="UniformToFill" Source="{x:Bind local:ImageSourceHelper.FromUrlOrPath(ViewModel.ActiveEpisodeArtwork), Mode=OneWay}" />
                     </Grid>
                 </Border>
@@ -376,13 +377,13 @@
                     <TextBlock Text="{x:Bind ViewModel.ActiveEpisode.Title, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" MaxLines="1" />
                     <TextBlock Text="{x:Bind ViewModel.ActiveShowTitle, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
                 </StackPanel>
-                <Button Grid.Column="2" Click="SkipBackButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" AutomationProperties.AutomationId="PodcastBack15Button" AutomationProperties.Name="Skip back 15 seconds">
+                <Button x:Name="PodcastBack15Button" Grid.Column="2" Click="SkipBackButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" AutomationProperties.AutomationId="PodcastBack15Button" AutomationProperties.Name="Skip back 15 seconds">
                     <TextBlock x:Name="PodcastBack15Text" Text="-15s" Style="{StaticResource CaptionTextBlockStyle}" />
                 </Button>
-                <Button Grid.Column="3" Click="TogglePlayPauseButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="{StaticResource ScenaThicknessPadButton}" AutomationProperties.AutomationId="PodcastPlayPauseButton" AutomationProperties.Name="Play or pause podcast">
+                <Button x:Name="PodcastPlayPauseButton" Grid.Column="3" Click="TogglePlayPauseButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="{StaticResource ScenaThicknessPadButton}" AutomationProperties.AutomationId="PodcastPlayPauseButton" AutomationProperties.Name="Play or pause podcast">
                     <FontIcon Glyph="{x:Bind ViewModel.PlayPauseGlyph, Mode=OneWay}" FontSize="{StaticResource ScenaSpaceGlyphMd}" />
                 </Button>
-                <Button Grid.Column="4" Click="SkipForwardButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" AutomationProperties.AutomationId="PodcastFwd30Button" AutomationProperties.Name="Skip forward 30 seconds">
+                <Button x:Name="PodcastFwd30Button" Grid.Column="4" Click="SkipForwardButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" AutomationProperties.AutomationId="PodcastFwd30Button" AutomationProperties.Name="Skip forward 30 seconds">
                     <TextBlock x:Name="PodcastFwd30Text" Text="+30s" Style="{StaticResource CaptionTextBlockStyle}" />
                 </Button>
                 <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}" VerticalAlignment="Center">

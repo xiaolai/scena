@@ -76,7 +76,7 @@
                 </VisualState>
                 <VisualState x:Name="CinemaWideState">
                     <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="1040" />
+                        <AdaptiveTrigger MinWindowWidth="{StaticResource ScenaSpaceCinemaWideBreakpoint}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
                         <Setter Target="InlineTrackSelectors.Visibility" Value="Visible" />
@@ -110,6 +110,7 @@
               Background="{ThemeResource ScenaBrushCinemaSurface}"
               SizeChanged="CinemaVideoSurface_SizeChanged"
               Loaded="CinemaVideoSurface_Loaded"
+              Tapped="VideoSurface_Tapped"
               DoubleTapped="VideoSurface_DoubleTapped"
               IsTapEnabled="True"
               AutomationProperties.AutomationId="CinemaVideoSurface"
@@ -341,8 +342,8 @@
             <Border x:Name="OsdPill"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
-                    Padding="18,10"
-                    CornerRadius="16"
+                    Padding="{StaticResource ScenaThicknessPadOsd}"
+                    CornerRadius="{StaticResource ScenaCornerOsd}"
                     Background="{ThemeResource ScenaBrushCinemaHud}"
                     BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                     BorderThickness="1"
@@ -359,8 +360,8 @@
             <Border x:Name="BufferingPill"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Bottom"
-                    Margin="0,0,0,126"
-                    Padding="14,8"
+                    Margin="{StaticResource ScenaThicknessMarginCinemaBuffering}"
+                    Padding="{StaticResource ScenaThicknessPadBuffering}"
                     CornerRadius="{StaticResource ScenaCornerHudCapsule}"
                     Background="{ThemeResource ScenaBrushCinemaHud}"
                     BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
@@ -369,8 +370,8 @@
                     Visibility="{x:Bind BoolToVisibility(ViewModel.ShowBufferingIndicator), Mode=OneWay}"
                     AutomationProperties.AutomationId="CinemaBufferingPill">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}">
-                    <ProgressRing Width="16"
-                                  Height="16"
+                    <ProgressRing Width="{StaticResource ScenaSpaceBase}"
+                                  Height="{StaticResource ScenaSpaceBase}"
                                   IsActive="{x:Bind ViewModel.ShowBufferingIndicator, Mode=OneWay}" />
                     <TextBlock Text="{x:Bind ViewModel.BufferingLabel, Mode=OneWay}"
                                Style="{StaticResource CaptionTextBlockStyle}"
@@ -384,7 +385,7 @@
                         VerticalAlignment="Top"
                         HorizontalAlignment="Center"
                         MaxWidth="{StaticResource ScenaSpaceSubtitleMaxWidth}"
-                        Margin="24,78,24,0"
+                        Margin="{StaticResource ScenaThicknessMarginCinemaTopSubs}"
                         Spacing="{StaticResource ScenaSpaceRowPadV}"
                         IsHitTestVisible="False"
                         Visibility="{x:Bind BoolToVisibility(ViewModel.HasTopSubtitleHost), Mode=OneWay}"
@@ -548,7 +549,7 @@
                     VerticalAlignment="Bottom"
                     HorizontalAlignment="Center"
                     MaxWidth="{StaticResource ScenaSpaceHudMaxWidth}"
-                    Margin="20,0,20,20"
+                    Margin="{StaticResource ScenaThicknessMarginCinemaBottomHud}"
                     Padding="{StaticResource ScenaThicknessPadCinemaHud}"
                     CornerRadius="{StaticResource ScenaCornerHudCapsule}"
                     Background="{ThemeResource ScenaBrushCinemaHud}"
@@ -567,25 +568,25 @@
                                    MinWidth="{StaticResource ScenaSpaceTimeLabelWidth}"
                                    AutomationProperties.AutomationId="CinemaPositionText" />
                         <Grid Grid.Column="1" VerticalAlignment="Center">
-                            <Canvas x:Name="ScrubPreviewHost" Height="0" VerticalAlignment="Top" IsHitTestVisible="False">
+                            <Canvas x:Name="ScrubPreviewHost" Height="{StaticResource ScenaSpaceNone}" VerticalAlignment="Top" IsHitTestVisible="False">
                                 <Border x:Name="ScrubPreviewBubble"
                                         Canvas.Top="-36"
-                                        Padding="6,4"
-                                        CornerRadius="8"
+                                        Padding="{StaticResource ScenaThicknessPadScrubBubble}"
+                                        CornerRadius="{StaticResource ScenaCornerSm}"
                                         Background="{ThemeResource ScenaBrushCardOverlayPill}"
                                         BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                         BorderThickness="1"
                                         Visibility="Collapsed">
                                     <StackPanel Spacing="{StaticResource ScenaSpaceXs}" HorizontalAlignment="Center">
                                         <Border x:Name="ScrubPreviewImageFrame"
-                                                Width="160"
-                                                Height="90"
-                                                CornerRadius="4"
+                                                Width="{StaticResource ScenaSpaceScrubPreviewWidth}"
+                                                Height="{StaticResource ScenaSpaceScrubPreviewHeight}"
+                                                CornerRadius="{StaticResource ScenaCornerXs}"
                                                 Background="{ThemeResource ScenaBrushCinemaSurface}"
                                                 Visibility="Collapsed">
                                             <Image x:Name="ScrubPreviewImage"
-                                                   Width="160"
-                                                   Height="90"
+                                                   Width="{StaticResource ScenaSpaceScrubPreviewWidth}"
+                                                   Height="{StaticResource ScenaSpaceScrubPreviewHeight}"
                                                    Stretch="UniformToFill" />
                                         </Border>
                                         <TextBlock x:Name="ScrubPreviewText"
@@ -597,7 +598,7 @@
                                 </Border>
                             </Canvas>
                             <Canvas x:Name="ScrubberOverlayCanvas"
-                                    Height="18"
+                                    Height="{StaticResource ScenaSpaceDimRing}"
                                     VerticalAlignment="Center"
                                     IsHitTestVisible="False"
                                     SizeChanged="ScrubberOverlayCanvas_SizeChanged" />
@@ -627,14 +628,16 @@
 
                     <!-- Transport controls + tracks + volume (0-200%) + toggles -->
                     <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceRowPadV}">
-                        <Button Click="PreviousButton_Click"
+                        <Button x:Name="PreviousButton"
+                                Click="PreviousButton_Click"
                                 IsEnabled="{x:Bind ViewModel.CanPlayPrevious, Mode=OneWay}"
                                 Padding="{StaticResource ScenaThicknessPadIconButton}"
                                 AutomationProperties.AutomationId="CinemaPrevButton"
                                 AutomationProperties.Name="Previous item">
                             <FontIcon Glyph="&#xE892;" FontSize="{StaticResource ScenaSpaceGlyphMd}" Foreground="{ThemeResource ScenaBrushCinemaText}" />
                         </Button>
-                        <Button Grid.Column="1"
+                        <Button x:Name="PlayPauseButton"
+                                Grid.Column="1"
                                 Click="PlayPauseButton_Click"
                                 Style="{StaticResource AccentButtonStyle}"
                                 Padding="{StaticResource ScenaThicknessPadButton}"
@@ -642,7 +645,8 @@
                                 AutomationProperties.Name="{x:Bind ViewModel.PlayPauseLabel, Mode=OneWay}">
                             <FontIcon Glyph="{x:Bind ViewModel.PlayPauseGlyph, Mode=OneWay}" FontSize="{StaticResource ScenaSpaceGlyphMd}" />
                         </Button>
-                        <Button Grid.Column="2"
+                        <Button x:Name="NextButton"
+                                Grid.Column="2"
                                 Click="NextButton_Click"
                                 IsEnabled="{x:Bind ViewModel.CanPlayNext, Mode=OneWay}"
                                 Padding="{StaticResource ScenaThicknessPadIconButton}"
@@ -652,7 +656,8 @@
                         </Button>
 
                         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceXs}" VerticalAlignment="Center">
-                            <Button Click="MuteButton_Click"
+                            <Button x:Name="MuteButton"
+                                    Click="MuteButton_Click"
                                     Padding="{StaticResource ScenaThicknessPadIconButton}"
                                     AutomationProperties.AutomationId="CinemaMuteButton"
                                     AutomationProperties.Name="Toggle mute">

@@ -55,7 +55,10 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         InitializeComponent();
 
         StatusInfoBar.Title = LocalizedStrings.Get("nav_tubeWall", "Wall");
-        AddLocalTileLabel.Text = LocalizedStrings.Get("wall_tile_addTitle", "Add Tile");
+        string addLocalTip = LocalizedStrings.Get("settings_addLocalTile", "Add local video tile");
+        ToolTipService.SetToolTip(AddLocalTileButton, addLocalTip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(AddLocalTileButton, addLocalTip);
+        ToolTipService.SetToolTip(AddStreamButton, LocalizedStrings.Get("wall_winVideowallpageAddStreamUrl", "Add Stream URL"));
         WallLayoutStageRailItem.Content = LocalizedStrings.Get("wall_layout_stageRail", "Stage + Rail");
         WallLayoutSpotlightItem.Content = LocalizedStrings.Get("wall_layout_spotlight", "Spotlight");
         EmptyWallTitleText.Text = LocalizedStrings.Get("wall_tile_buildTitle", "Build Your Wall");
@@ -179,15 +182,15 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         var root = new Border
         {
             Background = LookupBrush("ScenaBrushCinemaSurface"),
-            BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(12),
+            BorderThickness = SpinaResources.Thickness("ScenaThicknessNone"),
+            CornerRadius = SpinaResources.CornerRadius("ScenaCornerTile"),
         };
         var grid = new Grid();
 
         var placeholderIcon = new FontIcon
         {
             Glyph = tile.IsWebTile ? "\uE774" : "\uE714",
-            FontSize = 30,
+            FontSize = SpinaResources.Double("ScenaFontSizeIconWallEmpty", 30),
             Foreground = LookupBrush("ScenaBrushCinemaSubText"),
             Opacity = 0.45,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -216,17 +219,17 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         {
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(10),
-            Padding = new Thickness(8, 3, 8, 3),
-            CornerRadius = new CornerRadius(8),
+            Margin = SpinaResources.Thickness("ScenaThicknessPadCard"),
+            Padding = SpinaResources.Thickness("ScenaThicknessPadBadgeChip"),
+            CornerRadius = SpinaResources.CornerRadius("ScenaCornerSm"),
             Background = LookupBrush("ScenaBrushCardOverlayPill"),
             BorderBrush = LookupBrush("ScenaBrushCinemaRim"),
-            BorderThickness = new Thickness(1),
+            BorderThickness = SpinaResources.Thickness("ScenaThicknessStrokeThin"),
             Opacity = 0.9,
             Child = new TextBlock
             {
                 Text = LocalizedStrings.Get("wall_onStage", "On Stage"),
-                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                Style = SpinaResources.Style("CaptionTextBlockStyle"),
                 Foreground = LookupBrush("ScenaBrushCinemaText"),
             },
         };
@@ -236,15 +239,15 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         {
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(10),
-            Padding = new Thickness(8, 3, 8, 3),
-            CornerRadius = new CornerRadius(8),
+            Margin = SpinaResources.Thickness("ScenaThicknessPadCard"),
+            Padding = SpinaResources.Thickness("ScenaThicknessPadBadgeChip"),
+            CornerRadius = SpinaResources.CornerRadius("ScenaCornerSm"),
             Background = LookupBrush("ScenaBrushAnticipationAmber"),
             Visibility = Visibility.Collapsed,
             Child = new TextBlock
             {
                 Text = LocalizedStrings.Get("wall_winVideowallpageUpNext", "Up Next"),
-                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                Style = SpinaResources.Style("CaptionTextBlockStyle"),
                 Foreground = LookupBrush("ScenaBrushCinemaSurface"),
             },
         };
@@ -257,8 +260,8 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Background = LookupBrush("ScenaBrushCinemaHud"),
             BorderBrush = LookupBrush("ScenaBrushCinemaRim"),
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(10, 6, 10, 6),
+            BorderThickness = SpinaResources.Thickness("ScenaThicknessBorderTopThin"),
+            Padding = SpinaResources.Thickness("ScenaThicknessPadWallTileBar"),
             Opacity = 0.0,
             IsHitTestVisible = false,
         };
@@ -444,10 +447,11 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         var btn = new Button
         {
             Content = icon,
-            Padding = new Thickness(6, 4, 6, 4),
+            Padding = SpinaResources.Thickness("ScenaThicknessPadCompactIcon"),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
+            BorderThickness = SpinaResources.Thickness("ScenaThicknessNone"),
         };
+        ToolTipService.SetToolTip(btn, a11yName);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, a11yName);
         return btn;
     }
@@ -461,7 +465,7 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         if (host.Tile.IsUpNext)
         {
             host.Root.BorderBrush = LookupBrush("ScenaBrushAnticipationAmber");
-            host.Root.BorderThickness = new Thickness(3);
+            host.Root.BorderThickness = SpinaResources.Thickness("ScenaThicknessBorderUpNext");
             host.PulseStoryboard?.Begin();
         }
         else
@@ -469,7 +473,7 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
             host.PulseStoryboard?.Stop();
             host.UpNextBadge.Opacity = 1.0;
             // Clean borderless video at rest!
-            host.Root.BorderThickness = new Thickness(host.IsHovered ? 1 : 0);
+            host.Root.BorderThickness = SpinaResources.Thickness(host.IsHovered ? "ScenaThicknessStrokeThin" : "ScenaThicknessNone");
             host.Root.BorderBrush = LookupBrush("ScenaBrushCinemaRim");
         }
         RenderScrubberAndDiamonds(host.ScrubberTrack, host.ScrubberFill, host.Tile);
@@ -541,7 +545,7 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
 
             host.Root.Width = f.Rect.Width;
             host.Root.Height = f.Rect.Height;
-            host.Root.CornerRadius = new CornerRadius(f.CornerRadius);
+            host.Root.CornerRadius = SpinaResources.CornerRadius(f.IsHero ? "ScenaCornerTile" : "ScenaCornerTile");
             host.Root.Opacity = isSpotlight && !f.IsHero ? 0.0 : 1.0;
             host.Root.IsHitTestVisible = !isSpotlight || f.IsHero;
             Canvas.SetLeft(host.Root, f.Rect.X);
@@ -758,7 +762,7 @@ public sealed partial class VideoWallPage : Page, IStagePageActions
         if (_heroWindow is not null) { try { _heroWindow.Activate(); } catch { } SyncHeroSurface(); return; }
         var swapPanel = new SwapChainPanel { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, Visibility = Visibility.Collapsed };
         var img = new Image { Stretch = Stretch.Uniform };
-        var host = new Grid { Background = new SolidColorBrush(global::Windows.UI.Color.FromArgb(255, 5, 6, 8)) };
+        var host = new Grid { Background = LookupBrush("ScenaBrushCinemaSurface") };
         host.Children.Add(swapPanel);
         host.Children.Add(img);
         var win = new Window { Title = "Scena — Wall Hero", Content = host };

@@ -18,7 +18,7 @@ public sealed partial class WebChannelStagePage
         ChannelRootGrid.Background = enabled
             ? (Brush)Application.Current.Resources["ScenaBrushCinemaSurface"]
             : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        WebStageHost.Padding = new Thickness(0);
+        WebStageHost.Padding = SpinaResources.Thickness("ScenaThicknessNone");
     }
 
     private void LightsDownToggle_Click(object sender, RoutedEventArgs e)

@@ -32,12 +32,12 @@
                         <Setter Target="CopyLinkButton.Visibility" Value="Collapsed" />
                         <Setter Target="SendToWallButton.Visibility" Value="Collapsed" />
                         <Setter Target="IsolationBadgeTextBlock.Visibility" Value="Collapsed" />
-                        <Setter Target="RegionComboBox.MinWidth" Value="116" />
+                        <Setter Target="RegionComboBox.MinWidth" Value="{StaticResource ScenaSpaceRegionCompactMinWidth}" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="WebChannelWideState">
                     <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="960" />
+                        <AdaptiveTrigger MinWindowWidth="{StaticResource ScenaBreakpointMedium}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
                         <Setter Target="SignOutButton.Visibility" Value="Visible" />
@@ -45,7 +45,7 @@
                         <Setter Target="CopyLinkButton.Visibility" Value="Visible" />
                         <Setter Target="SendToWallButton.Visibility" Value="Visible" />
                         <Setter Target="IsolationBadgeTextBlock.Visibility" Value="Visible" />
-                        <Setter Target="RegionComboBox.MinWidth" Value="140" />
+                        <Setter Target="RegionComboBox.MinWidth" Value="{StaticResource ScenaSpaceRegionWideMinWidth}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
@@ -54,23 +54,23 @@
         <!-- Slim single-strip channel command bar (40px) -->
         <Grid x:Name="ChannelCommandBar"
               Grid.Row="0"
-              Height="40"
+              Height="{StaticResource ScenaSpaceControlLg}"
               ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
               ColumnSpacing="{StaticResource ScenaSpaceXs}"
               Padding="{StaticResource ScenaThicknessPadToolbar}"
               Background="Transparent"
               BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
               BorderThickness="0,0,0,1">
-            <Button x:Name="BackButton" Click="BackButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelBackButton" AutomationProperties.Name="Go back">
+            <Button x:Name="BackButton" Click="BackButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelBackButton" AutomationProperties.Name="Go back">
                 <FontIcon Glyph="&#xE72B;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
-            <Button x:Name="ForwardButton" Grid.Column="1" Click="ForwardButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelForwardButton" AutomationProperties.Name="Go forward">
+            <Button x:Name="ForwardButton" Grid.Column="1" Click="ForwardButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelForwardButton" AutomationProperties.Name="Go forward">
                 <FontIcon Glyph="&#xE72A;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
-            <Button x:Name="ReloadButton" Grid.Column="2" Click="ReloadButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelReloadButton" AutomationProperties.Name="Reload page">
+            <Button x:Name="ReloadButton" Grid.Column="2" Click="ReloadButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelReloadButton" AutomationProperties.Name="Reload page">
                 <FontIcon Glyph="&#xE72C;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
-            <Button x:Name="HomeButton" Grid.Column="3" Click="HomeButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelHomeButton" AutomationProperties.Name="Channel home">
+            <Button x:Name="HomeButton" Grid.Column="3" Click="HomeButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="ChannelHomeButton" AutomationProperties.Name="Channel home">
                 <FontIcon Glyph="&#xE80F;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
             </Button>
 
@@ -116,7 +116,7 @@
 
             <ComboBox x:Name="RegionComboBox"
                       Grid.Column="6"
-                      MinWidth="140"
+                      MinWidth="{StaticResource ScenaSpaceRegionWideMinWidth}"
                       Visibility="Collapsed"
                       SelectionChanged="RegionComboBox_SelectionChanged"
                       AutomationProperties.AutomationId="ChannelRegionComboBox"
@@ -125,7 +125,7 @@
             <Button x:Name="ZoomOutButton"
                     Grid.Column="7"
                     Click="ZoomOutButton_Click"
-                    Padding="5,4"
+                    Padding="{StaticResource ScenaThicknessPadTightIcon}"
                     Background="Transparent"
                     BorderThickness="0"
                     AutomationProperties.AutomationId="ChannelZoomOutButton"
@@ -136,7 +136,7 @@
             <Button x:Name="ZoomInButton"
                     Grid.Column="8"
                     Click="ZoomInButton_Click"
-                    Padding="5,4"
+                    Padding="{StaticResource ScenaThicknessPadTightIcon}"
                     Background="Transparent"
                     BorderThickness="0"
                     AutomationProperties.AutomationId="ChannelZoomInButton"
@@ -147,7 +147,7 @@
             <ToggleButton x:Name="LightsDownToggle"
                           Grid.Column="9"
                           Click="LightsDownToggle_Click"
-                          Padding="6,4"
+                          Padding="{StaticResource ScenaThicknessPadCompactIcon}"
                           AutomationProperties.AutomationId="ChannelLightsDownToggle"
                           AutomationProperties.Name="Lights-down theater backdrop">
                 <FontIcon Glyph="&#xE708;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
@@ -156,7 +156,7 @@
             <Button x:Name="CopyLinkButton"
                     Grid.Column="10"
                     Click="CopyLinkButton_Click"
-                    Padding="6,4"
+                    Padding="{StaticResource ScenaThicknessPadCompactIcon}"
                     Background="Transparent"
                     BorderThickness="0"
                     AutomationProperties.AutomationId="ChannelCopyLinkButton"
@@ -167,7 +167,7 @@
             <Button x:Name="SendToWallButton"
                     Grid.Column="11"
                     Click="SendToWallButton_Click"
-                    Padding="6,4"
+                    Padding="{StaticResource ScenaThicknessPadCompactIcon}"
                     Background="Transparent"
                     BorderThickness="0"
                     AutomationProperties.AutomationId="ChannelSendToWallButton"
@@ -178,7 +178,7 @@
             <Button x:Name="SignOutButton"
                     Grid.Column="12"
                     Click="SignOutButton_Click"
-                    Padding="6,4"
+                    Padding="{StaticResource ScenaThicknessPadCompactIcon}"
                     Background="Transparent"
                     BorderThickness="0"
                     AutomationProperties.AutomationId="ChannelSignOutButton"
@@ -189,7 +189,7 @@
             <Button x:Name="OpenExternalButton"
                     Grid.Column="13"
                     Click="OpenExternalButton_Click"
-                    Padding="6,4"
+                    Padding="{StaticResource ScenaThicknessPadCompactIcon}"
                     Background="Transparent"
                     BorderThickness="0"
                     AutomationProperties.AutomationId="ChannelOpenExternalButton"
@@ -199,7 +199,7 @@
 
             <Button x:Name="MoreOptionsButton"
                     Grid.Column="14"
-                    Padding="6,4"
+                    Padding="{StaticResource ScenaThicknessPadCompactIcon}"
                     Background="Transparent"
                     BorderThickness="0"
                     Flyout="{StaticResource ChannelMoreMenuFlyout}"
@@ -274,10 +274,10 @@
                          VerticalAlignment="Top"
                          HorizontalAlignment="Stretch"
                          Height="{StaticResource ScenaSpaceWebProgressHeight}"
-                         MinHeight="2"
+                         MinHeight="{StaticResource ScenaSpaceWebProgressHeight}"
                          IsIndeterminate="True"
                          Visibility="Collapsed"
-                         CornerRadius="0"
+                         CornerRadius="{StaticResource ScenaCornerNone}"
                          IsHitTestVisible="False"
                          AutomationProperties.AutomationId="WebChannelLoadingBar" />
 
@@ -287,7 +287,7 @@
                     HorizontalAlignment="Right"
                     VerticalAlignment="Top"
                     Width="{StaticResource ScenaSpaceWebFindBarWidth}"
-                    Margin="0,10,16,0"
+                    Margin="{StaticResource ScenaThicknessMarginFindBar}"
                     Padding="{StaticResource ScenaThicknessPadIconButton}"
                     CornerRadius="{StaticResource ScenaCornerSubtitle}"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -301,14 +301,14 @@
                              TextChanged="FindTextBox_TextChanged"
                              AutomationProperties.AutomationId="WebChannelFindTextBox"
                              AutomationProperties.Name="Find in page" />
-                    <Button Grid.Column="1" Click="FindPrevButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindPrevButton" AutomationProperties.Name="Previous match">
+                    <Button x:Name="FindPrevButton" Grid.Column="1" Click="FindPrevButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindPrevButton" AutomationProperties.Name="Previous match">
                         <FontIcon Glyph="&#xE70E;" FontSize="{StaticResource ScenaFontSizeCaption}" />
                     </Button>
-                    <Button Grid.Column="2" Click="FindNextButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindNextButton" AutomationProperties.Name="Next match">
+                    <Button x:Name="FindNextButton" Grid.Column="2" Click="FindNextButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindNextButton" AutomationProperties.Name="Next match">
                         <FontIcon Glyph="&#xE70D;" FontSize="{StaticResource ScenaFontSizeCaption}" />
                     </Button>
-                    <Button Grid.Column="3" Click="FindCloseButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindCloseButton" AutomationProperties.Name="Close find bar">
-                        <FontIcon Glyph="&#xE711;" FontSize="10" />
+                    <Button x:Name="FindCloseButton" Grid.Column="3" Click="FindCloseButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindCloseButton" AutomationProperties.Name="Close find bar">
+                        <FontIcon Glyph="&#xE711;" FontSize="{StaticResource ScenaFontSizeBadge}" />
                     </Button>
                 </Grid>
             </Border>

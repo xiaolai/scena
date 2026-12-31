@@ -14,27 +14,27 @@
                         <AdaptiveTrigger MinWindowWidth="0" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="SearchBox.Width" Value="168" />
+                        <Setter Target="SearchBox.Width" Value="{StaticResource ScenaSpaceHistorySearchNarrowWidth}" />
                         <Setter Target="PageSubtitleText.Visibility" Value="Collapsed" />
                         <Setter Target="PauseHistoryLabel.Visibility" Value="Collapsed" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="HistoryMediumState">
                     <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="960" />
+                        <AdaptiveTrigger MinWindowWidth="{StaticResource ScenaBreakpointMedium}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="SearchBox.Width" Value="220" />
+                        <Setter Target="SearchBox.Width" Value="{StaticResource ScenaSpaceHistorySearchMediumWidth}" />
                         <Setter Target="PageSubtitleText.Visibility" Value="Visible" />
                         <Setter Target="PauseHistoryLabel.Visibility" Value="Visible" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="HistoryWideState">
                     <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="1400" />
+                        <AdaptiveTrigger MinWindowWidth="{StaticResource ScenaSpaceHistoryWideBreakpoint}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="SearchBox.Width" Value="280" />
+                        <Setter Target="SearchBox.Width" Value="{StaticResource ScenaSpaceSearchWidthLg}" />
                         <Setter Target="PageSubtitleText.Visibility" Value="Visible" />
                         <Setter Target="PauseHistoryLabel.Visibility" Value="Visible" />
                     </VisualState.Setters>
@@ -217,26 +217,26 @@
 
                                     <Border HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
-                                            Margin="0,6"
+                                            Margin="{StaticResource ScenaThicknessMarginHistoryArt}"
                                             CornerRadius="{StaticResource ControlCornerRadius}"
                                             BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                             BorderThickness="1"
                                             Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(ShowPosterArtwork), Mode=OneWay}">
-                                        <Image Width="82"
-                                               Height="122"
+                                        <Image Width="{StaticResource ScenaSpaceLibraryInspectorPosterWidth}"
+                                               Height="{StaticResource ScenaSpaceLibraryInspectorPosterHeight}"
                                                Stretch="UniformToFill"
                                                Source="{x:Bind local:ImageSourceHelper.FromUrlOrPath(ArtworkUrl), Mode=OneWay}" />
                                     </Border>
 
                                     <Border HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
-                                            Margin="0,6"
-                                            CornerRadius="8"
+                                            Margin="{StaticResource ScenaThicknessMarginHistoryArt}"
+                                            CornerRadius="{StaticResource ScenaCornerSm}"
                                             BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                             BorderThickness="1"
                                             Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(ShowSquareArtwork), Mode=OneWay}">
-                                        <Image Width="116"
-                                               Height="116"
+                                        <Image Width="{StaticResource ScenaSpaceLibrarySquareArtworkSize}"
+                                               Height="{StaticResource ScenaSpaceLibrarySquareArtworkSize}"
                                                Stretch="UniformToFill"
                                                Source="{x:Bind local:ImageSourceHelper.FromUrlOrPath(ArtworkUrl), Mode=OneWay}" />
                                     </Border>
@@ -294,14 +294,14 @@
                                     <Border HorizontalAlignment="Left"
                                             VerticalAlignment="Bottom"
                                             Margin="{StaticResource ScenaThicknessMarginBadgeMd}"
-                                            Padding="7,3"
+                                            Padding="{StaticResource ScenaThicknessPadBadgeMd}"
                                             CornerRadius="{StaticResource ControlCornerRadius}"
                                             Background="{ThemeResource ScenaBrushCardOverlayPill}"
                                             BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
                                             BorderThickness="1"
                                             Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(ShowResumePill)}">
-                                        <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <FontIcon Glyph="&#xE768;" FontSize="9" Foreground="{ThemeResource ScenaBrushCardOverlayText}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceCompactGap}">
+                                            <FontIcon Glyph="&#xE768;" FontSize="{StaticResource ScenaFontSizeMicro}" Foreground="{ThemeResource ScenaBrushCardOverlayText}" />
                                             <TextBlock Text="{x:Bind ResumePillText}"
                                                        Style="{StaticResource CaptionTextBlockStyle}"
                                                        Foreground="{ThemeResource ScenaBrushCardOverlayText}"
@@ -313,8 +313,8 @@
                                     <!-- Bottom-right duration badge -->
                                     <Border HorizontalAlignment="Right"
                                             VerticalAlignment="Bottom"
-                                            Margin="8,0,8,8"
-                                            Padding="5,2"
+                                            Margin="{StaticResource ScenaThicknessMarginHistoryDur}"
+                                            Padding="{StaticResource ScenaThicknessPadBadgeSm}"
                                             CornerRadius="{StaticResource ControlCornerRadius}"
                                             Background="{ThemeResource ScenaBrushCardOverlayPill}"
                                             Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(HasDurationLabel)}">
@@ -330,14 +330,14 @@
                                                  Maximum="1"
                                                  Value="{x:Bind ProgressFraction}"
                                                  Height="{StaticResource ScenaSpaceProgressHeight}"
-                                                 MinHeight="3"
-                                                 CornerRadius="0"
+                                                 MinHeight="{StaticResource ScenaSpaceProgressHeight}"
+                                                 CornerRadius="{StaticResource ScenaCornerNone}"
                                                  Background="{ThemeResource ScenaBrushCardProgressTrack}"
                                                  Visibility="{x:Bind local:RecentlyEnjoyedPage.BoolToVis(HasProgressBar)}" />
                                 </Grid>
 
                                 <!-- Card footer metadata -->
-                                <StackPanel Grid.Row="1" Padding="10,8,10,9" Spacing="{StaticResource ScenaSpaceStrokeCurve}">
+                                <StackPanel Grid.Row="1" Padding="{StaticResource ScenaThicknessPadHistoryFooter}" Spacing="{StaticResource ScenaSpaceStrokeCurve}">
                                     <TextBlock Text="{x:Bind Title}"
                                                Style="{StaticResource BodyStrongTextBlockStyle}"
                                                TextTrimming="CharacterEllipsis"

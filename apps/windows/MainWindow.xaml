@@ -34,7 +34,7 @@
                   AutomationProperties.AutomationId="AppTitleBar"
                   AutomationProperties.Name="Scena Title Bar">
             <TitleBar.IconSource>
-                <FontIconSource Glyph="&#xE714;" />
+                <ImageIconSource ImageSource="ms-appx:///Assets/Icons/Square44x44Logo.targetsize-48.png" />
             </TitleBar.IconSource>
             <TitleBar.Content>
                 <StackPanel Orientation="Horizontal"
@@ -102,8 +102,8 @@
         <NavigationView x:Name="NavView"
                         Grid.Row="2"
                         PaneDisplayMode="Auto"
-                        CompactModeThresholdWidth="960"
-                        ExpandedModeThresholdWidth="1280"
+                        CompactModeThresholdWidth="{StaticResource ScenaBreakpointMedium}"
+                        ExpandedModeThresholdWidth="{StaticResource ScenaBreakpointExpanded}"
                         OpenPaneLength="{StaticResource ScenaSpaceSidebarIdealWidth}"
                         IsBackButtonVisible="Collapsed"
                         IsPaneToggleButtonVisible="False"

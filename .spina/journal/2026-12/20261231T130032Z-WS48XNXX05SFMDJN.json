@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "event_id": "20261231T130032Z-WS48XNXX05SFMDJN",
+  "idempotency_key": "sha256:7c24235cb644bcf1cdcaa810800fde46f536c105e39e539ef411f41d1e6780f0",
+  "kind": "ui_change",
+  "created_at": "2026-12-31T13:00:32.264Z",
+  "origin_tree_sha": "60d1cc2761b66fd3847463ba2bc3d6515ad932de",
+  "origin_platforms": [
+    "linux",
+    "windows"
+  ],
+  "capability_ids": [
+    "UI-REC-01",
+    "UI-SET-01",
+    "UI-WAL-01"
+  ],
+  "summary": "Phase 4B visual polish: Linux Pango markup, folder counts, 52px hero icon, and Windows Plugins tab i18n/path",
+  "taxonomy": [
+    "copy_a11y_input",
+    "flow_interaction"
+  ],
+  "spec_refs": [],
+  "required_platforms": [
+    "macos",
+    "windows"
+  ],
+  "required_by_capability": {
+    "UI-REC-01": [
+      "macos",
+      "windows"
+    ],
+    "UI-SET-01": [
+      "macos"
+    ],
+    "UI-WAL-01": [
+      "macos",
+      "windows"
+    ]
+  },
+  "auto_exempt_platforms": {},
+  "input_blobs": {
+    "apps/linux/internal/ui/dialog_preferences.go": "4675ad5bf0d412df3c3692e1cf09daf0f869647e8f0ec6aeb22271b59724af83",
+    "apps/linux/internal/ui/dialog_preferences_channels.go": "19d750dd4745f3edbeff88546609eff01dd94515c393371e25ed758933198251",
+    "apps/linux/internal/ui/dialog_preferences_playback.go": "88cc18e2709b5424586be7e6b43dbf7c2460df09b77f3fb2bbc8457ff5a99c47",
+    "apps/linux/internal/ui/dialog_preferences_videowall.go": "6bde8f2a7ec482ac1ca9621f81a565c15bc630c728caa2a15e1e21d02e50978e",
+    "apps/linux/internal/ui/view_recently_enjoyed.go": "d395e17db084aed9fcafee7122a6887c404bf1f347832df7c4a3a9e7ea9be417",
+    "apps/windows/Views/SettingsPage.Plugins.cs": "94503569dda357da31083ed1fef1dcda75968a5ebde4e7366c34c7a790cc2895",
+    "apps/windows/Views/SettingsPage.xaml.cs": "1f13501f6c431fc5bed49b708f34edbd886061e40b60fc482b644b21665339f2",
+    "contracts/i18n/en.json": "adeca6e36356fcc0eb247f7a62da034d6bc39595bc7b0dfd8d178a23d702880c",
+    "contracts/i18n/zh-Hans.json": "10728ccb989a327ddb2346a678e4bff2157186abccd23b5e9cc4dad4a5660b55"
+  },
+  "sla_tier": "P0-MVP",
+  "due_at": "2027-01-07T13:00:32.264Z"
+}

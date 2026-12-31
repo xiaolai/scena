@@ -254,30 +254,15 @@ public sealed class LocalLibraryService
                     continue;
                 }
 
-                foreach (string file in EnumerateMediaFilesCycleSafe(folder, MaxRecursionDepth))
+                var folderEntries = ScanFolderEntries(folder, combinedHiddenFolders);
+                foreach (var (normalizedFile, parsedFromCore) in folderEntries)
                 {
-                    string normalizedFile;
-                    try
-                    {
-                        normalizedFile = Path.GetFullPath(file);
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-                    {
-                        continue;
-                    }
-
                     if (!seenPaths.Add(normalizedFile))
                     {
                         continue;
                     }
 
-                    if (combinedHiddenFolders.Count > 0
-                        && _kernel.IsPathHidden(normalizedFile, combinedHiddenFolders).Hidden)
-                    {
-                        continue;
-                    }
-
-                    var parsed = _kernel.ParseMediaFilename(normalizedFile);
+                    var parsed = parsedFromCore ?? _kernel.ParseMediaFilename(normalizedFile);
                     string? dir = Path.GetDirectoryName(normalizedFile);
                     string stem = Path.GetFileNameWithoutExtension(normalizedFile);
                     string? nfoPath = FindSidecarNfo(dir, stem);
@@ -389,7 +374,7 @@ public sealed class LocalLibraryService
                         TmdbId = effectiveTmdbId,
                         ImdbRating = imdbRating,
                         ImdbVotes = imdbVotes,
-                        PosterPath = FindSidecarPoster(dir, stem),
+                        PosterPath = ResolveSidecarArtwork(normalizedFile, folder, parsed.Kind == "episode").PosterPath ?? FindSidecarPoster(dir, stem),
                         NfoPath = nfoPath,
                         Genres = nfo?.Genres ?? [],
                         SourceTags = parsed.SourceTags,
@@ -429,6 +414,60 @@ public sealed class LocalLibraryService
         return candidates.FirstOrDefault(File.Exists);
     }
 
+    private List<(string Path, ParsedMediaFilename? Parsed)> ScanFolderEntries(
+        string folder,
+        IReadOnlyList<string> hiddenFolders)
+    {
+        var data = _kernel.DispatchData("library.scan_folder", new
+        {
+            folderPath = folder,
+            hiddenFolders,
+            currentYear = DateTimeOffset.UtcNow.Year,
+            maxDepth = 12,
+        });
+        var results = new List<(string, ParsedMediaFilename?)>();
+        if (data.TryGetProperty("items", out var arr) && arr.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            var jsonOpts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            foreach (var row in arr.EnumerateArray())
+            {
+                string? path = row.TryGetProperty("path", out var p) ? p.GetString() : null;
+                if (string.IsNullOrWhiteSpace(path)) continue;
+                ParsedMediaFilename? parsed = null;
+                if (row.TryGetProperty("parsed", out var parsedEl) && parsedEl.ValueKind == System.Text.Json.JsonValueKind.Object)
+                {
+                    parsed = System.Text.Json.JsonSerializer.Deserialize<ParsedMediaFilename>(parsedEl.GetRawText(), jsonOpts);
+                }
+                results.Add((path, parsed));
+            }
+        }
+        return results;
+    }
+
+    public static (string? PosterPath, string? BackdropPath, string? ThumbPath) ResolveSidecarArtwork(
+        string mediaPath,
+        string? libraryRoot = null,
+        bool isEpisode = false)
+    {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("library.resolve_sidecar_artwork", new
+            {
+                mediaPath,
+                libraryRoot,
+                isEpisode,
+                checkExists = true,
+            });
+            string? poster = data.TryGetProperty("posterPath", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.String ? p.GetString() : null;
+            string? backdrop = data.TryGetProperty("backdropPath", out var b) && b.ValueKind == System.Text.Json.JsonValueKind.String ? b.GetString() : null;
+            string? thumb = data.TryGetProperty("thumbPath", out var t) && t.ValueKind == System.Text.Json.JsonValueKind.String ? t.GetString() : null;
+            return (poster, backdrop, thumb);
+        }
+        string full = Path.GetFullPath(mediaPath.Trim());
+        return (FindSidecarPoster(Path.GetDirectoryName(full), Path.GetFileNameWithoutExtension(full)), null, null);
+    }
+
     public static string? FindSidecarPosterForMedia(string? mediaPath)
     {
         if (string.IsNullOrWhiteSpace(mediaPath))
@@ -437,8 +476,7 @@ public sealed class LocalLibraryService
         }
         try
         {
-            string full = Path.GetFullPath(mediaPath.Trim());
-            return FindSidecarPoster(Path.GetDirectoryName(full), Path.GetFileNameWithoutExtension(full));
+            return ResolveSidecarArtwork(mediaPath).PosterPath;
         }
         catch
         {

@@ -218,6 +218,7 @@ public sealed class AppServices : IDisposable
     public FavoritesStore Favorites { get; private set; }
     public AudioDeviceMonitorService AudioDeviceMonitor { get; }
     public ScrubThumbnailService ScrubThumbnails { get; }
+    public ExternalStdioPluginHost ExternalPlugins { get; }
 
     public event EventHandler? PreferencesChanged;
     public event EventHandler<PodcastEpisode>? PodcastAutoAdvanced;
@@ -290,6 +291,7 @@ public sealed class AppServices : IDisposable
         _ = AudioDeviceMonitor.Start();
 
         ScrubThumbnails = new ScrubThumbnailService();
+        ExternalPlugins = new ExternalStdioPluginHost(Preferences.SupportDirectory);
 
         // Keep synchronous mutual-exclusion handlers and coordinator state listeners alive app-wide.
         Playback.RegisterSource(new PlaybackSourceRegistration(
@@ -618,6 +620,7 @@ public sealed class AppServices : IDisposable
                 durationSeconds: dur,
                 navigationKey: Podcasts.ActiveNavKey,
                 isCompletedOverride: true);
+            _ = Podcasts.UpdateEpisodeProgress(ep.ShowId, ep.Id, dur, durationSeconds: dur, markPlayed: true);
         }
         if (Preferences.Current.AutoNextEpisode && Podcasts.TryPeekNextEpisode(out var next) && next is not null)
         {
@@ -677,6 +680,7 @@ public sealed class AppServices : IDisposable
         AudioDeviceMonitor.DeviceChanged -= OnAudioDeviceHotPlugChanged;
         AudioDeviceMonitor.Dispose();
         ScrubThumbnails.Dispose();
+        ExternalPlugins.Dispose();
         CinemaPlayer.StateChanged -= OnCinemaStateChanged;
         CinemaPlayer.FileLoaded -= OnCinemaFileLoaded;
         CinemaPlayer.PlaybackError -= OnCinemaPlaybackError;

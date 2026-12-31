@@ -361,15 +361,15 @@ public sealed partial class CinemaStageViewModel
 
     private void SyncNativeEmbeddedSubtitleTrack()
     {
-        int? activeSid = _primaryEmbeddedTrackId ?? _secondaryEmbeddedTrackId;
-        if (activeSid is > 0)
+        int priSid = _primaryEmbeddedTrackId is > 0 ? _primaryEmbeddedTrackId.Value : 0;
+        int secSid = _secondaryEmbeddedTrackId is > 0 ? _secondaryEmbeddedTrackId.Value : 0;
+        if (priSid > 0 && secSid == priSid) secSid = 0;
+        bool anyEmbedded = priSid > 0 || secSid > 0;
+        _services.CinemaPlayer.SetSubtitleTrack(priSid, renderNative: anyEmbedded);
+        _services.CinemaPlayer.SetSecondarySubtitleTrack(secSid, renderNative: secSid > 0);
+        if (anyEmbedded)
         {
-            _services.CinemaPlayer.SetSubtitleTrack(activeSid.Value, renderNative: true);
-        }
-        else
-        {
-            // Keep native mpv sub renderer disabled so dual XAML overlay never doubles text.
-            _services.CinemaPlayer.SetSubtitleTrack(0, renderNative: false);
+            _services.CinemaPlayer.ApplyEmbeddedSubtitleStyle(SubtitleStyle);
         }
     }
 
@@ -612,6 +612,8 @@ public sealed partial class CinemaStageViewModel
         return LoadMedia(_playlist[_playlistIndex], playlist: null);
     }
 
+    public Func<string, SubtitleStyleSpec, int, (int Width, int Height, byte[] Rgba)?>? SubtitleOverlayRasterizer { get; set; }
+
     public void CaptureScreenshot()
     {
         if (!HasMediaLoaded)
@@ -623,8 +625,19 @@ public sealed partial class CinemaStageViewModel
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
         string target = Path.Combine(folder, $"scena-{stamp}.png");
         bool includeSubs = _services.Preferences.Current.ScreenshotIncludeSubtitles;
-        if (_services.CinemaPlayer.CaptureScreenshot(target, out string? error, includeSubtitles: includeSubs))
+        bool hasExternalSubText = includeSubs
+            && (!string.IsNullOrWhiteSpace(PrimarySubtitleText) || !string.IsNullOrWhiteSpace(SecondarySubtitleText));
+        bool nativeSubs = includeSubs && !hasExternalSubText;
+
+        if (_services.CinemaPlayer.CaptureScreenshot(target, out string? error, includeSubtitles: nativeSubs))
         {
+            if (hasExternalSubText
+                && !SubtitlePngCompositor.CompositeSubtitlesOntoPngFile(
+                    target, PrimarySubtitleText, SecondarySubtitleText, SubtitleStyle, out string? compError, SubtitleOverlayRasterizer))
+            {
+                ShowStatus($"Screenshot saved without external subtitles: {compError}", "Warning");
+                return;
+            }
             ShowStatus($"Screenshot saved: {target}", "Success");
         }
         else
@@ -638,6 +651,7 @@ public sealed partial class CinemaStageViewModel
         _primaryEmbeddedTrackId = null;
         _secondaryEmbeddedTrackId = null;
         _services.CinemaPlayer.SetSubtitleTrack(0, renderNative: false);
+        _services.CinemaPlayer.SetSecondarySubtitleTrack(0, renderNative: false);
         SubtitleOptions.Clear();
         SubtitleOptions.Add(new SubtitleTrackOption("off", LocalizedStrings.Get("subtitle_off", "Off"), []));
     }

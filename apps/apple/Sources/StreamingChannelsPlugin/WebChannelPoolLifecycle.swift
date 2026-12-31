@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Observation
 import os
+import RatingsCore
 import ScenaDesignSystem
 import SwiftUI
 import WebChannelCore
@@ -147,14 +148,21 @@ extension WebChannelSessionPool {
 
     public func markChannelActive(_ channelID: String) {
         activeChannelID = channelID
+        let now = Date()
         if let session = sessionsByID[channelID] {
-            session.lastActivatedAt = Date()
+            session.lastActivatedAt = now
             if session.state.needsReloadOnActivation {
                 session.state.needsReloadOnActivation = false
                 session.state.lastError = nil
                 session.state.isLoading = true
                 session.webView.reload()
             }
+            _ = corePoolUpdate(
+                action: "touch",
+                channelID: channelID,
+                maxSessions: max(1, maxLiveWebViews),
+                timestampMs: Int64((now.timeIntervalSince1970 * 1000.0).rounded())
+            )
         }
         noteChannelActivity()
     }
@@ -259,23 +267,58 @@ extension WebChannelSessionPool {
         reconcilePlaybackPolling(restartIfRunning: true)
     }
 
+    private func corePoolPayloadSessions(excluding excludedID: String?) -> [[String: Any]] {
+        sessionsByID.map { id, session in
+            let isPlayingExempt = playingChannelIDs.contains(id)
+                && (Self.isAudioPlaybackChannel(session.descriptor) || pipOrExternalPlaybackChannelIDs.contains(id))
+            let isPinned = (id == excludedID)
+                || (id == activeChannelID)
+                || !(authPopupIDsByChannel[id]?.isEmpty ?? true)
+            return [
+                "channelId": id,
+                "lastUsedMs": Int64((session.lastActivatedAt.timeIntervalSince1970 * 1000.0).rounded()),
+                "isAudioPlaying": isPlayingExempt,
+                "pinned": isPinned
+            ]
+        }
+    }
+
+    private func corePoolUpdate(
+        action: String,
+        channelID: String? = nil,
+        maxSessions: Int? = nil,
+        timestampMs: Int64? = nil,
+        excluding excludedID: String? = nil
+    ) -> [String] {
+        guard let bridge = try? ScenaCoreBridge.requireShared() else { return [] }
+        var payload: [String: Any] = [
+            "action": action,
+            "sessions": corePoolPayloadSessions(excluding: excludedID)
+        ]
+        if let channelID { payload["channelId"] = channelID }
+        if let maxSessions { payload["maxSessions"] = max(1, maxSessions) }
+        if let timestampMs { payload["timestampMs"] = NSNumber(value: timestampMs) }
+        guard let res = try? bridge.dispatch(op: "webchannel_pool.update", payload: payload) else {
+            return []
+        }
+        return (res["evictedIds"] as? [String]) ?? []
+    }
+
     func selectLRUEvictionCandidate(excluding excludedID: String?) -> String? {
-        sessionsByID
-            .filter { id, session in
-                let isPlayingExempt = playingChannelIDs.contains(id)
-                    && (Self.isAudioPlaybackChannel(session.descriptor) || pipOrExternalPlaybackChannelIDs.contains(id))
-                return id != excludedID
-                    && id != activeChannelID
-                    && !isPlayingExempt
-                    && (authPopupIDsByChannel[id]?.isEmpty ?? true)
-            }
-            .sorted { lhs, rhs in
-                if lhs.value.lastActivatedAt != rhs.value.lastActivatedAt {
-                    return lhs.value.lastActivatedAt < rhs.value.lastActivatedAt
-                }
-                return lhs.key < rhs.key
-            }
-            .first?.key
+        guard !sessionsByID.isEmpty else { return nil }
+        if sessionsByID.count == 1, let (id, session) = sessionsByID.first {
+            let isPlayingExempt = playingChannelIDs.contains(id)
+                && (Self.isAudioPlaybackChannel(session.descriptor) || pipOrExternalPlaybackChannelIDs.contains(id))
+            let isPinned = (id == excludedID)
+                || (id == activeChannelID)
+                || !(authPopupIDsByChannel[id]?.isEmpty ?? true)
+            return (!isPlayingExempt && !isPinned) ? id : nil
+        }
+        return corePoolUpdate(
+            action: "evict",
+            maxSessions: sessionsByID.count - 1,
+            excluding: excludedID
+        ).first
     }
 
     private func selectOldestNonActiveLRUCandidate(excluding excludedID: String?) -> String? {

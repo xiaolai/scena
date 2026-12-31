@@ -72,6 +72,7 @@
       "apps/linux/internal/state/catalog.go",
       "apps/linux/internal/state/channels_state.go",
       "apps/linux/internal/ui/view_webchannel.go",
+      "apps/linux/internal/ui/view_webchannel_pool.go",
       "apps/linux/internal/ui/view_webchannel_session.go"
     ]
   }

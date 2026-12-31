@@ -554,6 +554,41 @@
                             <FontIcon Glyph="&#xE756;" />
                         </ctk:SettingsCard.HeaderIcon>
                     </ctk:SettingsCard>
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceSm}">
+                        <TextBlock x:Name="ExternalPluginsHeadingText" Text="" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                        <Button x:Name="RefreshPluginsButton" Grid.Column="1" Click="RefreshPluginsButton_Click" Content="" AutomationProperties.AutomationId="RefreshPluginsButton" AutomationProperties.Name="Refresh external plugins" />
+                        <Button x:Name="ImportPluginButton" Grid.Column="2" Click="ImportPluginButton_Click" Style="{StaticResource AccentButtonStyle}" Content="" AutomationProperties.AutomationId="ImportPluginButton" AutomationProperties.Name="Import external plugin manifest" />
+                    </Grid>
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExternalPluginRows, Mode=OneWay}" Visibility="{x:Bind BoolToVisibility(ViewModel.HasExternalPlugins), Mode=OneWay}">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Orientation="Vertical" Spacing="{StaticResource ScenaSpaceSm}" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ExternalPluginRow">
+                                <Border Padding="{StaticResource ScenaThicknessPadRow}" CornerRadius="{StaticResource OverlayCornerRadius}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <StackPanel Spacing="{StaticResource ScenaSpaceXs}">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource ScenaSpaceMd}">
+                                            <StackPanel Spacing="{StaticResource ScenaSpaceStrokeCurve}">
+                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}">
+                                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                                    <TextBlock Text="{x:Bind VersionLabel}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{x:Bind RuntimeStatusLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock Text="{x:Bind Summary}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <ToggleSwitch Grid.Column="1" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" OnContent="{x:Bind ToggleOnLabel}" OffContent="{x:Bind ToggleOffLabel}" VerticalAlignment="Center" AutomationProperties.AutomationId="ExternalPluginToggle" AutomationProperties.Name="{x:Bind EnableA11yName}" />
+                                        </Grid>
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceXs}">
+                                            <Button Tag="{x:Bind}" Click="StartPluginButton_Click" Content="Start" Padding="{StaticResource ScenaThicknessPadChip}" AutomationProperties.AutomationId="StartPluginButton" AutomationProperties.Name="{x:Bind StartA11yName}" />
+                                            <Button Tag="{x:Bind}" Click="StopPluginButton_Click" Content="Stop" Padding="{StaticResource ScenaThicknessPadChip}" AutomationProperties.AutomationId="StopPluginButton" AutomationProperties.Name="{x:Bind StopA11yName}" />
+                                            <Button Tag="{x:Bind}" Click="RestartPluginButton_Click" Content="Restart" Padding="{StaticResource ScenaThicknessPadChip}" AutomationProperties.AutomationId="RestartPluginButton" AutomationProperties.Name="{x:Bind RestartA11yName}" />
+                                            <Button Tag="{x:Bind}" Click="RemovePluginButton_Click" Content="Remove" Padding="{StaticResource ScenaThicknessPadChip}" AutomationProperties.AutomationId="RemovePluginButton" AutomationProperties.Name="{x:Bind RemoveA11yName}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
                 </StackPanel>
             </ScrollViewer>
 
@@ -617,11 +652,11 @@
                         <ctk:SettingsExpander.HeaderIcon>
                             <FontIcon Glyph="&#xE774;" />
                         </ctk:SettingsExpander.HeaderIcon>
-                        <Button x:Name="FetchWallFeedsButton"
-                                Click="FetchWallFeedsButton_Click"
-                                Content=""
-                                AutomationProperties.AutomationId="FetchWallFeedsButton"
-                                AutomationProperties.Name="Fetch Wall feeds now" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceXs}">
+                            <Button x:Name="ScheduleWallFeedsButton" Click="ScheduleWallFeedsButton_Click" Content="" AutomationProperties.AutomationId="ScheduleWallFeedsButton" AutomationProperties.Name="Register Windows Task Scheduler daily Wall feed job" />
+                            <Button x:Name="UnscheduleWallFeedsButton" Click="UnscheduleWallFeedsButton_Click" Content="" AutomationProperties.AutomationId="UnscheduleWallFeedsButton" AutomationProperties.Name="Remove scheduled Wall feed job" />
+                            <Button x:Name="FetchWallFeedsButton" Click="FetchWallFeedsButton_Click" Content="" AutomationProperties.AutomationId="FetchWallFeedsButton" AutomationProperties.Name="Fetch Wall feeds now" />
+                        </StackPanel>
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="AddWallFeedCard" Header="">
                                 <local:WrapPanel HorizontalSpacing="{StaticResource ScenaSpaceSm}" VerticalSpacing="{StaticResource ScenaSpaceXs}">

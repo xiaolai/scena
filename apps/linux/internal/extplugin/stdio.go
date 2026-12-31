@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"time"
+
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 )
 
 const MaxResponseBytes = 4 * 1024 * 1024
@@ -99,7 +101,14 @@ func LocateYtDlpExecutable() string {
 }
 
 // Call invokes an external stdio JSON-RPC 2.0 plugin executable with timeout and stdout cap.
+// When the Rust core kernel is available, request framing and response parsing delegate to
+// plugins.jsonrpc_frame and plugins.jsonrpc_parse.
 func Call(ctx context.Context, executable, method string, params any) (json.RawMessage, error) {
+	return CallWithKernel(ctx, coreabi.Shared(), executable, method, params)
+}
+
+// CallWithKernel invokes an external stdio JSON-RPC 2.0 plugin executable using k when non-nil.
+func CallWithKernel(ctx context.Context, k *coreabi.Kernel, executable, method string, params any) (json.RawMessage, error) {
 	if executable == "" {
 		return nil, errors.New("plugin executable path empty")
 	}
@@ -108,14 +117,25 @@ func Call(ctx context.Context, executable, method string, params any) (json.RawM
 		ctx, cancel = context.WithTimeout(context.Background(), 35*time.Second)
 		defer cancel()
 	}
-	reqBytes, err := json.Marshal(Request{
-		JSONRPC: "2.0",
-		ID:      1,
-		Method:  method,
-		Params:  params,
-	})
-	if err != nil {
-		return nil, err
+	var reqBytes []byte
+	if k != nil {
+		framed, fErr := k.FrameJSONRPC(1, method, params)
+		if fErr != nil {
+			return nil, fErr
+		}
+		reqBytes = []byte(framed.Line)
+	} else {
+		var err error
+		reqBytes, err = json.Marshal(Request{
+			JSONRPC: "2.0",
+			ID:      1,
+			Method:  method,
+			Params:  params,
+		})
+		if err != nil {
+			return nil, err
+		}
+		reqBytes = append(reqBytes, '\n')
 	}
 	cmd := exec.CommandContext(ctx, executable)
 	cmd.Stdin = bytes.NewReader(reqBytes)
@@ -147,6 +167,19 @@ func Call(ctx context.Context, executable, method string, params any) (json.RawM
 	}
 	if len(rawOut) == 0 {
 		return nil, errors.New("plugin returned empty stdout")
+	}
+	if k != nil {
+		parsed, pErr := k.ParseJSONRPC(string(rawOut), 1)
+		if pErr != nil {
+			return nil, fmt.Errorf("invalid plugin JSON-RPC response: %w", pErr)
+		}
+		if !parsed.OK {
+			if parsed.Error != nil {
+				return nil, &RPCError{Code: parsed.Error.Code, Message: parsed.Error.Message}
+			}
+			return nil, errors.New("plugin returned unspecified JSON-RPC error")
+		}
+		return parsed.Result, nil
 	}
 	var resp Response
 	if err := json.Unmarshal(rawOut, &resp); err != nil {

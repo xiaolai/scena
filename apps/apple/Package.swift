@@ -51,7 +51,7 @@ let package = Package(
         ),
         .target(
             name: "ScenaPluginSDK",
-            dependencies: ["ScenaDesignSystem", "WebChannelCore"],
+            dependencies: ["ScenaDesignSystem", "WebChannelCore", "RatingsCore"],
             path: "Sources/ScenaPluginSDK"
         ),
         .target(
@@ -84,12 +84,12 @@ let package = Package(
         ),
         .target(
             name: "TubeWallPlugin",
-            dependencies: ["TubeWallCore", "ScenaPluginSDK", "ScenaDesignSystem", "ScenaEngine"],
+            dependencies: ["TubeWallCore", "ScenaPluginSDK", "ScenaDesignSystem", "ScenaEngine", "RatingsCore"],
             path: "Sources/TubeWallPlugin"
         ),
         .target(
             name: "StreamingChannelsPlugin",
-            dependencies: ["WebChannelCore", "ScenaPluginSDK", "ScenaDesignSystem"],
+            dependencies: ["WebChannelCore", "ScenaPluginSDK", "ScenaDesignSystem", "RatingsCore"],
             path: "Sources/StreamingChannelsPlugin"
         ),
         .executableTarget(

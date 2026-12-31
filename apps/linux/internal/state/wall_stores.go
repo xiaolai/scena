@@ -453,14 +453,18 @@ func clampWeight(v float64) float64 {
 
 // WallFeedConfig describes a scheduled keyword or channel bucket fetched via scena-ytdlp / yt-dlp.
 type WallFeedConfig struct {
-	ID            string `json:"id"`
-	Name          string `json:"name"`
-	QueryOrURL    string `json:"queryOrURL"`
-	Mode          string `json:"mode"` // "streamLive" or "offlineNightly"
-	ScheduleTime  string `json:"scheduleTime,omitempty"`
-	Enabled       bool   `json:"enabled"`
-	LastFetchedAt string `json:"lastFetchedAt,omitempty"`
-	LastStatus    string `json:"lastStatus,omitempty"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	QueryOrURL      string `json:"queryOrURL"`
+	Mode            string `json:"mode"` // "streamLive" or "offlineNightly"
+	ScheduleTime    string `json:"scheduleTime,omitempty"`
+	MaxHeight       int    `json:"maxHeight,omitempty"`
+	DailyCount      int    `json:"dailyCount,omitempty"`
+	KeepDays        int    `json:"keepDays,omitempty"`
+	Enabled         bool   `json:"enabled"`
+	LastFetchedAt   string `json:"lastFetchedAt,omitempty"`
+	LastStatus      string `json:"lastStatus,omitempty"`
+	DownloadedCount int64  `json:"downloadedCount,omitempty"`
 }
 
 // WallFeedsDocument persists configured Video Wall feed buckets atomically.
@@ -501,14 +505,18 @@ func (s *WallFeedConfigStore) Reload() {
 			Document struct {
 				Version int `json:"version"`
 				Feeds   []struct {
-					ID            string `json:"id"`
-					Name          string `json:"name"`
-					QueryOrURL    string `json:"queryOrURL"`
-					DeliveryMode  string `json:"deliveryMode"`
-					ScheduleTime  string `json:"scheduleTime"`
-					Enabled       bool   `json:"enabled"`
-					LastFetchedAt string `json:"lastFetchedAt"`
-					LastStatus    string `json:"lastStatus"`
+					ID              string `json:"id"`
+					Name            string `json:"name"`
+					QueryOrURL      string `json:"queryOrURL"`
+					DeliveryMode    string `json:"deliveryMode"`
+					ScheduleTime    string `json:"scheduleTime"`
+					MaxHeight       int    `json:"maxHeight"`
+					DailyCount      int    `json:"dailyCount"`
+					KeepDays        int    `json:"keepDays"`
+					Enabled         bool   `json:"enabled"`
+					LastFetchedAt   string `json:"lastFetchedAt"`
+					LastStatus      string `json:"lastStatus"`
+					DownloadedCount int64  `json:"downloadedCount"`
 				} `json:"feeds"`
 			} `json:"document"`
 		}
@@ -524,14 +532,18 @@ func (s *WallFeedConfigStore) Reload() {
 			feeds := make([]WallFeedConfig, 0, len(resp.Document.Feeds))
 			for _, f := range resp.Document.Feeds {
 				feeds = append(feeds, WallFeedConfig{
-					ID:            f.ID,
-					Name:          f.Name,
-					QueryOrURL:    f.QueryOrURL,
-					Mode:          f.DeliveryMode,
-					ScheduleTime:  f.ScheduleTime,
-					Enabled:       f.Enabled,
-					LastFetchedAt: f.LastFetchedAt,
-					LastStatus:    f.LastStatus,
+					ID:              f.ID,
+					Name:            f.Name,
+					QueryOrURL:      f.QueryOrURL,
+					Mode:            f.DeliveryMode,
+					ScheduleTime:    f.ScheduleTime,
+					MaxHeight:       f.MaxHeight,
+					DailyCount:      f.DailyCount,
+					KeepDays:        f.KeepDays,
+					Enabled:         f.Enabled,
+					LastFetchedAt:   f.LastFetchedAt,
+					LastStatus:      f.LastStatus,
+					DownloadedCount: f.DownloadedCount,
 				})
 			}
 			s.doc = WallFeedsDocument{SchemaVersion: max(1, resp.Document.Version), Feeds: feeds}
@@ -636,23 +648,45 @@ func (s *WallFeedConfigStore) Remove(id string) error {
 }
 
 func (s *WallFeedConfigStore) MarkFetched(id, status, fetchedAt string) error {
+	return s.RecordRun(id, status, 0, fetchedAt)
+}
+
+// RecordRun persists feed fetch status and downloaded item count via Rust wall.feed_record_run when available.
+func (s *WallFeedConfigStore) RecordRun(id, status string, downloadedCount int64, fetchedAt string) error {
+	if downloadedCount < 0 {
+		downloadedCount = 0
+	}
+	if fetchedAt == "" {
+		fetchedAt = time.Now().UTC().Format(time.RFC3339)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.paused {
 		return fmt.Errorf("wall feeds persistence paused: %s", s.corruptError)
+	}
+	if k := coreabi.Shared(); k != nil {
+		if err := k.RecordWallFeedRun(s.path, id, status, downloadedCount, fetchedAt); err == nil {
+			for i := range s.doc.Feeds {
+				if s.doc.Feeds[i].ID == id {
+					s.doc.Feeds[i].LastFetchedAt = fetchedAt
+					s.doc.Feeds[i].LastStatus = status
+					s.doc.Feeds[i].DownloadedCount = downloadedCount
+					break
+				}
+			}
+			return nil
+		}
 	}
 	nextFeeds := slices.Clone(s.doc.Feeds)
 	idx := slices.IndexFunc(nextFeeds, func(cur WallFeedConfig) bool { return cur.ID == id })
 	if idx < 0 {
 		return nil
 	}
-	if fetchedAt == "" {
-		fetchedAt = time.Now().UTC().Format(time.RFC3339)
-	}
 	nextFeeds[idx].LastFetchedAt = fetchedAt
 	nextFeeds[idx].LastStatus = status
+	nextFeeds[idx].DownloadedCount = downloadedCount
 	next := WallFeedsDocument{SchemaVersion: s.doc.SchemaVersion, Feeds: nextFeeds}
-	if err := writeJSONAtomic(s.path, next); err != nil {
+	if err := saveWallFeedsAtomic(s.path, next); err != nil {
 		return err
 	}
 	s.doc = next

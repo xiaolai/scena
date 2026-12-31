@@ -121,10 +121,29 @@ public actor DoubanRatingsClient {
 
         await waitForSpacing()
 
-        var request = URLRequest(url: requestURL, timeoutInterval: 6)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let token = secretStore.get(account: tokenAccount), !token.isEmpty {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let token = secretStore.get(account: tokenAccount)
+        var request: URLRequest
+        if let bridge = try? ScenaCoreBridge.requireShared() {
+            var payload: [String: Any] = ["provider": "douban_suggest", "query": queryText]
+            if let custom = customEndpointURL?.absoluteString { payload["doubanEndpoint"] = custom }
+            if let token, !token.isEmpty { payload["doubanToken"] = token }
+            if let built = try? bridge.dispatch(op: "ratings_http.build_request", payload: payload),
+               let rawURL = built["url"] as? String,
+               let builtURL = URL(string: rawURL),
+               builtURL.scheme?.lowercased() == "https" {
+                request = URLRequest(url: builtURL, timeoutInterval: 6)
+                if let headers = built["headers"] as? [String: String] {
+                    for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
+                }
+            } else {
+                request = URLRequest(url: requestURL, timeoutInterval: 6)
+                request.setValue("application/json", forHTTPHeaderField: "Accept")
+                if let token, !token.isEmpty { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+            }
+        } else {
+            request = URLRequest(url: requestURL, timeoutInterval: 6)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            if let token, !token.isEmpty { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         }
 
         // 5. Execute single request — ZERO retries on any error, empty `[]`, block status, or CAPTCHA HTML.
@@ -323,6 +342,28 @@ public actor DoubanRatingsClient {
                 return abs(cy - year) <= 1
             }
             return true
+        }
+
+        if let body = String(data: data, encoding: .utf8),
+           let bridge = try? ScenaCoreBridge.requireShared(),
+           let parsed = try? bridge.dispatch(
+            op: "ratings_http.parse_response",
+            payload: ["provider": "douban_suggest", "body": body]
+           ),
+           let rows = parsed["items"] as? [[String: Any]] {
+            if let hit = rows.first(where: {
+                matches(
+                    candTitle: $0["title"] as? String,
+                    candOrig: $0["subTitle"] as? String,
+                    candYearRaw: ($0["year"] as? NSNumber)?.stringValue ?? ($0["year"] as? String)
+                )
+            }) {
+                let rawID = (hit["doubanId"] as? String)
+                let validID = rawID.flatMap { MediaIdentityNormalizer.extractDoubanID(from: $0) }
+                let rawRating = (hit["rating"] as? NSNumber)?.doubleValue
+                let validRating = rawRating.flatMap { ($0.isFinite && (0...10).contains($0)) ? $0 : nil }
+                return (validID, hit["title"] as? String, validRating, (hit["votes"] as? NSNumber)?.intValue)
+            }
         }
 
         if let rows = try? JSONDecoder().decode([SuggestRow].self, from: data) {

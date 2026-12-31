@@ -40,6 +40,8 @@
     <Compile Include="..\Services\LibraryGroupingHelper.cs" Link="Services\LibraryGroupingHelper.cs" />
     <Compile Include="..\Services\AudioDspPresets.cs" Link="Services\AudioDspPresets.cs" />
     <Compile Include="..\Services\ExternalStdioPluginService.cs" Link="Services\ExternalStdioPluginService.cs" />
+    <Compile Include="..\Services\WallFeedScheduler.cs" Link="Services\WallFeedScheduler.cs" />
+    <Compile Include="..\Services\SubtitlePngCompositor.cs" Link="Services\SubtitlePngCompositor.cs" />
     <Compile Include="..\Services\XiaoyuzhouEpisodeResolver.cs" Link="Services\XiaoyuzhouEpisodeResolver.cs" />
     <Compile Include="..\Services\StreamUrlResolver.cs" Link="Services\StreamUrlResolver.cs" />
     <Compile Include="..\Services\ScrubThumbnailService.cs" Link="Services\ScrubThumbnailService.cs" />

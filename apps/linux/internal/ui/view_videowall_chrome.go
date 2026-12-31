@@ -164,30 +164,67 @@ func (v *VideoWallView) promptLoadFolder() {
 			return
 		}
 		dir := f.GetPath()
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			v.mw.ShowToast(state.Tr("wall.readFolderFailedPrefix", "Read folder failed: ") + err.Error())
+		var hidden []string
+		if v.app != nil && v.app.History != nil {
+			hidden = v.app.History.HiddenFolderPaths()
+		}
+		var paths []string
+		if v.app != nil && v.app.Kernel != nil {
+			if scanned, sErr := v.app.Kernel.ScanWallFolder(dir, hidden, nil, 8); sErr == nil {
+				for _, sf := range scanned.Files {
+					paths = append(paths, sf.Path)
+				}
+			}
+		}
+		if len(paths) == 0 {
+			videoExts := map[string]bool{".mp4": true, ".mkv": true, ".mov": true, ".webm": true, ".m4v": true, ".avi": true, ".ts": true, ".m2ts": true, ".wmv": true, ".flv": true, ".mpg": true, ".mpeg": true, ".ogv": true}
+			_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, wErr error) error {
+				if wErr != nil {
+					return nil
+				}
+				if d.IsDir() {
+					if p != dir && strings.HasPrefix(d.Name(), ".") {
+						return filepath.SkipDir
+					}
+					if state.IsPathHidden(p, hidden) {
+						return filepath.SkipDir
+					}
+					return nil
+				}
+				if strings.HasPrefix(d.Name(), ".") || state.IsPathHidden(p, hidden) {
+					return nil
+				}
+				if videoExts[strings.ToLower(filepath.Ext(d.Name()))] {
+					paths = append(paths, p)
+				}
+				return nil
+			})
+		}
+		if len(paths) == 0 {
+			v.mw.ShowToast(state.Tr("wall.noVideosInFolder", "No supported video files found in folder."))
 			return
 		}
-		videoExts := map[string]bool{".mp4": true, ".mkv": true, ".mov": true, ".webm": true, ".m4v": true, ".avi": true, ".ts": true}
-		added := 0
-		for _, e := range entries {
-			if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
-				continue
-			}
-			if videoExts[strings.ToLower(filepath.Ext(e.Name()))] {
-				if len(v.tiles) >= maxWallSlots {
-					break
-				}
-				v.AddTile(filepath.Join(dir, e.Name()), e.Name())
-				added++
-			}
+		now := time.Now().UnixNano()
+		next := slices.Clone(v.tiles)
+		for i, p := range paths {
+			next = append(next, models.TubeWallTile{
+				ID:         fmt.Sprintf("tile-%d-%d", now, i),
+				Title:      filepath.Base(p),
+				Source:     p,
+				Subtitle:   state.Tr("nav.muteSource", "Muted"),
+				Resolution: "Auto",
+			})
 		}
-		if added == 0 {
-			v.mw.ShowToast(state.Tr("wall.noVideosInFolder", "No supported video files found in folder."))
-		} else {
-			v.mw.ShowToast(fmt.Sprintf(state.Tr("wall.loadedFolderFormat", "Loaded %d tile(s) from %s"), added, filepath.Base(dir)))
+		if err := v.app.Prefs.Update(func(p *models.Preferences) { p.VideoWallTiles = next }); err != nil {
+			v.mw.ShowToast(state.Tr("wall.saveTileFailedPrefix", "Failed to save Wall tile: ") + err.Error())
+			return
 		}
+		v.tiles = next
+		if v.activeTileID == "" && len(next) > 0 {
+			v.activeTileID = next[0].ID
+		}
+		v.Refresh()
+		v.mw.ShowToast(fmt.Sprintf(state.Tr("wall.loadedFolderFormat", "Loaded %d tile(s) from %s"), len(paths), filepath.Base(dir)))
 	})
 	dlg.SelectFolder(&v.mw.Win.Window, nil, cb, token)
 }
@@ -464,9 +501,6 @@ func (v *VideoWallView) loadCollection(coll models.WallCollection) {
 	v.preCueTileID = ""
 	var next []models.TubeWallTile
 	for _, src := range coll.Sources {
-		if len(next) >= maxWallSlots {
-			break
-		}
 		next = append(next, models.TubeWallTile{
 			ID:     fmt.Sprintf("tile-%d-%d", time.Now().UnixNano(), len(next)),
 			Title:  filepath.Base(src),
@@ -474,6 +508,7 @@ func (v *VideoWallView) loadCollection(coll models.WallCollection) {
 		})
 	}
 	v.tiles = next
+	v.currentPage = 0
 	_ = v.app.Prefs.Update(func(p *models.Preferences) { p.VideoWallTiles = next })
 	v.Refresh()
 	if heroOpen && len(v.tiles) > 0 {

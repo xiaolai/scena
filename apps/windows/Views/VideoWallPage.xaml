@@ -182,6 +182,16 @@
                         <FontIcon Glyph="&#xE71B;" FontSize="{StaticResource ScenaFontSizeBody}" Foreground="{ThemeResource ScenaBrushCinemaText}" />
                     </Button>
 
+                    <Button x:Name="AddFolderTileButton"
+                            Click="AddFolderTileButton_Click"
+                            Padding="{StaticResource ScenaThicknessPadDockBtn}"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            AutomationProperties.AutomationId="WallAddFolderButton"
+                            AutomationProperties.Name="Scan folder recursively">
+                        <FontIcon Glyph="&#xE8B7;" FontSize="{StaticResource ScenaFontSizeBody}" Foreground="{ThemeResource ScenaBrushCinemaText}" />
+                    </Button>
+
                     <Rectangle Width="{StaticResource ScenaSpaceStrokeThin}" Height="{StaticResource ScenaSpaceDimRing}" Fill="{ThemeResource ScenaBrushCinemaRim}" Margin="{StaticResource ScenaThicknessMarginWallDivider}" />
 
                     <ComboBox x:Name="LayoutComboBox"
@@ -195,6 +205,46 @@
                         <ComboBoxItem Content="2×2" Tag="2x2" />
                         <ComboBoxItem Content="2×3" Tag="2x3" />
                     </ComboBox>
+
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="{StaticResource ScenaSpaceXs}"
+                                VerticalAlignment="Center"
+                                Visibility="{x:Bind BoolToVisibility(ViewModel.ShowPaginationControls), Mode=OneWay}">
+                        <Button x:Name="PrevPageButton"
+                                Click="PrevPageButton_Click"
+                                IsEnabled="{x:Bind ViewModel.HasPrevPage, Mode=OneWay}"
+                                Padding="{StaticResource ScenaThicknessPadCompactIcon}"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                AutomationProperties.AutomationId="WallPrevPageButton"
+                                AutomationProperties.Name="Previous page">
+                            <FontIcon Glyph="&#xE76B;" FontSize="{StaticResource ScenaFontSizeCaption}" Foreground="{ThemeResource ScenaBrushCinemaText}" />
+                        </Button>
+                        <TextBlock Text="{x:Bind ViewModel.PageIndicatorText, Mode=OneWay}"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource ScenaBrushCinemaSubText}"
+                                   VerticalAlignment="Center" />
+                        <Button x:Name="NextPageButton"
+                                Click="NextPageButton_Click"
+                                IsEnabled="{x:Bind ViewModel.HasNextPage, Mode=OneWay}"
+                                Padding="{StaticResource ScenaThicknessPadCompactIcon}"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                AutomationProperties.AutomationId="WallNextPageButton"
+                                AutomationProperties.Name="Next page">
+                            <FontIcon Glyph="&#xE76C;" FontSize="{StaticResource ScenaFontSizeCaption}" Foreground="{ThemeResource ScenaBrushCinemaText}" />
+                        </Button>
+                    </StackPanel>
+
+                    <Button x:Name="ShuffleTilesButton"
+                            Click="ShuffleTilesButton_Click"
+                            Padding="{StaticResource ScenaThicknessPadDockBtn}"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            AutomationProperties.AutomationId="WallShuffleTilesButton"
+                            AutomationProperties.Name="Shuffle tile order">
+                        <FontIcon Glyph="&#xE8AB;" FontSize="{StaticResource ScenaFontSizeBody}" Foreground="{ThemeResource ScenaBrushCinemaText}" />
+                    </Button>
 
                     <ToggleButton x:Name="DirectorToggleButton"
                                   IsChecked="{x:Bind ViewModel.DirectorRunning, Mode=TwoWay}"

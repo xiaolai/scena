@@ -3,10 +3,8 @@ package ui
 import (
 	"fmt"
 	"math"
-	"os"
 	"path/filepath"
 	"slices"
-	"time"
 
 	"codeberg.org/puregotk/puregotk/v4/gio"
 	"codeberg.org/puregotk/puregotk/v4/gtk"
@@ -48,6 +46,7 @@ type CinemaInspector struct {
 	subWtDrop   *gtk.DropDown
 	subColDrop  *gtk.DropDown
 	subBgDrop   *gtk.DropDown
+	sub2Drop    *gtk.DropDown
 	subPosScl   *gtk.Scale
 	subMargScl  *gtk.Scale
 	sub2OffLbl  *gtk.Label
@@ -66,6 +65,7 @@ type CinemaInspector struct {
 	subWtNotify    notifySlot
 	subColNotify   notifySlot
 	subBgNotify    notifySlot
+	sub2Notify     notifySlot
 	onClose        func(gtk.Button)
 	onTabAudio     func(gtk.ToggleButton)
 	onTabVideo     func(gtk.ToggleButton)
@@ -508,212 +508,6 @@ func (ins *CinemaInspector) applyVideoFlip() {
 		return
 	}
 	ins.cinema.player.SetVideoFilter(mpv.BuildVideoFlipFilter(ins.flipHBtn.GetActive(), ins.flipVBtn.GetActive()))
-}
-
-func (ins *CinemaInspector) captureScreenshot() {
-	if ins.cinema.player == nil {
-		return
-	}
-	dir := filepath.Join(ins.cinema.app.Prefs.DataDir(), "screenshots")
-	_ = os.MkdirAll(dir, 0o700)
-	dest := filepath.Join(dir, fmt.Sprintf("scena-%s.png", time.Now().Format("20060102-150405")))
-	includeSubs := ins.cinema.app.Prefs.Snapshot().ScreenshotIncludeSubtitles
-	if err := ins.cinema.player.ScreenshotToFileWithSubtitles(dest, includeSubs); err != nil {
-		ins.cinema.mw.ShowToast(state.Tr("screenshot.failedPrefix", "Screenshot failed: ") + err.Error())
-		return
-	}
-	ins.cinema.ShowOSD(state.Tr("screenshot.saved", "Screenshot Saved"))
-	ins.cinema.mw.ShowToast(state.Tr("screenshot.savedPrefix", "Saved ") + filepath.Base(dest))
-}
-
-func (ins *CinemaInspector) buildSubsTab() *gtk.Box {
-	box := gtk.NewBox(gtk.OrientationVerticalValue, SpaceSM)
-
-	// Live Subtitle Studio preview stage.
-	prevStage := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("none", 0))
-	prevStage.AddCssClass("scena-sub-preview-stage")
-	prevStage.SetValign(gtk.AlignCenterValue)
-	prevLbl := gtk.NewLabel(state.Tr("subtitle.linuxPreviewSample", "The quick brown fox jumps · 字幕实时预览"))
-	prevLbl.AddCssClass("scena-subtitle-overlay")
-	prevLbl.SetHalign(gtk.AlignCenterValue)
-	prevLbl.SetValign(gtk.AlignEndValue)
-	prevLbl.SetWrap(true)
-	prevLbl.SetJustify(gtk.JustifyCenterValue)
-	ins.subPrevBox = prevStage
-	ins.subPreview = prevLbl
-	prevStage.Append(&prevLbl.Widget)
-	box.Append(&prevStage.Widget)
-
-	card := gtk.NewBox(gtk.OrientationVerticalValue, SpaceXS)
-	card.AddCssClass("scena-inspector-card")
-
-	fileRow := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceXS)
-	l1 := gtk.NewButtonWithLabel(state.Tr("cinema.loadPrimarySubtitle", "Load Sub 1…"))
-	l1.SetHexpand(true)
-	l2 := gtk.NewButtonWithLabel(state.Tr("cinema.loadSecondarySubtitle", "Load Sub 2…"))
-	l2.SetHexpand(true)
-	ins.onLoadSub1 = func(_ gtk.Button) { ins.cinema.PromptSubtitleFile(false) }
-	ins.onLoadSub2 = func(_ gtk.Button) { ins.cinema.PromptSubtitleFile(true) }
-	l1.ConnectClicked(&ins.onLoadSub1)
-	l2.ConnectClicked(&ins.onLoadSub2)
-	fileRow.Append(&l1.Widget)
-	fileRow.Append(&l2.Widget)
-	card.Append(&fileRow.Widget)
-
-	fonts := []string{"Sans", "Serif", "Monospace", "Noto Sans CJK SC"}
-	fDrop := gtk.NewDropDown(gtk.NewStringList(fonts), nil)
-	ins.subFontDrop = fDrop
-	ins.subFontNotify.watchUint(&fDrop.Object, fDrop.GetSelected, func(sel uint32) {
-		if ins.suppress || int(sel) >= len(fonts) {
-			return
-		}
-		f := fonts[sel]
-		_ = ins.cinema.app.Prefs.Update(func(p *models.Preferences) { p.SubtitleFontFamily = f })
-		ins.applySubtitlePreview()
-	})
-	card.Append(&fDrop.Widget)
-
-	sRow := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceXS)
-	sLbl := gtk.NewLabel(state.Tr("subtitle.size", "Size"))
-	sScl := gtk.NewScaleWithRange(gtk.OrientationHorizontalValue, 70, 180, 5)
-	sScl.SetDrawValue(false)
-	sScl.SetHexpand(true)
-	sScl.SetValue(100)
-	ins.subSizeScl = sScl
-	ins.onSubSize = func(r gtk.Range) {
-		if ins.suppress {
-			return
-		}
-		sc := r.GetValue() / 100.0
-		_ = ins.cinema.app.Prefs.Update(func(p *models.Preferences) { p.SubtitleFontScale = sc })
-		ins.applySubtitlePreview()
-	}
-	sScl.ConnectValueChanged(&ins.onSubSize)
-	sRow.Append(&sLbl.Widget)
-	sRow.Append(&sScl.Widget)
-	card.Append(&sRow.Widget)
-
-	weights := []int{400, 500, 700}
-	wDrop := gtk.NewDropDown(gtk.NewStringList([]string{state.Tr("subtitle.weightRegular", "Regular"), state.Tr("subtitle.weightMedium", "Medium"), state.Tr("subtitle.weightBold", "Bold")}), nil)
-	ins.subWtDrop = wDrop
-	ins.subWtNotify.watchUint(&wDrop.Object, wDrop.GetSelected, func(sel uint32) {
-		if ins.suppress || int(sel) >= len(weights) {
-			return
-		}
-		w := weights[sel]
-		_ = ins.cinema.app.Prefs.Update(func(p *models.Preferences) { p.SubtitleWeight = w })
-		ins.applySubtitlePreview()
-	})
-
-	colors := []string{"white", "yellow", "cyan", "amber"}
-	cDrop := gtk.NewDropDown(gtk.NewStringList([]string{state.Tr("subtitle.colorWhite", "White"), state.Tr("subtitle.colorYellow", "Yellow"), state.Tr("subtitle.colorCyan", "Cyan"), state.Tr("subtitle.colorAmber", "Amber")}), nil)
-	ins.subColDrop = cDrop
-	ins.subColNotify.watchUint(&cDrop.Object, cDrop.GetSelected, func(sel uint32) {
-		if ins.suppress || int(sel) >= len(colors) {
-			return
-		}
-		col := colors[sel]
-		_ = ins.cinema.app.Prefs.Update(func(p *models.Preferences) { p.SubtitleColor = col })
-		ins.applySubtitlePreview()
-	})
-
-	bgs := []string{"pill", "soft", "outline", "none"}
-	bgDrop := gtk.NewDropDown(gtk.NewStringList([]string{state.Tr("subtitle.bgDarkPill", "Dark Pill"), state.Tr("subtitle.bgSoftBox", "Soft Box"), state.Tr("subtitle.bgOutline", "Outline"), state.Tr("subtitle.bgNone", "None")}), nil)
-	ins.subBgDrop = bgDrop
-	ins.subBgNotify.watchUint(&bgDrop.Object, bgDrop.GetSelected, func(sel uint32) {
-		if ins.suppress || int(sel) >= len(bgs) {
-			return
-		}
-		bg := bgs[sel]
-		_ = ins.cinema.app.Prefs.Update(func(p *models.Preferences) { p.SubtitleBackdrop = bg })
-		ins.applySubtitlePreview()
-	})
-
-	stRow := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceXS)
-	stRow.Append(&wDrop.Widget)
-	stRow.Append(&cDrop.Widget)
-	stRow.Append(&bgDrop.Widget)
-	card.Append(&stRow.Widget)
-
-	pRow := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceXS)
-	pLbl := gtk.NewLabel(state.Tr("subtitle.verticalPosition", "Vertical"))
-	pScl := gtk.NewScaleWithRange(gtk.OrientationHorizontalValue, 0, 40, 2)
-	pScl.SetDrawValue(false)
-	pScl.SetHexpand(true)
-	ins.subPosScl = pScl
-	ins.onSubPos = func(r gtk.Range) {
-		if ins.suppress {
-			return
-		}
-		val := r.GetValue()
-		_ = ins.cinema.app.Prefs.Update(func(p *models.Preferences) { p.SubtitlePosPercent = val })
-		ins.applySubtitlePreview()
-	}
-	pScl.ConnectValueChanged(&ins.onSubPos)
-	pRow.Append(&pLbl.Widget)
-	pRow.Append(&pScl.Widget)
-	card.Append(&pRow.Widget)
-
-	mRow := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceXS)
-	mLbl := gtk.NewLabel(state.Tr("subtitle.verticalMargin", "Margin"))
-	mScl := gtk.NewScaleWithRange(gtk.OrientationHorizontalValue, 4, 96, 2)
-	mScl.SetDrawValue(false)
-	mScl.SetHexpand(true)
-	mScl.SetValue(18)
-	ins.subMargScl = mScl
-	ins.onSubMarg = func(r gtk.Range) {
-		if ins.suppress {
-			return
-		}
-		val := int(r.GetValue())
-		_ = ins.cinema.app.Prefs.Update(func(p *models.Preferences) { p.SubtitleMarginPx = val })
-		ins.applySubtitlePreview()
-	}
-	mScl.ConnectValueChanged(&ins.onSubMarg)
-	mRow.Append(&mLbl.Widget)
-	mRow.Append(&mScl.Widget)
-	card.Append(&mRow.Widget)
-
-	offRow := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceXS)
-	offTitle := gtk.NewLabel(state.Tr("subtitle.secondaryOffset", "Sub 2 Offset"))
-	offTitle.SetHexpand(true)
-	offTitle.SetXalign(0)
-	oMinus := gtk.NewButtonWithLabel("−0.5s")
-	oMinus.AddCssClass("flat")
-	oLbl := gtk.NewLabel("0.0s")
-	oLbl.AddCssClass("numeric")
-	ins.sub2OffLbl = oLbl
-	oPlus := gtk.NewButtonWithLabel("+0.5s")
-	oPlus.AddCssClass("flat")
-	ins.onSub2Minus = func(_ gtk.Button) { ins.adjustSub2Offset(-0.5) }
-	ins.onSub2Plus = func(_ gtk.Button) { ins.adjustSub2Offset(0.5) }
-	oMinus.ConnectClicked(&ins.onSub2Minus)
-	oPlus.ConnectClicked(&ins.onSub2Plus)
-	offRow.Append(&offTitle.Widget)
-	offRow.Append(&oMinus.Widget)
-	offRow.Append(&oLbl.Widget)
-	offRow.Append(&oPlus.Widget)
-	card.Append(&offRow.Widget)
-
-	box.Append(&card.Widget)
-	return box
-}
-
-func (ins *CinemaInspector) adjustSub2Offset(delta float64) {
-	var cur float64
-	_ = ins.cinema.app.Prefs.Update(func(p *models.Preferences) {
-		p.SecondarySubtitleOffsetSec += delta
-		cur = p.SecondarySubtitleOffsetSec
-	})
-	ins.sub2OffLbl.SetText(fmt.Sprintf("%+.1fs", cur))
-	ins.cinema.ShowOSD(fmt.Sprintf(state.Tr("subtitle.secondaryOffsetFormat", "Sub 2 Offset %+.1fs"), cur))
-}
-
-func (ins *CinemaInspector) applySubtitlePreview() {
-	ins.cinema.ApplySubtitleStyle()
-	if ins.subPreview != nil {
-		applySubtitleClasses(ins.subPreview, ins.cinema.app.Prefs.Snapshot())
-	}
 }
 
 func (ins *CinemaInspector) buildQueueTab() *gtk.Box {

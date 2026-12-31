@@ -48,15 +48,12 @@ func (v *VideoWallView) PromoteNextToStage() {
 }
 
 func (v *VideoWallView) JumpActiveToPeak(random bool) {
-	if len(v.tiles) == 0 {
+	if len(v.pageTiles) == 0 {
 		return
 	}
-	idx := 0
-	for i, t := range v.tiles {
-		if t.ID == v.activeTileID {
-			idx = i
-			break
-		}
+	idx := v.pageSlotIndexForTileID(v.activeTileID)
+	if idx < 0 {
+		idx = 0
 	}
 	s := v.slots[idx]
 	if s.player == nil {
@@ -80,7 +77,7 @@ func (v *VideoWallView) JumpActiveToPeak(random bool) {
 }
 
 func (v *VideoWallView) runHeatDirector() {
-	if !v.heatDirector || len(v.tiles) < 2 || time.Since(v.lastDirectorTick) < 2*time.Second {
+	if !v.heatDirector || len(v.pageTiles) < 2 || time.Since(v.lastDirectorTick) < 2*time.Second {
 		return
 	}
 	snapPrefs := v.app.Prefs.Snapshot()
@@ -99,7 +96,7 @@ func (v *VideoWallView) runHeatDirector() {
 	v.lastDirectorTick = time.Now()
 	bestIdx := -1
 	bestHeat := 0.0
-	for i := 0; i < len(v.tiles) && i < maxWallSlots; i++ {
+	for i := 0; i < len(v.pageTiles) && i < maxWallSlots; i++ {
 		s := v.slots[i]
 		if s.player == nil || len(s.heatCurve) == 0 {
 			continue
@@ -119,13 +116,13 @@ func (v *VideoWallView) runHeatDirector() {
 			bestIdx = i
 		}
 	}
-	if bestIdx >= 0 && v.tiles[bestIdx].ID != v.activeTileID {
+	if bestIdx >= 0 && v.pageTiles[bestIdx].ID != v.activeTileID {
 		if k := coreabi.Shared(); k != nil {
 			var framesResp struct {
 				Columns int `json:"columns"`
 			}
 			_ = k.Dispatch("wall.compute_frames", map[string]any{
-				"count":              len(v.tiles),
+				"count":              len(v.pageTiles),
 				"style":              v.app.Prefs.Snapshot().WallLayout,
 				"canvasWidth":        1280.0,
 				"canvasHeight":       720.0,
@@ -141,9 +138,9 @@ func (v *VideoWallView) runHeatDirector() {
 			}, &xfResp)
 		}
 		if v.app.Prefs.WallPreCueEnabled() {
-			v.preCueTileID = v.tiles[bestIdx].ID
+			v.preCueTileID = v.pageTiles[bestIdx].ID
 		}
-		v.SelectAudioTile(v.tiles[bestIdx].ID)
+		v.SelectAudioTile(v.pageTiles[bestIdx].ID)
 	}
 }
 
@@ -185,8 +182,8 @@ func (v *VideoWallView) BookmarkActiveTile() {
 		}
 	}
 	pos := 0.0
-	if idx < maxWallSlots && v.slots[idx].player != nil {
-		pos = v.slots[idx].player.Snapshot().Position
+	if sIdx := v.pageSlotIndexForTileID(v.tiles[idx].ID); sIdx >= 0 && sIdx < maxWallSlots && v.slots[sIdx].player != nil {
+		pos = v.slots[sIdx].player.Snapshot().Position
 	}
 	bm := models.WallBookmark{
 		ID:       fmt.Sprintf("bm-%d", time.Now().UnixNano()),
@@ -198,7 +195,9 @@ func (v *VideoWallView) BookmarkActiveTile() {
 	_ = v.app.Prefs.Update(func(p *models.Preferences) {
 		p.WallBookmarks = append(p.WallBookmarks, bm)
 	})
-	v.slots[idx].lastHeatKey = ""
+	if sIdx := v.pageSlotIndexForTileID(v.tiles[idx].ID); sIdx >= 0 && sIdx < maxWallSlots {
+		v.slots[sIdx].lastHeatKey = ""
+	}
 	v.mw.ShowToast(fmt.Sprintf(state.Tr("wall.bookmarkedFormat", "Bookmarked %s @ %s"), bm.Title, formatClock(bm.Position)))
 }
 
@@ -260,7 +259,7 @@ func (v *VideoWallView) RemoveTile(idx int) {
 }
 
 func (v *VideoWallView) UndoTrash() bool {
-	if len(v.trashedTiles) == 0 || len(v.tiles) >= maxWallSlots {
+	if len(v.trashedTiles) == 0 {
 		return false
 	}
 	last := v.trashedTiles[len(v.trashedTiles)-1]
@@ -403,8 +402,8 @@ func (v *VideoWallView) TrimActiveClip(halfWindowSec float64) {
 		return
 	}
 	pos := 0.0
-	if idx < maxWallSlots && v.slots[idx].player != nil {
-		pos = v.slots[idx].player.Snapshot().Position
+	if sIdx := v.pageSlotIndexForTileID(tile.ID); sIdx >= 0 && sIdx < maxWallSlots && v.slots[sIdx].player != nil {
+		pos = v.slots[sIdx].player.Snapshot().Position
 	}
 	startSec := pos - halfWindowSec
 	if startSec < 0 {

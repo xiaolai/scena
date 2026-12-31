@@ -628,7 +628,7 @@ func (mw *MainWindow) handleSidebarInlineMute(it sidebarItem) {
 		if mw.WebChannel != nil && mw.WebChannel.activeChannelID == it.pluginID {
 			mw.WebChannel.SetBackgroundPaused(false, nextMuted)
 		}
-		mw.RebuildSidebar()
+		mw.UpdateSidebarStatus()
 		return
 	}
 	if it.route.Kind == "videowall" && mw.VideoWall != nil {
@@ -637,12 +637,12 @@ func (mw *MainWindow) handleSidebarInlineMute(it sidebarItem) {
 		} else {
 			mw.VideoWall.MuteAll()
 		}
-		mw.RebuildSidebar()
+		mw.UpdateSidebarStatus()
 		return
 	}
 	if mw.Cinema != nil {
 		mw.Cinema.ToggleMute()
-		mw.RebuildSidebar()
+		mw.UpdateSidebarStatus()
 	}
 }
 
@@ -654,7 +654,7 @@ func (mw *MainWindow) CopyTextToClipboard(text string) {
 	}
 }
 
-func (mw *MainWindow) RebuildSidebar() {
+func (mw *MainWindow) computeSidebarOptions() (channels []models.ChannelInfo, opts SidebarFilterOptions) {
 	snap := mw.App.Prefs.Snapshot()
 	unplayed := 0
 	if mw.App.Podcasts != nil {
@@ -695,7 +695,7 @@ func (mw *MainWindow) RebuildSidebar() {
 		audioKind = "channel"
 		audioChID = mw.WebChannel.activeChannel.Slug
 	}
-	opts := SidebarFilterOptions{
+	opts = SidebarFilterOptions{
 		MasterEnabled:        true,
 		MutedIDs:             snap.MutedChannelIDs,
 		IsVisible:            mw.App.IsChannelVisible,
@@ -710,13 +710,27 @@ func (mw *MainWindow) RebuildSidebar() {
 		ActiveAudioKind:      audioKind,
 		ActiveAudioChannelID: audioChID,
 	}
-	channels := mw.App.Catalog.Channels
+	channels = mw.App.Catalog.Channels
 	if mw.App.ChannelsState != nil {
 		st := mw.App.ChannelsState.Snapshot()
 		opts.MasterEnabled = st.MasterEnabled
 		opts.PinnedIDs = st.PinnedIDs
 		channels = mw.App.Catalog.OrderedChannels(st.ChannelOrder)
 	}
+	return channels, opts
+}
+
+// UpdateSidebarStatus updates sidebar badges and Now Playing state in place when structure is unchanged.
+func (mw *MainWindow) UpdateSidebarStatus() {
+	channels, opts := mw.computeSidebarOptions()
+	if !mw.Sidebar.UpdateBadgesAndNowPlaying(opts) {
+		mw.Sidebar.RebuildWithOptions(channels, opts)
+		mw.Sidebar.SelectRoute(mw.activeRoute)
+	}
+}
+
+func (mw *MainWindow) RebuildSidebar() {
+	channels, opts := mw.computeSidebarOptions()
 	mw.Sidebar.RebuildWithOptions(channels, opts)
 	mw.Sidebar.SelectRoute(mw.activeRoute)
 }

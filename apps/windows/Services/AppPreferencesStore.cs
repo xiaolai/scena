@@ -11,6 +11,7 @@ public sealed class AppPreferencesStore
     {
         WriteIndented = true,
         PropertyNameCaseInsensitive = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
     private readonly string _mutexName;
@@ -94,6 +95,36 @@ public sealed class AppPreferencesStore
     private bool TryReadFromDiskUnlocked(out AppPreferences preferences)
     {
         preferences = new AppPreferences();
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            try
+            {
+                var data = kernel.DispatchData("preferences.load", new { filePath = PreferencesPath });
+                if (data.TryGetProperty("corrupt", out var corrupt) && corrupt.GetBoolean())
+                {
+                    return false;
+                }
+                if (!data.TryGetProperty("exists", out var exists) || !exists.GetBoolean())
+                {
+                    preferences = new AppPreferences();
+                    return true;
+                }
+                if (data.TryGetProperty("preferences", out var prefsEl) && prefsEl.ValueKind == JsonValueKind.Object)
+                {
+                    var decoded = prefsEl.Deserialize<AppPreferences>(JsonOptions);
+                    if (decoded is null) return false;
+                    preferences = decoded;
+                    return true;
+                }
+                return false;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         try
         {
             string raw = File.ReadAllText(PreferencesPath);
@@ -101,29 +132,6 @@ public sealed class AppPreferencesStore
             if (parsed is null)
             {
                 return false;
-            }
-            var kernel = CoreKernelService.Shared;
-            if (kernel.IsAvailable)
-            {
-                var validated = kernel.DispatchData("preferences.validate", new
-                {
-                    preferences = new
-                    {
-                        playbackSpeed = parsed.PlaybackSpeed,
-                        volume = parsed.Volume,
-                        audioDelayMs = parsed.AudioDelayMs,
-                        audioEQPreset = parsed.AudioEQPreset,
-                        theme = parsed.Theme,
-                    },
-                });
-                if (validated.TryGetProperty("normalized", out var norm))
-                {
-                    if (norm.TryGetProperty("playbackSpeed", out var ps)) parsed.PlaybackSpeed = ps.GetDouble();
-                    if (norm.TryGetProperty("volume", out var vol)) parsed.Volume = vol.GetDouble();
-                    if (norm.TryGetProperty("audioDelayMs", out var ad)) parsed.AudioDelayMs = ad.GetInt64();
-                    if (norm.TryGetProperty("audioEQPreset", out var eq) && eq.GetString() is { } eqStr) parsed.AudioEQPreset = eqStr;
-                    if (norm.TryGetProperty("theme", out var th) && th.GetString() is { } thStr) parsed.Theme = thStr;
-                }
             }
             preferences = parsed;
             return true;
@@ -141,6 +149,29 @@ public sealed class AppPreferencesStore
 
     private bool WriteToDiskUnlocked(AppPreferences value)
     {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            try
+            {
+                var node = JsonSerializer.SerializeToNode(value, JsonOptions);
+                var validated = kernel.DispatchData("preferences.validate", new { preferences = node });
+                var normalized = validated.TryGetProperty("normalized", out var normEl)
+                    ? normEl
+                    : (object?)node;
+                var data = kernel.DispatchData("preferences.save", new
+                {
+                    filePath = PreferencesPath,
+                    preferences = normalized,
+                });
+                return data.TryGetProperty("saved", out var saved) && saved.GetBoolean();
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         Directory.CreateDirectory(SupportDirectory);
         string temp = $"{PreferencesPath}.{Guid.NewGuid():N}.tmp";
         try

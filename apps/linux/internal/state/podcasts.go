@@ -120,6 +120,36 @@ func NewPodcastStore(kernel *coreabi.Kernel, filePath string) *PodcastStore {
 func (s *PodcastStore) load() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.kernel != nil {
+		if res, err := s.kernel.LoadPodcastStore(s.path); err == nil {
+			if !res.Exists {
+				return
+			}
+			if res.Corrupt {
+				s.paused = true
+				msg := "Podcast store corrupt; writes paused to prevent data loss."
+				if res.Error != nil && *res.Error != "" {
+					msg = *res.Error
+				}
+				if res.BackupPath != nil && *res.BackupPath != "" {
+					msg = fmt.Sprintf("Podcast store corrupt — backed up to %s; writes paused.", filepath.Base(*res.BackupPath))
+				}
+				s.corruptError = msg
+				return
+			}
+			var doc models.PodcastStoreDocument
+			if len(res.Document) > 0 && json.Unmarshal(res.Document, &doc) == nil {
+				if doc.Shows == nil {
+					doc.Shows = []coreabi.PodcastShow{}
+				}
+				if doc.SchemaVersion <= 0 {
+					doc.SchemaVersion = 1
+				}
+				s.doc = doc
+				return
+			}
+		}
+	}
 	raw, err := os.ReadFile(s.path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -145,6 +175,85 @@ func (s *PodcastStore) load() {
 		doc.Shows = []coreabi.PodcastShow{}
 	}
 	s.doc = doc
+}
+
+func (s *PodcastStore) saveDocLocked(nextDoc models.PodcastStoreDocument) error {
+	if s.kernel != nil {
+		if err := s.kernel.SavePodcastStore(s.path, nextDoc); err == nil {
+			_ = os.Chmod(s.path, 0o600)
+			return nil
+		}
+	}
+	return writeJSONAtomic(s.path, nextDoc)
+}
+
+// UpdateEpisodeProgress delegates episode completion/position updates to Rust podcast_store.update_progress
+// and persists the updated document atomically.
+func (s *PodcastStore) UpdateEpisodeProgress(showID, epID string, posSec float64, durSec *float64, markPlayed *bool, resetPos bool) (coreabi.PodcastUpdateProgressResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.paused {
+		return coreabi.PodcastUpdateProgressResult{}, fmt.Errorf("podcast persistence paused (fail-closed): %s", s.corruptError)
+	}
+	nextShows := slices.Clone(s.doc.Shows)
+	showIdx := -1
+	epIdx := -1
+	for i := range nextShows {
+		if showID != "" && nextShows[i].ID != showID {
+			continue
+		}
+		for j := range nextShows[i].Episodes {
+			if nextShows[i].Episodes[j].ID == epID {
+				showIdx = i
+				epIdx = j
+				break
+			}
+		}
+		if showIdx >= 0 {
+			break
+		}
+	}
+	if showIdx < 0 {
+		return coreabi.PodcastUpdateProgressResult{}, nil
+	}
+	ep := nextShows[showIdx].Episodes[epIdx]
+	var res coreabi.PodcastUpdateProgressResult
+	if s.kernel != nil {
+		r, err := s.kernel.UpdatePodcastProgress(ep, posSec, durSec, markPlayed, resetPos)
+		if err != nil {
+			return coreabi.PodcastUpdateProgressResult{}, err
+		}
+		res = r
+		ep = r.Episode
+	} else {
+		if posSec < 0 {
+			posSec = 0
+		}
+		if markPlayed != nil {
+			ep.IsPlayed = *markPlayed
+			if !*markPlayed && resetPos {
+				posSec = 0
+			}
+		} else if durSec != nil && *durSec > 0 && (posSec >= *durSec*0.9 || (*durSec-posSec) <= 15) {
+			ep.IsPlayed = true
+		}
+		ep.PlaybackPosition = posSec
+		res = coreabi.PodcastUpdateProgressResult{
+			Episode:         ep,
+			IsPlayed:        ep.IsPlayed,
+			PositionSeconds: posSec,
+			DurationSeconds: durSec,
+		}
+	}
+	eps := slices.Clone(nextShows[showIdx].Episodes)
+	eps[epIdx] = ep
+	nextShows[showIdx].Episodes = eps
+	nextDoc := models.PodcastStoreDocument{SchemaVersion: s.doc.SchemaVersion, Shows: nextShows}
+	if err := s.saveDocLocked(nextDoc); err != nil {
+		return coreabi.PodcastUpdateProgressResult{}, err
+	}
+	s.doc = nextDoc
+	return res, nil
 }
 
 // LocalFeedSyntheticURL derives a stable, unique synthetic feed URL per imported local file.
@@ -203,12 +312,17 @@ func (s *PodcastStore) addFeedBytesInternal(raw []byte, feedURL string, allowLoc
 		return coreabi.PodcastShow{}, fmt.Errorf("show no longer subscribed")
 	}
 	if idx >= 0 {
+		if s.kernel != nil {
+			if merged, mErr := s.kernel.MergePodcastEpisodes(nextShows[idx].Episodes, show.Episodes, true); mErr == nil {
+				show.Episodes = merged.Episodes
+			}
+		}
 		nextShows[idx] = show
 	} else {
 		nextShows = append(nextShows, show)
 	}
 	nextDoc := models.PodcastStoreDocument{SchemaVersion: s.doc.SchemaVersion, Shows: nextShows}
-	if err := writeJSONAtomic(s.path, nextDoc); err != nil {
+	if err := s.saveDocLocked(nextDoc); err != nil {
 		return coreabi.PodcastShow{}, err
 	}
 	s.doc = nextDoc
@@ -344,7 +458,7 @@ func (s *PodcastStore) ImportOPMLBytes(raw []byte) ([]coreabi.OPMLSubscription, 
 	}
 	if added > 0 {
 		nextDoc := models.PodcastStoreDocument{SchemaVersion: s.doc.SchemaVersion, Shows: nextShows}
-		if err := writeJSONAtomic(s.path, nextDoc); err != nil {
+		if err := s.saveDocLocked(nextDoc); err != nil {
 			return nil, 0, err
 		}
 		s.doc = nextDoc
@@ -374,7 +488,7 @@ func (s *PodcastStore) RemoveShowByIDOrFeed(id, feedURL string) (bool, error) {
 		return false, nil
 	}
 	nextDoc := models.PodcastStoreDocument{SchemaVersion: s.doc.SchemaVersion, Shows: nextShows}
-	if err := writeJSONAtomic(s.path, nextDoc); err != nil {
+	if err := s.saveDocLocked(nextDoc); err != nil {
 		return false, err
 	}
 	s.doc = nextDoc

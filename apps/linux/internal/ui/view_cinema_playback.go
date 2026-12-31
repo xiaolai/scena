@@ -105,7 +105,7 @@ func (v *CinemaView) OpenMediaWithMeta(uriOrPath, title, subtitle, subtitlePath,
 		v.app.SyncSNIPlayback()
 		v.syncMiniPlayer()
 		if v.mw != nil {
-			v.mw.RebuildSidebar()
+			v.mw.UpdateSidebarStatus()
 		}
 		return
 	}
@@ -149,7 +149,7 @@ func (v *CinemaView) OpenMediaWithMeta(uriOrPath, title, subtitle, subtitlePath,
 	v.app.SNI.SetStatusText(state.Tr("status.playing", "Playing") + " · " + title)
 	v.app.SyncSNIPlayback()
 	if v.mw != nil {
-		v.mw.RebuildSidebar()
+		v.mw.UpdateSidebarStatus()
 	}
 }
 
@@ -318,6 +318,23 @@ func (v *CinemaView) refreshTracksIfChanged() {
 	v.audioDrop.SetSelected(selAudio)
 	v.subDrop.SetModel(gtk.NewStringList(subLabels))
 	v.subDrop.SetSelected(selSub)
+	if v.inspector != nil && v.inspector.sub2Drop != nil {
+		secLabels := make([]string, len(subLabels))
+		copy(secLabels, subLabels)
+		secLabels[0] = state.Tr("subtitle.secondaryOff", "Sub 2: Off")
+		curSec := v.player.SecondarySubtitleTrack()
+		var selSec uint32
+		for i, id := range subIDs {
+			if id == curSec && curSec > 0 {
+				selSec = uint32(i)
+				break
+			}
+		}
+		v.inspector.suppress = true
+		v.inspector.sub2Drop.SetModel(gtk.NewStringList(secLabels))
+		v.inspector.sub2Drop.SetSelected(selSec)
+		v.inspector.suppress = false
+	}
 }
 
 func (v *CinemaView) TogglePlayPause() {
@@ -379,6 +396,19 @@ func (v *CinemaView) persistPodcastResume(posSec, durSec float64, completed bool
 			p.PodcastResumeByEpisode[epID] = posSec
 		}
 	})
+	if v.app.Podcasts != nil {
+		var durPtr *float64
+		if durSec > 0 {
+			d := durSec
+			durPtr = &d
+		}
+		var playedPtr *bool
+		if completed {
+			t := true
+			playedPtr = &t
+		}
+		_, _ = v.app.Podcasts.UpdateEpisodeProgress("", epID, posSec, durPtr, playedPtr, false)
+	}
 }
 
 func (v *CinemaView) PauseForOtherStage() {
@@ -422,7 +452,7 @@ func (v *CinemaView) Stop() {
 	v.app.SyncSNIPlayback()
 	v.syncMiniPlayer()
 	if v.mw != nil {
-		v.mw.RebuildSidebar()
+		v.mw.UpdateSidebarStatus()
 	}
 }
 
@@ -554,7 +584,7 @@ func (v *CinemaView) tick() {
 		v.app.SyncSNIPlayback()
 		v.syncMiniPlayer()
 		if v.mw != nil {
-			v.mw.RebuildSidebar()
+			v.mw.UpdateSidebarStatus()
 		}
 		return
 	} else if ev.EOF {

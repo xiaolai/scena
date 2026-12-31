@@ -611,7 +611,7 @@ func NewCinemaView(app *AppController, mw *MainWindow) *CinemaView {
 			v.ShowOSD(state.Tr("osd.unmuted", "Unmuted"))
 		}
 		if v.mw != nil {
-			v.mw.RebuildSidebar()
+			v.mw.UpdateSidebarStatus()
 		}
 	}
 	muteBtn.ConnectToggled(&v.onMute)

@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -295,6 +296,17 @@ func (h *PreferencesDialogHolder) buildVideoWallPage(dlg *adw.PreferencesDialog)
 	feedCtrlRow.AddSuffix(&feedBtns.Widget)
 	feedGrp.Add(&feedCtrlRow.Widget)
 
+	timerRow := adw.NewActionRow()
+	timerRow.SetTitle(state.Tr("wall.systemdTimerTitle", "Systemd User Schedule Timer"))
+	timerBtn := gtk.NewButtonWithLabel(state.Tr("wall.installTimer", "Install Timer"))
+	timerBtn.SetValign(gtk.AlignCenterValue)
+	h.onToggleWallTimer = func(_ gtk.Button) { h.toggleWallFeedSystemdTimer() }
+	timerBtn.ConnectClicked(&h.onToggleWallTimer)
+	timerRow.AddSuffix(&timerBtn.Widget)
+	h.wallTimerRow = timerRow
+	h.wallTimerBtn = timerBtn
+	feedGrp.Add(&timerRow.Widget)
+
 	feedsBox := gtk.NewListBox()
 	feedsBox.AddCssClass("boxed-list")
 	feedsBox.SetSelectionMode(gtk.SelectionNoneValue)
@@ -402,6 +414,41 @@ func locateFeedFetcher() (tool string, isPlugin bool) {
 	return "", false
 }
 
+func (h *PreferencesDialogHolder) toggleWallFeedSystemdTimer() {
+	cfgHome := os.Getenv("XDG_CONFIG_HOME")
+	if state.WallFeedTimerInstalled(cfgHome) {
+		_ = state.RemoveWallFeedTimer(cfgHome)
+		h.Refresh()
+		h.mw.ShowToast(state.Tr("wall.timerRemoved", "Removed scena-wall-feeds systemd timer"))
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		h.mw.ShowToast(err.Error())
+		return
+	}
+	sched := "03:00"
+	if h.app.WallFeeds != nil {
+		for _, f := range h.app.WallFeeds.Feeds() {
+			if f.Enabled && strings.TrimSpace(f.ScheduleTime) != "" {
+				sched = f.ScheduleTime
+				break
+			}
+		}
+	}
+	warn, err := state.InstallWallFeedTimer(cfgHome, exe, sched)
+	if err != nil {
+		h.mw.ShowToast(state.Tr("wall.timerInstallFailedPrefix", "Timer install failed: ") + err.Error())
+		return
+	}
+	h.Refresh()
+	if warn != "" {
+		h.mw.ShowToast(warn)
+	} else {
+		h.mw.ShowToast(state.Tr("wall.timerInstalled", "Enabled daily scena-wall-feeds systemd timer"))
+	}
+}
+
 func (h *PreferencesDialogHolder) fetchWallFeedsNow() {
 	if h.app.WallFeeds == nil {
 		return
@@ -411,44 +458,34 @@ func (h *PreferencesDialogHolder) fetchWallFeedsNow() {
 		h.mw.ShowToast(state.Tr("wall.feedsEmpty", "No feed buckets configured yet."))
 		return
 	}
-	exe, isPlugin := locateFeedFetcher()
+	exe, _ := locateFeedFetcher()
 	if exe == "" {
 		h.mw.ShowToast(state.Tr("settings.ytDlpNotInstalled", "scena-ytdlp / yt-dlp is not installed"))
 		return
 	}
+	outDir := state.DefaultWallFeedsDir(h.app.Prefs.DataDir())
 	h.mw.ShowToast(state.Tr("inspector.channelLoading", "Fetching feeds…"))
 	go func() {
 		okCount := 0
 		failCount := 0
-		now := time.Now().UTC().Format(time.RFC3339)
+		totalDL := int64(0)
 		for _, f := range feeds {
 			if !f.Enabled {
 				continue
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			var err error
-			if isPlugin {
-				_, err = extplugin.ResolveURL(ctx, exe, f.QueryOrURL, 1080)
-			} else {
-				target := f.QueryOrURL
-				if !strings.HasPrefix(strings.ToLower(target), "https://") && !strings.HasPrefix(strings.ToLower(target), "http://") {
-					target = "ytsearch3:" + target
-				}
-				cmd := exec.CommandContext(ctx, exe, "--skip-download", "--flat-playlist", "--dump-single-json", target)
-				err = cmd.Run()
-			}
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+			res := state.RunWallFeedDownload(ctx, h.app.Kernel, h.app.WallFeeds, h.app.Favorites, f, outDir)
 			cancel()
-			if err != nil {
+			if res.Status != "ok" {
 				failCount++
-				_ = h.app.WallFeeds.MarkFetched(f.ID, "error", now)
 			} else {
 				okCount++
-				_ = h.app.WallFeeds.MarkFetched(f.ID, "ok", now)
+				totalDL += res.DownloadedCount
 			}
 		}
 		h.app.dispatchUI(func() {
 			h.Refresh()
-			h.mw.ShowToast(fmt.Sprintf(state.Tr("wall.feedsFooterFormat", "%d ok · %d failed"), okCount, failCount))
+			h.mw.ShowToast(fmt.Sprintf(state.Tr("wall.feedsFooterFormat", "%d ok · %d failed (%d item(s))"), okCount, failCount, totalDL))
 		})
 	}()
 }
@@ -512,6 +549,16 @@ func (h *PreferencesDialogHolder) refreshVideoWallFields(snap models.Preferences
 		}
 		h.wallTasteRow.SetSubtitle(fmt.Sprintf("%d / %d", keepN, skipN))
 	}
+	if h.wallTimerRow != nil && h.wallTimerBtn != nil {
+		cfgHome := os.Getenv("XDG_CONFIG_HOME")
+		if state.WallFeedTimerInstalled(cfgHome) {
+			h.wallTimerRow.SetSubtitle(state.Tr("wall.timerInstalledSubtitle", "Installed (scena-wall-feeds.timer)"))
+			h.wallTimerBtn.SetLabel(state.Tr("wall.removeTimer", "Remove Timer"))
+		} else {
+			h.wallTimerRow.SetSubtitle(state.Tr("wall.timerNotInstalledSubtitle", "Not installed — writes ~/.config/systemd/user/scena-wall-feeds.{service,timer}"))
+			h.wallTimerBtn.SetLabel(state.Tr("wall.installTimer", "Install Timer"))
+		}
+	}
 	if h.wallFeedsBox != nil {
 		clearListBoxChildren(h.wallFeedsBox)
 		h.wallFeedIDs = nil
@@ -538,6 +585,9 @@ func (h *PreferencesDialogHolder) refreshVideoWallFields(snap models.Preferences
 			}
 			if f.LastStatus != "" {
 				sub = sub + " · " + f.LastStatus
+			}
+			if f.DownloadedCount > 0 {
+				sub = sub + fmt.Sprintf(" · %d", f.DownloadedCount)
 			}
 			r.SetSubtitle(sub)
 			rm := gtk.NewImageFromIconName("user-trash-symbolic")

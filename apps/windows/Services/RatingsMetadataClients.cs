@@ -49,13 +49,16 @@ public sealed class TMDbClient
         string lang = ResolveLanguage(language);
         string cacheKey = $"search:{type}:{lang}:{year ?? 0}:{trimmed.ToLowerInvariant()}";
         string? json = await FetchCachedJsonAsync(
-            $"/3/search/{type}",
-            $"query={Uri.EscapeDataString(trimmed)}&language={Uri.EscapeDataString(lang)}&include_adult=false"
-                + (year is > 1888 ? $"&{(type == "movie" ? "year" : "first_air_date_year")}={year.Value}" : string.Empty),
-            secret,
-            cacheKey,
-            MetadataTtlSec,
-            ct);
+            provider: "tmdb_search",
+            query: trimmed,
+            tmdbId: null,
+            mediaType: type,
+            year: year is > 1888 ? year : null,
+            language: lang,
+            secret: secret,
+            cacheKey: cacheKey,
+            ttlSec: MetadataTtlSec,
+            ct: ct);
         if (string.IsNullOrWhiteSpace(json)) return [];
         return ParseSearchJson(json, type);
     }
@@ -71,26 +74,45 @@ public sealed class TMDbClient
         string type = string.Equals(mediaType, "tv", StringComparison.OrdinalIgnoreCase) ? "tv" : "movie";
         string lang = ResolveLanguage(language);
         string? json = await FetchCachedJsonAsync(
-            $"/3/{type}/{tmdbId}",
-            $"language={Uri.EscapeDataString(lang)}&append_to_response=external_ids",
-            secret,
-            $"detail:{type}:{tmdbId}:{lang}",
-            MetadataTtlSec,
-            ct);
+            provider: "tmdb_details",
+            query: null,
+            tmdbId: tmdbId,
+            mediaType: type,
+            year: null,
+            language: lang,
+            secret: secret,
+            cacheKey: $"detail:{type}:{tmdbId}:{lang}",
+            ttlSec: MetadataTtlSec,
+            ct: ct);
         if (string.IsNullOrWhiteSpace(json)) return (null, null, null);
         try
         {
+            var kernel = CoreKernelService.Shared;
+            if (kernel.IsAvailable)
+            {
+                var parsed = kernel.DispatchData("ratings_http.parse_response", new
+                {
+                    provider = "tmdb_details",
+                    body = json,
+                    mediaType = type,
+                });
+                var detail = parsed.GetProperty("detail");
+                string? imdb = detail.TryGetProperty("imdbId", out var iid) && iid.ValueKind == JsonValueKind.String ? iid.GetString() : null;
+                string? poster = detail.TryGetProperty("posterPath", out var pp) && pp.ValueKind == JsonValueKind.String ? ImageBase + pp.GetString() : null;
+                double? rating = detail.TryGetProperty("voteAverage", out var va) && va.ValueKind == JsonValueKind.Number && va.GetDouble() > 0 ? va.GetDouble() : null;
+                return (imdb, poster, rating);
+            }
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
-            string? imdb = root.TryGetProperty("external_ids", out var ext) && ext.TryGetProperty("imdb_id", out var iid)
-                ? RatingsUrlHelper.ExtractImdbId(iid.GetString())
+            string? imdbFb = root.TryGetProperty("external_ids", out var ext) && ext.TryGetProperty("imdb_id", out var iidFb)
+                ? RatingsUrlHelper.ExtractImdbId(iidFb.GetString())
                 : null;
-            string? poster = root.TryGetProperty("poster_path", out var pp) && pp.GetString() is { Length: > 0 } p
+            string? posterFb = root.TryGetProperty("poster_path", out var ppFb) && ppFb.GetString() is { Length: > 0 } p
                 && p.StartsWith('/') && !p.Contains("..")
                 ? ImageBase + p
                 : null;
-            double? rating = root.TryGetProperty("vote_average", out var va) && va.TryGetDouble(out double dv) && dv > 0 ? dv : null;
-            return (imdb, poster, rating);
+            double? ratingFb = root.TryGetProperty("vote_average", out var vaFb) && vaFb.TryGetDouble(out double dv) && dv > 0 ? dv : null;
+            return (imdbFb, posterFb, ratingFb);
         }
         catch
         {
@@ -110,12 +132,16 @@ public sealed class TMDbClient
         string type = string.Equals(mediaType, "tv", StringComparison.OrdinalIgnoreCase) ? "tv" : "movie";
         string region = StreamingProviderMapper.SanitizeRegionCode(regionCode ?? StreamingProviderMapper.DefaultRegionCode());
         string? json = await FetchCachedJsonAsync(
-            $"/3/{type}/{tmdbId}/watch/providers",
-            string.Empty,
-            secret,
-            $"providers:{type}:{tmdbId}:{region}",
-            WatchProvidersTtlSec,
-            ct);
+            provider: "tmdb_watch_providers",
+            query: null,
+            tmdbId: tmdbId,
+            mediaType: type,
+            year: null,
+            language: null,
+            secret: secret,
+            cacheKey: $"providers:{type}:{tmdbId}:{region}",
+            ttlSec: WatchProvidersTtlSec,
+            ct: ct);
         if (string.IsNullOrWhiteSpace(json)) return [];
         return ParseWatchProvidersJson(json, region, title);
     }
@@ -125,6 +151,27 @@ public sealed class TMDbClient
         var list = new List<RatingsSearchCandidate>();
         try
         {
+            var kernel = CoreKernelService.Shared;
+            if (kernel.IsAvailable)
+            {
+                var parsed = kernel.DispatchData("ratings_http.parse_response", new
+                {
+                    provider = "tmdb_search",
+                    body = json,
+                    mediaType,
+                });
+                foreach (var row in parsed.GetProperty("items").EnumerateArray().Take(12))
+                {
+                    long tmdbId = row.GetProperty("id").GetInt64();
+                    string title = row.GetProperty("title").GetString() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(title)) continue;
+                    int? year = row.TryGetProperty("year", out var yEl) && yEl.ValueKind == JsonValueKind.Number ? yEl.GetInt32() : null;
+                    string? posterPath = row.TryGetProperty("posterPath", out var pp) && pp.ValueKind == JsonValueKind.String ? pp.GetString() : null;
+                    double? rating = row.TryGetProperty("voteAverage", out var va) && va.ValueKind == JsonValueKind.Number && va.GetDouble() > 0 ? va.GetDouble() : null;
+                    list.Add(new RatingsSearchCandidate(title.Trim(), year, mediaType, null, tmdbId, posterPath is not null ? ImageBase + posterPath : null, rating, "tmdb"));
+                }
+                return list;
+            }
             using var doc = JsonDocument.Parse(json);
             if (!doc.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
                 return list;
@@ -155,10 +202,32 @@ public sealed class TMDbClient
         var providers = new List<WatchAvailabilityProvider>();
         try
         {
+            var kernel = CoreKernelService.Shared;
+            if (kernel.IsAvailable)
+            {
+                var parsed = kernel.DispatchData("ratings_http.parse_response", new
+                {
+                    provider = "tmdb_watch_providers",
+                    body = json,
+                    region = regionCode,
+                });
+                string? link = parsed.TryGetProperty("link", out var lEl) && lEl.ValueKind == JsonValueKind.String ? lEl.GetString() : null;
+                foreach (var (bucket, offer) in new[] { ("flatrate", "subscription"), ("free", "free"), ("ads", "free"), ("rent", "rent"), ("buy", "buy") })
+                {
+                    if (!parsed.TryGetProperty(bucket, out var arr) || arr.ValueKind != JsonValueKind.Array) continue;
+                    foreach (var p in arr.EnumerateArray())
+                    {
+                        string? name = p.TryGetProperty("providerName", out var pn) ? pn.GetString() : null;
+                        if (!string.IsNullOrWhiteSpace(name))
+                            providers.Add(StreamingProviderMapper.MapRawProvider(name!, offer, title, link));
+                    }
+                }
+                return StreamingProviderMapper.DeduplicateAndSort(providers);
+            }
             using var doc = JsonDocument.Parse(json);
             if (!doc.RootElement.TryGetProperty("results", out var results) || !results.TryGetProperty(regionCode, out var reg))
                 return providers;
-            string? link = reg.TryGetProperty("link", out var l) ? l.GetString() : null;
+            string? linkFb = reg.TryGetProperty("link", out var l) ? l.GetString() : null;
             foreach (var (bucket, offer) in new[] { ("flatrate", "subscription"), ("free", "free"), ("ads", "free"), ("rent", "rent"), ("buy", "buy") })
             {
                 if (!reg.TryGetProperty(bucket, out var arr) || arr.ValueKind != JsonValueKind.Array) continue;
@@ -167,7 +236,7 @@ public sealed class TMDbClient
                     string? name = p.TryGetProperty("provider_name", out var pn) ? pn.GetString() : null;
                     if (!string.IsNullOrWhiteSpace(name))
                     {
-                        providers.Add(StreamingProviderMapper.MapRawProvider(name!, offer, title, link));
+                        providers.Add(StreamingProviderMapper.MapRawProvider(name!, offer, title, linkFb));
                     }
                 }
             }
@@ -177,8 +246,12 @@ public sealed class TMDbClient
     }
 
     private async Task<string?> FetchCachedJsonAsync(
-        string path,
-        string queryWithoutKey,
+        string provider,
+        string? query,
+        long? tmdbId,
+        string mediaType,
+        int? year,
+        string? language,
         string secret,
         string cacheKey,
         long ttlSec,
@@ -187,31 +260,69 @@ public sealed class TMDbClient
         string? cached = _cacheGet(cacheKey);
         if (!string.IsNullOrWhiteSpace(cached)) return cached;
 
-        bool isBearer = secret.Contains('.') && secret.Length > 40;
-        string url = isBearer
-            ? $"{ApiBase}{path}{(string.IsNullOrEmpty(queryWithoutKey) ? string.Empty : "?" + queryWithoutKey)}"
-            : $"{ApiBase}{path}?api_key={Uri.EscapeDataString(secret)}{(string.IsNullOrEmpty(queryWithoutKey) ? string.Empty : "&" + queryWithoutKey)}";
-
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        if (isBearer)
+        HttpRequestMessage req;
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
         {
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
+            var built = kernel.DispatchData("ratings_http.build_request", new
+            {
+                provider,
+                query,
+                tmdbId,
+                mediaType,
+                year,
+                language,
+                apiKeyOrToken = secret,
+            });
+            req = new HttpRequestMessage(HttpMethod.Get, built.GetProperty("url").GetString()!);
+            if (built.TryGetProperty("headers", out var hdrs) && hdrs.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var h in hdrs.EnumerateObject())
+                {
+                    req.Headers.TryAddWithoutValidation(h.Name, h.Value.GetString());
+                }
+            }
+        }
+        else
+        {
+            bool isBearer = secret.Contains('.') && secret.Length > 40;
+            string path = provider switch
+            {
+                "tmdb_search" => $"/3/search/{mediaType}",
+                "tmdb_details" => $"/3/{mediaType}/{tmdbId}",
+                _ => $"/3/{mediaType}/{tmdbId}/watch/providers",
+            };
+            string q = provider switch
+            {
+                "tmdb_search" => $"query={Uri.EscapeDataString(query ?? "")}&language={Uri.EscapeDataString(language ?? "en-US")}&include_adult=false"
+                    + (year.HasValue ? $"&{(mediaType == "movie" ? "year" : "first_air_date_year")}={year.Value}" : ""),
+                "tmdb_details" => $"language={Uri.EscapeDataString(language ?? "en-US")}&append_to_response=external_ids",
+                _ => string.Empty,
+            };
+            string url = isBearer
+                ? $"{ApiBase}{path}{(string.IsNullOrEmpty(q) ? "" : "?" + q)}"
+                : $"{ApiBase}{path}?api_key={Uri.EscapeDataString(secret)}{(string.IsNullOrEmpty(q) ? "" : "&" + q)}";
+            req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            if (isBearer) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
         }
 
-        try
+        using (req)
         {
-            using var resp = await _http.SendAsync(req, ct);
-            if (!resp.IsSuccessStatusCode) return null;
-            string body = await resp.Content.ReadAsStringAsync(ct);
-            if (body.Length > 2 * 1024 * 1024) return null;
-            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            _cachePut(cacheKey, body, now, now + ttlSec);
-            return body;
-        }
-        catch
-        {
-            return null;
+            try
+            {
+                using var resp = await _http.SendAsync(req, ct);
+                if (!resp.IsSuccessStatusCode) return null;
+                string body = await resp.Content.ReadAsStringAsync(ct);
+                if (body.Length > 2 * 1024 * 1024) return null;
+                long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                _cachePut(cacheKey, body, now, now + ttlSec);
+                return body;
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 
@@ -239,8 +350,21 @@ public static class IMDbSuggestionClient
     {
         string trimmed = query?.Trim() ?? string.Empty;
         if (trimmed.Length < 2) return [];
-        string safe = Uri.EscapeDataString(trimmed.ToLowerInvariant());
-        string url = $"https://v3.sg.media-imdb.com/suggestion/x/{safe}.json";
+        string url;
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var built = kernel.DispatchData("ratings_http.build_request", new
+            {
+                provider = "imdb_suggestion",
+                query = trimmed,
+            });
+            url = built.GetProperty("url").GetString() ?? string.Empty;
+        }
+        else
+        {
+            url = $"https://v3.sg.media-imdb.com/suggestion/x/{Uri.EscapeDataString(trimmed.ToLowerInvariant())}.json";
+        }
         try
         {
             using var resp = await http.GetAsync(url, ct);
@@ -259,6 +383,29 @@ public static class IMDbSuggestionClient
         var list = new List<RatingsSearchCandidate>();
         try
         {
+            var kernel = CoreKernelService.Shared;
+            if (kernel.IsAvailable)
+            {
+                var parsed = kernel.DispatchData("ratings_http.parse_response", new
+                {
+                    provider = "imdb_suggestion",
+                    body = json,
+                });
+                foreach (var row in parsed.GetProperty("items").EnumerateArray().Take(12))
+                {
+                    string? id = row.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
+                    string? title = row.TryGetProperty("title", out var tEl) ? tEl.GetString() : null;
+                    if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(title)) continue;
+                    int? year = row.TryGetProperty("year", out var yEl) && yEl.ValueKind == JsonValueKind.Number ? yEl.GetInt32() : null;
+                    string? qid = row.TryGetProperty("qid", out var qEl) && qEl.ValueKind == JsonValueKind.String ? qEl.GetString() : null;
+                    string mediaType = qid is not null && qid.Contains("tv", StringComparison.OrdinalIgnoreCase) ? "tv" : "movie";
+                    string? posterUrl = row.TryGetProperty("imageUrl", out var iu) && iu.ValueKind == JsonValueKind.String
+                        ? RatingsUrlHelper.ValidateHttpsUrl(iu.GetString())
+                        : null;
+                    list.Add(new RatingsSearchCandidate(title.Trim(), year, mediaType, id.ToLowerInvariant(), null, posterUrl, null, "imdb"));
+                }
+                return list;
+            }
             using var doc = JsonDocument.Parse(json);
             if (!doc.RootElement.TryGetProperty("d", out var arr) || arr.ValueKind != JsonValueKind.Array)
                 return list;
@@ -370,8 +517,35 @@ public sealed class DoubanPoliteClient
             ? originalTitle!.Trim()
             : title.Trim();
         string? validatedCustom = RatingsUrlHelper.ValidateHttpsUrl(customEndpointUrl);
-        string endpoint = validatedCustom ?? DefaultSuggestEndpoint;
-        string requestUrl = $"{endpoint}{(endpoint.Contains('?') ? "&" : "?")}q={Uri.EscapeDataString(query)}";
+        string? token = _secrets.Get(LocalSecretStore.DoubanTokenAccount);
+        HttpRequestMessage req;
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var built = kernel.DispatchData("ratings_http.build_request", new
+            {
+                provider = "douban_suggest",
+                query,
+                doubanEndpoint = validatedCustom,
+                doubanToken = validatedCustom is not null ? token : null,
+            });
+            req = new HttpRequestMessage(HttpMethod.Get, built.GetProperty("url").GetString()!);
+            if (built.TryGetProperty("headers", out var hdrs) && hdrs.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var h in hdrs.EnumerateObject()) req.Headers.TryAddWithoutValidation(h.Name, h.Value.GetString());
+            }
+        }
+        else
+        {
+            string endpoint = validatedCustom ?? DefaultSuggestEndpoint;
+            string requestUrl = $"{endpoint}{(endpoint.Contains('?') ? "&" : "?")}q={Uri.EscapeDataString(query)}";
+            req = new HttpRequestMessage(HttpMethod.Get, requestUrl);
+            req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            if (validatedCustom is not null && !string.IsNullOrEmpty(token))
+            {
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+        }
 
         await _rateLock.WaitAsync(ct);
         try
@@ -388,15 +562,7 @@ public sealed class DoubanPoliteClient
             _rateLock.Release();
         }
 
-        using var req = new HttpRequestMessage(HttpMethod.Get, requestUrl);
-        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        // Only send the bearer token to an explicitly configured custom HTTPS endpoint, never to movie.douban.com.
-        string? token = _secrets.Get(LocalSecretStore.DoubanTokenAccount);
-        if (validatedCustom is not null && !string.IsNullOrEmpty(token))
-        {
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        }
-
+        using (req)
         try
         {
             using var resp = await _http.SendAsync(req, ct);
@@ -415,6 +581,19 @@ public sealed class DoubanPoliteClient
             if (body.Length > 512 * 1024 || ContainsCaptchaMarker(body))
             {
                 return TripBreaker(normKey, searchUrl, nowEpoch);
+            }
+
+            if (kernel.IsAvailable)
+            {
+                var pData = kernel.DispatchData("ratings_http.parse_response", new
+                {
+                    provider = "douban_suggest",
+                    body,
+                });
+                if (pData.TryGetProperty("captchaDetected", out var cd) && cd.GetBoolean())
+                {
+                    return TripBreaker(normKey, searchUrl, nowEpoch);
+                }
             }
 
             var parsed = ParseSuggestJson(body, query);

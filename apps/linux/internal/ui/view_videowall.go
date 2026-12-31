@@ -60,6 +60,9 @@ type VideoWallView struct {
 	railBox          *gtk.Box
 	slots            [maxWallSlots]*wallSlot
 	tiles            []models.TubeWallTile
+	pageTiles        []models.TubeWallTile
+	currentPage      int
+	totalPages       int
 	trashedTiles     []trashedTileEntry
 	layout           string
 	heatDirector     bool
@@ -86,30 +89,36 @@ type VideoWallView struct {
 	onHeroClose  func(gtk.Window) bool
 
 	// Dialogs & dock controls.
-	layoutDrop    *gtk.DropDown
-	heatBtn       *gtk.ToggleButton
-	favBtn        *gtk.Button
-	streamDlg     *adw.AlertDialog
-	streamEnt     *gtk.Entry
-	libDlg        *adw.Dialog
-	bmList        *gtk.ListBox
-	collList      *gtk.ListBox
-	renameDlg     *adw.AlertDialog
-	renameEnt     *gtk.Entry
-	renameCollIdx int
-	timerID       uint32
-	lastPanedW    int32
+	layoutDrop     *gtk.DropDown
+	heatBtn        *gtk.ToggleButton
+	favBtn         *gtk.Button
+	prevPageBtn    *gtk.Button
+	nextPageBtn    *gtk.Button
+	pageLbl        *gtk.Label
+	streamDlg      *adw.AlertDialog
+	streamEnt      *gtk.Entry
+	libDlg         *adw.Dialog
+	bmList         *gtk.ListBox
+	collList       *gtk.ListBox
+	renameDlg      *adw.AlertDialog
+	renameEnt      *gtk.Entry
+	renameCollIdx  int
+	timerID        uint32
+	lastPanedW     int32
 
-	layoutNotify notifySlot
-	onTick       glib.SourceFunc
-	onAdd        func(gtk.Button)
-	onStream     func(gtk.Button)
-	onFolder     func(gtk.Button)
-	onStreamResp func(adw.AlertDialog, string)
-	onRenameResp func(adw.AlertDialog, string)
-	onPreCueNext func(gtk.Button)
-	onPeakJump   func(gtk.Button)
-	onRandPeak   func(gtk.Button)
+	layoutNotify   notifySlot
+	onTick         glib.SourceFunc
+	onAdd          func(gtk.Button)
+	onStream       func(gtk.Button)
+	onFolder       func(gtk.Button)
+	onStreamResp   func(adw.AlertDialog, string)
+	onRenameResp   func(adw.AlertDialog, string)
+	onPreCueNext   func(gtk.Button)
+	onPeakJump     func(gtk.Button)
+	onRandPeak     func(gtk.Button)
+	onShuffleTiles func(gtk.Button)
+	onPrevPage     func(gtk.Button)
+	onNextPage     func(gtk.Button)
 	onBookmark   func(gtk.Button)
 	onFavorite   func(gtk.Button)
 	onSaveColl   func(gtk.Button)
@@ -143,9 +152,6 @@ func NewVideoWallView(app *AppController, mw *MainWindow) *VideoWallView {
 		fadeFromIdx:  -1,
 		fadeToIdx:    -1,
 		heroTileIdx:  -1,
-	}
-	if len(v.tiles) > maxWallSlots {
-		v.tiles = v.tiles[:maxWallSlots]
 	}
 
 	root := gtk.NewBox(gtk.OrientationVerticalValue, 0)
@@ -313,6 +319,41 @@ func NewVideoWallView(app *AppController, mw *MainWindow) *VideoWallView {
 	randBtn.ConnectClicked(&v.onRandPeak)
 	dock.Append(&randBtn.Widget)
 
+	shuffleBtn := gtk.NewButtonFromIconName("emblem-synchronizing-symbolic")
+	shuffleBtn.AddCssClass("flat")
+	shuffleBtn.SetTooltipText(state.Tr("wall.shuffleTilesTooltip", "Randomize tile order (R)"))
+	setA11yLabel(shuffleBtn, state.Tr("wall.shuffleTilesTooltip", "Randomize tile order"))
+	v.onShuffleTiles = func(_ gtk.Button) { v.ShuffleTiles() }
+	shuffleBtn.ConnectClicked(&v.onShuffleTiles)
+	dock.Append(&shuffleBtn.Widget)
+
+	prevPgBtn := gtk.NewButtonFromIconName("go-previous-symbolic")
+	prevPgBtn.AddCssClass("flat")
+	prevPgBtn.SetTooltipText(state.Tr("wall.prevPageTooltip", "Previous Wall page"))
+	setA11yLabel(prevPgBtn, state.Tr("wall.prevPageTooltip", "Previous Wall page"))
+	prevPgBtn.SetVisible(false)
+	v.prevPageBtn = prevPgBtn
+	v.onPrevPage = func(_ gtk.Button) { v.PrevPage() }
+	prevPgBtn.ConnectClicked(&v.onPrevPage)
+	dock.Append(&prevPgBtn.Widget)
+
+	pgLbl := gtk.NewLabel("")
+	pgLbl.AddCssClass("caption")
+	pgLbl.AddCssClass("numeric")
+	pgLbl.SetVisible(false)
+	v.pageLbl = pgLbl
+	dock.Append(&pgLbl.Widget)
+
+	nextPgBtn := gtk.NewButtonFromIconName("go-next-symbolic")
+	nextPgBtn.AddCssClass("flat")
+	nextPgBtn.SetTooltipText(state.Tr("wall.nextPageTooltip", "Next Wall page"))
+	setA11yLabel(nextPgBtn, state.Tr("wall.nextPageTooltip", "Next Wall page"))
+	nextPgBtn.SetVisible(false)
+	v.nextPageBtn = nextPgBtn
+	v.onNextPage = func(_ gtk.Button) { v.NextPage() }
+	nextPgBtn.ConnectClicked(&v.onNextPage)
+	dock.Append(&nextPgBtn.Widget)
+
 	bmBtn := gtk.NewButtonFromIconName("bookmark-new-symbolic")
 	bmBtn.AddCssClass("flat")
 	bmBtn.SetTooltipText(state.Tr("wall.bookmarkActiveTooltip", "Bookmark Active Tile (B)"))
@@ -420,7 +461,7 @@ func (v *VideoWallView) syncStageRailRatio() {
 	w := v.stageRailBox.GetWidth()
 	if w > 300 && w != v.lastPanedW {
 		v.lastPanedW = w
-		hero, _ := ComputeStageRailGeometry(float64(w), float64(v.stageRailBox.GetHeight()), max(2, len(v.tiles)))
+		hero, _ := ComputeStageRailGeometry(float64(w), float64(v.stageRailBox.GetHeight()), max(2, len(v.pageTiles)))
 		v.stageRailBox.SetPosition(int32(hero.W))
 	}
 }
@@ -460,11 +501,11 @@ func (v *VideoWallView) applyLayout(layout string) {
 		}
 		v.slots[i].card.SetVisible(false)
 	}
-	if len(v.tiles) == 0 {
+	if len(v.pageTiles) == 0 {
 		v.stageStack.SetVisibleChildName("empty")
 		return
 	}
-	n := len(v.tiles)
+	n := len(v.pageTiles)
 	if n > maxWallSlots {
 		n = maxWallSlots
 	}
@@ -472,7 +513,7 @@ func (v *VideoWallView) applyLayout(layout string) {
 	case "spotlight":
 		heroIdx := 0
 		for i := 0; i < n; i++ {
-			if v.tiles[i].ID == v.activeTileID {
+			if v.pageTiles[i].ID == v.activeTileID {
 				heroIdx = i
 				break
 			}
@@ -483,7 +524,7 @@ func (v *VideoWallView) applyLayout(layout string) {
 	case "stageRail":
 		heroIdx := 0
 		for i := 0; i < n; i++ {
-			if v.tiles[i].ID == v.activeTileID {
+			if v.pageTiles[i].ID == v.activeTileID {
 				heroIdx = i
 				break
 			}
@@ -551,7 +592,7 @@ func (v *VideoWallView) SetStageActive(active bool) {
 			p.SetPaused(true)
 		} else {
 			p.SetPaused(false)
-			isAudioOn := i < len(v.tiles) && v.tiles[i].IsAudioOn
+			isAudioOn := i < len(v.pageTiles) && v.pageTiles[i].IsAudioOn
 			p.SetMute(!isAudioOn)
 		}
 	}
@@ -573,12 +614,17 @@ func (v *VideoWallView) SetPaused(paused bool) {
 			continue
 		}
 		p.SetPaused(paused || !v.stageActive)
-		isAudioOn := i < len(v.tiles) && v.tiles[i].ID == v.activeTileID && !paused && v.stageActive
-		v.tiles[i].IsAudioOn = isAudioOn
-		if isAudioOn {
-			activeTitle = v.tiles[i].Title
+		isAudioOn := i < len(v.pageTiles) && v.pageTiles[i].ID == v.activeTileID && !paused && v.stageActive
+		if i < len(v.pageTiles) {
+			v.pageTiles[i].IsAudioOn = isAudioOn
+			if isAudioOn {
+				activeTitle = v.pageTiles[i].Title
+			}
 		}
 		p.SetMute(!isAudioOn)
+	}
+	for i := range v.tiles {
+		v.tiles[i].IsAudioOn = (!paused && v.stageActive && v.tiles[i].ID == v.activeTileID)
 	}
 	v.updateSlotChrome()
 	if paused {
@@ -588,7 +634,7 @@ func (v *VideoWallView) SetPaused(paused bool) {
 	}
 	v.syncSNIPlayback()
 	if v.mw != nil {
-		v.mw.RebuildSidebar()
+		v.mw.UpdateSidebarStatus()
 	}
 }
 
@@ -613,10 +659,6 @@ func (v *VideoWallView) Stop() {
 }
 
 func (v *VideoWallView) PromptAddTile() {
-	if len(v.tiles) >= maxWallSlots {
-		v.mw.ShowToast(state.Tr("wall.maxTilesError", "Wall supports up to 6 active tiles."))
-		return
-	}
 	dlg := gtk.NewFileDialog()
 	dlg.SetTitle(state.Tr("wall.tile.addLocal", "Add Local Video Tile"))
 	cb, token := registerAsyncCallback(func(resPtr uintptr) {
@@ -632,9 +674,6 @@ func (v *VideoWallView) PromptAddTile() {
 }
 
 func (v *VideoWallView) AddTile(source, title string) {
-	if len(v.tiles) >= maxWallSlots {
-		return
-	}
 	tile := models.TubeWallTile{
 		ID:         fmt.Sprintf("tile-%d", time.Now().UnixNano()),
 		Title:      title,
@@ -651,6 +690,9 @@ func (v *VideoWallView) AddTile(source, title string) {
 	if v.activeTileID == "" {
 		v.activeTileID = tile.ID
 	}
+	// Jump cleanly to the last page when a newly added tile lands past the current page.
+	v.currentPage = (len(next) - 1) / maxWallSlots
+	v.closeAllSlotPlayers()
 	v.Refresh()
 }
 
@@ -660,6 +702,9 @@ func (v *VideoWallView) MuteAll() {
 	v.lastActiveTileID = ""
 	for i := range v.tiles {
 		v.tiles[i].IsAudioOn = false
+	}
+	for i := range v.pageTiles {
+		v.pageTiles[i].IsAudioOn = false
 		if i < maxWallSlots && v.slots[i].player != nil {
 			v.slots[i].player.SetMute(true)
 			v.slots[i].player.SetVolume(100)
@@ -667,7 +712,7 @@ func (v *VideoWallView) MuteAll() {
 	}
 	v.updateSlotChrome()
 	if v.mw != nil {
-		v.mw.RebuildSidebar()
+		v.mw.UpdateSidebarStatus()
 	}
 }
 
@@ -698,16 +743,25 @@ func (v *VideoWallView) abortAbandonedFade(nextFrom, nextTo int) {
 }
 
 func (v *VideoWallView) SelectAudioTile(id string) {
-	prevIdx := -1
-	nextIdx := -1
+	// If target tile lives on another page, jump to that page cleanly first.
+	globalIdx := -1
 	for i, t := range v.tiles {
-		if t.ID == v.activeTileID {
-			prevIdx = i
-		}
 		if t.ID == id {
-			nextIdx = i
+			globalIdx = i
+			break
 		}
 	}
+	if globalIdx >= 0 {
+		targetPage := globalIdx / maxWallSlots
+		if targetPage != v.currentPage {
+			v.closeAllSlotPlayers()
+			v.currentPage = targetPage
+			v.activeTileID = id
+			v.Refresh()
+		}
+	}
+	prevIdx := v.pageSlotIndexForTileID(v.activeTileID)
+	nextIdx := v.pageSlotIndexForTileID(id)
 	// Mute & reset any unfinished prior fade participants (e.g. A->B->C within 400ms).
 	v.abortAbandonedFade(prevIdx, nextIdx)
 	v.mw.Cinema.PauseForOtherStage()
@@ -720,7 +774,10 @@ func (v *VideoWallView) SelectAudioTile(id string) {
 		v.preCueTileID = ""
 	}
 	for i := range v.tiles {
-		v.tiles[i].IsAudioOn = (i == nextIdx)
+		v.tiles[i].IsAudioOn = (v.tiles[i].ID == id)
+	}
+	for i := range v.pageTiles {
+		v.pageTiles[i].IsAudioOn = (i == nextIdx)
 		if i < maxWallSlots && v.slots[i].player != nil && v.stageActive {
 			v.slots[i].player.SetPaused(false)
 		}
@@ -732,7 +789,7 @@ func (v *VideoWallView) SelectAudioTile(id string) {
 		v.fadeStartAt = time.Now()
 		v.fadeActive = true
 	} else {
-		for i := range v.tiles {
+		for i := range v.pageTiles {
 			if i < maxWallSlots && v.slots[i].player != nil {
 				v.slots[i].player.SetVolume(100)
 				v.slots[i].player.SetMute(i != nextIdx)
@@ -747,11 +804,11 @@ func (v *VideoWallView) SelectAudioTile(id string) {
 	}
 	v.updateSlotChrome()
 	if nextIdx >= 0 {
-		v.app.MPRIS.UpdateState("Playing", v.tiles[nextIdx].Title, "Scena Wall", 0, 0, 1.0)
+		v.app.MPRIS.UpdateState("Playing", v.pageTiles[nextIdx].Title, "Scena Wall", 0, 0, 1.0)
 	}
 	v.syncSNIPlayback()
 	if v.mw != nil {
-		v.mw.RebuildSidebar()
+		v.mw.UpdateSidebarStatus()
 	}
 }
 
@@ -759,10 +816,19 @@ func (v *VideoWallView) Refresh() {
 	if v.activeTileID == "" && len(v.tiles) > 0 {
 		v.activeTileID = v.tiles[0].ID
 	}
+	pageSlice, page, totalPages, _, _ := v.computeVisiblePage()
+	v.currentPage = page
+	v.totalPages = totalPages
+	v.pageTiles = pageSlice
+	for i := range v.pageTiles {
+		v.pageTiles[i].IsAudioOn = (v.pageTiles[i].ID == v.activeTileID && !v.wallPaused && v.stageActive)
+	}
+	v.syncPageControls()
+
 	for i := 0; i < maxWallSlots; i++ {
 		s := v.slots[i]
-		if i < len(v.tiles) {
-			t := v.tiles[i]
+		if i < len(v.pageTiles) {
+			t := v.pageTiles[i]
 			if isUnsupportedWebTile(t.Source) {
 				if s.player != nil {
 					if s.surface != nil {

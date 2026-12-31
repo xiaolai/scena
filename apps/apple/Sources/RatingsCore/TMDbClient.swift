@@ -102,12 +102,43 @@ public final class TMDbClient: Sendable {
             queryItems.append(URLQueryItem(name: type == .movie ? "year" : "first_air_date_year", value: String(year)))
         }
         let cacheKey = "search_\(type.rawValue)_\(language.rawValue)_\(year ?? 0)_\(trimmed.lowercased())"
+        var reqPayload: [String: Any] = [
+            "provider": "tmdb_search",
+            "query": trimmed,
+            "mediaType": type.rawValue,
+            "language": language.rawValue,
+            "apiKeyOrToken": key
+        ]
+        if let year { reqPayload["year"] = year }
         let data = try await fetchJSON(
-            path: "/3/search/\(type.rawValue)",
-            queryItems: queryItems,
+            requestPayload: reqPayload,
+            fallbackPath: "/3/search/\(type.rawValue)",
+            fallbackQueryItems: queryItems,
             apiKeyOrToken: key,
             cacheKey: cacheKey
         )
+        if let body = String(data: data, encoding: .utf8),
+           let bridge = try? ScenaCoreBridge.requireShared(),
+           let parsed = try? bridge.dispatch(
+            op: "ratings_http.parse_response",
+            payload: ["provider": "tmdb_search", "mediaType": type.rawValue, "body": body]
+           ),
+           let rows = parsed["items"] as? [[String: Any]] {
+            return rows.compactMap { row -> TMDbSearchCandidate? in
+                guard let id = (row["id"] as? NSNumber)?.intValue else { return nil }
+                return TMDbSearchCandidate(
+                    id: id,
+                    mediaType: type,
+                    title: ((row["title"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+                    originalTitle: row["originalTitle"] as? String,
+                    year: (row["year"] as? NSNumber)?.intValue,
+                    overview: (row["overview"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                    posterPath: Self.sanitizedImagePath(row["posterPath"] as? String),
+                    backdropPath: Self.sanitizedImagePath(row["backdropPath"] as? String),
+                    voteAverage: (row["voteAverage"] as? NSNumber)?.doubleValue
+                )
+            }
+        }
         let decoded = try JSONDecoder().decode(TMDbSearchEnvelope.self, from: data)
         return decoded.results.map { row in
             TMDbSearchCandidate(
@@ -139,12 +170,53 @@ public final class TMDbClient: Sendable {
             URLQueryItem(name: "append_to_response", value: "credits,external_ids")
         ]
         let cacheKey = "detail_\(type.rawValue)_\(id)_\(language.rawValue)"
+        let reqPayload: [String: Any] = [
+            "provider": "tmdb_details",
+            "tmdbId": id,
+            "mediaType": type.rawValue,
+            "language": language.rawValue,
+            "apiKeyOrToken": key
+        ]
         let data = try await fetchJSON(
-            path: "/3/\(type.rawValue)/\(id)",
-            queryItems: queryItems,
+            requestPayload: reqPayload,
+            fallbackPath: "/3/\(type.rawValue)/\(id)",
+            fallbackQueryItems: queryItems,
             apiKeyOrToken: key,
             cacheKey: cacheKey
         )
+        if let body = String(data: data, encoding: .utf8),
+           let bridge = try? ScenaCoreBridge.requireShared(),
+           let parsed = try? bridge.dispatch(
+            op: "ratings_http.parse_response",
+            payload: ["provider": "tmdb_details", "mediaType": type.rawValue, "body": body]
+           ),
+           let detail = parsed["detail"] as? [String: Any],
+           let detailID = (detail["id"] as? NSNumber)?.intValue {
+            let castRows = (detail["cast"] as? [[String: Any]]) ?? []
+            let cast = castRows.compactMap { m -> TMDbCastMember? in
+                guard let name = (m["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
+                    return nil
+                }
+                let character = (m["character"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                return TMDbCastMember(name: name, character: character?.isEmpty == true ? nil : character)
+            }
+            return TMDbMediaDetail(
+                id: detailID,
+                mediaType: type,
+                title: ((detail["title"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+                originalTitle: detail["originalTitle"] as? String,
+                year: (detail["year"] as? NSNumber)?.intValue,
+                runtimeMinutes: (detail["runtimeMinutes"] as? NSNumber)?.intValue,
+                overview: (detail["overview"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                genres: (detail["genres"] as? [String]) ?? [],
+                cast: cast,
+                imdbID: detail["imdbId"] as? String,
+                posterPath: Self.sanitizedImagePath(detail["posterPath"] as? String),
+                backdropPath: Self.sanitizedImagePath(detail["backdropPath"] as? String),
+                voteAverage: (detail["voteAverage"] as? NSNumber)?.doubleValue,
+                voteCount: (detail["voteCount"] as? NSNumber)?.intValue
+            )
+        }
         let row = try JSONDecoder().decode(TMDbDetailEnvelope.self, from: data)
         let runtime = row.runtime ?? row.episode_run_time?.first
         let cast = (row.credits?.cast ?? [])
@@ -193,8 +265,14 @@ public final class TMDbClient: Sendable {
             statusLock.withLock { $0 = .configured }
         } else {
             data = try await fetchJSON(
-                path: "/3/\(mediaType.rawValue)/\(tmdbID)/watch/providers",
-                queryItems: [],
+                requestPayload: [
+                    "provider": "tmdb_watch_providers",
+                    "tmdbId": tmdbID,
+                    "mediaType": mediaType.rawValue,
+                    "apiKeyOrToken": key
+                ],
+                fallbackPath: "/3/\(mediaType.rawValue)/\(tmdbID)/watch/providers",
+                fallbackQueryItems: [],
                 apiKeyOrToken: key,
                 cacheKey: cacheKey,
                 ttlSeconds: Self.watchProvidersCacheTTLSeconds
@@ -206,6 +284,34 @@ public final class TMDbClient: Sendable {
                     ttlSeconds: Self.watchProvidersCacheTTLSeconds
                 )
             }
+        }
+        if let body = String(data: data, encoding: .utf8),
+           let bridge = try? ScenaCoreBridge.requireShared(),
+           let parsed = try? bridge.dispatch(
+            op: "ratings_http.parse_response",
+            payload: ["provider": "tmdb_watch_providers", "region": targetRegion, "body": body]
+           ) {
+            guard let regionCode = parsed["regionCode"] as? String else { return nil }
+            func mapCoreRows(_ rows: Any?) -> [TMDbWatchProviderEntry] {
+                ((rows as? [[String: Any]]) ?? []).compactMap { row in
+                    guard let name = (row["providerName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                          !name.isEmpty else { return nil }
+                    return TMDbWatchProviderEntry(
+                        providerID: (row["providerId"] as? NSNumber)?.intValue ?? 0,
+                        providerName: name,
+                        logoPath: Self.sanitizedImagePath(row["logoPath"] as? String)
+                    )
+                }
+            }
+            return TMDbWatchProvidersRegion(
+                regionCode: regionCode,
+                link: (parsed["link"] as? String).flatMap { MediaIdentityNormalizer.validatedHTTPSURL($0) },
+                flatrate: mapCoreRows(parsed["flatrate"]),
+                free: mapCoreRows(parsed["free"]),
+                ads: mapCoreRows(parsed["ads"]),
+                rent: mapCoreRows(parsed["rent"]),
+                buy: mapCoreRows(parsed["buy"])
+            )
         }
         let decoded = try JSONDecoder().decode(TMDbWatchProvidersEnvelope.self, from: data)
         let selectedKey: String
@@ -301,8 +407,9 @@ public final class TMDbClient: Sendable {
     }
 
     private func fetchJSON(
-        path: String,
-        queryItems: [URLQueryItem],
+        requestPayload: [String: Any],
+        fallbackPath: String,
+        fallbackQueryItems: [URLQueryItem],
         apiKeyOrToken: String,
         cacheKey: String,
         ttlSeconds: TimeInterval? = nil
@@ -326,27 +433,46 @@ public final class TMDbClient: Sendable {
             }
         }
 
-        var components = URLComponents()
-        components.scheme = "https"
-        components.host = Self.apiHost
-        components.path = path
-        var items = queryItems
-        let useBearer = Self.isBearerToken(apiKeyOrToken)
-        if !useBearer {
-            items.append(URLQueryItem(name: "api_key", value: apiKeyOrToken))
-        }
-        components.queryItems = items
-        guard let url = components.url, url.scheme == "https", url.host == Self.apiHost else {
-            throw TMDbError.insecureURL
+        let builtRequest: URLRequest
+        if let bridge = try? ScenaCoreBridge.requireShared(),
+           let built = try? bridge.dispatch(op: "ratings_http.build_request", payload: requestPayload),
+           let rawURL = (built["url"] as? String)?.replacingOccurrences(of: "credits%2Cexternal_ids", with: "credits,external_ids"),
+           let url = URL(string: rawURL),
+           url.scheme == "https",
+           url.host == Self.apiHost {
+            let timeout = ((built["timeoutMs"] as? NSNumber)?.doubleValue ?? 12000) / 1000.0
+            var req = URLRequest(url: url, timeoutInterval: timeout)
+            req.httpMethod = (built["method"] as? String) ?? "GET"
+            if let headers = built["headers"] as? [String: String] {
+                for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
+            }
+            if req.value(forHTTPHeaderField: "Authorization") == nil && Self.isBearerToken(apiKeyOrToken) {
+                req.setValue("Bearer \(apiKeyOrToken)", forHTTPHeaderField: "Authorization")
+            }
+            builtRequest = req
+        } else {
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = Self.apiHost
+            components.path = fallbackPath
+            var items = fallbackQueryItems
+            let useBearer = Self.isBearerToken(apiKeyOrToken)
+            if !useBearer {
+                items.append(URLQueryItem(name: "api_key", value: apiKeyOrToken))
+            }
+            components.queryItems = items
+            guard let url = components.url, url.scheme == "https", url.host == Self.apiHost else {
+                throw TMDbError.insecureURL
+            }
+            var req = URLRequest(url: url, timeoutInterval: 12)
+            req.setValue("application/json", forHTTPHeaderField: "Accept")
+            if useBearer {
+                req.setValue("Bearer \(apiKeyOrToken)", forHTTPHeaderField: "Authorization")
+            }
+            builtRequest = req
         }
 
-        var request = URLRequest(url: url, timeoutInterval: 12)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if useBearer {
-            request.setValue("Bearer \(apiKeyOrToken)", forHTTPHeaderField: "Authorization")
-        }
-
-        let (data, response) = try await performWithRetry(request: request, maxBytes: Self.maxJSONResponseBytes)
+        let (data, response) = try await performWithRetry(request: builtRequest, maxBytes: Self.maxJSONResponseBytes)
         guard let http = response as? HTTPURLResponse else {
             throw TMDbError.invalidResponse
         }

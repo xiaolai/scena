@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import RatingsCore
 import ScenaDesignSystem
 import WebChannelCore
 
@@ -487,7 +488,28 @@ public final class PluginManager {
 
     private func loadPersistedState() {
         migrateLegacyPluginSettingsIfNeeded()
-        guard FileManager.default.fileExists(atPath: stateFileURL.path) else {
+        // Capture legacy WebChannel ordering fields verbatim before delegating registry load to Rust core.
+        var savedPinned: [String]?
+        var savedOrder: [String]?
+        var rawFileExists = FileManager.default.fileExists(atPath: stateFileURL.path)
+        if rawFileExists,
+           let rawData = try? Data(contentsOf: stateFileURL),
+           let rawObj = try? JSONSerialization.jsonObject(with: rawData) as? [String: Any] {
+            savedPinned = rawObj["pinnedChannelIds"] as? [String]
+            savedOrder = rawObj["channelOrder"] as? [String]
+        }
+        guard let bridge = try? ScenaCoreBridge.requireShared(),
+              let res = try? bridge.dispatch(op: "plugins.registry_load", payload: ["filePath": stateFileURL.path]) else {
+            enabledIDs = Self.builtInDefaultPluginIDs
+            disabledIDs = []
+            legacyPinnedChannelIDs = savedPinned
+            legacyChannelOrder = savedOrder
+            didFailCorruptStateWithoutBackup = false
+            return
+        }
+        let exists = (res["exists"] as? Bool) ?? rawFileExists
+        rawFileExists = exists
+        if !exists {
             enabledIDs = Self.builtInDefaultPluginIDs
             disabledIDs = []
             legacyPinnedChannelIDs = nil
@@ -495,24 +517,12 @@ public final class PluginManager {
             didFailCorruptStateWithoutBackup = false
             return
         }
-        if let data = try? Data(contentsOf: stateFileURL),
-           let parsed = try? JSONDecoder().decode(PluginsStateFile.self, from: data) {
-            didFailCorruptStateWithoutBackup = false
-            let migratedEnabled = parsed.enabledIds.map(Self.migrateLegacyPluginID)
-            let migratedDisabled = (parsed.disabledIds ?? []).map(Self.migrateLegacyPluginID)
-            enabledIDs = Set(migratedEnabled)
-            disabledIDs = Set(migratedDisabled)
-            enabledIDs.subtract(disabledIDs)
-            legacyPinnedChannelIDs = parsed.pinnedChannelIds
-            legacyChannelOrder = parsed.channelOrder
-            if migratedEnabled != parsed.enabledIds || migratedDisabled != (parsed.disabledIds ?? []) {
-                savePersistedState()
-            }
-        } else {
-            let backupURL = CorruptFileBackup.preserve(at: stateFileURL)
-            didFailCorruptStateWithoutBackup = (backupURL == nil)
-            if let backupURL {
-                pluginErrors["com.scenaplayer.host.state"] = "Recovered from corrupt plugins-state.json (backup saved to \(backupURL.lastPathComponent))."
+        if (res["corrupt"] as? Bool) == true {
+            let backupPath = res["backupPath"] as? String
+            didFailCorruptStateWithoutBackup = (backupPath == nil)
+            if let backupPath {
+                let name = URL(fileURLWithPath: backupPath).lastPathComponent
+                pluginErrors["com.scenaplayer.host.state"] = "Recovered from corrupt plugins-state.json (backup saved to \(name))."
             } else {
                 pluginErrors["com.scenaplayer.host.state"] = "Failed to parse plugins-state.json and backup failed; refusing to overwrite."
             }
@@ -520,9 +530,24 @@ public final class PluginManager {
             disabledIDs = []
             legacyPinnedChannelIDs = nil
             legacyChannelOrder = nil
-            if backupURL != nil {
+            if backupPath != nil {
                 savePersistedState()
             }
+            return
+        }
+        let reg = (res["registry"] as? [String: Any]) ?? [:]
+        let rawEnabled = (reg["enabledIds"] as? [String]) ?? []
+        let rawDisabled = (reg["disabledIds"] as? [String]) ?? []
+        didFailCorruptStateWithoutBackup = false
+        let migratedEnabled = rawEnabled.map(Self.migrateLegacyPluginID)
+        let migratedDisabled = rawDisabled.map(Self.migrateLegacyPluginID)
+        enabledIDs = Set(migratedEnabled)
+        disabledIDs = Set(migratedDisabled)
+        enabledIDs.subtract(disabledIDs)
+        legacyPinnedChannelIDs = savedPinned
+        legacyChannelOrder = savedOrder
+        if migratedEnabled != rawEnabled || migratedDisabled != rawDisabled {
+            savePersistedState()
         }
     }
 
@@ -530,16 +555,25 @@ public final class PluginManager {
         guard !didFailCorruptStateWithoutBackup else { return }
         do {
             try FileManager.default.createDirectory(at: appSupportDir, withIntermediateDirectories: true)
-            let payload = PluginsStateFile(
-                enabledIds: enabledIDs.sorted(),
-                disabledIds: disabledIDs.sorted(),
-                pinnedChannelIds: legacyPinnedChannelIDs,
-                channelOrder: legacyChannelOrder
+            let bridge = try ScenaCoreBridge.requireShared()
+            let registry: [String: Any] = [
+                "schemaVersion": 1,
+                "enabledIds": enabledIDs.sorted(),
+                "disabledIds": disabledIDs.sorted(),
+                "paths": manifestPathsByID
+            ]
+            let res = try bridge.dispatch(
+                op: "plugins.registry_save",
+                payload: ["filePath": stateFileURL.path, "registry": registry]
             )
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            let data = try encoder.encode(payload)
-            try data.write(to: stateFileURL, options: .atomic)
+            // Preserve legacy pinnedChannelIds/channelOrder verbatim when present in the original state file.
+            if legacyPinnedChannelIDs != nil || legacyChannelOrder != nil {
+                var merged = (res["registry"] as? [String: Any]) ?? registry
+                if let legacyPinnedChannelIDs { merged["pinnedChannelIds"] = legacyPinnedChannelIDs }
+                if let legacyChannelOrder { merged["channelOrder"] = legacyChannelOrder }
+                let data = try JSONSerialization.data(withJSONObject: merged, options: [.prettyPrinted, .sortedKeys])
+                try data.write(to: stateFileURL, options: .atomic)
+            }
         } catch {
             pluginErrors["com.scenaplayer.host.state"] = "Failed to save plugins-state.json: \(error.localizedDescription)"
         }

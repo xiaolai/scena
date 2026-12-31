@@ -21,6 +21,7 @@ import (
 	"github.com/xiaolai/scena/apps/linux/internal/cefclient"
 	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 	"github.com/xiaolai/scena/apps/linux/internal/dbus"
+	"github.com/xiaolai/scena/apps/linux/internal/extplugin"
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 	"github.com/xiaolai/scena/apps/linux/internal/mpv"
 	"github.com/xiaolai/scena/apps/linux/internal/state"
@@ -108,6 +109,7 @@ type AppController struct {
 	TasteProfile       *state.WallTasteProfileStore
 	WallFeeds          *state.WallFeedConfigStore
 	Secrets            *state.SecretStore
+	PluginManager      *extplugin.Manager
 	Ratings            *state.RatingsService
 	RatingsCacheHandle string
 	SecretRevealed     bool
@@ -211,6 +213,7 @@ func NewAppController(opts LaunchOptions) *AppController {
 	if opts.SnapshotPath == "" {
 		secrets.MigrateFromPreferences()
 	}
+	pluginMgr := extplugin.NewManager(k, cfgDir, dataDir)
 	ratingsSvc := state.NewRatingsService(k, prefs, ratingsHandle)
 	ratingsSvc.SetSecretStore(secrets)
 	ac := &AppController{
@@ -227,6 +230,7 @@ func NewAppController(opts LaunchOptions) *AppController {
 		TasteProfile:       taste,
 		WallFeeds:          wallFeeds,
 		Secrets:            secrets,
+		PluginManager:      pluginMgr,
 		Ratings:            ratingsSvc,
 		RatingsCacheHandle: ratingsHandle,
 		BandwidthStore:     mpv.NewBandwidthMemoryStore(mpv.DefaultBandwidthMemoryPath()),
@@ -797,6 +801,9 @@ func (a *AppController) Shutdown() {
 	if a.PowerMonitor != nil {
 		a.PowerMonitor.Close()
 		a.PowerMonitor = nil
+	}
+	if a.PluginManager != nil {
+		a.PluginManager.StopAll()
 	}
 	if a.secretSvc != nil {
 		a.secretSvc.Close()

@@ -1,6 +1,8 @@
 import AppKit
 import CryptoKit
 import Foundation
+import RatingsCore
+import ScenaDesignSystem
 
 extension PodcastStore {
     nonisolated public static let maxEpisodeDownloadBytes: Int64 = 512 * 1024 * 1024
@@ -341,6 +343,135 @@ final class PodcastDownloadDelegateProxy: NSObject, URLSessionDownloadDelegate, 
             store.mutateEpisode(id: epID) { item, _ in
                 item.downloadState = .failed(message: effectiveError.localizedDescription)
             }
+        }
+    }
+}
+
+extension PodcastStore {
+    public func saveToDisk() {
+        guard !didFailCorruptStateWithoutBackup else { return }
+        do {
+            try FileManager.default.createDirectory(at: storageDirectory, withIntermediateDirectories: true)
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let persistedShows = shows.filter { !previewShowIDs.contains($0.id) }
+            let encoded = try encoder.encode(persistedShows)
+            let showsJSON = (try JSONSerialization.jsonObject(with: encoded, options: [])) as? [Any] ?? []
+            let bridge = try ScenaCoreBridge.requireShared()
+            _ = try bridge.dispatch(
+                op: "podcast_store.save",
+                payload: [
+                    "filePath": stateFileURL.path,
+                    "document": ["schemaVersion": 1, "shows": showsJSON]
+                ]
+            )
+        } catch {
+            lastError = ScenaLocalized.podcastsSaveFailed(error.localizedDescription)
+        }
+    }
+
+    func preserveCorruptFile(at url: URL) -> URL? {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: url.path) else { return nil }
+        let stamp = Int(Date().timeIntervalSince1970)
+        let ext = url.pathExtension
+        let stem = url.deletingPathExtension().lastPathComponent
+        let backupName = ext.isEmpty
+            ? "\(stem).corrupt.\(stamp)"
+            : "\(stem).corrupt.\(stamp).\(ext)"
+        let backupURL = url.deletingLastPathComponent().appendingPathComponent(backupName)
+        do {
+            try fm.copyItem(at: url, to: backupURL)
+            return backupURL
+        } catch {
+            return nil
+        }
+    }
+
+    func upsertShow(_ incoming: PodcastShow) {
+        var seenIncoming = Set<String>()
+        let uniqueIncomingEpisodes = incoming.episodes.filter { seenIncoming.insert($0.guid).inserted }
+        if let idx = shows.firstIndex(where: { $0.id == incoming.id || $0.feedURL.lowercased() == incoming.feedURL.lowercased() }) {
+            let existing = shows[idx]
+            let existingByGUID = Dictionary(
+                existing.episodes.map { ($0.guid, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            let incomingByGUID = Dictionary(
+                uniqueIncomingEpisodes.map { ($0.guid, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            var mergedEpisodes: [PodcastEpisode]
+            if let bridge = try? ScenaCoreBridge.requireShared(),
+               let res = try? bridge.dispatch(
+                op: "podcast_store.merge_episodes",
+                payload: [
+                    "existing": existing.episodes.map { ep -> [String: Any] in
+                        var row: [String: Any] = [
+                            "id": ep.id,
+                            "guid": ep.guid,
+                            "title": ep.title,
+                            "audioURL": ep.audioURL,
+                            "isPlayed": ep.isPlayed,
+                            "playbackPosition": ep.resumeSeconds,
+                            "pubDateEpoch": Int64((ep.pubDate?.timeIntervalSince1970 ?? 0).rounded())
+                        ]
+                        if let local = ep.localFilePath { row["localFilePath"] = local }
+                        return row
+                    },
+                    "incoming": uniqueIncomingEpisodes.map { ep -> [String: Any] in
+                        [
+                            "id": ep.id,
+                            "guid": ep.guid,
+                            "title": ep.title,
+                            "audioURL": ep.audioURL,
+                            "isPlayed": ep.isPlayed,
+                            "playbackPosition": ep.resumeSeconds,
+                            "pubDateEpoch": Int64((ep.pubDate?.timeIntervalSince1970 ?? 0).rounded())
+                        ]
+                    },
+                    "keepOrphaned": true
+                ]
+               ),
+               let mergedRows = res["episodes"] as? [[String: Any]] {
+                mergedEpisodes = mergedRows.compactMap { row -> PodcastEpisode? in
+                    guard let guid = row["guid"] as? String else { return nil }
+                    if let inc = incomingByGUID[guid] {
+                        var copy = inc
+                        if let prev = existingByGUID[guid] {
+                            copy.localFilePath = (row["localFilePath"] as? String) ?? prev.localFilePath
+                            copy.downloadState = prev.downloadState
+                            copy.resumeSeconds = (row["playbackPosition"] as? NSNumber)?.doubleValue ?? prev.resumeSeconds
+                            copy.isPlayed = (row["isPlayed"] as? Bool) ?? prev.isPlayed
+                        }
+                        return copy
+                    }
+                    if let prev = existingByGUID[guid], (prev.isDownloadedLocally || prev.localFilePath != nil) {
+                        return prev
+                    }
+                    return nil
+                }
+            } else {
+                mergedEpisodes = uniqueIncomingEpisodes.map { ep -> PodcastEpisode in
+                    guard let prev = existingByGUID[ep.guid] else { return ep }
+                    var copy = ep
+                    copy.localFilePath = prev.localFilePath
+                    copy.downloadState = prev.downloadState
+                    copy.resumeSeconds = prev.resumeSeconds
+                    copy.isPlayed = prev.isPlayed
+                    return copy
+                }
+                mergedEpisodes.append(contentsOf: existing.episodes.filter { !seenIncoming.contains($0.guid) && ($0.isDownloadedLocally || $0.localFilePath != nil) })
+            }
+            var updated = incoming
+            updated.episodes = mergedEpisodes
+            updated.preferredPlaybackRate = incoming.preferredPlaybackRate ?? existing.preferredPlaybackRate
+            updated.isLocalFixture = incoming.isLocalFixture || existing.isLocalFixture
+            shows[idx] = updated
+        } else {
+            var updated = incoming
+            updated.episodes = uniqueIncomingEpisodes
+            shows.append(updated)
         }
     }
 }

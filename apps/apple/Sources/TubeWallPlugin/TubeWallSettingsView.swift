@@ -471,6 +471,9 @@ public extension WallLayoutStyle {
     var localizedDisplayName: String {
         switch self {
         case .grid: return ScenaLocalized.wallLayoutGrid
+        case .grid1x2: return "1×2"
+        case .grid2x2: return "2×2"
+        case .grid2x3: return "2×3"
         case .stageRail: return ScenaLocalized.wallLayoutStageRail
         case .dualHero: return ScenaLocalized.wallLayoutDualHero
         case .spotlight: return ScenaLocalized.wallLayoutSpotlight

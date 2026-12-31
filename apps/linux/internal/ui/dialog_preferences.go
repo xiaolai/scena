@@ -8,8 +8,10 @@ import (
 	"strings"
 
 	"codeberg.org/puregotk/puregotk/v4/adw"
+	"codeberg.org/puregotk/puregotk/v4/gio"
 	"codeberg.org/puregotk/puregotk/v4/gtk"
 	"github.com/xiaolai/scena/apps/linux/internal/cefclient"
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 	"github.com/xiaolai/scena/apps/linux/internal/extplugin"
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 	"github.com/xiaolai/scena/apps/linux/internal/state"
@@ -120,6 +122,11 @@ type PreferencesDialogHolder struct {
 	wallTasteRow        *adw.ActionRow
 	wallFeedsBox        *gtk.ListBox
 	wallFeedIDs         []string
+	wallTimerRow        *adw.ActionRow
+	wallTimerBtn        *gtk.Button
+	extPluginsBox       *gtk.ListBox
+	extPlugins          []coreabi.DiscoveredPlugin
+	keyringBanner       *adw.Banner
 	addFeedDlg          *adw.AlertDialog
 	addFeedNameEnt      *gtk.Entry
 	addFeedQueryEnt     *gtk.Entry
@@ -198,7 +205,14 @@ type PreferencesDialogHolder struct {
 	onAddFeed           func(gtk.Button)
 	onAddFeedResp       func(adw.AlertDialog, string)
 	onFetchFeedsNow     func(gtk.Button)
+	onToggleWallTimer   func(gtk.Button)
 	onFeedRowAct        func(gtk.ListBox, uintptr)
+	onImportPlugin      func(gtk.Button)
+	onRefreshPlugins    func(gtk.Button)
+	onPlugToggle        func(gio.SimpleAction, uintptr)
+	onPlugStartStop     func(gio.SimpleAction, uintptr)
+	onPlugRestart       func(gio.SimpleAction, uintptr)
+	onPlugRemove        func(gio.SimpleAction, uintptr)
 	onChooseWV          func(gtk.Button)
 	onResetShared       func(gtk.Button)
 	onAddChannel        func(gtk.Button)
@@ -779,5 +793,6 @@ func (h *PreferencesDialogHolder) buildPluginsPage(dlg *adw.PreferencesDialog) {
 	diagGrp.Add(&cfgRow.Widget)
 	page.Add(diagGrp)
 
+	h.buildExternalPluginsGroup(page)
 	dlg.Add(page)
 }

@@ -1,6 +1,7 @@
 import Foundation
 import LibraryPlugin
 import PodcastsPlugin
+import RatingsCore
 import StreamingChannelsPlugin
 import TubeWallPlugin
 import ScenaDesignSystem
@@ -62,15 +63,20 @@ public enum CLIRunner {
     /// Returns an exit code when a headless CLI flag was handled; returns `nil` to launch the GUI.
     public static func runIfRequested(arguments: [String]) -> Int32? {
         let args = Array(arguments.dropFirst())
-        if args.contains("--version") || args.contains("-v") {
+        let parsedCLI = (try? ScenaCoreBridge.requireShared().dispatch(
+            op: "cli.parse_args",
+            payload: ["args": args, "stripProgramName": false]
+        )) ?? [:]
+        let parsedAction = parsedCLI["action"] as? String
+        if parsedAction == "version" || args.contains("--version") || args.contains("-v") {
             print(ScenaVersion.display)
             return 0
         }
-        if args.contains("--help") || args.contains("-h") {
+        if parsedAction == "help" || args.contains("--help") || args.contains("-h") {
             printHelp()
             return 0
         }
-        let wantsJSON = args.contains("--json")
+        let wantsJSON = (parsedCLI["wantsJson"] as? Bool) ?? args.contains("--json")
         if let subcommandExit = handleSubcommandIfRequested(args: args, wantsJSON: wantsJSON) {
             return subcommandExit
         }
@@ -363,16 +369,19 @@ public enum CLIRunner {
             }
             return 0
         }
-        if args.contains("--doctor") {
+        if parsedAction == "doctor" || args.contains("--doctor") {
             let manager = makeBootstrapPluginManager()
             let records = manager.pluginSummaryRecords()
             let mpv = LibMPVLoader.probe()
             let osVer = ProcessInfo.processInfo.operatingSystemVersion
+            let osVersionText = "\(osVer.majorVersion).\(osVer.minorVersion).\(osVer.patchVersion)"
+            let arch = currentArch()
+            let coreBridge = try? ScenaCoreBridge.requireShared()
             let report = DoctorReport(
                 app: "scena",
                 version: ScenaVersion.number,
-                architecture: currentArch(),
-                macOSVersion: "\(osVer.majorVersion).\(osVer.minorVersion).\(osVer.patchVersion)",
+                architecture: arch,
+                macOSVersion: osVersionText,
                 supportDirectory: manager.appSupportDir.path,
                 pluginsDirectory: manager.pluginsDir.path,
                 avFoundationAvailable: true,
@@ -387,7 +396,44 @@ public enum CLIRunner {
                 screenshotDirectory: FrameScreenshotExporter.defaultOutputDirectory().path
             )
             if wantsJSON {
-                printJSON(report)
+                if let coreBridge,
+                   let envelope = try? coreBridge.dispatch(
+                    op: "cli.doctor_report",
+                    payload: [
+                        "platform": "macos",
+                        "app": "scena",
+                        "version": ScenaVersion.number,
+                        "architecture": arch,
+                        "osVersion": osVersionText,
+                        "coreOk": true,
+                        "coreAbiVersion": Int(ScenaCoreBridge.expectedAbiVersion),
+                        "corePath": coreBridge.libraryPath,
+                        "supportDirectory": manager.appSupportDir.path,
+                        "pluginsDirectory": manager.pluginsDir.path,
+                        "registeredPlugins": records.count,
+                        "enabledPlugins": records.filter(\.enabled).count,
+                        "pluginErrors": manager.pluginErrors,
+                        "playbackBackend": [
+                            "avFoundationAvailable": true,
+                            "libmpvAvailable": mpv.available,
+                            "libmpvClientAPIVersion": mpv.clientAPIVersion ?? "",
+                            "libmpvPath": mpv.loadedPath ?? ""
+                        ],
+                        "extras": [
+                            "nowPlayingSupported": true,
+                            "audioDSPSupported": true,
+                            "playbackRateRange": [PlaybackRatePreset.minRate, PlaybackRatePreset.maxRate],
+                            "volumeBoostMax": AudioDSPSettings.maxVolume,
+                            "screenshotDirectory": FrameScreenshotExporter.defaultOutputDirectory().path
+                        ]
+                    ]
+                   ),
+                   let data = try? JSONSerialization.data(withJSONObject: envelope, options: [.prettyPrinted, .sortedKeys]),
+                   let str = String(data: data, encoding: .utf8) {
+                    print(str)
+                } else {
+                    printJSON(report)
+                }
             } else {
                 print("\(ScenaVersion.display) [\(report.architecture), macOS \(report.macOSVersion)]")
                 print("AVFoundation: available")

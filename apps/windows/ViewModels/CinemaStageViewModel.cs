@@ -600,11 +600,13 @@ public sealed partial class CinemaStageViewModel : ObservableObject
         _services.CinemaPlayer.SetAudioFilterChain(
             AudioDspPresets.BuildCustomBandsFilterString(GetActiveEqBands(), _services.Preferences.Current.AudioEQEnabled));
         _services.CinemaPlayer.SetAudioDelay(_audioDelayMs / 1000.0);
+        _services.CinemaPlayer.ApplyEmbeddedSubtitleStyle(SubtitleStyle);
         NotifySubtitleStyleChanged();
     }
 
     public void NotifySubtitleStyleChanged()
     {
+        _services.CinemaPlayer.ApplyEmbeddedSubtitleStyle(SubtitleStyle);
         OnPropertyChanged(nameof(SubtitleStyle));
         OnPropertyChanged(nameof(SubtitleFontSize));
         OnPropertyChanged(nameof(SecondarySubtitleFontSize));

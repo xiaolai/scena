@@ -20,6 +20,11 @@ type SecretBackend interface {
 	Delete(key string) error
 }
 
+// SecretStatusReporter is optionally implemented by backends that can report lock state.
+type SecretStatusReporter interface {
+	Status() (available bool, unlocked bool, detail string)
+}
+
 // SecretStore coordinates OS keyring storage with transparent 0600 preferences.json fallback.
 type SecretStore struct {
 	mu      sync.RWMutex
@@ -54,6 +59,26 @@ func (s *SecretStore) UsingKeyring() bool {
 	b := s.backend
 	s.mu.RUnlock()
 	return b != nil && b.Available()
+}
+
+// Status reports (available, unlocked, detail) for honest keyring diagnostics and UI banners.
+func (s *SecretStore) Status() (available bool, unlocked bool, detail string) {
+	if s == nil {
+		return false, false, "Secret store not initialized"
+	}
+	s.mu.RLock()
+	b := s.backend
+	s.mu.RUnlock()
+	if b == nil {
+		return false, false, "org.freedesktop.secrets unavailable — using 0600 preferences.json fallback"
+	}
+	if sr, ok := b.(SecretStatusReporter); ok {
+		return sr.Status()
+	}
+	if b.Available() {
+		return true, true, "Keyring available"
+	}
+	return false, false, "org.freedesktop.secrets unavailable — using 0600 preferences.json fallback"
 }
 
 // Get retrieves a secret from Secret Service first, falling back to preferences.json.

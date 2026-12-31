@@ -23,6 +23,9 @@ public struct WallRect: Codable, Sendable, Equatable {
 /// Supported TubeWall multi-stream layout styles.
 public enum WallLayoutStyle: String, CaseIterable, Codable, Sendable, Identifiable {
     case grid
+    case grid1x2 = "1x2"
+    case grid2x2 = "2x2"
+    case grid2x3 = "2x3"
     case stageRail
     case dualHero
     case spotlight
@@ -32,6 +35,9 @@ public enum WallLayoutStyle: String, CaseIterable, Codable, Sendable, Identifiab
     public var displayName: String {
         switch self {
         case .grid: return "Grid"
+        case .grid1x2: return "1×2"
+        case .grid2x2: return "2×2"
+        case .grid2x3: return "2×3"
         case .stageRail: return "Stage + Rail"
         case .dualHero: return "Dual Hero"
         case .spotlight: return "Spotlight"
@@ -40,8 +46,11 @@ public enum WallLayoutStyle: String, CaseIterable, Codable, Sendable, Identifiab
 
     public var systemImage: String {
         switch self {
-        case .grid: return "square.grid.2x2"
-        case .stageRail: return "rectangle.split.2x1"
+        case .grid: return "square.grid.3x3"
+        case .grid1x2: return "rectangle.split.2x1"
+        case .grid2x2: return "square.grid.2x2"
+        case .grid2x3: return "square.grid.3x2"
+        case .stageRail: return "sidebar.right"
         case .dualHero: return "display.2"
         case .spotlight: return "rectangle.fill"
         }
@@ -51,6 +60,9 @@ public enum WallLayoutStyle: String, CaseIterable, Codable, Sendable, Identifiab
         let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         switch normalized {
         case "grid": return .grid
+        case "1x2", "1×2": return .grid1x2
+        case "2x2", "2×2": return .grid2x2
+        case "2x3", "2×3": return .grid2x3
         case "stagerail", "stage-rail", "stage_rail", "stage": return .stageRail
         case "dualhero", "dual-hero", "dual_hero", "dual": return .dualHero
         case "spotlight", "solo": return .spotlight
@@ -82,23 +94,68 @@ public enum WallGeometry {
     public static let defaultHeroWidthRatio = 0.74
     public static let targetTileAspect = 16.0 / 9.0
 
-    /// Returns the tile index range for a paginated grid (max 4x4 = 16 tiles per page).
+    /// Returns the tile index range for a paginated grid (max 4x4 = 16 tiles per page),
+    /// backed by Rust core `wall.paginate`.
     public static func pageRange(
         totalCount: Int,
         page: Int,
         maxPerPage: Int = defaultMaxTilesPerPage
     ) -> Range<Int> {
         guard totalCount > 0, maxPerPage > 0 else { return 0..<0 }
-        let pageCount = max(1, (totalCount + maxPerPage - 1) / maxPerPage)
-        let clampedPage = max(0, min(pageCount - 1, page))
-        let start = clampedPage * maxPerPage
-        let end = min(totalCount, start + maxPerPage)
-        return start..<end
+        let indices = Array(0..<totalCount)
+        let result = paginate(indices, page: page, pageSize: maxPerPage)
+        guard let first = result.items.first, let last = result.items.last else { return 0..<0 }
+        return first..<(last + 1)
     }
 
     public static func totalPages(totalCount: Int, maxPerPage: Int = defaultMaxTilesPerPage) -> Int {
         guard totalCount > 0, maxPerPage > 0 else { return 1 }
         return max(1, (totalCount + maxPerPage - 1) / maxPerPage)
+    }
+
+    /// Paginates an arbitrary array through Rust core `wall.paginate`.
+    public static func paginate<T>(
+        _ items: [T],
+        page: Int,
+        pageSize: Int = defaultMaxTilesPerPage
+    ) -> (items: [T], page: Int, totalPages: Int, hasPrev: Bool, hasNext: Bool) {
+        guard !items.isEmpty, pageSize > 0 else {
+            return ([], 0, 0, false, false)
+        }
+        let bridge = try! ScenaCoreBridge.requireShared()
+        let indexTokens = Array(0..<items.count)
+        guard let res = try? bridge.dispatch(
+            op: "wall.paginate",
+            payload: ["items": indexTokens, "page": max(0, page), "pageSize": pageSize]
+        ),
+        let sliceAny = res["items"] as? [Any],
+        let resolvedPage = (res["page"] as? NSNumber)?.intValue,
+        let totalPages = (res["totalPages"] as? NSNumber)?.intValue else {
+            let safePageSize = max(1, pageSize)
+            let count = (items.count + safePageSize - 1) / safePageSize
+            let clamped = max(0, min(count - 1, page))
+            let start = clamped * safePageSize
+            let end = min(items.count, start + safePageSize)
+            return (Array(items[start..<end]), clamped, count, clamped > 0, clamped + 1 < count)
+        }
+        let slice = sliceAny.compactMap { ($0 as? NSNumber)?.intValue }.filter { items.indices.contains($0) }.map { items[$0] }
+        let hasPrev = (res["hasPrev"] as? Bool) ?? (resolvedPage > 0)
+        let hasNext = (res["hasNext"] as? Bool) ?? (resolvedPage + 1 < totalPages)
+        return (slice, resolvedPage, totalPages, hasPrev, hasNext)
+    }
+
+    /// Deterministically or randomly shuffles tile order via Rust core `wall.shuffle_tiles`.
+    public static func shuffle<T>(_ items: [T], seed: UInt64? = nil) -> [T] {
+        guard items.count > 1 else { return items }
+        let bridge = try! ScenaCoreBridge.requireShared()
+        var payload: [String: Any] = ["items": Array(0..<items.count)]
+        if let seed { payload["seed"] = NSNumber(value: seed) }
+        guard let res = try? bridge.dispatch(op: "wall.shuffle_tiles", payload: payload),
+              let raw = res["items"] as? [Any] else {
+            return items.shuffled()
+        }
+        let mapped = raw.compactMap { ($0 as? NSNumber)?.intValue }.filter { items.indices.contains($0) }.map { items[$0] }
+        return mapped.count == items.count ? mapped : items
     }
 
     /// Computes optimal `(columns, rows)` for an aspect-aware grid capped at `4x4`.
@@ -241,5 +298,54 @@ public enum WallGeometry {
             cornerRadius: 0,
             isHero: true
         )
+    }
+}
+
+/// Scanned video file metadata returned by Rust core `wall.scan_folder`.
+public struct ScannedWallFile: Sendable, Equatable {
+    public let path: String
+    public let fileName: String
+    public let ext: String
+    public let sizeBytes: Int64
+    public let modifiedEpoch: Int64
+
+    public init(path: String, fileName: String, ext: String, sizeBytes: Int64, modifiedEpoch: Int64) {
+        self.path = path
+        self.fileName = fileName
+        self.ext = ext
+        self.sizeBytes = sizeBytes
+        self.modifiedEpoch = modifiedEpoch
+    }
+}
+
+/// Recursive folder scanner delegating traversal, hidden-folder privacy, and symlink-cycle protection to Rust core.
+public enum WallFolderScanner {
+    public static func scanFolder(
+        folderPath: String,
+        hiddenFolders: [String] = [],
+        extensions: [String]? = nil,
+        maxDepth: Int = 8
+    ) -> [ScannedWallFile] {
+        let bridge = try! ScenaCoreBridge.requireShared()
+        var payload: [String: Any] = [
+            "folderPath": folderPath,
+            "hiddenFolders": hiddenFolders,
+            "maxDepth": max(0, maxDepth)
+        ]
+        if let extensions {
+            payload["extensions"] = extensions
+        }
+        guard let res = try? bridge.dispatch(op: "wall.scan_folder", payload: payload),
+              let rawFiles = res["files"] as? [[String: Any]] else {
+            return []
+        }
+        return rawFiles.compactMap { row in
+            guard let path = row["path"] as? String else { return nil }
+            let fileName = (row["fileName"] as? String) ?? URL(fileURLWithPath: path).lastPathComponent
+            let ext = (row["extension"] as? String) ?? URL(fileURLWithPath: path).pathExtension.lowercased()
+            let size = (row["sizeBytes"] as? NSNumber)?.int64Value ?? 0
+            let mtime = (row["modifiedEpoch"] as? NSNumber)?.int64Value ?? 0
+            return ScannedWallFile(path: path, fileName: fileName, ext: ext, sizeBytes: size, modifiedEpoch: mtime)
+        }
     }
 }

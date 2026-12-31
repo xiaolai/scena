@@ -336,6 +336,41 @@ public sealed class PodcastService
     private bool TryReadFromDiskUnlocked(out PodcastSubscriptionDocument doc)
     {
         doc = new PodcastSubscriptionDocument();
+        if (_kernel.IsAvailable)
+        {
+            try
+            {
+                var data = _kernel.DispatchData("podcast_store.load", new { filePath = StorePath });
+                if (data.TryGetProperty("corrupt", out var corrupt) && corrupt.GetBoolean())
+                {
+                    StatusMessage = data.TryGetProperty("error", out var err) ? err.GetString() : "Podcast store is corrupt.";
+                    IsCorruptStore = true;
+                    return false;
+                }
+                if (!data.TryGetProperty("exists", out var exists) || !exists.GetBoolean())
+                {
+                    doc = new PodcastSubscriptionDocument();
+                    IsCorruptStore = false;
+                    return true;
+                }
+                var parsed = data.GetProperty("document").Deserialize<PodcastSubscriptionDocument>(JsonOptions);
+                if (parsed?.Shows is null)
+                {
+                    StatusMessage = $"Podcast store '{StorePath}' is corrupt.";
+                    IsCorruptStore = true;
+                    return false;
+                }
+                doc = parsed;
+                IsCorruptStore = false;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Podcast store read error: {ex.Message}";
+                IsCorruptStore = true;
+                return false;
+            }
+        }
         try
         {
             string raw = File.ReadAllText(StorePath);
@@ -366,6 +401,24 @@ public sealed class PodcastService
 
     private bool WriteToDiskUnlocked(PodcastSubscriptionDocument value)
     {
+        if (_kernel.IsAvailable)
+        {
+            try
+            {
+                var docNode = JsonSerializer.SerializeToNode(value, JsonOptions);
+                var data = _kernel.DispatchData("podcast_store.save", new
+                {
+                    filePath = StorePath,
+                    document = docNode,
+                });
+                return data.TryGetProperty("saved", out var s) && s.GetBoolean();
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Failed to save podcasts.json: {ex.Message}";
+                return false;
+            }
+        }
         string? dir = Path.GetDirectoryName(StorePath);
         if (!string.IsNullOrEmpty(dir))
         {
@@ -374,25 +427,14 @@ public sealed class PodcastService
         string temp = $"{StorePath}.{Guid.NewGuid():N}.tmp";
         try
         {
-            string json = JsonSerializer.Serialize(value, JsonOptions);
-            File.WriteAllText(temp, json, Encoding.UTF8);
+            File.WriteAllText(temp, JsonSerializer.Serialize(value, JsonOptions), Encoding.UTF8);
             File.Move(temp, StorePath, overwrite: true);
             return true;
         }
         catch (Exception ex)
         {
             StatusMessage = $"Failed to save podcasts.json: {ex.Message}";
-            try
-            {
-                if (File.Exists(temp))
-                {
-                    File.Delete(temp);
-                }
-            }
-            catch
-            {
-                // Ignore temp cleanup failure.
-            }
+            try { if (File.Exists(temp)) File.Delete(temp); } catch { }
             return false;
         }
     }
@@ -559,6 +601,20 @@ public sealed class PodcastService
         {
             incoming.PlaybackSpeedOverride = existing.PlaybackSpeedOverride;
         }
+        if (_kernel.IsAvailable)
+        {
+            var data = _kernel.DispatchData("podcast_store.merge_episodes", new
+            {
+                existing = existing.Episodes.Select(e => JsonSerializer.SerializeToNode(e, JsonOptions)).ToList(),
+                incoming = incoming.Episodes.Select(e => JsonSerializer.SerializeToNode(e, JsonOptions)).ToList(),
+                keepOrphaned = true,
+            });
+            if (data.TryGetProperty("episodes", out var mergedArr) && mergedArr.ValueKind == JsonValueKind.Array)
+            {
+                incoming.Episodes = mergedArr.Deserialize<List<PodcastEpisode>>(JsonOptions) ?? incoming.Episodes;
+                return incoming;
+            }
+        }
         var incomingIds = new HashSet<string>(
             incoming.Episodes.Where(e => !string.IsNullOrWhiteSpace(e.Id)).Select(e => e.Id),
             StringComparer.OrdinalIgnoreCase);
@@ -575,6 +631,53 @@ public sealed class PodcastService
             }
         }
         return incoming;
+    }
+
+    public (bool IsPlayed, double PositionSeconds, bool CompletedNow) UpdateEpisodeProgress(
+        string showId,
+        string episodeId,
+        double positionSeconds,
+        double? durationSeconds = null,
+        bool? markPlayed = null,
+        bool resetPosition = false)
+    {
+        bool isPlayed = markPlayed ?? false;
+        double outPos = double.IsFinite(positionSeconds) ? Math.Max(0, positionSeconds) : 0;
+        bool completedNow = false;
+        _ = Update(doc =>
+        {
+            var show = doc.Shows.FirstOrDefault(s => string.Equals(s.Id, showId, StringComparison.OrdinalIgnoreCase));
+            var ep = show?.Episodes.FirstOrDefault(e => string.Equals(e.Id, episodeId, StringComparison.OrdinalIgnoreCase));
+            if (ep is null) return;
+            if (_kernel.IsAvailable)
+            {
+                var data = _kernel.DispatchData("podcast_store.update_progress", new
+                {
+                    episode = JsonSerializer.SerializeToNode(ep, JsonOptions),
+                    positionSeconds,
+                    durationSeconds,
+                    markPlayed,
+                    resetPosition,
+                });
+                isPlayed = data.GetProperty("isPlayed").GetBoolean();
+                outPos = data.GetProperty("positionSeconds").GetDouble();
+                completedNow = data.GetProperty("completedNow").GetBoolean();
+                if (data.TryGetProperty("durationSeconds", out var durEl) && durEl.ValueKind == JsonValueKind.Number)
+                {
+                    ep.Duration = durEl.GetDouble();
+                }
+            }
+            else
+            {
+                double? dur = durationSeconds is > 0 && double.IsFinite(durationSeconds.Value) ? durationSeconds : ep.Duration;
+                if (dur is > 0) outPos = Math.Min(outPos, dur.Value);
+                if (markPlayed == false && resetPosition) outPos = 0;
+                isPlayed = markPlayed ?? (dur is > 0 && (outPos >= dur.Value * 0.9 || dur.Value - outPos <= 15.0));
+                completedNow = isPlayed;
+                if (dur is > 0) ep.Duration = dur;
+            }
+        });
+        return (isPlayed, outPos, completedNow);
     }
 
     public bool UpsertShow(PodcastShow show)

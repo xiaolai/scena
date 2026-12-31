@@ -13,6 +13,22 @@ public readonly record struct WallTileFrame(
 
 public readonly record struct HeatmapPoint(double StartSeconds, double EndSeconds, double Value);
 
+public sealed record WallPageResult<T>(
+    IReadOnlyList<T> Items,
+    int Page,
+    int PageSize,
+    int TotalItems,
+    int TotalPages,
+    bool HasPrev,
+    bool HasNext);
+
+public sealed record ScannedWallMediaFile(
+    string Path,
+    string FileName,
+    string Extension,
+    long SizeBytes,
+    long ModifiedEpoch);
+
 public enum WallDirectorDecision
 {
     Hold,
@@ -77,6 +93,119 @@ public static class WallLayoutHelper
     public const double TargetAspect = 16.0 / 9.0;
     public const int DefaultCrossfadeDurationMs = 400;
     public const int CrossfadeStepMs = 25;
+
+    public static WallPageResult<T> Paginate<T>(IReadOnlyList<T> items, int page, int pageSize)
+    {
+        int safeSize = Math.Max(1, pageSize);
+        if (items.Count == 0)
+        {
+            return new WallPageResult<T>([], 0, safeSize, 0, 0, false, false);
+        }
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("wall.paginate", new
+            {
+                items = Enumerable.Range(0, items.Count).ToArray(),
+                page = Math.Max(0, page),
+                pageSize = safeSize,
+            });
+            var sliced = data.GetProperty("items").EnumerateArray()
+                .Select(el => el.GetInt32())
+                .Where(idx => idx >= 0 && idx < items.Count)
+                .Select(idx => items[idx])
+                .ToList();
+            return new WallPageResult<T>(
+                sliced,
+                data.GetProperty("page").GetInt32(),
+                data.GetProperty("pageSize").GetInt32(),
+                data.GetProperty("totalItems").GetInt32(),
+                data.GetProperty("totalPages").GetInt32(),
+                data.GetProperty("hasPrev").GetBoolean(),
+                data.GetProperty("hasNext").GetBoolean());
+        }
+        int totalPages = (items.Count + safeSize - 1) / safeSize;
+        int clampedPage = Math.Clamp(page, 0, totalPages - 1);
+        int start = clampedPage * safeSize;
+        var slice = items.Skip(start).Take(safeSize).ToList();
+        return new WallPageResult<T>(slice, clampedPage, safeSize, items.Count, totalPages, clampedPage > 0, clampedPage + 1 < totalPages);
+    }
+
+    public static IReadOnlyList<T> ShuffleTiles<T>(IReadOnlyList<T> items, ulong? seed = null)
+    {
+        if (items.Count <= 1) return items.ToList();
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("wall.shuffle_tiles", new
+            {
+                items = Enumerable.Range(0, items.Count).ToArray(),
+                seed,
+            });
+            return data.GetProperty("items").EnumerateArray()
+                .Select(el => el.GetInt32())
+                .Where(idx => idx >= 0 && idx < items.Count)
+                .Select(idx => items[idx])
+                .ToList();
+        }
+        var order = Enumerable.Range(0, items.Count).ToList();
+        var rng = seed.HasValue ? new Random(unchecked((int)seed.Value)) : Random.Shared;
+        for (int i = order.Count - 1; i > 0; i--)
+        {
+            int j = rng.Next(i + 1);
+            (order[i], order[j]) = (order[j], order[i]);
+        }
+        if (order.Select((v, i) => v == i).All(b => b))
+        {
+            int first = order[0];
+            order.RemoveAt(0);
+            order.Add(first);
+        }
+        return order.Select(i => items[i]).ToList();
+    }
+
+    public static IReadOnlyList<ScannedWallMediaFile> ScanWallFolder(
+        string folderPath,
+        IReadOnlyList<string>? hiddenFolders = null,
+        IReadOnlyList<string>? extensions = null,
+        int maxDepth = 8)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath)) return [];
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("wall.scan_folder", new
+            {
+                folderPath,
+                hiddenFolders = hiddenFolders ?? [],
+                extensions,
+                maxDepth = Math.Clamp(maxDepth, 1, 32),
+            });
+            if (!data.TryGetProperty("files", out var files) || files.ValueKind != JsonValueKind.Array) return [];
+            return files.EnumerateArray().Select(f => new ScannedWallMediaFile(
+                f.GetProperty("path").GetString() ?? string.Empty,
+                f.GetProperty("fileName").GetString() ?? string.Empty,
+                f.GetProperty("extension").GetString() ?? string.Empty,
+                f.GetProperty("sizeBytes").GetInt64(),
+                f.GetProperty("modifiedEpoch").GetInt64())).ToList();
+        }
+        var extSet = new HashSet<string>(
+            (extensions is { Count: > 0 } ? extensions : LocalLibraryService.SupportedVideoExtensions)
+                .Select(e => e.StartsWith('.') ? e.ToLowerInvariant() : "." + e.ToLowerInvariant()),
+            StringComparer.OrdinalIgnoreCase);
+        var hidden = (hiddenFolders ?? []).Where(h => !string.IsNullOrWhiteSpace(h)).Select(Path.GetFullPath).ToList();
+        var results = new List<ScannedWallMediaFile>();
+        foreach (string path in LocalLibraryService.EnumerateMediaFilesCycleSafe(folderPath, Math.Clamp(maxDepth, 1, 32)))
+        {
+            string ext = Path.GetExtension(path);
+            if (!extSet.Contains(ext)) continue;
+            string full = Path.GetFullPath(path);
+            if (hidden.Any(h => full.StartsWith(h, StringComparison.OrdinalIgnoreCase))) continue;
+            var fi = new FileInfo(full);
+            results.Add(new ScannedWallMediaFile(full, fi.Name, ext.TrimStart('.').ToLowerInvariant(), fi.Exists ? fi.Length : 0, fi.Exists ? new DateTimeOffset(fi.LastWriteTimeUtc).ToUnixTimeSeconds() : 0));
+        }
+        return results.OrderBy(f => f.Path, StringComparer.Ordinal).ToList();
+    }
 
     public static WallDirectorDecision EvaluateDirectorDecision(
         string mode,

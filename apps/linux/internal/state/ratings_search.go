@@ -75,6 +75,20 @@ func (s *RatingsService) SearchIMDbSuggestions(ctx context.Context, query string
 
 // SearchIMDbSuggestionsAt allows deterministic HTTPS test servers to override the IMDb suggestion base URL.
 func (s *RatingsService) SearchIMDbSuggestionsAt(ctx context.Context, baseURL, query string) ([]MatchSearchCandidate, error) {
+	if strings.TrimSpace(baseURL) == "" || strings.HasPrefix(strings.TrimSpace(baseURL), IMDbSuggestionBaseURL) {
+		if body, code, usedRust, err := s.doSpecRequest(ctx, coreabi.RatingsHTTPBuildRequest{
+			Provider: "imdb_suggestion",
+			Query:    query,
+		}, nil); usedRust {
+			if err != nil {
+				return nil, err
+			}
+			if code != http.StatusOK {
+				return nil, fmt.Errorf("IMDb suggestion HTTP %d", code)
+			}
+			return s.parseIMDbSuggestionBody(body)
+		}
+	}
 	endpoint, err := BuildIMDbSuggestionURL(baseURL, query)
 	if err != nil {
 		return nil, err
@@ -103,6 +117,41 @@ func (s *RatingsService) SearchIMDbSuggestionsAt(ctx context.Context, baseURL, q
 	}
 	if len(body) > MaxIMDbSuggestRespBytes {
 		return nil, errors.New("IMDb suggestion response exceeded 1 MB limit")
+	}
+	return s.parseIMDbSuggestionBody(body)
+}
+
+func (s *RatingsService) parseIMDbSuggestionBody(body []byte) ([]MatchSearchCandidate, error) {
+	if k := s.httpKernel(); k != nil {
+		var parsed rustIMDbSuggestResp
+		if err := k.ParseRatingsResponse(coreabi.RatingsHTTPParseRequest{
+			Provider: "imdb_suggestion",
+			Body:     string(body),
+		}, &parsed); err == nil {
+			out := make([]MatchSearchCandidate, 0, len(parsed.Items))
+			for _, it := range parsed.Items {
+				if it.Title == "" || !reIMDbID.MatchString(strings.ToLower(it.ID)) {
+					continue
+				}
+				kind := "movie"
+				if strings.Contains(it.QID, "tv") || strings.Contains(it.QID, "series") {
+					kind = "tv"
+				}
+				out = append(out, MatchSearchCandidate{
+					Source:    "imdb",
+					Title:     it.Title,
+					Year:      it.Year,
+					IMDbID:    strings.ToLower(it.ID),
+					Kind:      kind,
+					PosterURL: ValidatedHTTPSURL(it.ImageURL),
+					Overview:  strings.TrimSpace(it.Stars),
+				})
+				if len(out) >= MaxMatchSearchResults {
+					break
+				}
+			}
+			return out, nil
+		}
 	}
 	return ParseIMDbSuggestionJSON(body)
 }
@@ -184,6 +233,53 @@ func (s *RatingsService) SearchTMDBTitles(ctx context.Context, query, kind strin
 	lang := strings.TrimSpace(snap.TMDBLanguage)
 	if lang == "" {
 		lang = "en-US"
+	}
+	if raw, code, usedRust, err := s.doSpecRequest(ctx, coreabi.RatingsHTTPBuildRequest{
+		Provider:      "tmdb_search",
+		Query:         q,
+		MediaType:     mtype,
+		Language:      lang,
+		APIKeyOrToken: key,
+	}, nil); usedRust {
+		if err != nil {
+			return nil, err
+		}
+		if code != http.StatusOK {
+			return nil, fmt.Errorf("TMDb HTTP %d", code)
+		}
+		if k := s.httpKernel(); k != nil {
+			var parsed rustTMDBSearchResp
+			if pErr := k.ParseRatingsResponse(coreabi.RatingsHTTPParseRequest{
+				Provider:  "tmdb_search",
+				Body:      string(raw),
+				MediaType: mtype,
+			}, &parsed); pErr == nil {
+				out := make([]MatchSearchCandidate, 0, len(parsed.Items))
+				for _, r := range parsed.Items {
+					if r.Title == "" {
+						continue
+					}
+					tid := r.ID
+					poster := ""
+					if strings.HasPrefix(r.PosterPath, "/") {
+						poster = "https://image.tmdb.org/t/p/w500" + r.PosterPath
+					}
+					out = append(out, MatchSearchCandidate{
+						Source:    "tmdb",
+						Title:     r.Title,
+						Year:      r.Year,
+						TMDBID:    &tid,
+						Kind:      mtype,
+						PosterURL: poster,
+						Overview:  strings.TrimSpace(r.Overview),
+					})
+					if len(out) >= MaxMatchSearchResults {
+						break
+					}
+				}
+				return out, nil
+			}
+		}
 	}
 	params := url.Values{}
 	params.Set("query", q)

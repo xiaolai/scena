@@ -100,6 +100,7 @@ public final class AppModel {
     public var hasLegacyChannelProfiles: Bool = false
     var secretChannelRevision: Int = 0
     var isInitializingPool: Bool = true
+    var hasFinishedInit: Bool = false
     public var defaultPlaybackRate: Double = ScenaTokens.Defaults.playbackSpeed {
         didSet {
             let clamped = PlaybackRatePreset.clamp(defaultPlaybackRate)
@@ -109,6 +110,7 @@ public final class AppModel {
             }
             userDefaults.set(clamped, forKey: Self.defaultPlaybackRateDefaultsKey)
             session.setRate(clamped)
+            if hasFinishedInit { savePortablePreferences() }
         }
     }
     public var defaultLoopEnabled: Bool = ScenaTokens.Defaults.loopEnabled {
@@ -122,6 +124,7 @@ public final class AppModel {
         didSet {
             userDefaults.set(appearanceMode.rawValue, forKey: Self.appearanceDefaultsKey)
             applyAppAppearance()
+            if hasFinishedInit { savePortablePreferences() }
         }
     }
     public var uiLanguage: UILanguageOption = .system {
@@ -179,6 +182,7 @@ public final class AppModel {
             if dockAnimationEnabled != enabled {
                 dockAnimationEnabled = enabled
             }
+            if hasFinishedInit { savePortablePreferences() }
         }
     }
     public var subtitleAppearance: SubtitleAppearance = .default {
@@ -627,6 +631,20 @@ public final class AppModel {
         tubeWall.controller.onAnyTileStartedPlaying = { [weak self] in
             self?.notifySourceStartedPlaying(.tubeWall)
         }
+        tubeWall.controller.onRequestExit = { [weak self] in
+            guard let self else { return }
+            let previous = self.workspaceMode
+            if self.navigationHistory.canGoBack {
+                self.navigateBack()
+            }
+            if self.workspaceMode == previous {
+                if self.hasMediaSourcePlugin {
+                    self.selectLibrary()
+                } else {
+                    self.selectCinema()
+                }
+            }
+        }
 
         channelPool.onChannelStartedPlaying = { [weak self] channelID in
             self?.notifySourceStartedPlaying(.webChannel(channelID))
@@ -732,12 +750,62 @@ public final class AppModel {
         }
 
         applyAppAppearance()
+        loadPortablePreferencesIfNeeded()
         installNowPlayingHandlers()
         audioRouteMonitor.start()
         audioOutputDeviceManager.start()
         observeAndSyncPowerAssertion()
         applyLaunchArguments(Array(arguments.dropFirst()))
+        hasFinishedInit = true
         syncNowPlaying()
+    }
+
+    public var portablePreferencesURL: URL {
+        pluginManager.appSupportDir.appendingPathComponent("preferences.json")
+    }
+
+    public func loadPortablePreferencesIfNeeded() {
+        guard let bridge = try? ScenaCoreBridge.requireShared(),
+              let res = try? bridge.dispatch(
+                op: "preferences.load",
+                payload: ["filePath": portablePreferencesURL.path]
+              ),
+              (res["exists"] as? Bool) == true,
+              (res["corrupt"] as? Bool) != true,
+              let prefs = res["preferences"] as? [String: Any] else {
+            return
+        }
+        if userDefaults.string(forKey: Self.appearanceDefaultsKey) == nil,
+           let raw = prefs["appearanceMode"] as? String {
+            appearanceMode = ScenaAppearanceMode.parse(raw)
+        }
+        if userDefaults.object(forKey: Self.defaultPlaybackRateDefaultsKey) == nil,
+           let rate = (prefs["playbackSpeed"] as? NSNumber)?.doubleValue {
+            defaultPlaybackRate = PlaybackRatePreset.clamp(rate)
+        }
+        if userDefaults.string(forKey: Self.trayAnimationStyleDefaultsKey) == nil,
+           let rawStyle = prefs["trayAnimationStyle"] as? String,
+           let parsed = TrayAnimationStyle(rawValue: rawStyle) {
+            trayAnimationStyle = parsed
+        }
+    }
+
+    public func savePortablePreferences() {
+        guard let bridge = try? ScenaCoreBridge.requireShared() else { return }
+        let payload: [String: Any] = [
+            "filePath": portablePreferencesURL.path,
+            "preferences": [
+                "appearanceMode": appearanceMode.rawValue,
+                "playbackSpeed": defaultPlaybackRate,
+                "volume": session.volume,
+                "audioDelayMs": session.audioDSPSettings.delayMs,
+                "audioEQPreset": session.audioDSPSettings.eqPreset.rawValue,
+                "trayAnimationStyle": trayAnimationStyle.rawValue,
+                "tubeWallLayoutStyle": tubeWallPlugin.controller.layoutStyle.rawValue,
+                "tubeWallDirectorMode": tubeWallPlugin.controller.directorMode.rawValue
+            ]
+        ]
+        _ = try? bridge.dispatch(op: "preferences.save", payload: payload)
     }
 
 }

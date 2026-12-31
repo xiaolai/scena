@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import Darwin
 import Foundation
 import ImageIO
 import os
@@ -31,44 +32,77 @@ extension LibraryStore {
         return max(1, Int(image.size.width * image.size.height * 4))
     }
 
-    /// Phase 1: enumerate candidate file URLs and skipped unsupported video counts without reading metadata.
+    /// Phase 1: enumerate candidate file URLs and skipped unsupported video counts via Rust core `library.scan_folder`.
     nonisolated static func enumerateMediaCandidatesWithUnsupported(
         in folders: [URL]
     ) -> (candidates: [ScannedFileCandidate], unsupportedByFolder: [String: Int]) {
         var found: [ScannedFileCandidate] = []
         var unsupportedByFolder: [String: Int] = [:]
-        let fm = FileManager.default
-        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
+        let bridge = try? ScenaCoreBridge.requireShared()
 
         for folder in folders {
-            let root = folder.standardizedFileURL
-            guard let enumerator = fm.enumerator(
-                at: root,
-                includingPropertiesForKeys: keys,
-                options: [.skipsHiddenFiles, .skipsPackageDescendants]
-            ) else { continue }
-
-            while let next = enumerator.nextObject() {
-                guard let fileURL = next as? URL else { continue }
-                let ext = fileURL.pathExtension.lowercased()
-                if supportedExtensions.contains(ext) {
-                    let values = try? fileURL.resourceValues(forKeys: Set(keys))
-                    guard values?.isRegularFile == true else { continue }
-                    found.append(
-                        ScannedFileCandidate(
-                            url: fileURL.standardizedFileURL,
-                            folderURL: root,
-                            ext: ext,
-                            fileSize: Int64(values?.fileSize ?? 0),
-                            modifiedAt: values?.contentModificationDate ?? .distantPast
-                        )
-                    )
-                } else if unsupportedVideoExtensions.contains(ext) {
-                    let values = try? fileURL.resourceValues(forKeys: Set(keys))
-                    if values?.isRegularFile == true {
-                        unsupportedByFolder[root.path, default: 0] += 1
+            let originalRoot = folder.standardizedFileURL
+            let realRootStr: String = {
+                if let cPtr = realpath(originalRoot.path, nil) {
+                    defer { free(cPtr) }
+                    return String(cString: cPtr)
+                }
+                return originalRoot.resolvingSymlinksInPath().standardizedFileURL.path
+            }()
+            guard let bridge,
+                  let res = try? bridge.dispatch(
+                    op: "library.scan_folder",
+                    payload: [
+                        "folderPath": originalRoot.path,
+                        "hiddenFolders": [],
+                        "maxDepth": 16
+                    ]
+                  ),
+                  let rawItems = res["items"] as? [[String: Any]] else {
+                continue
+            }
+            let reportedRoot = (res["folderPath"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? realRootStr
+            let rootPrefix = reportedRoot.hasSuffix("/") ? reportedRoot : reportedRoot + "/"
+            if let unsupported = (res["unsupportedVideoCount"] as? NSNumber)?.intValue, unsupported > 0 {
+                unsupportedByFolder[originalRoot.path, default: 0] += unsupported
+            }
+            for row in rawItems {
+                guard let path = row["path"] as? String else { continue }
+                let resolvedPath: String = {
+                    if let cPtr = realpath(path, nil) {
+                        defer { free(cPtr) }
+                        return String(cString: cPtr)
+                    }
+                    return path
+                }()
+                guard resolvedPath.hasPrefix(rootPrefix) else { continue }
+                let ext = ((row["extension"] as? String) ?? URL(fileURLWithPath: resolvedPath).pathExtension).lowercased()
+                guard supportedExtensions.contains(ext) else { continue }
+                let relative = String(resolvedPath.dropFirst(rootPrefix.count))
+                let dirParts = relative.split(separator: "/").dropLast().map(String.init)
+                // Skip package bundle contents (e.g. .app).
+                var cursor = URL(fileURLWithPath: reportedRoot, isDirectory: true)
+                var insidePackage = false
+                for part in dirParts {
+                    cursor.appendPathComponent(part, isDirectory: true)
+                    if (try? cursor.resourceValues(forKeys: [.isPackageKey]).isPackage) == true {
+                        insidePackage = true
+                        break
                     }
                 }
+                if insidePackage { continue }
+                let fileURL = originalRoot.appendingPathComponent(relative).standardizedFileURL
+                let sizeBytes = (row["sizeBytes"] as? NSNumber)?.int64Value ?? 0
+                let modifiedEpoch = (row["modifiedEpoch"] as? NSNumber)?.doubleValue ?? 0
+                found.append(
+                    ScannedFileCandidate(
+                        url: fileURL,
+                        folderURL: originalRoot,
+                        ext: ext,
+                        fileSize: sizeBytes,
+                        modifiedAt: modifiedEpoch > 0 ? Date(timeIntervalSince1970: modifiedEpoch) : .distantPast
+                    )
+                )
             }
         }
         return (found, unsupportedByFolder)

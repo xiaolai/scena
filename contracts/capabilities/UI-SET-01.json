@@ -29,8 +29,10 @@
       "apps/windows/ViewModels/SettingsRowModels.cs",
       "apps/windows/ViewModels/SettingsViewModel.AudioSubtitles.cs",
       "apps/windows/ViewModels/SettingsViewModel.Channels.cs",
+      "apps/windows/ViewModels/SettingsViewModel.Plugins.cs",
       "apps/windows/ViewModels/SettingsViewModel.RatingsAndWall.cs",
       "apps/windows/ViewModels/SettingsViewModel.cs",
+      "apps/windows/Views/SettingsPage.Plugins.cs",
       "apps/windows/Views/SettingsPage.xaml",
       "apps/windows/Views/SettingsPage.xaml.cs"
     ],
@@ -39,6 +41,7 @@
       "apps/linux/internal/ui/dialog_preferences.go",
       "apps/linux/internal/ui/dialog_preferences_channels.go",
       "apps/linux/internal/ui/dialog_preferences_playback.go",
+      "apps/linux/internal/ui/dialog_preferences_plugins.go",
       "apps/linux/internal/ui/dialog_preferences_ratings.go"
     ]
   }

@@ -26,10 +26,21 @@ type sidebarItem struct {
 	isLive   bool
 }
 
+type sidebarRowHandle struct {
+	route     models.Route
+	pluginID  string
+	isNowPlay bool
+	img       *gtk.Image
+	lbl       *gtk.Label
+	badge     *gtk.Label
+	muteBtn   *gtk.Button
+}
+
 type SidebarView struct {
 	Root         *gtk.Box
 	ListBox      *gtk.ListBox
 	items        []sidebarItem
+	rowHandles   []sidebarRowHandle
 	onSelect     func(models.Route)
 	onCtxAction  func(action string, item sidebarItem)
 	onInlineMute func(item sidebarItem)
@@ -259,6 +270,7 @@ func (sv *SidebarView) RebuildWithOptions(channels []models.ChannelInfo, opts Si
 
 	clearListBoxChildren(sv.ListBox)
 	sv.items = nil
+	sv.rowHandles = nil
 
 	sv.appendHeader(strings.ToUpper(state.Tr("nav.library", "LIBRARY")))
 	sv.appendNavRowRich(sidebarItem{
@@ -447,6 +459,7 @@ func (sv *SidebarView) appendHeader(label string) {
 	row.SetChild(&lbl.Widget)
 	sv.ListBox.Append(&row.Widget)
 	sv.items = append(sv.items, sidebarItem{label: label})
+	sv.rowHandles = append(sv.rowHandles, sidebarRowHandle{})
 }
 
 func (sv *SidebarView) appendNavRowRich(it sidebarItem, countBadge int, accentBadge bool) {
@@ -467,6 +480,8 @@ func (sv *SidebarView) appendNavRowRich(it sidebarItem, countBadge int, accentBa
 	box.Append(&img.Widget)
 	box.Append(&lbl.Widget)
 
+	var muteBtn *gtk.Button
+	var badgeLbl *gtk.Label
 	if it.isLive || it.isMuted {
 		mBtn := gtk.NewButtonFromIconName("audio-volume-high-symbolic")
 		if it.isMuted {
@@ -480,6 +495,7 @@ func (sv *SidebarView) appendNavRowRich(it sidebarItem, countBadge int, accentBa
 		tv := glib.NewVariantInt32(int32(rowIdx))
 		mBtn.SetActionTargetValue(tv)
 		box.Append(&mBtn.Widget)
+		muteBtn = mBtn
 	} else if countBadge > 0 {
 		badge := gtk.NewLabel(fmt.Sprintf("%d", countBadge))
 		badge.AddCssClass("numeric")
@@ -490,11 +506,136 @@ func (sv *SidebarView) appendNavRowRich(it sidebarItem, countBadge int, accentBa
 		}
 		badge.SetValign(gtk.AlignCenterValue)
 		box.Append(&badge.Widget)
+		badgeLbl = badge
 	}
 
+	isNowPlay := rowIdx == 2 && it.isLive && it.icon == "media-playback-start-symbolic"
 	row.SetChild(&box.Widget)
 	sv.ListBox.Append(&row.Widget)
 	sv.items = append(sv.items, it)
+	sv.rowHandles = append(sv.rowHandles, sidebarRowHandle{
+		route:     it.route,
+		pluginID:  it.pluginID,
+		isNowPlay: isNowPlay,
+		img:       img,
+		lbl:       lbl,
+		badge:     badgeLbl,
+		muteBtn:   muteBtn,
+	})
+}
+
+// UpdateBadgesAndNowPlaying updates sidebar count badges, live dots, Now Playing text, and mute
+// icons strictly in place without clearing ListBox rows or losing scroll position.
+// Returns false if structural rows changed and caller must fall back to RebuildWithOptions.
+func (sv *SidebarView) UpdateBadgesAndNowPlaying(opts SidebarFilterOptions) bool {
+	if len(sv.rowHandles) == 0 || len(sv.rowHandles) != len(sv.items) {
+		return false
+	}
+	if opts.MasterEnabled != sv.lastOpts.MasterEnabled ||
+		opts.SecretRevealed != sv.lastOpts.SecretRevealed ||
+		opts.NowPlayingActive != sv.lastOpts.NowPlayingActive ||
+		!slices.Equal(opts.PinnedIDs, sv.lastOpts.PinnedIDs) {
+		return false
+	}
+	// If a badge transitions between 0 and >0 without an existing label widget, request rebuild once.
+	needsBadgeWidget := func(routeKind string, count int) bool {
+		if count <= 0 {
+			return false
+		}
+		for _, h := range sv.rowHandles {
+			if h.route.Kind == routeKind {
+				return h.badge == nil
+			}
+		}
+		return false
+	}
+	if needsBadgeWidget("recently-enjoyed", opts.RecentlyCount) ||
+		needsBadgeWidget("local-media", opts.LocalMediaCount) ||
+		needsBadgeWidget("podcasts", opts.UnplayedPodcasts) {
+		return false
+	}
+	sv.lastOpts = opts
+	for i := range sv.rowHandles {
+		h := &sv.rowHandles[i]
+		it := &sv.items[i]
+		if h.isNowPlay {
+			title := state.Tr("nav.nowPlaying", "Now Playing")
+			if strings.TrimSpace(opts.NowPlayingTitle) != "" {
+				title = opts.NowPlayingTitle
+			}
+			it.label = title
+			it.isMuted = opts.NowPlayingMuted
+			if h.lbl != nil {
+				h.lbl.SetText(title)
+			}
+			if h.muteBtn != nil {
+				if opts.NowPlayingMuted {
+					h.muteBtn.SetIconName("audio-volume-muted-symbolic")
+				} else {
+					h.muteBtn.SetIconName("audio-volume-high-symbolic")
+				}
+			}
+			continue
+		}
+		switch h.route.Kind {
+		case "recently-enjoyed":
+			if h.badge != nil {
+				h.badge.SetText(fmt.Sprintf("%d", opts.RecentlyCount))
+				h.badge.SetVisible(opts.RecentlyCount > 0)
+			}
+		case "local-media":
+			if h.badge != nil {
+				h.badge.SetText(fmt.Sprintf("%d", opts.LocalMediaCount))
+				h.badge.SetVisible(opts.LocalMediaCount > 0)
+			}
+		case "podcasts":
+			if h.badge != nil {
+				h.badge.SetText(fmt.Sprintf("%d", opts.UnplayedPodcasts))
+				h.badge.SetVisible(opts.UnplayedPodcasts > 0)
+			}
+		case "videowall":
+			isLive := opts.ActiveAudioKind == "videowall" && opts.NowPlayingActive
+			isMuted := opts.ActiveAudioKind == "videowall" && opts.NowPlayingMuted
+			it.isLive = isLive
+			it.isMuted = isMuted
+			if h.img != nil {
+				if isLive {
+					h.img.AddCssClass("scena-live-dot")
+				} else {
+					h.img.RemoveCssClass("scena-live-dot")
+				}
+			}
+			if h.muteBtn != nil {
+				h.muteBtn.SetVisible(isLive || isMuted)
+				if isMuted {
+					h.muteBtn.SetIconName("audio-volume-muted-symbolic")
+				} else {
+					h.muteBtn.SetIconName("audio-volume-high-symbolic")
+				}
+			}
+		case "channel":
+			isLive := opts.ActiveAudioKind == "channel" && (opts.ActiveAudioChannelID == h.route.ChannelID || opts.ActiveAudioChannelID == h.pluginID)
+			isMuted := slices.Contains(opts.MutedIDs, h.pluginID) || (isLive && opts.NowPlayingMuted)
+			it.isLive = isLive
+			it.isMuted = isMuted
+			if h.img != nil {
+				if isLive {
+					h.img.AddCssClass("scena-live-dot")
+				} else {
+					h.img.RemoveCssClass("scena-live-dot")
+				}
+			}
+			if h.muteBtn != nil {
+				h.muteBtn.SetVisible(isLive || isMuted)
+				if isMuted {
+					h.muteBtn.SetIconName("audio-volume-muted-symbolic")
+				} else {
+					h.muteBtn.SetIconName("audio-volume-high-symbolic")
+				}
+			}
+		}
+	}
+	return true
 }
 
 func (sv *SidebarView) SelectRoute(route models.Route) {

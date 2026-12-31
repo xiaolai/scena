@@ -373,66 +373,35 @@ public sealed partial class SettingsViewModel
 
     public async Task FetchWallFeedsNowAsync(CancellationToken ct = default)
     {
-        var enabled = _services.VideoWallFeeds.Feeds.Where(f => f.Enabled).ToList();
-        if (enabled.Count == 0)
-        {
-            ReportError("No enabled Wall feeds configured.");
-            return;
-        }
-        var probe = await ExternalStdioPluginService.ProbeYtDlpAsync(ct);
-        if (!probe.Available)
-        {
-            ReportError("yt-dlp is not installed on PATH. Install yt-dlp to fetch Wall feeds.");
-            return;
-        }
-        int fetched = 0;
-        int totalItems = 0;
-        string? lastFetchedAt = null;
-        var errors = new List<string>();
-        foreach (var feed in enabled)
-        {
-            if (ct.IsCancellationRequested) break;
-            if (!Uri.TryCreate(feed.QueryOrUrl.Trim(), UriKind.Absolute, out var uri)
-                || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-            {
-                errors.Add($"{feed.Name}: requires https:// URL");
-                continue;
-            }
-            var (ok, doc, err) = await ExternalStdioPluginService.FetchMetadataJsonAsync(uri.AbsoluteUri, TimeSpan.FromSeconds(25), ct);
-            if (ok && doc is not null)
-            {
-                using (doc)
-                {
-                    int itemCount = FeedConfigStore.CountMetadataItems(doc);
-                    string fetchedAt = DateTimeOffset.UtcNow.ToString("O");
-                    if (!_services.VideoWallFeeds.MarkFeedFetched(feed.Id, fetchedAt))
-                    {
-                        errors.Add($"{feed.Name}: failed to persist LastFetchedAt");
-                        continue;
-                    }
-                    totalItems += itemCount;
-                    lastFetchedAt = fetchedAt;
-                    fetched++;
-                }
-            }
-            else
-            {
-                errors.Add($"{feed.Name}: {err ?? "fetch failed"}");
-            }
-        }
-        if (fetched > 0)
+        string downloadsDir = Path.Combine(_services.Preferences.SupportDirectory, "WallFeeds");
+        var summary = await WallFeedScheduler.RunFeedsAsync(_services.VideoWallFeeds, downloadsDir, ct);
+        if (summary.FeedsSucceeded > 0)
         {
             ReloadWallFeeds();
         }
-        string stampSuffix = lastFetchedAt is not null ? $" at {lastFetchedAt}" : string.Empty;
-        if (errors.Count > 0)
+        string stampSuffix = summary.LastFetchedAt is not null ? $" at {summary.LastFetchedAt}" : string.Empty;
+        if (summary.Errors.Count > 0)
         {
-            ReportError($"Fetched {fetched}/{enabled.Count} feed(s) ({totalItems} item(s)){stampSuffix}. Issues: {string.Join("; ", errors)}");
+            ReportError($"Fetched {summary.FeedsSucceeded}/{summary.FeedsAttempted} feed(s) ({summary.TotalDownloaded} downloaded, {summary.TotalPruned} pruned){stampSuffix}. Issues: {string.Join("; ", summary.Errors)}");
         }
         else
         {
-            ReportSuccess($"Fetched {fetched} feed(s) ({totalItems} item(s)) via yt-dlp{stampSuffix}.");
+            ReportSuccess($"Fetched {summary.FeedsSucceeded} feed(s) ({summary.TotalDownloaded} downloaded, {summary.TotalPruned} pruned) via yt-dlp{stampSuffix}.");
         }
+    }
+
+    public async Task ScheduleWallFeedsTaskAsync(CancellationToken ct = default)
+    {
+        var result = await WallFeedScheduler.RegisterScheduledTaskAsync(ct: ct);
+        if (result.Ok) ReportSuccess(result.Message);
+        else ReportError(result.Message);
+    }
+
+    public async Task UnscheduleWallFeedsTaskAsync(CancellationToken ct = default)
+    {
+        var result = await WallFeedScheduler.UnregisterScheduledTaskAsync(ct: ct);
+        if (result.Ok) ReportSuccess(result.Message);
+        else ReportError(result.Message);
     }
 
     public string WallStoresSummary

@@ -11,9 +11,19 @@ public sealed class WebChannelSessionPool<TSession> where TSession : class
 {
     public const int DefaultMaxSessions = 3;
 
+    private sealed class PoolEntry
+    {
+        public required string Key { get; init; }
+        public required TSession Session { get; set; }
+        public long LastUsedMs { get; set; }
+        public bool IsAudioPlaying { get; set; }
+        public bool Pinned { get; set; }
+    }
+
     private readonly int _maxSessions;
-    private readonly LinkedList<string> _lruOrder = new();
-    private readonly Dictionary<string, (LinkedListNode<string> Node, TSession Session)> _entries = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, PoolEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> _mruKeys = [];
+    private long _clock;
 
     public int MaxSessions => _maxSessions;
     public int Count => _entries.Count;
@@ -23,17 +33,98 @@ public sealed class WebChannelSessionPool<TSession> where TSession : class
         _maxSessions = Math.Clamp(maxSessions, 1, 8);
     }
 
+    private object BuildSnapshotPayload() =>
+        _entries.Values.Select(e => new
+        {
+            channelId = e.Key,
+            lastUsedMs = e.LastUsedMs,
+            isAudioPlaying = e.IsAudioPlaying,
+            pinned = e.Pinned,
+        }).ToList();
+
+    private void SyncFromKernelResponse(JsonElement data, List<(string Key, TSession Session)> evictedOut)
+    {
+        var nextKeys = new List<string>();
+        if (data.TryGetProperty("evictedIds", out var evArr) && evArr.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var ev in evArr.EnumerateArray())
+            {
+                string? id = ev.GetString();
+                if (!string.IsNullOrWhiteSpace(id) && _entries.Remove(id, out var removed))
+                {
+                    evictedOut.Add((removed.Key, removed.Session));
+                }
+            }
+        }
+        if (data.TryGetProperty("sessions", out var sArr) && sArr.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var s in sArr.EnumerateArray())
+            {
+                string? id = s.TryGetProperty("channelId", out var cid) ? cid.GetString() : null;
+                if (string.IsNullOrWhiteSpace(id) || !_entries.TryGetValue(id, out var entry)) continue;
+                if (s.TryGetProperty("lastUsedMs", out var ts)) entry.LastUsedMs = ts.GetInt64();
+                if (s.TryGetProperty("isAudioPlaying", out var ap)) entry.IsAudioPlaying = ap.GetBoolean();
+                if (s.TryGetProperty("pinned", out var pn)) entry.Pinned = pn.GetBoolean();
+                nextKeys.Add(entry.Key);
+            }
+        }
+        _mruKeys.Clear();
+        _mruKeys.AddRange(nextKeys);
+    }
+
+    public void SetSessionFlags(string key, bool isAudioPlaying, bool pinned)
+    {
+        if (!_entries.TryGetValue(key, out var entry)) return;
+        entry.IsAudioPlaying = isAudioPlaying;
+        entry.Pinned = pinned;
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("webchannel_pool.update", new
+            {
+                action = "touch",
+                sessions = BuildSnapshotPayload(),
+                channelId = entry.Key,
+                maxSessions = _maxSessions,
+                timestampMs = entry.LastUsedMs,
+                isAudioPlaying,
+                pinned,
+            });
+            SyncFromKernelResponse(data, []);
+        }
+    }
+
     public bool TryGet(string key, out TSession? session)
     {
-        if (_entries.TryGetValue(key, out var entry))
+        if (!_entries.TryGetValue(key, out var entry))
         {
-            _lruOrder.Remove(entry.Node);
-            _lruOrder.AddFirst(entry.Node);
-            session = entry.Session;
-            return true;
+            session = null;
+            return false;
         }
-        session = null;
-        return false;
+        long ts = Interlocked.Increment(ref _clock);
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("webchannel_pool.update", new
+            {
+                action = "touch",
+                sessions = BuildSnapshotPayload(),
+                channelId = entry.Key,
+                maxSessions = _maxSessions,
+                timestampMs = ts,
+                isAudioPlaying = entry.IsAudioPlaying,
+                pinned = entry.Pinned,
+            });
+            SyncFromKernelResponse(data, []);
+        }
+        else
+        {
+            entry.LastUsedMs = ts;
+            _mruKeys.RemoveAll(k => string.Equals(k, entry.Key, StringComparison.OrdinalIgnoreCase));
+            _mruKeys.Insert(0, entry.Key);
+        }
+        session = entry.Session;
+        return true;
     }
 
     /// <summary>
@@ -42,54 +133,97 @@ public sealed class WebChannelSessionPool<TSession> where TSession : class
     public IReadOnlyList<(string Key, TSession Session)> Put(string key, TSession session)
     {
         var evicted = new List<(string, TSession)>();
+        long ts = Interlocked.Increment(ref _clock);
+        bool isAudio = false;
+        bool isPinned = false;
         if (_entries.TryGetValue(key, out var existing))
         {
             if (!ReferenceEquals(existing.Session, session))
             {
                 evicted.Add((key, existing.Session));
             }
-            _lruOrder.Remove(existing.Node);
-            _lruOrder.AddFirst(existing.Node);
-            _entries[key] = (existing.Node, session);
+            isAudio = existing.IsAudioPlaying;
+            isPinned = existing.Pinned;
+            existing.Session = session;
+            existing.LastUsedMs = ts;
+        }
+        else
+        {
+            _entries[key] = new PoolEntry { Key = key, Session = session, LastUsedMs = ts };
+        }
+
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("webchannel_pool.update", new
+            {
+                action = "touch",
+                sessions = BuildSnapshotPayload(),
+                channelId = key,
+                maxSessions = _maxSessions,
+                timestampMs = ts,
+                isAudioPlaying = isAudio,
+                pinned = isPinned,
+            });
+            SyncFromKernelResponse(data, evicted);
             return evicted;
         }
 
-        while (_entries.Count >= _maxSessions && _lruOrder.Last is { } oldestNode)
+        _mruKeys.RemoveAll(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+        _mruKeys.Insert(0, key);
+        while (_mruKeys.Count > _maxSessions)
         {
-            string oldestKey = oldestNode.Value;
-            _lruOrder.RemoveLast();
-            if (_entries.TryGetValue(oldestKey, out var oldEntry))
+            int victimIdx = _mruKeys.FindLastIndex(k =>
+                _entries.TryGetValue(k, out var e) && !e.IsAudioPlaying && !e.Pinned);
+            if (victimIdx < 0) break;
+            string victimKey = _mruKeys[victimIdx];
+            _mruKeys.RemoveAt(victimIdx);
+            if (_entries.Remove(victimKey, out var oldEntry))
             {
-                _entries.Remove(oldestKey);
-                evicted.Add((oldestKey, oldEntry.Session));
+                evicted.Add((oldEntry.Key, oldEntry.Session));
             }
         }
-
-        var node = _lruOrder.AddFirst(key);
-        _entries[key] = (node, session);
         return evicted;
     }
 
     public bool Remove(string key, out TSession? removed)
     {
-        if (_entries.TryGetValue(key, out var entry))
+        if (!_entries.TryGetValue(key, out var entry))
         {
-            _entries.Remove(key);
-            _lruOrder.Remove(entry.Node);
-            removed = entry.Session;
-            return true;
+            removed = null;
+            return false;
         }
-        removed = null;
-        return false;
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("webchannel_pool.update", new
+            {
+                action = "remove",
+                sessions = BuildSnapshotPayload(),
+                channelId = entry.Key,
+                maxSessions = _maxSessions,
+            });
+            var removedList = new List<(string, TSession)>();
+            SyncFromKernelResponse(data, removedList);
+            if (removedList.Count > 0)
+            {
+                removed = removedList[0].Item2;
+                return true;
+            }
+        }
+        _entries.Remove(key);
+        _mruKeys.RemoveAll(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+        removed = entry.Session;
+        return true;
     }
 
-    public IReadOnlyList<string> GetKeysMostRecentFirst() => _lruOrder.ToList();
+    public IReadOnlyList<string> GetKeysMostRecentFirst() => _mruKeys.ToList();
 
     public IReadOnlyList<TSession> DrainAll()
     {
         var all = _entries.Values.Select(e => e.Session).ToList();
         _entries.Clear();
-        _lruOrder.Clear();
+        _mruKeys.Clear();
         return all;
     }
 }

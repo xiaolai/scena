@@ -794,39 +794,87 @@ func (v *LocalMediaView) applyFilter() {
 		filtered = append(filtered, it)
 	}
 
-	// Group TV episodes into Show Cards using stable showDir + series title key!
-	showIdx := map[string]int{}
-	entries := make([]libraryGridEntry, 0, len(filtered))
-	for _, it := range filtered {
-		if isTVItem(it) {
-			key, showName := tvShowGroupKey(it)
-			if idx, ok := showIdx[key]; ok {
-				entries[idx].episodes = append(entries[idx].episodes, it)
-				if !v.app.Prefs.IsLocalWatched(it.Path) {
-					entries[idx].unwatch++
+	// Group TV episodes into Show Cards using Rust library.group_items (with Go fallback).
+	var entries []libraryGridEntry
+	if grouped, ok := state.GroupLibraryItems(v.app.Kernel, filtered, v.app.Prefs.IsLocalWatched); ok {
+		byPath := make(map[string]models.LocalMediaItem, len(filtered))
+		for _, it := range filtered {
+			byPath[it.Path] = it
+		}
+		entries = make([]libraryGridEntry, 0, len(grouped.Movies)+len(grouped.Audio)+len(grouped.Shows))
+		for _, mv := range grouped.Movies {
+			if it, ok := byPath[mv.Path]; ok {
+				entries = append(entries, libraryGridEntry{rep: it})
+			}
+		}
+		for _, au := range grouped.Audio {
+			if it, ok := byPath[au.Path]; ok {
+				entries = append(entries, libraryGridEntry{rep: it})
+			}
+		}
+		for _, sh := range grouped.Shows {
+			var eps []models.LocalMediaItem
+			for _, season := range sh.Seasons {
+				for _, ep := range season.Episodes {
+					if it, ok := byPath[ep.Path]; ok {
+						eps = append(eps, it)
+					}
 				}
-				if entries[idx].rep.PosterPath == "" && it.PosterPath != "" {
-					entries[idx].rep.PosterPath = it.PosterPath
-				}
+			}
+			if len(eps) == 0 {
 				continue
 			}
-			unw := 0
-			if !v.app.Prefs.IsLocalWatched(it.Path) {
-				unw = 1
+			rep := eps[0]
+			rep.Title = sh.Title
+			for _, ep := range eps {
+				if rep.PosterPath == "" && ep.PosterPath != "" {
+					rep.PosterPath = ep.PosterPath
+					break
+				}
 			}
-			showIdx[key] = len(entries)
-			rep := it
-			rep.Title = showName
 			entries = append(entries, libraryGridEntry{
 				isShow:   true,
-				showKey:  key,
-				showName: showName,
+				showKey:  sh.ID,
+				showName: sh.Title,
 				rep:      rep,
-				episodes: []models.LocalMediaItem{it},
-				unwatch:  unw,
+				episodes: eps,
+				unwatch:  sh.UnwatchedEpisodes,
 			})
-		} else {
-			entries = append(entries, libraryGridEntry{rep: it})
+		}
+	} else {
+		showIdx := map[string]int{}
+		entries = make([]libraryGridEntry, 0, len(filtered))
+		for _, it := range filtered {
+			if isTVItem(it) {
+				key, showName := tvShowGroupKey(it)
+				if idx, ok := showIdx[key]; ok {
+					entries[idx].episodes = append(entries[idx].episodes, it)
+					if !v.app.Prefs.IsLocalWatched(it.Path) {
+						entries[idx].unwatch++
+					}
+					if entries[idx].rep.PosterPath == "" && it.PosterPath != "" {
+						entries[idx].rep.PosterPath = it.PosterPath
+					}
+					continue
+				}
+				unw := 0
+				if !v.app.Prefs.IsLocalWatched(it.Path) {
+					unw = 1
+				}
+				showIdx[key] = len(entries)
+				rep := it
+				rep.Title = showName
+				entries = append(entries, libraryGridEntry{
+					isShow:   true,
+					showKey:  key,
+					showName: showName,
+					rep:      rep,
+					episodes: []models.LocalMediaItem{it},
+					unwatch:  unw,
+				})
+			} else {
+				entries = append(entries, libraryGridEntry{rep: it})
+			}
 		}
 	}
 	sort.SliceStable(entries, func(i, j int) bool {

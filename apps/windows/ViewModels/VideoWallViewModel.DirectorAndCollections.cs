@@ -302,6 +302,7 @@ public sealed partial class VideoWallViewModel
         int clampedIdx = Math.Clamp(trashed.Index, 0, Tiles.Count);
         Tiles.Insert(clampedIdx, vm);
         UpdateHeroFlags();
+        RefreshPagination();
         OnPropertyChanged(nameof(CanUndoTrash));
         OnPropertyChanged(nameof(HasNoTiles));
         OnPropertyChanged(nameof(HasTiles));
@@ -367,5 +368,53 @@ public sealed partial class VideoWallViewModel
     {
         var hero = Tiles.FirstOrDefault(t => t.IsHero) ?? Tiles.FirstOrDefault(t => t.IsAudioActive) ?? Tiles.FirstOrDefault();
         hero?.TogglePlayPause();
+    }
+
+    public bool ShuffleTiles(ulong? seed = null)
+    {
+        if (Tiles.Count <= 1) return false;
+        var shuffled = WallLayoutHelper.ShuffleTiles(Tiles.ToList(), seed);
+        var entries = shuffled.Select(t => t.Entry).ToList();
+        _ = _services.VideoWall.Update(doc =>
+        {
+            doc.Tiles = entries;
+        });
+        Tiles.Clear();
+        foreach (var t in shuffled) Tiles.Add(t);
+        _currentPage = 0;
+        UpdateHeroFlags();
+        RefreshPagination();
+        LayoutInvalidated?.Invoke(this, EventArgs.Empty);
+        StatusMessage = LocalizedStrings.Get("wall_shuffledTiles", "Shuffled tile order.");
+        IsStatusOpen = true;
+        return true;
+    }
+
+    public int AddFolderRecursive(string folderPath)
+    {
+        var scanned = WallLayoutHelper.ScanWallFolder(folderPath, _services.Preferences.Current.HiddenFolders);
+        if (scanned.Count == 0)
+        {
+            StatusMessage = "No supported video files found in folder.";
+            IsStatusOpen = true;
+            return 0;
+        }
+        var existing = new HashSet<string>(
+            Tiles.Select(t => t.SourceUri),
+            StringComparer.OrdinalIgnoreCase);
+        int added = 0;
+        foreach (var file in scanned)
+        {
+            if (existing.Contains(file.Path)) continue;
+            string title = Path.GetFileNameWithoutExtension(file.FileName);
+            AddTile(title, file.Path, "local");
+            existing.Add(file.Path);
+            added++;
+        }
+        StatusMessage = added > 0
+            ? $"Added {added} video tile(s) from folder."
+            : "All videos in that folder are already on the Wall.";
+        IsStatusOpen = true;
+        return added;
     }
 }

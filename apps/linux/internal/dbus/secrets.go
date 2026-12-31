@@ -121,6 +121,39 @@ func (s *FreeDesktopSecrets) defaultCollection(conn *dbus.Conn) (dbus.ObjectPath
 	return secretDefaultPath, nil
 }
 
+// Status reports whether org.freedesktop.secrets is reachable, whether the default collection
+// is unlocked (never triggering an interactive unlock prompt), and a human-readable detail message.
+func (s *FreeDesktopSecrets) Status() (available bool, unlocked bool, detail string) {
+	if s == nil {
+		return false, false, "Secret Service unavailable"
+	}
+	if !s.Available() {
+		return false, false, "org.freedesktop.secrets unavailable on session bus"
+	}
+	s.mu.Lock()
+	conn := s.conn
+	s.mu.Unlock()
+	if conn == nil {
+		return false, false, "Secret Service connection closed"
+	}
+	colPath, err := s.defaultCollection(conn)
+	if err != nil {
+		return true, false, "Default keyring collection unavailable"
+	}
+	var lockedVar dbus.Variant
+	err = conn.Object(secretServiceDest, colPath).
+		Call("org.freedesktop.DBus.Properties.Get", 0, secretCollIF, "Locked").
+		Store(&lockedVar)
+	if err != nil {
+		// Some mock/minimal Secret Service daemons omit the Locked property; treat as available but unverified.
+		return true, true, "org.freedesktop.secrets connected"
+	}
+	if locked, ok := lockedVar.Value().(bool); ok && locked {
+		return true, false, "Default keyring collection is locked"
+	}
+	return true, true, "org.freedesktop.secrets unlocked"
+}
+
 // Get fetches a secret string from the default Secret Service collection.
 // Returns ("", false, nil) when no matching unlocked item exists.
 func (s *FreeDesktopSecrets) Get(key string) (string, bool, error) {

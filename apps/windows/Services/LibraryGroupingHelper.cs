@@ -318,6 +318,123 @@ public static class LibraryGroupingHelper
                 .ToList();
         }
 
+        // Top-level view: delegate canonical movie/audio/show grouping to Rust core when available.
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var payloadItems = categoryFiltered.Select(item =>
+            {
+                string norm = NormalizeMediaKey(item.FilePath);
+                historyLookup.TryGetValue(norm, out var h);
+                bool completed = h?.IsCompleted == true;
+                bool inProgress = !completed && h?.PositionSeconds is > 0;
+                return new
+                {
+                    id = item.FilePath,
+                    path = item.FilePath,
+                    title = item.DisplayTitle,
+                    mediaKind = item.Kind == "audio" ? "audio" : "video",
+                    parsedKind = item.Kind,
+                    showTitle = item.ShowTitle,
+                    showKey = item.Kind == "episode" ? ResolveShowGroupKey(item) : null,
+                    year = item.Year,
+                    season = item.Season,
+                    episode = item.Episode,
+                    tmdbId = item.TmdbId,
+                    imdbId = item.ImdbId,
+                    isCompleted = completed,
+                    isInProgress = inProgress,
+                    lastWatchedAt = h?.LastWatchedAt,
+                };
+            }).ToList();
+            var grouped = kernel.DispatchData("library.group_items", new { items = payloadItems });
+            var byPath = new Dictionary<string, LocalMediaItem>(StringComparer.OrdinalIgnoreCase);
+            foreach (var it in categoryFiltered) byPath[it.FilePath] = it;
+
+            var coreCards = new List<LibraryCardEntry>();
+            foreach (string bucketName in new[] { "movies", "audio" })
+            {
+                if (!grouped.TryGetProperty(bucketName, out var arr) || arr.ValueKind != System.Text.Json.JsonValueKind.Array) continue;
+                foreach (var el in arr.EnumerateArray())
+                {
+                    string? p = el.TryGetProperty("path", out var pe) ? pe.GetString() : null;
+                    if (p is not null && byPath.TryGetValue(p, out var item) && MatchesQuery(item, query))
+                    {
+                        coreCards.Add(BuildItemCard(item, historyLookup, pinnedPaths));
+                    }
+                }
+            }
+            if (grouped.TryGetProperty("shows", out var showArr) && showArr.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var sh in showArr.EnumerateArray())
+                {
+                    var eps = new List<LocalMediaItem>();
+                    var seasons = new HashSet<int>();
+                    if (sh.TryGetProperty("seasons", out var sArr) && sArr.ValueKind == System.Text.Json.JsonValueKind.Array)
+                    {
+                        foreach (var sea in sArr.EnumerateArray())
+                        {
+                            if (sea.TryGetProperty("seasonNumber", out var sn)) seasons.Add(sn.GetInt32());
+                            if (!sea.TryGetProperty("episodes", out var epArr) || epArr.ValueKind != System.Text.Json.JsonValueKind.Array) continue;
+                            foreach (var epEl in epArr.EnumerateArray())
+                            {
+                                string? epPath = epEl.TryGetProperty("path", out var pe) ? pe.GetString() : null;
+                                if (epPath is not null && byPath.TryGetValue(epPath, out var epItem)) eps.Add(epItem);
+                            }
+                        }
+                    }
+                    if (eps.Count == 0) continue;
+                    string title = sh.TryGetProperty("title", out var tEl) ? tEl.GetString() ?? ResolveShowDisplayTitle(eps[0]) : ResolveShowDisplayTitle(eps[0]);
+                    if (!string.IsNullOrEmpty(query)
+                        && !title.Contains(query, StringComparison.OrdinalIgnoreCase)
+                        && !eps.Any(ep => MatchesQuery(ep, query))) continue;
+                    int unwatched = sh.TryGetProperty("unwatchedEpisodes", out var uw) ? uw.GetInt32() : 0;
+                    string showId = sh.TryGetProperty("id", out var sid) ? sid.GetString() ?? ResolveShowGroupKey(eps[0]) : ResolveShowGroupKey(eps[0]);
+                    string? poster = eps.Select(e => e.EffectiveArtworkPath).FirstOrDefault(p => !string.IsNullOrWhiteSpace(p));
+                    double? bestImdb = eps.Where(e => e.ImdbRating is > 0).Select(e => e.ImdbRating).Max();
+                    bool anyPinned = pinnedPaths is not null && eps.Any(e => pinnedPaths.Contains(NormalizeMediaKey(e.FilePath)));
+                    string unwatchedPill = unwatched > 0
+                        ? (isChineseOverride.HasValue
+                            ? LocalizedStrings.FormatForLanguage(useChinese, "library_unwatchedCountFormat", "{0} left", unwatched)
+                            : LocalizedStrings.Format("library_unwatchedCountFormat", "{0} left", unwatched))
+                        : string.Empty;
+                    string seasonArg = useChinese
+                        ? (seasons.Count > 0 ? seasons.First() : 1).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        : (seasons.Count > 0 ? seasons.First() : 1).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+                    string seasonBadge = seasons.Count > 1
+                        ? (isChineseOverride.HasValue
+                            ? LocalizedStrings.FormatForLanguage(useChinese, "library_winLibrarySeasonsCountFormat", "{0}S", seasons.Count)
+                            : LocalizedStrings.Format("library_winLibrarySeasonsCountFormat", "{0}S", seasons.Count))
+                        : (isChineseOverride.HasValue
+                            ? LocalizedStrings.FormatForLanguage(useChinese, "library_winLibrarySeasonShortFormat", "S{0}", seasonArg)
+                            : LocalizedStrings.Format("library_winLibrarySeasonShortFormat", "S{0}", seasonArg));
+                    string epBadge = isChineseOverride.HasValue
+                        ? LocalizedStrings.FormatForLanguage(useChinese, "library_winLibraryEpisodeBadgeFormat", "{0} · {1} ep", seasonBadge, eps.Count)
+                        : LocalizedStrings.Format("library_winLibraryEpisodeBadgeFormat", "{0} · {1} ep", seasonBadge, eps.Count);
+                    coreCards.Add(new LibraryCardEntry
+                    {
+                        IsShowGroup = true,
+                        GroupKey = showId,
+                        DisplayTitle = title,
+                        PosterPath = poster,
+                        TopRightBadge = epBadge,
+                        ImdbBadge = bestImdb is > 0 ? $"IMDb {bestImdb.Value:0.0}" : string.Empty,
+                        UnwatchedPill = unwatchedPill,
+                        IsWatched = unwatched == 0,
+                        IsPinned = anyPinned,
+                        EpisodeCount = eps.Count,
+                        UnwatchedCount = unwatched,
+                        SeasonCount = Math.Max(1, seasons.Count),
+                        PrimaryItem = eps[0],
+                        ShowEpisodes = eps,
+                    });
+                }
+            }
+            return filter == "tv"
+                ? coreCards.OrderBy(c => c.DisplayTitle, StringComparer.OrdinalIgnoreCase).ToList()
+                : coreCards;
+        }
+
         var cards = new List<LibraryCardEntry>();
         var showBuckets = new Dictionary<string, List<LocalMediaItem>>(StringComparer.OrdinalIgnoreCase);
         var showOrder = new List<string>();

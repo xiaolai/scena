@@ -77,8 +77,9 @@ func (mw *MainWindow) ShowShortcutsDialog() {
 					{"N", state.Tr("shortcuts.wallNextTile", "Send Next Tile to Stage")},
 					{"L", state.Tr("shortcuts.wallCycleLayout", "Cycle Layout (1×2 / 2×2 / 2×3 / Stage+Rail)")},
 					{"B", state.Tr("shortcuts.wallBookmark", "Bookmark Active Tile")},
+					{"R", state.Tr("shortcuts.wallShuffle", "Randomize Tile Order")},
 					{"M", state.Tr("shortcuts.wallMuteAll", "Mute All Tiles")},
-					{"Esc", state.Tr("shortcuts.wallExitHero", "Exit Hero / Fullscreen")},
+					{"Esc", state.Tr("shortcuts.wallHideMute", "Hide & Mute Wall / Exit Hero")},
 				},
 			},
 			{

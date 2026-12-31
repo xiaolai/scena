@@ -94,8 +94,11 @@
       "apps/windows/Views/WindowHelper.cs"
     ],
     "linux": [
+      "apps/linux/internal/coreabi/kernel_phase2c.go",
+      "apps/linux/internal/coreabi/types_phase2c.go",
       "apps/linux/internal/dbus/mpris2.go",
       "apps/linux/internal/dbus/sni.go",
+      "apps/linux/internal/extplugin/registry.go",
       "apps/linux/internal/extplugin/stdio.go",
       "apps/linux/internal/models/models.go",
       "apps/linux/internal/state/deeplink.go",
@@ -103,6 +106,7 @@
       "apps/linux/internal/ui/app.go",
       "apps/linux/internal/ui/app_tray.go",
       "apps/linux/internal/ui/cli.go",
+      "apps/linux/internal/ui/cli_commands.go",
       "apps/linux/internal/ui/compat.go",
       "apps/linux/internal/ui/dialog_shortcuts.go",
       "apps/linux/internal/ui/keymap.go",

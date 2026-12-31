@@ -23,6 +23,11 @@ import (
 
 func (v *WebChannelView) OpenChannel(ch models.ChannelInfo, overrideURL string) {
 	v.ensurePumpTimer()
+	if v.activeChannelID != "" && v.activeChannelID != ch.PluginID() {
+		v.savePoolSnapshot(v.activeChannelID)
+	}
+	isPinned := v.app.ChannelsState != nil && slices.Contains(v.app.ChannelsState.Snapshot().PinnedIDs, ch.PluginID())
+	v.touchPoolSession(ch.PluginID(), !v.backgroundMuted && !v.backgroundPaused, isPinned)
 	// Reset stale blocked/cross-plugin state on every channel navigation.
 	v.pendingBlockHst = ""
 	v.pendingBlockURL = ""
@@ -34,6 +39,8 @@ func (v *WebChannelView) OpenChannel(ch models.ChannelInfo, overrideURL string) 
 		targetURL = overrideURL
 	} else if v.app.Opts.ChannelURL != "" {
 		targetURL = v.app.Opts.ChannelURL
+	} else if restored := v.restorePoolSnapshot(ch.PluginID()); restored != "" {
+		targetURL = restored
 	}
 	v.currentURL = targetURL
 	v.addressLbl.SetText(targetURL)
@@ -553,6 +560,9 @@ func (v *WebChannelView) Close() {
 	if v.pumpTimerID != 0 {
 		glib.SourceRemove(v.pumpTimerID)
 		v.pumpTimerID = 0
+	}
+	if v.activeChannelID != "" {
+		v.removePoolSession(v.activeChannelID)
 	}
 	if v.client != nil {
 		v.client.Close()

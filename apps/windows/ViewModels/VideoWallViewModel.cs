@@ -21,8 +21,62 @@ public sealed partial class VideoWallViewModel : ObservableObject, IDisposable
     public bool CanUndoTrash => TrashUndoStack.CanUndo;
     public event EventHandler? LayoutInvalidated;
     public ObservableCollection<VideoWallTileViewModel> Tiles { get; } = [];
+    public ObservableCollection<VideoWallTileViewModel> VisibleTiles { get; } = [];
     public ObservableCollection<VideoWallBookmarkEntry> Bookmarks { get; } = [];
     public ObservableCollection<VideoWallCollectionEntry> Collections { get; } = [];
+    private int _currentPage;
+    private int _totalPages = 1;
+    private bool _hasPrevPage;
+    private bool _hasNextPage;
+
+    public int PageSize => Layout switch
+    {
+        "spotlight" => 1,
+        "1x2" => 2,
+        "2x2" => 4,
+        "2x3" => 6,
+        _ => 6, // stageRail
+    };
+
+    public int CurrentPage => _currentPage;
+    public int TotalPages => _totalPages;
+    public bool HasPrevPage => _hasPrevPage;
+    public bool HasNextPage => _hasNextPage;
+    public bool ShowPaginationControls => _totalPages > 1;
+    public string PageIndicatorText => _totalPages > 0 ? $"{_currentPage + 1} / {_totalPages}" : "0 / 0";
+
+    public void RefreshPagination()
+    {
+        var paged = WallLayoutHelper.Paginate(Tiles.ToList(), _currentPage, PageSize);
+        _currentPage = paged.Page;
+        _totalPages = paged.TotalPages;
+        _hasPrevPage = paged.HasPrev;
+        _hasNextPage = paged.HasNext;
+        VisibleTiles.Clear();
+        foreach (var tile in paged.Items) VisibleTiles.Add(tile);
+        OnPropertyChanged(nameof(CurrentPage));
+        OnPropertyChanged(nameof(TotalPages));
+        OnPropertyChanged(nameof(HasPrevPage));
+        OnPropertyChanged(nameof(HasNextPage));
+        OnPropertyChanged(nameof(ShowPaginationControls));
+        OnPropertyChanged(nameof(PageIndicatorText));
+    }
+
+    public void PrevPage()
+    {
+        if (!_hasPrevPage) return;
+        _currentPage = Math.Max(0, _currentPage - 1);
+        RefreshPagination();
+        LayoutInvalidated?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void NextPage()
+    {
+        if (!_hasNextPage) return;
+        _currentPage++;
+        RefreshPagination();
+        LayoutInvalidated?.Invoke(this, EventArgs.Empty);
+    }
     public bool HasBookmarks => Bookmarks.Count > 0;
     public bool HasCollections => Collections.Count > 0;
     public bool IsAnyAudioActive => Tiles.Any(t => t.IsAudioActive);
@@ -42,6 +96,8 @@ public sealed partial class VideoWallViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(DesiredRows));
                 OnPropertyChanged(nameof(IsStageRail));
                 OnPropertyChanged(nameof(IsSpotlight));
+                OnPropertyChanged(nameof(PageSize));
+                RefreshPagination();
                 LayoutInvalidated?.Invoke(this, EventArgs.Empty);
             }
         }
@@ -119,6 +175,7 @@ public sealed partial class VideoWallViewModel : ObservableObject, IDisposable
             }
         }
         UpdateHeroFlags();
+        RefreshPagination();
         ReloadBookmarksAndCollections();
         OnPropertyChanged(nameof(HasNoTiles));
         OnPropertyChanged(nameof(HasTiles));
@@ -194,6 +251,7 @@ public sealed partial class VideoWallViewModel : ObservableObject, IDisposable
         var vm = CreateTileVm(entry, isActive);
         Tiles.Add(vm);
         UpdateHeroFlags();
+        RefreshPagination();
         OnPropertyChanged(nameof(HasNoTiles));
         OnPropertyChanged(nameof(HasTiles));
         OnPropertyChanged(nameof(IsAnyAudioActive));
@@ -438,6 +496,7 @@ public sealed partial class VideoWallViewModel : ObservableObject, IDisposable
         }
 
         UpdateHeroFlags();
+        RefreshPagination();
         OnPropertyChanged(nameof(HasNoTiles));
         OnPropertyChanged(nameof(HasTiles));
         OnPropertyChanged(nameof(IsAnyAudioActive));
@@ -454,6 +513,7 @@ public sealed partial class VideoWallViewModel : ObservableObject, IDisposable
             tile.Dispose();
         }
         Tiles.Clear();
+        VisibleTiles.Clear();
     }
 
     public void Dispose()

@@ -110,6 +110,7 @@ func ScanLibraryFolders(kernel *coreabi.Kernel, folders []string, hiddenFolders 
 }
 
 // ScanLibraryFoldersWithCache also applies manual Fix Match IMDb pins from Rust ratings_cache.
+// When the Rust kernel is available, recursive traversal and filename parsing delegate to library.scan_folder.
 func ScanLibraryFoldersWithCache(kernel *coreabi.Kernel, folders []string, hiddenFolders []string, imdbDBPath, ratingsCacheHandle string) []models.LocalMediaItem {
 	items := make([]models.LocalMediaItem, 0)
 	seen := map[string]bool{}
@@ -120,6 +121,18 @@ func ScanLibraryFoldersWithCache(kernel *coreabi.Kernel, folders []string, hidde
 		cleanRoot := filepath.Clean(root)
 		if isHiddenPathWithKernel(kernel, cleanRoot, hiddenFolders) {
 			continue
+		}
+		if kernel != nil {
+			if res, err := kernel.ScanLibraryFolder(cleanRoot, hiddenFolders, 0, 8); err == nil {
+				for _, scanned := range res.Items {
+					if seen[scanned.Path] {
+						continue
+					}
+					seen[scanned.Path] = true
+					items = append(items, buildLocalMediaItemFromScanned(kernel, cleanRoot, scanned.Path, &scanned.Parsed, imdbDBPath, ratingsCacheHandle))
+				}
+				continue
+			}
 		}
 		_ = filepath.WalkDir(cleanRoot, func(p string, d os.DirEntry, err error) error {
 			if err != nil {
@@ -144,7 +157,7 @@ func ScanLibraryFoldersWithCache(kernel *coreabi.Kernel, folders []string, hidde
 				return nil
 			}
 			seen[p] = true
-			items = append(items, buildLocalMediaItem(kernel, p, imdbDBPath, ratingsCacheHandle))
+			items = append(items, buildLocalMediaItemFromScanned(kernel, cleanRoot, p, nil, imdbDBPath, ratingsCacheHandle))
 			return nil
 		})
 	}
@@ -154,7 +167,58 @@ func ScanLibraryFoldersWithCache(kernel *coreabi.Kernel, folders []string, hidde
 	return items
 }
 
-func buildLocalMediaItem(kernel *coreabi.Kernel, path, imdbDBPath, ratingsCacheHandle string) models.LocalMediaItem {
+// GroupLibraryItems delegates movie/audio/TV show grouping (with season & next-up summaries)
+// to Rust library.group_items when kernel is available.
+func GroupLibraryItems(kernel *coreabi.Kernel, items []models.LocalMediaItem, isWatched func(string) bool) (coreabi.LibraryGroupResult, bool) {
+	if kernel == nil {
+		return coreabi.LibraryGroupResult{}, false
+	}
+	payload := make([]coreabi.GroupableLibraryItem, 0, len(items))
+	for _, it := range items {
+		mk := "video"
+		if strings.EqualFold(it.Kind, "audio") {
+			mk = "audio"
+		}
+		pk := strings.ToLower(strings.TrimSpace(it.Kind))
+		if pk == "tv" || it.Season != nil {
+			pk = "episode"
+		}
+		var showTitlePtr, showKeyPtr, imdbPtr *string
+		if st := strings.TrimSpace(it.ShowTitle); st != "" {
+			showTitlePtr = &st
+			sk := strings.ToLower(ShowRootDir(it.Path)) + "|" + strings.ToLower(st)
+			showKeyPtr = &sk
+		}
+		if id := strings.TrimSpace(it.IMDbID); id != "" {
+			imdbPtr = &id
+		}
+		completed := false
+		if isWatched != nil {
+			completed = isWatched(it.Path)
+		}
+		payload = append(payload, coreabi.GroupableLibraryItem{
+			ID:          it.Path,
+			Path:        it.Path,
+			Title:       it.Title,
+			MediaKind:   &mk,
+			ParsedKind:  &pk,
+			ShowTitle:   showTitlePtr,
+			ShowKey:     showKeyPtr,
+			Year:        it.Year,
+			Season:      it.Season,
+			Episode:     it.Episode,
+			IMDbID:      imdbPtr,
+			IsCompleted: completed,
+		})
+	}
+	res, err := kernel.GroupLibraryItems(payload)
+	if err != nil {
+		return coreabi.LibraryGroupResult{}, false
+	}
+	return res, true
+}
+
+func buildLocalMediaItemFromScanned(kernel *coreabi.Kernel, libraryRoot, path string, parsed *coreabi.ParsedMediaFilename, imdbDBPath, ratingsCacheHandle string) models.LocalMediaItem {
 	dir := filepath.Dir(path)
 	stem := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	item := models.LocalMediaItem{
@@ -164,15 +228,23 @@ func buildLocalMediaItem(kernel *coreabi.Kernel, path, imdbDBPath, ratingsCacheH
 	}
 
 	filenameTitle := stem
-	if kernel != nil {
-		if parsed, err := kernel.ParseMediaFilename(path); err == nil {
-			item.Title = parsed.Title
-			filenameTitle = parsed.Title
-			item.Kind = parsed.Kind
-			item.Year = parsed.Year
-			item.Season = parsed.Season
-			item.Episode = parsed.Episode
-			item.SourceTags = parsed.SourceTags
+	if parsed != nil {
+		item.Title = parsed.Title
+		filenameTitle = parsed.Title
+		item.Kind = parsed.Kind
+		item.Year = parsed.Year
+		item.Season = parsed.Season
+		item.Episode = parsed.Episode
+		item.SourceTags = parsed.SourceTags
+	} else if kernel != nil {
+		if p, err := kernel.ParseMediaFilename(path); err == nil {
+			item.Title = p.Title
+			filenameTitle = p.Title
+			item.Kind = p.Kind
+			item.Year = p.Year
+			item.Season = p.Season
+			item.Episode = p.Episode
+			item.SourceTags = p.SourceTags
 		}
 	}
 
@@ -279,12 +351,19 @@ func buildLocalMediaItem(kernel *coreabi.Kernel, path, imdbDBPath, ratingsCacheH
 		}
 	}
 
-	// Sidecar poster discovery.
-	for _, name := range []string{stem + "-poster.jpg", stem + "-poster.png", stem + ".jpg", stem + ".png", "poster.jpg", "poster.png", "cover.jpg", "folder.jpg"} {
-		cand := filepath.Join(dir, name)
-		if st, err := os.Stat(cand); err == nil && !st.IsDir() {
-			item.PosterPath = cand
-			break
+	// Sidecar poster discovery delegated to Rust library.resolve_sidecar_artwork when available.
+	if kernel != nil {
+		if art, err := kernel.ResolveSidecarArtwork(path, libraryRoot, isTV, true); err == nil && art.PosterPath != nil && *art.PosterPath != "" {
+			item.PosterPath = *art.PosterPath
+		}
+	}
+	if item.PosterPath == "" {
+		for _, name := range []string{stem + "-poster.jpg", stem + "-poster.png", stem + ".jpg", stem + ".png", "poster.jpg", "poster.png", "cover.jpg", "folder.jpg"} {
+			cand := filepath.Join(dir, name)
+			if st, err := os.Stat(cand); err == nil && !st.IsDir() {
+				item.PosterPath = cand
+				break
+			}
 		}
 	}
 

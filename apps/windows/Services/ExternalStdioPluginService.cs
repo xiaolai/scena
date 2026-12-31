@@ -1,17 +1,69 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Scena.Windows.Services;
 
 public sealed record YtDlpProbeResult(bool Available, string? BinaryPath, string? Version, string? Error);
 
+public sealed class PluginRegistryDocument
+{
+    [JsonPropertyName("schemaVersion")]
+    public int SchemaVersion { get; set; } = 1;
+
+    [JsonPropertyName("disabledIds")]
+    public List<string> DisabledIds { get; set; } = [];
+
+    [JsonPropertyName("enabledIds")]
+    public List<string> EnabledIds { get; set; } = [];
+
+    [JsonPropertyName("paths")]
+    public Dictionary<string, string> Paths { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    [JsonPropertyName("updatedAt")]
+    public string? UpdatedAt { get; set; }
+}
+
+public sealed record DiscoveredStdioPlugin(
+    string Id,
+    string Name,
+    string Version,
+    string Summary,
+    string Kind,
+    IReadOnlyList<string> Capabilities,
+    IReadOnlyList<string> Permissions,
+    string Author,
+    string? ExecutablePath,
+    string? ResolvedExecutablePath,
+    string ManifestPath,
+    string PluginDir,
+    bool Enabled);
+
+public sealed record StdioPluginDiscoveryError(string Path, string? PluginId, string Code, string Message);
+
+public sealed record JsonRpcParseResult(bool Ok, JsonElement Id, JsonElement Result, int? ErrorCode, string? ErrorMessage);
+
+public enum StdioPluginRuntimeStatus
+{
+    Stopped,
+    Running,
+    Error,
+}
+
 /// <summary>
-/// Safe external stdio JSON-RPC / subprocess plugin runner (supports <c>yt-dlp</c>).
-/// Strictly passes arguments via <see cref="ProcessStartInfo.ArgumentList"/> (zero shell interpolation),
-/// validates HTTPS-only URLs, enforces timeouts, and fails closed when <c>yt-dlp</c> is absent.
+/// Safe external stdio JSON-RPC / subprocess plugin runner and generic <c>plugin.json</c> lifecycle host.
+/// Delegates discovery, registry persistence, and JSON-RPC framing/parsing to Rust <c>plugins.*</c> ops.
+/// Strictly uses <see cref="ProcessStartInfo.ArgumentList"/> with zero shell interpolation.
 /// </summary>
 public static class ExternalStdioPluginService
 {
+    private static readonly JsonSerializerOptions JsonOpts = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+    };
+
     public static string? LocateBinary(string baseName = "yt-dlp")
     {
         string pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
@@ -25,15 +77,207 @@ public static class ExternalStdioPluginService
                 try
                 {
                     string candidate = Path.Combine(dir.Trim(), name);
-                    if (File.Exists(candidate))
-                    {
-                        return candidate;
-                    }
+                    if (File.Exists(candidate)) return candidate;
                 }
                 catch { }
             }
         }
         return null;
+    }
+
+    public static string GetRegistryPath(string supportDir) =>
+        Path.Combine(supportDir, "plugins-registry.json");
+
+    public static PluginRegistryDocument LoadRegistry(string filePath, out bool corrupt, out string? error)
+    {
+        corrupt = false;
+        error = null;
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("plugins.registry_load", new { filePath });
+            corrupt = data.TryGetProperty("corrupt", out var c) && c.GetBoolean();
+            error = data.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+            if (data.TryGetProperty("registry", out var reg))
+            {
+                return reg.Deserialize<PluginRegistryDocument>(JsonOpts) ?? new PluginRegistryDocument();
+            }
+            return new PluginRegistryDocument();
+        }
+        if (!File.Exists(filePath)) return new PluginRegistryDocument();
+        try
+        {
+            return JsonSerializer.Deserialize<PluginRegistryDocument>(File.ReadAllText(filePath), JsonOpts) ?? new PluginRegistryDocument();
+        }
+        catch (Exception ex)
+        {
+            corrupt = true;
+            error = ex.Message;
+            return new PluginRegistryDocument();
+        }
+    }
+
+    public static bool SaveRegistry(string filePath, PluginRegistryDocument registry, out string? error)
+    {
+        error = null;
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            try
+            {
+                var data = kernel.DispatchData("plugins.registry_save", new { filePath, registry });
+                return data.TryGetProperty("saved", out var s) && s.GetBoolean();
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+        try
+        {
+            string? dir = Path.GetDirectoryName(filePath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            registry.UpdatedAt = DateTimeOffset.UtcNow.ToString("O");
+            string tmp = $"{filePath}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(registry, JsonOpts), Encoding.UTF8);
+            File.Move(tmp, filePath, overwrite: true);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    public static (IReadOnlyList<DiscoveredStdioPlugin> Plugins, IReadOnlyList<StdioPluginDiscoveryError> Errors) DiscoverPlugins(
+        string pluginsDir,
+        IReadOnlyList<string>? enabledIds = null,
+        IReadOnlyList<string>? disabledIds = null)
+    {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("plugins.discover_stdio", new
+            {
+                pluginsDir,
+                enabledIds,
+                disabledIds = disabledIds ?? [],
+            });
+            var plugins = data.TryGetProperty("plugins", out var pArr) && pArr.ValueKind == JsonValueKind.Array
+                ? pArr.Deserialize<List<DiscoveredStdioPlugin>>(JsonOpts) ?? []
+                : [];
+            var errors = data.TryGetProperty("errors", out var eArr) && eArr.ValueKind == JsonValueKind.Array
+                ? eArr.Deserialize<List<StdioPluginDiscoveryError>>(JsonOpts) ?? []
+                : [];
+            return (plugins, errors);
+        }
+
+        // Cross-platform non-DLL fallback for headless macOS xUnit tests.
+        var list = new List<DiscoveredStdioPlugin>();
+        var errs = new List<StdioPluginDiscoveryError>();
+        if (!Directory.Exists(pluginsDir)) return (list, errs);
+        var disabled = new HashSet<string>(disabledIds ?? [], StringComparer.OrdinalIgnoreCase);
+        var allowed = enabledIds is null ? null : new HashSet<string>(enabledIds, StringComparer.OrdinalIgnoreCase);
+        foreach (string dir in Directory.EnumerateDirectories(pluginsDir).OrderBy(d => d, StringComparer.Ordinal))
+        {
+            string name = Path.GetFileName(dir);
+            if (name.StartsWith('.')) continue;
+            string manifestPath = Path.Combine(dir, "plugin.json");
+            if (!File.Exists(manifestPath)) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(manifestPath));
+                var root = doc.RootElement;
+                string id = root.GetProperty("id").GetString() ?? string.Empty;
+                string pName = root.GetProperty("name").GetString() ?? id;
+                string ver = root.GetProperty("version").GetString() ?? "0.0.0";
+                string kind = root.GetProperty("kind").GetString() ?? "external-stdio";
+                string summary = root.TryGetProperty("summary", out var s) ? s.GetString() ?? "" : "";
+                string author = root.TryGetProperty("author", out var a) ? a.GetString() ?? "Scena" : "Scena";
+                string? execRel = root.TryGetProperty("executablePath", out var ep) ? ep.GetString() : null;
+                if (!string.IsNullOrWhiteSpace(execRel) && (Path.IsPathRooted(execRel) || execRel.Contains("..", StringComparison.Ordinal)))
+                {
+                    errs.Add(new StdioPluginDiscoveryError(manifestPath, id, "executableOutsidePluginDir", "executablePath escapes plugin directory"));
+                    continue;
+                }
+                string? execAbs = string.IsNullOrWhiteSpace(execRel) ? null : Path.Combine(dir, execRel);
+                var caps = root.TryGetProperty("capabilities", out var ca) && ca.ValueKind == JsonValueKind.Array
+                    ? ca.EnumerateArray().Select(e => e.GetString() ?? "").Where(x => x.Length > 0).ToList()
+                    : [];
+                var perms = root.TryGetProperty("permissions", out var pa) && pa.ValueKind == JsonValueKind.Array
+                    ? pa.EnumerateArray().Select(e => e.GetString() ?? "").Where(x => x.Length > 0).ToList()
+                    : [];
+                bool enabled = !disabled.Contains(id) && (allowed is null || allowed.Contains(id));
+                list.Add(new DiscoveredStdioPlugin(id, pName, ver, summary, kind, caps, perms, author, execRel, execAbs, manifestPath, dir, enabled));
+            }
+            catch (Exception ex)
+            {
+                errs.Add(new StdioPluginDiscoveryError(manifestPath, null, "invalidJson", ex.Message));
+            }
+        }
+        return (list, errs);
+    }
+
+    public static string FrameJsonRpcLine(object id, string method, object? paramsObj = null)
+    {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("plugins.jsonrpc_frame", new
+            {
+                id,
+                method,
+                @params = paramsObj ?? new { },
+            });
+            return data.GetProperty("line").GetString() ?? throw new InvalidOperationException("Missing framed JSON-RPC line.");
+        }
+        return JsonSerializer.Serialize(new
+        {
+            jsonrpc = "2.0",
+            id,
+            method = method.Trim(),
+            @params = paramsObj ?? new { },
+        }) + "\n";
+    }
+
+    public static JsonRpcParseResult ParseJsonRpcResponse(string raw, object? expectedId = null)
+    {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("plugins.jsonrpc_parse", new { raw, expectedId });
+            bool ok = data.GetProperty("ok").GetBoolean();
+            var id = data.GetProperty("id").Clone();
+            var result = data.TryGetProperty("result", out var r) ? r.Clone() : default;
+            int? errCode = null;
+            string? errMsg = null;
+            if (!ok && data.TryGetProperty("error", out var err) && err.ValueKind == JsonValueKind.Object)
+            {
+                errCode = err.TryGetProperty("code", out var c) ? c.GetInt32() : -32603;
+                errMsg = err.TryGetProperty("message", out var m) ? m.GetString() : "Unknown JSON-RPC error";
+            }
+            return new JsonRpcParseResult(ok, id, result, errCode, errMsg);
+        }
+
+        using var doc = JsonDocument.Parse(raw.Trim());
+        var root = doc.RootElement;
+        if (!root.TryGetProperty("jsonrpc", out var jv) || jv.GetString() != "2.0")
+            throw new InvalidDataException("Expected jsonrpc == \"2.0\".");
+        var respId = root.TryGetProperty("id", out var idEl) ? idEl.Clone() : default;
+        if (expectedId is not null && !string.Equals(respId.ToString(), expectedId.ToString(), StringComparison.Ordinal))
+            throw new InvalidDataException("JSON-RPC response id mismatch.");
+        bool hasRes = root.TryGetProperty("result", out var resEl);
+        bool hasErr = root.TryGetProperty("error", out var errEl);
+        if (hasRes == hasErr) throw new InvalidDataException("JSON-RPC response must contain exactly one of result or error.");
+        if (hasErr)
+        {
+            return new JsonRpcParseResult(false, respId, default,
+                errEl.TryGetProperty("code", out var ec) ? ec.GetInt32() : -32603,
+                errEl.TryGetProperty("message", out var em) ? em.GetString() : "Unknown JSON-RPC error");
+        }
+        return new JsonRpcParseResult(true, respId, resEl.Clone(), null, null);
     }
 
     internal static async Task<(int ExitCode, string Stdout, string Stderr, bool TimedOut, string? StartError)> RunProcessCaptureAsync(
@@ -52,15 +296,10 @@ public static class ExternalStdioPluginService
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        foreach (string arg in arguments)
-        {
-            psi.ArgumentList.Add(arg);
-        }
+        foreach (string arg in arguments) psi.ArgumentList.Add(arg);
         using var proc = Process.Start(psi);
         if (proc is null)
-        {
             return (-1, string.Empty, string.Empty, false, $"Failed to spawn {Path.GetFileName(fileName)} process.");
-        }
         try
         {
             Task<string> stdoutTask = proc.StandardOutput.ReadToEndAsync(cts.Token);
@@ -79,37 +318,19 @@ public static class ExternalStdioPluginService
     public static async Task<YtDlpProbeResult> ProbeYtDlpAsync(CancellationToken ct = default)
     {
         string? bin = LocateBinary("yt-dlp");
-        if (bin is null)
-        {
-            return new YtDlpProbeResult(false, null, null, "yt-dlp binary not found on PATH.");
-        }
-
+        if (bin is null) return new YtDlpProbeResult(false, null, null, "yt-dlp binary not found on PATH.");
         try
         {
             var result = await RunProcessCaptureAsync(bin, ["--version"], TimeSpan.FromSeconds(5), ct);
-            if (result.StartError is not null)
-            {
-                return new YtDlpProbeResult(false, bin, null, result.StartError);
-            }
-            if (result.TimedOut)
-            {
-                return new YtDlpProbeResult(false, bin, null, "yt-dlp --version timed out.");
-            }
+            if (result.StartError is not null) return new YtDlpProbeResult(false, bin, null, result.StartError);
+            if (result.TimedOut) return new YtDlpProbeResult(false, bin, null, "yt-dlp --version timed out.");
             return result.ExitCode == 0
                 ? new YtDlpProbeResult(true, bin, result.Stdout.Trim(), null)
-                : new YtDlpProbeResult(false, bin, null, string.IsNullOrWhiteSpace(result.Stderr)
-                    ? $"yt-dlp exited with code {result.ExitCode}."
-                    : result.Stderr.Trim());
+                : new YtDlpProbeResult(false, bin, null, string.IsNullOrWhiteSpace(result.Stderr) ? $"yt-dlp exited with code {result.ExitCode}." : result.Stderr.Trim());
         }
-        catch (Exception ex)
-        {
-            return new YtDlpProbeResult(false, bin, null, ex.Message);
-        }
+        catch (Exception ex) { return new YtDlpProbeResult(false, bin, null, ex.Message); }
     }
 
-    /// <summary>
-    /// Resolves metadata JSON for an HTTPS media page via <c>yt-dlp --dump-single-json --no-warnings</c>.
-    /// </summary>
     public static async Task<(bool Ok, JsonDocument? Metadata, string? Error)> FetchMetadataJsonAsync(
         string pageUrl,
         TimeSpan? timeout = null,
@@ -117,42 +338,263 @@ public static class ExternalStdioPluginService
     {
         if (!Uri.TryCreate(pageUrl?.Trim(), UriKind.Absolute, out var uri)
             || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-        {
             return (false, null, "yt-dlp extraction requires an https:// URL.");
-        }
 
         string? bin = LocateBinary("yt-dlp");
-        if (bin is null)
-        {
-            return (false, null, "yt-dlp is not installed on PATH.");
-        }
-
+        if (bin is null) return (false, null, "yt-dlp is not installed on PATH.");
         try
         {
             var result = await RunProcessCaptureAsync(
-                bin,
-                ["--dump-single-json", "--no-warnings", "--no-playlist", "--", uri.AbsoluteUri],
-                timeout ?? TimeSpan.FromSeconds(25),
-                ct);
-            if (result.StartError is not null)
-            {
-                return (false, null, result.StartError);
-            }
-            if (result.TimedOut)
-            {
-                return (false, null, "yt-dlp metadata extraction timed out.");
-            }
+                bin, ["--dump-single-json", "--no-warnings", "--no-playlist", "--", uri.AbsoluteUri], timeout ?? TimeSpan.FromSeconds(25), ct);
+            if (result.StartError is not null) return (false, null, result.StartError);
+            if (result.TimedOut) return (false, null, "yt-dlp metadata extraction timed out.");
             if (result.ExitCode != 0 || string.IsNullOrWhiteSpace(result.Stdout))
-            {
-                return (false, null, string.IsNullOrWhiteSpace(result.Stderr)
-                    ? $"yt-dlp failed (exit {result.ExitCode})."
-                    : result.Stderr.Trim());
-            }
+                return (false, null, string.IsNullOrWhiteSpace(result.Stderr) ? $"yt-dlp failed (exit {result.ExitCode})." : result.Stderr.Trim());
             return (true, JsonDocument.Parse(result.Stdout), null);
         }
-        catch (Exception ex)
+        catch (Exception ex) { return (false, null, ex.Message); }
+    }
+}
+
+/// <summary>
+/// Manages discovered external stdio plugin processes (start, stop, restart, enable/disable,
+/// import, remove, and serialized JSON-RPC 2.0 request/response calls).
+/// </summary>
+public sealed class ExternalStdioPluginHost : IDisposable
+{
+    private readonly string _pluginsDir;
+    private readonly string _registryPath;
+    private readonly object _gate = new();
+    private readonly Dictionary<string, Process> _processes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, SemaphoreSlim> _rpcLocks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (StdioPluginRuntimeStatus Status, string? Error)> _statuses = new(StringComparer.OrdinalIgnoreCase);
+    private int _nextRpcId = 1;
+
+    public string PluginsDirectory => _pluginsDir;
+    public string RegistryPath => _registryPath;
+    public PluginRegistryDocument Registry { get; private set; } = new();
+    public IReadOnlyList<DiscoveredStdioPlugin> DiscoveredPlugins { get; private set; } = [];
+    public IReadOnlyList<StdioPluginDiscoveryError> DiscoveryErrors { get; private set; } = [];
+
+    public ExternalStdioPluginHost(string supportDir, string? pluginsDirOverride = null)
+    {
+        _pluginsDir = string.IsNullOrWhiteSpace(pluginsDirOverride) ? Path.Combine(supportDir, "Plugins") : pluginsDirOverride;
+        _registryPath = ExternalStdioPluginService.GetRegistryPath(supportDir);
+        Reload();
+    }
+
+    public void Reload()
+    {
+        Registry = ExternalStdioPluginService.LoadRegistry(_registryPath, out _, out _);
+        var (plugins, errors) = ExternalStdioPluginService.DiscoverPlugins(
+            _pluginsDir,
+            enabledIds: Registry.EnabledIds.Count > 0 ? Registry.EnabledIds : null,
+            disabledIds: Registry.DisabledIds);
+        DiscoveredPlugins = plugins;
+        DiscoveryErrors = errors;
+    }
+
+    public (StdioPluginRuntimeStatus Status, string? Error) GetStatus(string pluginId)
+    {
+        lock (_gate)
         {
-            return (false, null, ex.Message);
+            if (_processes.TryGetValue(pluginId, out var proc) && !proc.HasExited)
+                return (StdioPluginRuntimeStatus.Running, null);
+            return _statuses.TryGetValue(pluginId, out var st) ? st : (StdioPluginRuntimeStatus.Stopped, null);
         }
+    }
+
+    public bool StartPlugin(string pluginId, out string? error)
+    {
+        error = null;
+        var desc = DiscoveredPlugins.FirstOrDefault(p => string.Equals(p.Id, pluginId, StringComparison.OrdinalIgnoreCase));
+        if (desc is null) { error = $"Plugin '{pluginId}' not found."; return false; }
+        if (!desc.Enabled) { error = $"Plugin '{pluginId}' is disabled."; return false; }
+        if (string.IsNullOrWhiteSpace(desc.ResolvedExecutablePath) || !File.Exists(desc.ResolvedExecutablePath))
+        {
+            error = $"Executable missing for plugin '{pluginId}'.";
+            SetStatus(pluginId, StdioPluginRuntimeStatus.Error, error);
+            return false;
+        }
+        lock (_gate)
+        {
+            if (_processes.TryGetValue(pluginId, out var existing) && !existing.HasExited) return true;
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = desc.ResolvedExecutablePath,
+                    WorkingDirectory = desc.PluginDir,
+                    RedirectStandardInput = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                };
+                var proc = Process.Start(psi);
+                if (proc is null)
+                {
+                    error = $"Failed to start '{desc.Name}'.";
+                    _statuses[pluginId] = (StdioPluginRuntimeStatus.Error, error);
+                    return false;
+                }
+                _processes[pluginId] = proc;
+                _statuses[pluginId] = (StdioPluginRuntimeStatus.Running, null);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                _statuses[pluginId] = (StdioPluginRuntimeStatus.Error, error);
+                return false;
+            }
+        }
+    }
+
+    public void StopPlugin(string pluginId)
+    {
+        Process? proc;
+        lock (_gate)
+        {
+            if (!_processes.Remove(pluginId, out proc))
+            {
+                _statuses[pluginId] = (StdioPluginRuntimeStatus.Stopped, null);
+                return;
+            }
+            _statuses[pluginId] = (StdioPluginRuntimeStatus.Stopped, null);
+        }
+        try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
+        try { proc.Dispose(); } catch { }
+    }
+
+    public bool RestartPlugin(string pluginId, out string? error)
+    {
+        StopPlugin(pluginId);
+        return StartPlugin(pluginId, out error);
+    }
+
+    public bool SetPluginEnabled(string pluginId, bool enabled, out string? error)
+    {
+        error = null;
+        Registry.DisabledIds.RemoveAll(id => string.Equals(id, pluginId, StringComparison.OrdinalIgnoreCase));
+        Registry.EnabledIds.RemoveAll(id => string.Equals(id, pluginId, StringComparison.OrdinalIgnoreCase));
+        if (enabled) Registry.EnabledIds.Add(pluginId);
+        else { Registry.DisabledIds.Add(pluginId); StopPlugin(pluginId); }
+        if (!ExternalStdioPluginService.SaveRegistry(_registryPath, Registry, out error)) return false;
+        Reload();
+        return true;
+    }
+
+    public DiscoveredStdioPlugin? ImportPluginManifest(string manifestOrDirPath, out string? error)
+    {
+        error = null;
+        string manifestPath = Directory.Exists(manifestOrDirPath)
+            ? Path.Combine(manifestOrDirPath, "plugin.json")
+            : manifestOrDirPath;
+        if (!File.Exists(manifestPath))
+        {
+            error = $"plugin.json not found at '{manifestPath}'.";
+            return null;
+        }
+        string srcDir = Path.GetDirectoryName(Path.GetFullPath(manifestPath))!;
+        var (precheck, preErrors) = ExternalStdioPluginService.DiscoverPlugins(Path.GetDirectoryName(srcDir)!);
+        var match = precheck.FirstOrDefault(p => string.Equals(Path.GetFullPath(p.ManifestPath), Path.GetFullPath(manifestPath), StringComparison.OrdinalIgnoreCase));
+        if (match is null)
+        {
+            error = preErrors.FirstOrDefault(e => string.Equals(Path.GetFullPath(e.Path), Path.GetFullPath(manifestPath), StringComparison.OrdinalIgnoreCase))?.Message
+                ?? "Invalid plugin manifest.";
+            return null;
+        }
+        Directory.CreateDirectory(_pluginsDir);
+        string destDir = Path.Combine(_pluginsDir, Path.GetFileName(srcDir));
+        if (!string.Equals(Path.GetFullPath(srcDir), Path.GetFullPath(destDir), StringComparison.OrdinalIgnoreCase))
+        {
+            CopyDirectoryRecursive(srcDir, destDir);
+        }
+        Registry.Paths[match.Id] = destDir;
+        Registry.DisabledIds.RemoveAll(id => string.Equals(id, match.Id, StringComparison.OrdinalIgnoreCase));
+        if (Registry.EnabledIds.Count > 0 && !Registry.EnabledIds.Contains(match.Id, StringComparer.OrdinalIgnoreCase))
+            Registry.EnabledIds.Add(match.Id);
+        if (!ExternalStdioPluginService.SaveRegistry(_registryPath, Registry, out error)) return null;
+        Reload();
+        return DiscoveredPlugins.FirstOrDefault(p => string.Equals(p.Id, match.Id, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public bool RemovePlugin(string pluginId, out string? error)
+    {
+        error = null;
+        StopPlugin(pluginId);
+        var desc = DiscoveredPlugins.FirstOrDefault(p => string.Equals(p.Id, pluginId, StringComparison.OrdinalIgnoreCase));
+        Registry.Paths.Remove(pluginId);
+        Registry.DisabledIds.RemoveAll(id => string.Equals(id, pluginId, StringComparison.OrdinalIgnoreCase));
+        Registry.EnabledIds.RemoveAll(id => string.Equals(id, pluginId, StringComparison.OrdinalIgnoreCase));
+        if (desc is not null && desc.PluginDir.StartsWith(Path.GetFullPath(_pluginsDir), StringComparison.OrdinalIgnoreCase) && Directory.Exists(desc.PluginDir))
+        {
+            try { Directory.Delete(desc.PluginDir, recursive: true); } catch (Exception ex) { error = ex.Message; return false; }
+        }
+        if (!ExternalStdioPluginService.SaveRegistry(_registryPath, Registry, out error)) return false;
+        Reload();
+        return true;
+    }
+
+    public async Task<JsonRpcParseResult?> InvokeJsonRpcAsync(
+        string pluginId,
+        string method,
+        object? paramsObj = null,
+        TimeSpan? timeout = null,
+        CancellationToken ct = default)
+    {
+        Process? proc;
+        SemaphoreSlim gate;
+        lock (_gate)
+        {
+            if (!_processes.TryGetValue(pluginId, out proc) || proc.HasExited) return null;
+            if (!_rpcLocks.TryGetValue(pluginId, out gate!))
+            {
+                gate = new SemaphoreSlim(1, 1);
+                _rpcLocks[pluginId] = gate;
+            }
+        }
+        int rpcId = Interlocked.Increment(ref _nextRpcId);
+        string frame = ExternalStdioPluginService.FrameJsonRpcLine(rpcId, method, paramsObj);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(timeout ?? TimeSpan.FromSeconds(15));
+        await gate.WaitAsync(cts.Token).ConfigureAwait(false);
+        try
+        {
+            await proc.StandardInput.WriteAsync(frame.AsMemory(), cts.Token).ConfigureAwait(false);
+            await proc.StandardInput.FlushAsync(cts.Token).ConfigureAwait(false);
+            string? line = await proc.StandardOutput.ReadLineAsync(cts.Token).ConfigureAwait(false);
+            return string.IsNullOrWhiteSpace(line) ? null : ExternalStdioPluginService.ParseJsonRpcResponse(line, rpcId);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private void SetStatus(string pluginId, StdioPluginRuntimeStatus status, string? error)
+    {
+        lock (_gate) _statuses[pluginId] = (status, error);
+    }
+
+    private static void CopyDirectoryRecursive(string sourceDir, string targetDir)
+    {
+        Directory.CreateDirectory(targetDir);
+        foreach (string file in Directory.EnumerateFiles(sourceDir))
+        {
+            File.Copy(file, Path.Combine(targetDir, Path.GetFileName(file)), overwrite: true);
+        }
+        foreach (string sub in Directory.EnumerateDirectories(sourceDir))
+        {
+            CopyDirectoryRecursive(sub, Path.Combine(targetDir, Path.GetFileName(sub)));
+        }
+    }
+
+    public void Dispose()
+    {
+        List<string> ids;
+        lock (_gate) ids = _processes.Keys.ToList();
+        foreach (string id in ids) StopPlugin(id);
     }
 }

@@ -18,6 +18,14 @@ func (h *PreferencesDialogHolder) buildRatingsPage(dlg *adw.PreferencesDialog) {
 	page.SetIconName("starred-symbolic")
 	h.pagesByName["ratings"] = page
 
+	// 0. Honest Linux keyring status warning banner (P9).
+	krGrp := adw.NewPreferencesGroup()
+	krBanner := adw.NewBanner("")
+	krBanner.SetRevealed(false)
+	h.keyringBanner = krBanner
+	krGrp.Add(&krBanner.Widget)
+	page.Add(krGrp)
+
 	// 1. IMDb local SQLite database + one-click download + weekly auto-refresh.
 	imdbGrp := adw.NewPreferencesGroup()
 	imdbGrp.SetTitle(state.Tr("ratings.imdbShort", "IMDb") + " — " + state.Tr("settings.imdbOfflineDbTitle", "Offline Ratings Database"))
@@ -319,6 +327,22 @@ func (h *PreferencesDialogHolder) startIMDbDownload() {
 }
 
 func (h *PreferencesDialogHolder) refreshRatingsFields(snap models.Preferences) {
+	if h.keyringBanner != nil {
+		avail, unlocked, detail := false, false, state.Tr("settings.keyringUnavailable", "org.freedesktop.secrets unavailable — API keys are stored in 0600 preferences.json.")
+		if h.app.Secrets != nil {
+			avail, unlocked, detail = h.app.Secrets.Status()
+		}
+		if !avail || !unlocked {
+			msg := state.Tr("settings.keyringWarningPrefix", "Keyring warning: ") + detail
+			if !strings.Contains(strings.ToLower(msg), "0600") {
+				msg += " · " + state.Tr("settings.keyringFallbackNote", "falling back to 0600 preferences.json")
+			}
+			h.keyringBanner.SetTitle(msg)
+			h.keyringBanner.SetRevealed(true)
+		} else {
+			h.keyringBanner.SetRevealed(false)
+		}
+	}
 	if h.doubanRow != nil {
 		h.doubanRow.SetActive(snap.DoubanEnabled)
 	}

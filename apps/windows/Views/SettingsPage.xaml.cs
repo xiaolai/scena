@@ -194,6 +194,7 @@ public sealed partial class SettingsPage : Page, IStagePageActions
             windowsScenaDir)
             .Replace($"{windowsScenaDir}/Plugins", pluginsDir, StringComparison.OrdinalIgnoreCase);
         YtDlpPluginCard.Header = LocalizedStrings.Get("settings_winSettingspageYtDlpExternalJson", "yt-dlp (External JSON-RPC)");
+        ApplyPluginsAndScheduleLocalization();
 
         WallLayoutCard.Header = LocalizedStrings.Get("wall_directorAndLayoutSection", "Default Layout");
         WallStageRailItem.Content = LocalizedStrings.Get("wall_layout_stageRail", "Stage + Rail");

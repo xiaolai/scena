@@ -27,6 +27,9 @@ public struct FeedItemConfig: Identifiable, Codable, Sendable, Equatable {
     public var deliveryMode: FeedDeliveryMode
     public var keepDays: Int
     public var enabled: Bool
+    public var lastFetchedAt: String?
+    public var lastStatus: String?
+    public var downloadedCount: Int?
 
     public init(
         id: UUID = UUID(),
@@ -37,7 +40,10 @@ public struct FeedItemConfig: Identifiable, Codable, Sendable, Equatable {
         maxHeight: Int = 1080,
         deliveryMode: FeedDeliveryMode = .offlineNightly,
         keepDays: Int = 7,
-        enabled: Bool = true
+        enabled: Bool = true,
+        lastFetchedAt: String? = nil,
+        lastStatus: String? = nil,
+        downloadedCount: Int? = nil
     ) {
         self.id = id
         self.name = name
@@ -48,6 +54,9 @@ public struct FeedItemConfig: Identifiable, Codable, Sendable, Equatable {
         self.deliveryMode = deliveryMode
         self.keepDays = max(1, keepDays)
         self.enabled = enabled
+        self.lastFetchedAt = lastFetchedAt
+        self.lastStatus = lastStatus
+        self.downloadedCount = downloadedCount
     }
 }
 
@@ -150,6 +159,52 @@ public final class FeedConfigStore {
         )
     }
 
+    public func pruneOldFiles(
+        in directory: URL,
+        keepDays: Int,
+        nowEpoch: Int64? = nil,
+        dryRun: Bool = false,
+        protectedPaths: [String] = []
+    ) -> (deleted: [String], keptCount: Int, reclaimedBytes: Int64) {
+        let bridge = try! ScenaCoreBridge.requireShared()
+        var payload: [String: Any] = [
+            "directory": directory.path,
+            "keepDays": max(1, keepDays),
+            "dryRun": dryRun,
+            "protectedPaths": protectedPaths
+        ]
+        if let nowEpoch { payload["nowEpoch"] = NSNumber(value: nowEpoch) }
+        guard let res = try? bridge.dispatch(op: "wall.feed_prune_old", payload: payload) else {
+            return ([], 0, 0)
+        }
+        let deleted = (res["deleted"] as? [String]) ?? (res["plannedDelete"] as? [String]) ?? []
+        let kept = (res["keptCount"] as? NSNumber)?.intValue ?? 0
+        let reclaimed = (res["reclaimedBytes"] as? NSNumber)?.int64Value ?? 0
+        return (deleted, kept, reclaimed)
+    }
+
+    @discardableResult
+    public func recordFeedRun(
+        feedID: UUID,
+        lastStatus: String,
+        downloadedCount: Int,
+        lastFetchedAt: String? = nil
+    ) -> Bool {
+        let bridge = try! ScenaCoreBridge.requireShared()
+        var payload: [String: Any] = [
+            "filePath": fileURL.path,
+            "feedId": feedID.uuidString,
+            "lastStatus": lastStatus,
+            "downloadedCount": max(0, downloadedCount),
+            "dialect": "macos"
+        ]
+        if let lastFetchedAt { payload["lastFetchedAt"] = lastFetchedAt }
+        guard let res = try? bridge.dispatch(op: "wall.feed_record_run", payload: payload) else {
+            return false
+        }
+        return (res["updated"] as? Bool) == true
+    }
+
     public func discoverExternalProviders() -> [ExternalFeedProviderSpec] {
         let fm = FileManager.default
         guard fm.fileExists(atPath: providersDirectory.path),
@@ -209,18 +264,31 @@ public enum LaunchdPlistGenerator {
 
     public static func ytDlpArguments(for feed: FeedItemConfig, outputDirectoryPath: String) throws -> [String] {
         let validated = try validateQueryOrURL(feed.queryOrURL)
-        return [
-            "--no-overwrites",
-            "--write-info-json",
-            "--max-downloads",
-            String(feed.dailyCount),
-            "-P",
-            outputDirectoryPath,
-            "-f",
-            "bv*[height<=\(feed.maxHeight)]+ba/b[height<=\(feed.maxHeight)]/b",
-            "--",
-            validated
-        ]
+        var effectiveQuery = validated
+        var effectiveCount = feed.dailyCount
+        if let regex = try? NSRegularExpression(pattern: #"^ytsearch(\d+):(.*)$"#, options: [.caseInsensitive]),
+           let match = regex.firstMatch(in: validated, range: NSRange(validated.startIndex..., in: validated)),
+           let countRange = Range(match.range(at: 1), in: validated),
+           let restRange = Range(match.range(at: 2), in: validated),
+           let parsedCount = Int(validated[countRange]) {
+            effectiveCount = parsedCount
+            effectiveQuery = String(validated[restRange])
+        }
+        let bridge = try ScenaCoreBridge.requireShared()
+        let res = try bridge.dispatch(
+            op: "wall.feed_build_args",
+            payload: [
+                "queryOrURL": effectiveQuery,
+                "outputDir": outputDirectoryPath,
+                "maxHeight": feed.maxHeight,
+                "dailyCount": effectiveCount,
+                "feedId": feed.id.uuidString
+            ]
+        )
+        guard let args = res["args"] as? [String], !args.isEmpty else {
+            throw FeedValidationError.emptyQuery
+        }
+        return args
     }
 
     public static func generatePlistXML(

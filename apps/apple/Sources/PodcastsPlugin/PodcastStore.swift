@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import RatingsCore
 import ScenaDesignSystem
 
 @MainActor
@@ -10,7 +11,7 @@ public final class PodcastStore: NSObject {
     public let stateFileURL: URL
     public let downloadsDirectory: URL
 
-    public private(set) var shows: [PodcastShow] = []
+    public internal(set) var shows: [PodcastShow] = []
     public var selectedShowID: String?
     public var filter: PodcastEpisodeFilter = .all
     public var searchQuery: String = ""
@@ -34,9 +35,9 @@ public final class PodcastStore: NSObject {
     @ObservationIgnored
     var downloadEpisodeIDByTaskID: [Int: String] = [:]
     @ObservationIgnored
-    private var didFailCorruptStateWithoutBackup = false
+    var didFailCorruptStateWithoutBackup = false
     @ObservationIgnored
-    private var previewShowIDs: Set<String> = []
+    var previewShowIDs: Set<String> = []
     @ObservationIgnored
     private var searchGeneration: Int = 0
     @ObservationIgnored
@@ -339,6 +340,32 @@ public final class PodcastStore: NSObject {
         mutateEpisode(id: episodeID) { ep, show in
             let wasPlayed = ep.isPlayed
             let safeDur = duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? ep.duration
+            var epDict: [String: Any] = [
+                "id": ep.id,
+                "isPlayed": ep.isPlayed,
+                "playbackPosition": ep.resumeSeconds
+            ]
+            if let safeDur { epDict["duration"] = safeDur }
+            if let bridge = try? ScenaCoreBridge.requireShared() {
+                var payload: [String: Any] = [
+                    "episode": epDict,
+                    "positionSeconds": seconds,
+                    "playedThresholdRatio": 0.95,
+                    "playedTailSeconds": 0.0
+                ]
+                if let safeDur { payload["durationSeconds"] = safeDur }
+                if let res = try? bridge.dispatch(op: "podcast_store.update_progress", payload: payload) {
+                    let nextPlayed = (res["isPlayed"] as? Bool) ?? ep.isPlayed
+                    let nextPos = (res["positionSeconds"] as? NSNumber)?.doubleValue ?? max(0, seconds)
+                    ep.duration = (res["durationSeconds"] as? NSNumber)?.doubleValue ?? safeDur
+                    ep.isPlayed = nextPlayed
+                    ep.resumeSeconds = nextPlayed ? 0 : nextPos
+                    if !wasPlayed && nextPlayed { becamePlayed = true }
+                    matchedEpisode = ep
+                    matchedShow = show
+                    return
+                }
+            }
             ep.duration = safeDur
             if let safeDur, seconds >= safeDur * 0.95 {
                 ep.isPlayed = true
@@ -400,13 +427,30 @@ public final class PodcastStore: NSObject {
     }
 
     public func loadFromDisk() {
-        guard FileManager.default.fileExists(atPath: stateFileURL.path) else {
+        guard let bridge = try? ScenaCoreBridge.requireShared(),
+              let res = try? bridge.dispatch(op: "podcast_store.load", payload: ["filePath": stateFileURL.path]) else {
             shows = []
             didFailCorruptStateWithoutBackup = false
             return
         }
+        guard (res["exists"] as? Bool) == true else {
+            shows = []
+            didFailCorruptStateWithoutBackup = false
+            return
+        }
+        if (res["corrupt"] as? Bool) == true {
+            let backupPath = res["backupPath"] as? String
+            didFailCorruptStateWithoutBackup = (backupPath == nil)
+            lastError = backupPath != nil
+                ? ScenaLocalized.podcastsCorruptRecovered
+                : ScenaLocalized.podcastsCorruptBackupFailed
+            shows = []
+            return
+        }
         do {
-            let data = try Data(contentsOf: stateFileURL)
+            let doc = (res["document"] as? [String: Any]) ?? [:]
+            let rawShows = (doc["shows"] as? [Any]) ?? []
+            let data = try JSONSerialization.data(withJSONObject: rawShows, options: [])
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
             var decoded = try decoder.decode([PodcastShow].self, from: data)
@@ -427,69 +471,6 @@ public final class PodcastStore: NSObject {
                 ? ScenaLocalized.podcastsCorruptRecovered
                 : ScenaLocalized.podcastsCorruptBackupFailed
             shows = []
-        }
-    }
-
-    public func saveToDisk() {
-        guard !didFailCorruptStateWithoutBackup else { return }
-        do {
-            try FileManager.default.createDirectory(at: storageDirectory, withIntermediateDirectories: true)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            encoder.dateEncodingStrategy = .iso8601
-            let data = try encoder.encode(shows.filter { !previewShowIDs.contains($0.id) })
-            try data.write(to: stateFileURL, options: .atomic)
-        } catch {
-            lastError = ScenaLocalized.podcastsSaveFailed(error.localizedDescription)
-        }
-    }
-
-    private func preserveCorruptFile(at url: URL) -> URL? {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: url.path) else { return nil }
-        let stamp = Int(Date().timeIntervalSince1970)
-        let ext = url.pathExtension
-        let stem = url.deletingPathExtension().lastPathComponent
-        let backupName = ext.isEmpty
-            ? "\(stem).corrupt.\(stamp)"
-            : "\(stem).corrupt.\(stamp).\(ext)"
-        let backupURL = url.deletingLastPathComponent().appendingPathComponent(backupName)
-        do {
-            try fm.copyItem(at: url, to: backupURL)
-            return backupURL
-        } catch {
-            return nil
-        }
-    }
-
-    private func upsertShow(_ incoming: PodcastShow) {
-        var seenIncoming = Set<String>()
-        let uniqueIncomingEpisodes = incoming.episodes.filter { seenIncoming.insert($0.guid).inserted }
-        if let idx = shows.firstIndex(where: { $0.id == incoming.id || $0.feedURL.lowercased() == incoming.feedURL.lowercased() }) {
-            let existing = shows[idx]
-            let existingByGUID = Dictionary(
-                existing.episodes.map { ($0.guid, $0) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            var mergedEpisodes = uniqueIncomingEpisodes.map { ep -> PodcastEpisode in
-                guard let prev = existingByGUID[ep.guid] else { return ep }
-                var copy = ep
-                copy.localFilePath = prev.localFilePath
-                copy.downloadState = prev.downloadState
-                copy.resumeSeconds = prev.resumeSeconds
-                copy.isPlayed = prev.isPlayed
-                return copy
-            }
-            mergedEpisodes.append(contentsOf: existing.episodes.filter { !seenIncoming.contains($0.guid) && ($0.isDownloadedLocally || $0.localFilePath != nil) })
-            var updated = incoming
-            updated.episodes = mergedEpisodes
-            updated.preferredPlaybackRate = incoming.preferredPlaybackRate ?? existing.preferredPlaybackRate
-            updated.isLocalFixture = incoming.isLocalFixture || existing.isLocalFixture
-            shows[idx] = updated
-        } else {
-            var updated = incoming
-            updated.episodes = uniqueIncomingEpisodes
-            shows.append(updated)
         }
     }
 }

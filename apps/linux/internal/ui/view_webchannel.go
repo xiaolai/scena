@@ -12,6 +12,7 @@ import (
 	"codeberg.org/puregotk/puregotk/v4/gtk"
 	"codeberg.org/puregotk/puregotk/v4/pango"
 	"github.com/xiaolai/scena/apps/linux/internal/cefclient"
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 	"github.com/xiaolai/scena/apps/linux/internal/state"
 )
@@ -31,6 +32,8 @@ type WebChannelView struct {
 	activeChannel   *models.ChannelInfo
 	activeChannelID string
 	activeProfileID string
+	poolSessions    []coreabi.PoolSessionEntry
+	poolSnapshots   map[string]*webChannelSessionSnapshot
 	currentURL      string
 	pendingBlockURL string
 	pendingBlockHst string
@@ -738,6 +741,9 @@ func (v *WebChannelView) currentViewportSize() (int, int) {
 
 func (v *WebChannelView) ShutdownClient() {
 	v.heldMouseMods = 0
+	if v.activeChannelID != "" {
+		v.removePoolSession(v.activeChannelID)
+	}
 	if v.client != nil {
 		v.client.Close()
 		v.client = nil

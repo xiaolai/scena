@@ -527,6 +527,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         RefreshStatus();
         PopulateBuiltInPlugins();
+        RefreshExternalPlugins();
         PopulateChannels();
         ReloadHiddenFolders();
         ReloadWallFeeds();
@@ -580,6 +581,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 isolatedSet);
 
         ReloadHiddenFolders();
+        RefreshExternalPlugins();
     }
 
     public void ReportError(string message)

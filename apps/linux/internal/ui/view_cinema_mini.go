@@ -97,6 +97,16 @@ func (v *CinemaView) ApplySubtitleStyle() {
 			v.sub2Label.SetMarginBottom(int32(margin + posExtra + 44))
 		}
 	}
+	if v.player != nil {
+		v.player.ApplyEmbeddedSubtitleStyle(
+			snap.SubtitleFontFamily,
+			snap.SubtitleFontScale,
+			snap.SubtitleColor,
+			snap.SubtitleBackdrop,
+			snap.SubtitlePosPercent,
+			snap.SubtitleMarginPx,
+		)
+	}
 }
 
 func (v *CinemaView) ShowMiniPlayer() {

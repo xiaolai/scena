@@ -89,17 +89,26 @@ func (v *PodcastsView) isEpisodePlayed(epID string) bool {
 }
 
 func (v *PodcastsView) toggleEpisodePlayed(epID string) {
+	markPlayed := true
 	_ = v.app.Prefs.Update(func(p *models.Preferences) {
 		if slices.Contains(p.PlayedPodcastEpisodeIDs, epID) {
+			markPlayed = false
 			p.PlayedPodcastEpisodeIDs = slices.DeleteFunc(p.PlayedPodcastEpisodeIDs, func(id string) bool { return id == epID })
 		} else {
 			p.PlayedPodcastEpisodeIDs = append(p.PlayedPodcastEpisodeIDs, epID)
 		}
 	})
+	if v.app.Podcasts != nil {
+		showID := ""
+		if v.activeShow != nil {
+			showID = v.activeShow.ID
+		}
+		_, _ = v.app.Podcasts.UpdateEpisodeProgress(showID, epID, 0, nil, &markPlayed, !markPlayed)
+	}
 	v.rebuildShowRows()
 	v.rebuildEpisodeRows()
 	if v.mw != nil {
-		v.mw.RebuildSidebar()
+		v.mw.UpdateSidebarStatus()
 	}
 }
 
@@ -160,7 +169,7 @@ func (v *PodcastsView) playEpisode(ep coreabi.PodcastEpisode) {
 	}
 	v.mw.Cinema.OpenMediaWithMeta(playTarget, ep.Title, v.activeShow.Title, "", art, resumeSec)
 	v.mw.Cinema.SetActivePodcastEpisode(ep.ID)
-	v.mw.RebuildSidebar()
+	v.mw.UpdateSidebarStatus()
 }
 
 func (v *PodcastsView) buildMiniPlayerBar() *gtk.Box {

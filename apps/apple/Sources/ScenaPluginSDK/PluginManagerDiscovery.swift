@@ -1,4 +1,5 @@
 import Foundation
+import RatingsCore
 import WebChannelCore
 
 extension PluginManager {
@@ -38,6 +39,25 @@ extension PluginManager {
     ) {
         let fm = FileManager.default
         guard fm.fileExists(atPath: rootDir.path) else { return }
+        // Run Rust core discovery first for canonical manifest validation and path-escape checks.
+        var rustErrorsByDir: [String: (code: String, message: String)] = [:]
+        if let bridge = try? ScenaCoreBridge.requireShared(),
+           let res = try? bridge.dispatch(
+            op: "plugins.discover_stdio",
+            payload: [
+                "pluginsDir": rootDir.path,
+                "disabledIds": Array(disabledIDs)
+            ]
+           ),
+           let errRows = res["errors"] as? [[String: Any]] {
+            for row in errRows {
+                guard let path = row["path"] as? String,
+                      let code = row["code"] as? String,
+                      let message = row["message"] as? String else { continue }
+                let dirPath = URL(fileURLWithPath: path).deletingLastPathComponent().path
+                rustErrorsByDir[dirPath] = (code, message)
+            }
+        }
         guard let entries = try? fm.contentsOfDirectory(
             at: rootDir,
             includingPropertiesForKeys: [.isDirectoryKey],
@@ -52,6 +72,11 @@ extension PluginManager {
                 continue
             }
             let fallbackID = "external.\(dir.lastPathComponent)"
+            if let rustErr = rustErrorsByDir[dir.path],
+               rustErr.code == "executableOutsidePluginDir" {
+                pluginErrors[fallbackID] = "Invalid plugin.json: \(rustErr.message)"
+                continue
+            }
             do {
                 let data = try Data(contentsOf: manifestURL)
                 let manifest = try Self.decodeExternalManifest(data: data, pluginDirectoryURL: dir)

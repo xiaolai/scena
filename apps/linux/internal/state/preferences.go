@@ -111,9 +111,33 @@ func NewPreferencesStore(configDir, dataDir string) *PreferencesStore {
 }
 
 func (s *PreferencesStore) load() {
-	raw, err := os.ReadFile(s.path)
-	if err != nil {
-		return
+	var raw []byte
+	if k := coreabi.Shared(); k != nil {
+		if res, err := k.LoadPreferences(s.path); err == nil {
+			if !res.Exists {
+				return
+			}
+			if res.Corrupt {
+				s.paused = true
+				msg := "Preferences file was corrupt (writes paused to prevent data loss)"
+				if res.Error != nil && *res.Error != "" {
+					msg = *res.Error
+				}
+				if res.BackupPath != nil && *res.BackupPath != "" {
+					msg = fmt.Sprintf("%s (backup: %s)", msg, filepath.Base(*res.BackupPath))
+				}
+				s.corruptError = msg
+				return
+			}
+			raw = res.Preferences
+		}
+	}
+	if len(raw) == 0 {
+		var err error
+		raw, err = os.ReadFile(s.path)
+		if err != nil {
+			return
+		}
 	}
 	var loaded models.Preferences
 	if err := json.Unmarshal(raw, &loaded); err != nil {
@@ -126,36 +150,18 @@ func (s *PreferencesStore) load() {
 		s.corruptError = fmt.Sprintf("Preferences file was corrupt and backed up to %s (writes paused to prevent data loss): %v", filepath.Base(backup), err)
 		return
 	}
-	if k := coreabi.Shared(); k != nil {
-		var resp struct {
-			Normalized struct {
-				Theme         string  `json:"theme"`
-				Volume        float64 `json:"volume"`
-				PlaybackSpeed float64 `json:"playbackSpeed"`
-			} `json:"normalized"`
-		}
-		if err := k.Dispatch("preferences.validate", map[string]any{
-			"preferences": map[string]any{
-				"theme":         loaded.Theme,
-				"volume":        loaded.Volume,
-				"playbackSpeed": loaded.PlaybackSpeed,
-			},
-		}, &resp); err == nil {
-			if resp.Normalized.Theme != "" {
-				loaded.Theme = resp.Normalized.Theme
-			}
-			loaded.Volume = resp.Normalized.Volume
-			loaded.PlaybackSpeed = resp.Normalized.PlaybackSpeed
-		}
-	}
 	if loaded.Theme != "light" && loaded.Theme != "dark" && loaded.Theme != "system" {
 		loaded.Theme = "dark"
 	}
-	if loaded.Volume < 0 || loaded.Volume > 2.0 {
-		loaded.Volume = 0.85
+	if loaded.Volume < 0 {
+		loaded.Volume = 0
+	} else if loaded.Volume > 2.0 {
+		loaded.Volume = 2.0
 	}
-	if loaded.PlaybackSpeed < 0.25 || loaded.PlaybackSpeed > 4.0 {
-		loaded.PlaybackSpeed = 1.0
+	if loaded.PlaybackSpeed < 0.25 {
+		loaded.PlaybackSpeed = 0.25
+	} else if loaded.PlaybackSpeed > 4.0 {
+		loaded.PlaybackSpeed = 4.0
 	}
 	if loaded.LibraryFolders == nil {
 		loaded.LibraryFolders = []string{}
@@ -320,6 +326,30 @@ func (s *PreferencesStore) Update(mutator func(p *models.Preferences)) error {
 			next.DisabledPluginIDs = slices.Clone(diskDisabled)
 		}
 		mutator(&next)
+		if k := coreabi.Shared(); k != nil {
+			if encoded, mErr := json.Marshal(next); mErr == nil {
+				var obj map[string]any
+				if json.Unmarshal(encoded, &obj) == nil {
+					var validated struct {
+						Normalized map[string]any `json:"normalized"`
+					}
+					if vErr := k.Dispatch("preferences.validate", map[string]any{"preferences": obj}, &validated); vErr == nil && len(validated.Normalized) > 0 {
+						obj = validated.Normalized
+					}
+					if saved, sErr := k.SavePreferences(s.path, obj); sErr == nil {
+						if len(saved.Preferences) > 0 {
+							var norm models.Preferences
+							if json.Unmarshal(saved.Preferences, &norm) == nil {
+								next = norm
+							}
+						}
+						_ = os.Chmod(s.path, 0o600)
+						s.current = next
+						return nil
+					}
+				}
+			}
+		}
 		if err := writeJSONAtomic(s.path, next); err != nil {
 			return err
 		}

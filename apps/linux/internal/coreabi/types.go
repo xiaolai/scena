@@ -160,18 +160,25 @@ type NFOMetadata struct {
 
 // PodcastEpisode is returned inside PodcastShow from podcast.parse_feed.
 type PodcastEpisode struct {
-	ID           string   `json:"id"`
-	ShowID       string   `json:"showID"`
-	GUID         string   `json:"guid"`
-	Title        string   `json:"title"`
-	Summary      string   `json:"summary"`
-	PubDateISO   *string  `json:"pubDateISO,omitempty"`
-	PubDateEpoch *int64   `json:"pubDateEpoch,omitempty"`
-	Duration     *float64 `json:"duration,omitempty"`
-	AudioURL     string   `json:"audioURL"`
-	ArtworkURL   *string  `json:"artworkURL,omitempty"`
-	ShowNotes    *string  `json:"showNotes,omitempty"`
-	LinkURL      *string  `json:"linkURL,omitempty"`
+	ID               string   `json:"id"`
+	ShowID           string   `json:"showID"`
+	GUID             string   `json:"guid"`
+	Title            string   `json:"title"`
+	Summary          string   `json:"summary"`
+	PubDateISO       *string  `json:"pubDateISO,omitempty"`
+	PubDateEpoch     *int64   `json:"pubDateEpoch,omitempty"`
+	Duration         *float64 `json:"duration,omitempty"`
+	AudioURL         string   `json:"audioURL"`
+	ArtworkURL       *string  `json:"artworkURL,omitempty"`
+	ShowNotes        *string  `json:"showNotes,omitempty"`
+	LinkURL          *string  `json:"linkURL,omitempty"`
+	IsPlayed         bool     `json:"isPlayed,omitempty"`
+	PlaybackPosition float64  `json:"playbackPosition,omitempty"`
+	LastPlayedAt     *string  `json:"lastPlayedAt,omitempty"`
+	LocalFilePath    *string  `json:"localFilePath,omitempty"`
+	IsDownloaded     bool     `json:"isDownloaded,omitempty"`
+	DownloadedAt     *string  `json:"downloadedAt,omitempty"`
+	FileSizeBytes    *int64   `json:"fileSizeBytes,omitempty"`
 }
 
 // PodcastShow is returned by podcast.parse_feed.

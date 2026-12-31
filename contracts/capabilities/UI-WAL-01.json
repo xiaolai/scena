@@ -43,19 +43,23 @@
     ],
     "windows": [
       "apps/windows/Services/VideoWallService.cs",
+      "apps/windows/Services/WallFeedScheduler.cs",
       "apps/windows/Services/WallLayoutHelper.cs",
       "apps/windows/ViewModels/VideoWallTileViewModel.cs",
       "apps/windows/ViewModels/VideoWallViewModel.DirectorAndCollections.cs",
       "apps/windows/ViewModels/VideoWallViewModel.cs",
+      "apps/windows/Views/VideoWallPage.Controls.cs",
       "apps/windows/Views/VideoWallPage.xaml",
       "apps/windows/Views/VideoWallPage.xaml.cs"
     ],
     "linux": [
+      "apps/linux/internal/state/wall_feeds_runner.go",
       "apps/linux/internal/state/wall_stores.go",
       "apps/linux/internal/ui/dialog_preferences_videowall.go",
       "apps/linux/internal/ui/view_videowall.go",
       "apps/linux/internal/ui/view_videowall_actions.go",
       "apps/linux/internal/ui/view_videowall_chrome.go",
+      "apps/linux/internal/ui/view_videowall_pages.go",
       "apps/linux/internal/ui/view_videowall_slots.go"
     ]
   }

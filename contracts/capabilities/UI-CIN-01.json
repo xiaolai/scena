@@ -83,6 +83,7 @@
       "apps/windows/Services/PlaylistHelper.cs",
       "apps/windows/Services/StreamStartupPolicy.cs",
       "apps/windows/Services/SubtitleOverlayHelper.cs",
+      "apps/windows/Services/SubtitlePngCompositor.cs",
       "apps/windows/ViewModels/CinemaStageViewModel.PlaybackAndTracks.cs",
       "apps/windows/ViewModels/CinemaStageViewModel.cs",
       "apps/windows/Views/CinemaInspectorView.xaml",
@@ -100,9 +101,12 @@
       "apps/linux/internal/mpv/player.go",
       "apps/linux/internal/mpv/player_controls.go",
       "apps/linux/internal/mpv/player_recovery.go",
+      "apps/linux/internal/mpv/player_subtitles.go",
+      "apps/linux/internal/ui/screenshot_composite.go",
       "apps/linux/internal/ui/video_surface.go",
       "apps/linux/internal/ui/view_cinema.go",
       "apps/linux/internal/ui/view_cinema_inspector.go",
+      "apps/linux/internal/ui/view_cinema_inspector_subs.go",
       "apps/linux/internal/ui/view_cinema_mini.go",
       "apps/linux/internal/ui/view_cinema_playback.go"
     ]

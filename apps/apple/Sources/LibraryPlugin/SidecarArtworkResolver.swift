@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import ImageIO
+import RatingsCore
 
 public enum ArtworkRole: String, Codable, Sendable, Equatable {
     case poster
@@ -41,28 +42,22 @@ public enum SidecarArtworkResolver {
         libraryRoot: URL,
         isEpisode: Bool = false
     ) -> SidecarArtworkURLs {
-        let dir = mediaURL.deletingLastPathComponent()
-        let stem = mediaURL.deletingPathExtension().lastPathComponent
-        let parentDir = dir.deletingLastPathComponent()
-        let canCheckParent = isEpisode && isContained(directory: parentDir, inside: libraryRoot)
-
-        var posterCandidates: [URL] = []
-        posterCandidates.append(contentsOf: candidates(in: dir, baseNames: ["\(stem)-poster"], extensions: extendedImageExtensions))
-        posterCandidates.append(contentsOf: candidates(in: dir, baseNames: [stem], extensions: stemImageExtensions))
-        posterCandidates.append(contentsOf: candidates(in: dir, baseNames: ["poster", "folder", "cover", "show"], extensions: extendedImageExtensions))
-        if canCheckParent {
-            posterCandidates.append(contentsOf: candidates(in: parentDir, baseNames: ["poster", "folder", "cover", "show"], extensions: extendedImageExtensions))
+        guard let bridge = try? ScenaCoreBridge.requireShared(),
+              let res = try? bridge.dispatch(
+                op: "library.resolve_sidecar_artwork",
+                payload: [
+                    "mediaPath": mediaURL.path,
+                    "libraryRoot": libraryRoot.path,
+                    "isEpisode": isEpisode,
+                    "checkExists": true
+                ]
+              ) else {
+            return SidecarArtworkURLs()
         }
-
-        var backdropCandidates: [URL] = []
-        backdropCandidates.append(contentsOf: candidates(in: dir, baseNames: ["\(stem)-fanart", "\(stem)-backdrop"], extensions: extendedImageExtensions))
-        backdropCandidates.append(contentsOf: candidates(in: dir, baseNames: ["fanart", "backdrop"], extensions: extendedImageExtensions))
-        if canCheckParent {
-            backdropCandidates.append(contentsOf: candidates(in: parentDir, baseNames: ["fanart", "backdrop"], extensions: extendedImageExtensions))
-        }
-
-        let posterURL = firstContainedFile(from: posterCandidates, inside: libraryRoot)
-        let backdropURL = firstContainedFile(from: backdropCandidates, inside: libraryRoot)
+        let posterURL = (res["posterPath"] as? String)
+            .flatMap { canonicalContainedFile(URL(fileURLWithPath: $0), inside: libraryRoot) }
+        let backdropURL = (res["backdropPath"] as? String)
+            .flatMap { canonicalContainedFile(URL(fileURLWithPath: $0), inside: libraryRoot) }
         return SidecarArtworkURLs(posterURL: posterURL, backdropURL: backdropURL)
     }
 

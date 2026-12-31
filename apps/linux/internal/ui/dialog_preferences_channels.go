@@ -763,6 +763,7 @@ func (h *PreferencesDialogHolder) Refresh() {
 	}
 
 	h.refreshRatingsFields(snap)
+	h.refreshExternalPluginsList()
 
 	// Rebuild channel rows live so reorder/add/import/remove reflects immediately without restart.
 	h.rebuildChannelRows()

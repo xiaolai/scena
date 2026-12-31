@@ -63,6 +63,17 @@ public actor IMDbSuggestionClient: IMDbSuggestionClientProtocol {
     public static func buildURL(for query: String) -> URL? {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
+        if let bridge = try? ScenaCoreBridge.requireShared(),
+           let built = try? bridge.dispatch(
+            op: "ratings_http.build_request",
+            payload: ["provider": "imdb_suggestion", "query": trimmed]
+           ),
+           let raw = built["url"] as? String,
+           let url = URL(string: raw),
+           url.scheme?.lowercased() == "https",
+           url.host?.lowercased() == suggestionHost {
+            return url
+        }
         let b = bucket(for: trimmed)
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove(charactersIn: "/?#%[]")
@@ -315,6 +326,34 @@ public actor IMDbSuggestionClient: IMDbSuggestionClientProtocol {
     }
 
     public static func parseCandidates(from data: Data) throws -> [IMDbSuggestionCandidate] {
+        if let body = String(data: data, encoding: .utf8),
+           let bridge = try? ScenaCoreBridge.requireShared(),
+           let parsed = try? bridge.dispatch(
+            op: "ratings_http.parse_response",
+            payload: ["provider": "imdb_suggestion", "body": body]
+           ),
+           let rows = parsed["items"] as? [[String: Any]] {
+            return rows.compactMap { row -> IMDbSuggestionCandidate? in
+                guard let id = row["id"] as? String,
+                      let validID = MediaIdentityNormalizer.extractIMDbID(from: id),
+                      let title = (row["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !title.isEmpty else {
+                    return nil
+                }
+                let safeImg = (row["imageUrl"] as? String)
+                    .flatMap { MediaIdentityNormalizer.validatedHTTPSURL($0)?.absoluteString }
+                let year = ((row["year"] as? NSNumber)?.intValue).flatMap { (1888...2200).contains($0) ? $0 : nil }
+                return IMDbSuggestionCandidate(
+                    id: validID,
+                    title: title,
+                    year: year,
+                    qid: (row["qid"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                    rank: (row["rank"] as? NSNumber)?.intValue,
+                    stars: (row["stars"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                    imageURL: safeImg
+                )
+            }
+        }
         struct Envelope: Decodable {
             struct ImageRow: Decodable { let imageUrl: String? }
             struct Row: Decodable {

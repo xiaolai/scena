@@ -289,11 +289,12 @@ extension WallStageController {
             pendingFocusHeroURL = nil
         }
         allCandidateCount = streamItems.count
-        let range = WallGeometry.pageRange(totalCount: streamItems.count, page: currentPage)
-        let pageItems = Array(streamItems[range])
+        let paged = WallGeometry.paginate(streamItems, page: currentPage)
+        let pageItems = paged.items
+        if currentPage != paged.page { currentPage = paged.page }
         let activeIDs = Set(pageItems.map(\.id))
         pruneTiles(keeping: activeIDs)
-        visibleTiles = pageItems.map { item in
+        var built = pageItems.map { item in
             if let existing = tilesByID[item.id] {
                 existing.setStageActive(isStageActive)
                 return existing
@@ -313,6 +314,11 @@ extension WallStageController {
             if isStageActive { tile.start() }
             return tile
         }
+        if !shuffledOrderIDs.isEmpty {
+            let order = Dictionary(uniqueKeysWithValues: shuffledOrderIDs.enumerated().map { ($1, $0) })
+            built.sort { (order[$0.id] ?? Int.max) < (order[$1.id] ?? Int.max) }
+        }
+        visibleTiles = built
         syncHeroAndAudio()
         syncPlayingTileState()
     }
@@ -345,12 +351,13 @@ extension WallStageController {
                 currentPage = effectivePage
             }
         }
-        let range = WallGeometry.pageRange(totalCount: filtered.count, page: effectivePage)
-        let pageItems = Array(filtered[range])
+        let paged = WallGeometry.paginate(filtered, page: effectivePage)
+        if currentPage != paged.page { currentPage = paged.page }
+        let pageItems = paged.items
         let activeIDs = Set(pageItems.map { $0.url.standardizedFileURL.path })
         pruneTiles(keeping: activeIDs)
 
-        visibleTiles = pageItems.map { entry in
+        var built = pageItems.map { entry in
             let key = entry.url.standardizedFileURL.path
             if let existing = tilesByID[key] {
                 existing.metadata = entry.metadata
@@ -376,6 +383,11 @@ extension WallStageController {
             inspectTileIfNeeded(tile)
             return tile
         }
+        if !shuffledOrderIDs.isEmpty {
+            let order = Dictionary(uniqueKeysWithValues: shuffledOrderIDs.enumerated().map { ($1, $0) })
+            built.sort { (order[$0.id] ?? Int.max) < (order[$1.id] ?? Int.max) }
+        }
+        visibleTiles = built
         if let focusURL = pendingFocusHeroURL {
             pendingFocusHeroURL = nil
             let key = focusURL.standardizedFileURL.path
@@ -422,62 +434,69 @@ extension WallStageController {
     nonisolated public static func scanFolderReport(
         _ folder: URL,
         maxDepth: Int = WallStageController.maxScanDepth,
-        maxEntries: Int = WallStageController.maxScanEntries
+        maxEntries: Int = WallStageController.maxScanEntries,
+        hiddenFolders: [String] = []
     ) -> WallFolderScanReport {
-        let fm = FileManager.default
-        let root = folder.standardizedFileURL
-        let resourceKeys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .isPackageKey]
+        let originalRoot = folder.standardizedFileURL
+        let realRootStr: String = {
+            if let cPtr = realpath(originalRoot.path, nil) {
+                defer { free(cPtr) }
+                return String(cString: cPtr)
+            }
+            return originalRoot.resolvingSymlinksInPath().standardizedFileURL.path
+        }()
+        let rootPrefix = realRootStr.hasSuffix("/") ? realRootStr : realRootStr + "/"
+        let allExtensions = Array(supportedExtensions.union(unsupportedVideoExtensions)).sorted()
+        // Query one level deeper so we can detect maxDepth truncation accurately.
+        let scanned = WallFolderScanner.scanFolder(
+            folderPath: originalRoot.path,
+            hiddenFolders: hiddenFolders,
+            extensions: allExtensions,
+            maxDepth: maxDepth + 1
+        )
         var playable: [URL] = []
         var skippedVideoCount = 0
         var inspectedCount = 0
         var truncated = false
-        var queue: [(url: URL, depth: Int)] = [(root, 0)]
-        var head = 0
-
-        while head < queue.count {
-            let current = queue[head]
-            head += 1
-            guard let entries = try? fm.contentsOfDirectory(
-                at: current.url,
-                includingPropertiesForKeys: Array(resourceKeys),
-                options: [.skipsHiddenFiles, .skipsPackageDescendants]
-            ) else {
-                continue
-            }
-            let sorted = entries.sorted {
-                $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
-            }
-            for entry in sorted {
-                if inspectedCount >= maxEntries {
-                    truncated = true
+        for file in scanned {
+            let resolvedPath: String = {
+                if let cPtr = realpath(file.path, nil) {
+                    defer { free(cPtr) }
+                    return String(cString: cPtr)
+                }
+                return file.path
+            }()
+            // Reject symlinks that resolve outside the owning folder root.
+            guard resolvedPath.hasPrefix(rootPrefix) else { continue }
+            let relative = String(resolvedPath.dropFirst(rootPrefix.count))
+            let relativeParts = relative.split(separator: "/").map(String.init)
+            let dirParts = relativeParts.dropLast()
+            // Skip files nested inside macOS package bundles (e.g. .app).
+            var cursor = URL(fileURLWithPath: realRootStr, isDirectory: true)
+            var insidePackage = false
+            for part in dirParts {
+                cursor.appendPathComponent(part, isDirectory: true)
+                if (try? cursor.resourceValues(forKeys: [.isPackageKey]).isPackage) == true {
+                    insidePackage = true
                     break
                 }
-                inspectedCount += 1
-                guard let values = try? entry.resourceValues(forKeys: resourceKeys),
-                      values.isSymbolicLink != true else {
-                    continue
-                }
-                if values.isDirectory == true {
-                    if values.isPackage == true {
-                        continue
-                    }
-                    if current.depth < maxDepth {
-                        queue.append((entry.standardizedFileURL, current.depth + 1))
-                    } else {
-                        truncated = true
-                    }
-                    continue
-                }
-                guard values.isRegularFile == true else { continue }
-                let ext = entry.pathExtension.lowercased()
-                if supportedExtensions.contains(ext) {
-                    playable.append(entry.standardizedFileURL)
-                } else if unsupportedVideoExtensions.contains(ext) {
-                    skippedVideoCount += 1
-                }
             }
-            if truncated {
+            if insidePackage { continue }
+            if dirParts.count > maxDepth {
+                truncated = true
+                continue
+            }
+            if inspectedCount >= maxEntries {
+                truncated = true
                 break
+            }
+            inspectedCount += 1
+            let fileURL = originalRoot.appendingPathComponent(relative).standardizedFileURL
+            let ext = file.ext.lowercased()
+            if supportedExtensions.contains(ext) {
+                playable.append(fileURL)
+            } else if unsupportedVideoExtensions.contains(ext) {
+                skippedVideoCount += 1
             }
         }
         playable.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
@@ -569,7 +588,7 @@ extension WallStageController {
         }
     }
 
-    private func syncHeroAndAudio() {
+    func syncHeroAndAudio() {
         if let current = heroTileID, visibleTiles.contains(where: { $0.id == current }) {
             applyAudioFocus(to: current)
             syncDualHeroWindow()

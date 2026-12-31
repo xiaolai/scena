@@ -75,6 +75,13 @@ public struct WallStageView: View {
                 controller.isShortcutsPopoverPresented = false
                 return .handled
             }
+            if controller.isStreamSheetPresented {
+                controller.cancelStreamSheet()
+                return .handled
+            }
+            if isAnyModalPresented {
+                return .ignored
+            }
             if controller.dualHeroWindow.isPresenting {
                 controller.dualHeroWindow.close()
                 controller.applyLayoutStyle(.grid)
@@ -84,7 +91,13 @@ public struct WallStageView: View {
                 controller.applyLayoutStyle(.grid)
                 return .handled
             }
-            return .ignored
+            controller.hideAndMuteForEscape()
+            return .handled
+        }
+        .onKeyPress("r") {
+            guard !isAnyModalPresented, !controller.isStreamSheetPresented else { return .ignored }
+            controller.randomizeTileOrder()
+            return .handled
         }
         .sheet(isPresented: $controller.isStreamSheetPresented, onDismiss: {
             controller.handleStreamSheetDismissed()
@@ -226,7 +239,7 @@ public struct WallStageView: View {
                         set: { controller.applyLayoutStyle($0) }
                     )
                 ) {
-                    ForEach([WallLayoutStyle.grid, .stageRail, .dualHero]) { style in
+                    ForEach([WallLayoutStyle.grid, .grid1x2, .grid2x2, .grid2x3, .stageRail, .dualHero]) { style in
                         Image(systemName: style.systemImage)
                             .help(style.displayName)
                             .accessibilityLabel(style.displayName)
@@ -306,6 +319,17 @@ public struct WallStageView: View {
                 .accessibilityLabel(ScenaLocalized.wallRandomHeatPoint)
 
                 Button {
+                    controller.randomizeTileOrder()
+                } label: {
+                    Image(systemName: "shuffle")
+                        .frame(width: ScenaTokens.Space.controlSm, height: ScenaTokens.Space.controlSm)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .help("Randomize tile order (R)")
+                .accessibilityLabel("Randomize tile order")
+
+                Button {
                     controller.toggleGlobalMute()
                 } label: {
                     Image(systemName: controller.globalMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
@@ -360,6 +384,7 @@ public struct WallStageView: View {
                         shortcutRow("N", ScenaLocalized.tubeWallNextCut)
                         shortcutRow("L", ScenaLocalized.tubeWallFavorite)
                         shortcutRow("B", ScenaLocalized.tubeWallBookmarkMoment)
+                        shortcutRow("R", "Randomize tile order")
                         shortcutRow("⌘Z", ScenaLocalized.tubeWallUndoTrash)
                         shortcutRow("⌘⌥⌫", ScenaLocalized.tubeWallMoveToTrash)
                         shortcutRow("Esc", ScenaLocalized.wallShortcutExitHeroDisplay)

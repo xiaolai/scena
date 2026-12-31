@@ -101,6 +101,9 @@ public final class WallStageController {
     @ObservationIgnored
     public var onAnyTileStartedPlaying: (@MainActor () -> Void)?
     @ObservationIgnored
+    public var onRequestExit: (@MainActor () -> Void)?
+    public var shuffledOrderIDs: [String] = []
+    @ObservationIgnored
     public var launchdPlistURL: URL
     @ObservationIgnored
     public var allowLaunchctl: Bool
@@ -315,6 +318,32 @@ public final class WallStageController {
         globalMuted.toggle()
         applyAudioFocus(to: heroTileID)
         persistSettings()
+    }
+
+    public func hideAndMuteForEscape() {
+        globalMuted = true
+        applyAudioFocus(to: nil)
+        pauseAllTiles()
+        persistSettings()
+        if let onRequestExit {
+            onRequestExit()
+        } else {
+            setStageActive(false)
+        }
+    }
+
+    public func randomizeTileOrder() {
+        let currentIDs = visibleTiles.map(\.id)
+        guard currentIDs.count > 1 else {
+            showStatus("Need at least 2 tiles to randomize")
+            return
+        }
+        let shuffled = WallGeometry.shuffle(currentIDs)
+        shuffledOrderIDs = shuffled
+        let byID = Dictionary(uniqueKeysWithValues: visibleTiles.map { ($0.id, $0) })
+        visibleTiles = shuffled.compactMap { byID[$0] }
+        syncHeroAndAudio()
+        showStatus("Randomized tile order")
     }
 
     public func pauseAllTiles() {

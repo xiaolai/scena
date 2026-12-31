@@ -45,6 +45,8 @@
     ],
     "linux": [
       "apps/linux/internal/state/media_identity.go",
+      "apps/linux/internal/state/ratings_douban.go",
+      "apps/linux/internal/state/ratings_http_bridge.go",
       "apps/linux/internal/state/ratings_service.go",
       "apps/linux/internal/ui/available_on_ui.go"
     ]

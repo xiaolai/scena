@@ -10,6 +10,7 @@ import (
 	"codeberg.org/puregotk/puregotk/v4/gdk"
 	"codeberg.org/puregotk/puregotk/v4/gtk"
 	"codeberg.org/puregotk/puregotk/v4/pango"
+	"github.com/xiaolai/scena/apps/linux/internal/models"
 	"github.com/xiaolai/scena/apps/linux/internal/state"
 )
 
@@ -46,14 +47,23 @@ func (v *VideoWallView) OpenHeroWindow() {
 	}
 	v.attachActiveToHeroWindow()
 	v.heroWin.Present()
+	if disp := gdk.DisplayGetDefault(); disp != nil {
+		if mons := disp.GetMonitors(); mons != nil && mons.GetNItems() >= 2 {
+			if obj := mons.GetObject(1); obj != nil {
+				if secMon := gdk.MonitorNewFromInternalPtr(obj.GoPointer()); secMon != nil {
+					v.heroWin.FullscreenOnMonitor(secMon)
+				}
+			}
+		}
+	}
 }
 
 func (v *VideoWallView) attachActiveToHeroWindow() {
-	if v.heroSurface == nil || len(v.tiles) == 0 {
+	if v.heroSurface == nil || len(v.pageTiles) == 0 {
 		return
 	}
 	idx := 0
-	for i, t := range v.tiles {
+	for i, t := range v.pageTiles {
 		if t.ID == v.activeTileID {
 			idx = i
 			break
@@ -70,7 +80,7 @@ func (v *VideoWallView) attachActiveToHeroWindow() {
 	v.slots[idx].surface.SetPlayer(nil)
 	v.heroSurface.SetPlayer(p)
 	v.heroTileIdx = idx
-	v.heroTitleLbl.SetText(state.Tr("wall.onStagePrefix", "On Stage: ") + v.tiles[idx].Title)
+	v.heroTitleLbl.SetText(state.Tr("wall.onStagePrefix", "On Stage: ") + v.pageTiles[idx].Title)
 }
 
 func (v *VideoWallView) restoreHeroPlayerToWall() {
@@ -146,7 +156,7 @@ func (v *VideoWallView) createFixedSlot(idx int) *wallSlot {
 	hClick := gtk.NewGestureClick()
 	hClick.SetButton(1)
 	s.onHeatClick = func(_ gtk.GestureClick, _ int32, x, _ float64) {
-		if idx >= len(v.tiles) || s.player == nil {
+		if idx >= len(v.pageTiles) || s.player == nil {
 			return
 		}
 		w := float64(heatPic.GetWidth())
@@ -177,8 +187,8 @@ func (v *VideoWallView) createFixedSlot(idx int) *wallSlot {
 	preBtn := gtk.NewButtonWithLabel(state.Tr("wall.preCue", "Pre-Cue"))
 	preBtn.AddCssClass("flat")
 	s.onPreCue = func(_ gtk.Button) {
-		if idx < len(v.tiles) {
-			v.preCueTileID = v.tiles[idx].ID
+		if idx < len(v.pageTiles) {
+			v.preCueTileID = v.pageTiles[idx].ID
 			v.updateSlotChrome()
 		}
 	}
@@ -191,8 +201,8 @@ func (v *VideoWallView) createFixedSlot(idx int) *wallSlot {
 	audioBtn.SetTooltipText(state.Tr("wall.toggleTileAudio", "Toggle active audio for this tile"))
 	setA11yLabel(audioBtn, state.Tr("wall.toggleTileAudio", "Toggle tile audio"))
 	s.onAudio = func(_ gtk.Button) {
-		if idx < len(v.tiles) {
-			v.SelectAudioTile(v.tiles[idx].ID)
+		if idx < len(v.pageTiles) {
+			v.SelectAudioTile(v.pageTiles[idx].ID)
 		}
 	}
 	audioBtn.ConnectClicked(&s.onAudio)
@@ -204,12 +214,12 @@ func (v *VideoWallView) createFixedSlot(idx int) *wallSlot {
 	expandBtn.SetTooltipText(state.Tr("cinema.openInCinema", "Open tile in Cinema Player"))
 	setA11yLabel(expandBtn, state.Tr("cinema.openInCinema", "Open tile in Cinema Player"))
 	s.onExpand = func(_ gtk.Button) {
-		if idx < len(v.tiles) && v.tiles[idx].Source != "" {
-			if isUnsupportedWebTile(v.tiles[idx].Source) {
+		if idx < len(v.pageTiles) && v.pageTiles[idx].Source != "" {
+			if isUnsupportedWebTile(v.pageTiles[idx].Source) {
 				v.mw.ShowToast(state.Tr("wall.webTileNotice", "Web tiles open via their WebChannel sidebar item."))
 				return
 			}
-			v.mw.PlayInCinema(v.tiles[idx].Source, v.tiles[idx].Title, "", 0)
+			v.mw.PlayInCinema(v.pageTiles[idx].Source, v.pageTiles[idx].Title, "", 0)
 		}
 	}
 	expandBtn.ConnectClicked(&s.onExpand)
@@ -220,7 +230,11 @@ func (v *VideoWallView) createFixedSlot(idx int) *wallSlot {
 	clearBtn.AddCssClass("flat")
 	clearBtn.SetTooltipText(state.Tr("wall.removeTile", "Remove tile from Wall"))
 	setA11yLabel(clearBtn, state.Tr("wall.removeTile", "Remove tile"))
-	s.onClear = func(_ gtk.Button) { v.RemoveTile(idx) }
+	s.onClear = func(_ gtk.Button) {
+		if gIdx := v.globalTileIndexForPageSlot(idx); gIdx >= 0 {
+			v.RemoveTile(gIdx)
+		}
+	}
 	clearBtn.ConnectClicked(&s.onClear)
 	s.clearBtn = clearBtn
 	ctrlRow.Append(&clearBtn.Widget)
@@ -250,9 +264,9 @@ func (v *VideoWallView) createFixedSlot(idx int) *wallSlot {
 
 
 func (v *VideoWallView) updateSlotChrome() {
-	for i := 0; i < len(v.tiles) && i < maxWallSlots; i++ {
+	for i := 0; i < len(v.pageTiles) && i < maxWallSlots; i++ {
 		s := v.slots[i]
-		t := v.tiles[i]
+		t := v.pageTiles[i]
 		s.titleLbl.SetText(t.Title)
 		s.card.RemoveCssClass("scena-wall-tile-clean")
 		s.card.RemoveCssClass("scena-wall-tile-stage")
@@ -296,7 +310,7 @@ func (v *VideoWallView) renderAllSlots() {
 	if v.heroWin != nil && v.heroWin.IsVisible() && v.heroSurface != nil {
 		v.heroSurface.Present(false)
 	}
-	for i := 0; i < len(v.tiles) && i < maxWallSlots; i++ {
+	for i := 0; i < len(v.pageTiles) && i < maxWallSlots; i++ {
 		s := v.slots[i]
 		if s.player == nil {
 			continue
@@ -316,7 +330,7 @@ func (v *VideoWallView) renderAllSlots() {
 		snap := s.player.Snapshot()
 		if snap.Duration > 0 && s.heatmapPic != nil {
 			prog := snap.Position / snap.Duration
-			bms := v.bookmarkFractionsForTile(v.tiles[i], snap.Duration)
+			bms := v.bookmarkFractionsForTile(v.pageTiles[i], snap.Duration)
 			key := fmt.Sprintf("%.2f|%d|%d", prog, len(s.heatCurve), len(bms))
 			if key != s.lastHeatKey {
 				s.lastHeatKey = key
@@ -390,6 +404,9 @@ func (v *VideoWallView) HandleKey(keyval uint32, mods gdk.ModifierType) bool {
 	case 'b', 'B':
 		v.BookmarkActiveTile()
 		return true
+	case 'r', 'R':
+		v.ShuffleTiles()
+		return true
 	case 'm', 'M':
 		v.MuteAll()
 		return true
@@ -402,6 +419,20 @@ func (v *VideoWallView) HandleKey(keyval uint32, mods gdk.ModifierType) bool {
 			v.heroWin.SetVisible(false)
 			return true
 		}
+		if v.mw != nil && v.mw.Win != nil && v.mw.Win.IsFullscreen() {
+			v.mw.Win.Unfullscreen()
+			return true
+		}
+		v.MuteAll()
+		v.SetPaused(true)
+		if v.mw != nil {
+			if v.mw.App != nil && v.mw.App.SNI != nil && v.mw.App.SNI.IsRegistered() {
+				v.mw.HideToTray()
+			} else {
+				v.mw.Navigate(models.Route{Kind: "recently-enjoyed"})
+			}
+		}
+		return true
 	}
 	return false
 }
@@ -433,7 +464,7 @@ func (v *VideoWallView) updateCrossfade() {
 }
 
 func (v *VideoWallView) hasLoadedTilePlayer() bool {
-	for i := 0; i < len(v.tiles) && i < maxWallSlots; i++ {
+	for i := 0; i < len(v.pageTiles) && i < maxWallSlots; i++ {
 		if v.slots[i].player != nil && !v.slots[i].hasError {
 			return true
 		}

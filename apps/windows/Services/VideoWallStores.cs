@@ -103,12 +103,12 @@ public sealed class FeedConfigStore
             }
         });
 
-    public bool MarkFeedFetched(string id, string? fetchedAtIsoUtc = null)
+    public bool MarkFeedFetched(string id, string? fetchedAtIsoUtc = null, string status = "ok", int downloadedCount = 0)
     {
         string stamp = string.IsNullOrWhiteSpace(fetchedAtIsoUtc)
             ? DateTimeOffset.UtcNow.ToString("O")
             : fetchedAtIsoUtc;
-        return _videoWall.Update(doc =>
+        bool ok = _videoWall.Update(doc =>
         {
             var found = doc.Feeds.FirstOrDefault(f => string.Equals(f.Id, id, StringComparison.OrdinalIgnoreCase));
             if (found is not null)
@@ -116,6 +116,17 @@ public sealed class FeedConfigStore
                 found.LastFetchedAt = stamp;
             }
         });
+        if (ok)
+        {
+            _ = WallFeedScheduler.RecordFeedRun(
+                WallFeedScheduler.GetSidecarPath(FilePath),
+                _videoWall.Document.Feeds,
+                id,
+                status,
+                downloadedCount,
+                stamp);
+        }
+        return ok;
     }
 
     public static int CountMetadataItems(JsonDocument? doc)

@@ -1,26 +1,24 @@
 package ui
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
+	"runtime"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/xiaolai/scena/apps/linux/internal/cefclient"
 	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
+	"github.com/xiaolai/scena/apps/linux/internal/dbus"
 	"github.com/xiaolai/scena/apps/linux/internal/extplugin"
 	"github.com/xiaolai/scena/apps/linux/internal/state"
 )
 
 const (
-	AppVersion     = "0.2.0-linux"
-	YtDlpPluginID  = "com.scenaplayer.plugin.ytdlp"
+	AppVersion    = "0.2.0-linux"
+	YtDlpPluginID = "com.scenaplayer.plugin.ytdlp"
 )
 
 func cliBinaryName() string {
@@ -30,8 +28,8 @@ func cliBinaryName() string {
 	return "scena-linux"
 }
 
-// HandleHeadlessCLI handles --version, -v, --doctor, plugin list|enable|disable, and channel list|enable|disable|import|remove
-// cleanly without opening a GTK window or display server. Returns (handled, exitCode).
+// HandleHeadlessCLI delegates flag parsing to Rust cli.parse_args (with pure-Go fallback when
+// libscena_core.so is absent) and runs headless commands without opening a GTK window or display.
 func HandleHeadlessCLI(args []string) (bool, int) {
 	if len(args) == 0 {
 		return false, 0
@@ -46,32 +44,169 @@ func HandleHeadlessCLI(args []string) (bool, int) {
 	if len(filtered) == 0 {
 		return false, 0
 	}
+
+	// Handle non-flag subcommands directly.
 	switch filtered[0] {
-	case "--version", "-v", "version":
-		bin := cliBinaryName()
-		if asJSON {
-			printJSON(map[string]any{"name": bin, "version": AppVersion, "platform": "linux"})
-		} else {
-			fmt.Printf("%s %s (linux)\n", bin, AppVersion)
-		}
-		return true, 0
-	case "--doctor", "doctor":
+	case "version":
+		return true, runVersionCLI(asJSON)
+	case "doctor":
 		return true, runDoctor(asJSON)
-	case "--ratings":
-		return true, runRatingsCLI(filtered[1:], asJSON)
-	case "--library-scan":
-		return true, runLibraryScanCLI(filtered[1:], asJSON)
-	case "--podcasts-list":
-		return true, runPodcastsListCLI(asJSON)
-	case "--add-channel":
-		return true, runAddChannelCLI(filtered[1:], asJSON)
 	case "plugin", "plugins":
 		return true, runPluginCLI(filtered[1:], asJSON)
 	case "channel", "channels":
 		return true, runChannelCLI(filtered[1:], asJSON)
+	case "--run-wall-feeds":
+		return true, runWallFeedsCLI(asJSON)
+	}
+
+	// Delegate flag parsing to Rust cli.parse_args whenever kernel is available.
+	if k, err := coreabi.Open("", `{"platform":"linux"}`); err == nil {
+		defer k.Close()
+		if parsed, pErr := k.ParseCLIArgs(args, false); pErr == nil {
+			if parsed.Mode != "headless" {
+				return false, 0
+			}
+			if len(parsed.Errors) > 0 {
+				printCLIError(strings.Join(parsed.Errors, "; "), parsed.WantsJSON)
+				code := 2
+				if parsed.ExitCode != nil {
+					code = *parsed.ExitCode
+				}
+				return true, code
+			}
+			if parsed.Action == nil {
+				return false, 0
+			}
+			return true, dispatchParsedCLIAction(k, *parsed.Action, parsed.Options, parsed.WantsJSON)
+		}
+	}
+
+	// Pure-Go fallback when libscena_core.so is unavailable on the host.
+	switch filtered[0] {
+	case "--version", "-v":
+		return true, runVersionCLI(asJSON)
+	case "--help", "-h":
+		return true, runHelpCLI(asJSON)
+	case "--doctor":
+		return true, runDoctor(asJSON)
+	case "--ratings":
+		return true, runRatingsCLI(filtered[1:], asJSON)
+	case "--refresh-imdb-ratings":
+		return true, runRefreshIMDbCLI(slices.Contains(filtered[1:], "--force"), asJSON)
+	case "--library-scan":
+		return true, runLibraryScanCLI(filtered[1:], asJSON)
+	case "--podcasts-list":
+		return true, runPodcastsListCLI(asJSON)
+	case "--subscribe-podcast":
+		return true, runSubscribePodcastCLI(filtered[1:], asJSON)
+	case "--import-opml":
+		return true, runImportOPMLCLI(filtered[1:], asJSON)
+	case "--import-plugin":
+		return true, runImportPluginCLI(filtered[1:], asJSON)
+	case "--remove-plugin":
+		return true, runRemovePluginCLI(filtered[1:], asJSON)
+	case "--audio-devices":
+		return true, runAudioDevicesCLI(asJSON)
+	case "--add-channel":
+		return true, runAddChannelCLI(filtered[1:], asJSON)
 	default:
 		return false, 0
 	}
+}
+
+func dispatchParsedCLIAction(k *coreabi.Kernel, action string, opts map[string]any, asJSON bool) int {
+	strOpt := func(key string) string {
+		if v, ok := opts[key].(string); ok {
+			return v
+		}
+		return ""
+	}
+	boolOpt := func(key string) bool {
+		if v, ok := opts[key].(bool); ok {
+			return v
+		}
+		return false
+	}
+	strSliceOpt := func(key string) []string {
+		raw, ok := opts[key].([]any)
+		if !ok {
+			return nil
+		}
+		out := make([]string, 0, len(raw))
+		for _, item := range raw {
+			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+				out = append(out, strings.TrimSpace(s))
+			}
+		}
+		return out
+	}
+
+	switch action {
+	case "version":
+		return runVersionCLI(asJSON)
+	case "help":
+		return runHelpCLI(asJSON)
+	case "doctor":
+		return runDoctor(asJSON)
+	case "ratings":
+		q := strOpt("query")
+		if q == "" {
+			printCLIError(fmt.Sprintf("usage: %s --ratings <title> [--json]", cliBinaryName()), asJSON)
+			return 2
+		}
+		return runRatingsCLI([]string{q}, asJSON)
+	case "refresh_imdb_ratings":
+		return runRefreshIMDbCLI(boolOpt("force"), asJSON)
+	case "library_scan":
+		return runLibraryScanCLI([]string{strOpt("dir")}, asJSON)
+	case "podcasts_list":
+		return runPodcastsListCLI(asJSON)
+	case "subscribe_podcast":
+		return runSubscribePodcastCLI([]string{strOpt("url")}, asJSON)
+	case "import_opml":
+		return runImportOPMLCLI([]string{strOpt("path")}, asJSON)
+	case "import_plugin":
+		return runImportPluginCLI([]string{strOpt("path")}, asJSON)
+	case "remove_plugin":
+		return runRemovePluginCLI([]string{strOpt("id")}, asJSON)
+	case "audio_devices":
+		return runAudioDevicesCLI(asJSON)
+	case "add_channel":
+		return runAddChannelCLIWithOpts(k, strOpt("name"), strOpt("homeUrl"), strOpt("icon"), strOpt("summary"), strSliceOpt("hosts"), strSliceOpt("authHosts"), strSliceOpt("history"), asJSON)
+	default:
+		printCLIError("unsupported CLI action: "+action, asJSON)
+		return 2
+	}
+}
+
+func runVersionCLI(asJSON bool) int {
+	bin := cliBinaryName()
+	if asJSON {
+		printJSON(map[string]any{"name": bin, "version": AppVersion, "platform": "linux"})
+	} else {
+		fmt.Printf("%s %s (linux)\n", bin, AppVersion)
+	}
+	return 0
+}
+
+func runHelpCLI(asJSON bool) int {
+	cmds := []string{
+		"--version", "--help", "--doctor", "--ratings <title>",
+		"--refresh-imdb-ratings [--force]", "--library-scan <dir>",
+		"--podcasts-list", "--subscribe-podcast <https-url>", "--import-opml <path>",
+		"--import-plugin <dir|plugin.json>", "--remove-plugin <id>",
+		"--audio-devices", "--add-channel <name> <https-url>", "--run-wall-feeds",
+		"plugin list|enable <id>|disable <id>", "channel list|enable|disable|import|remove",
+	}
+	if asJSON {
+		printJSON(map[string]any{"app": "Scena", "version": AppVersion, "commands": cmds})
+		return 0
+	}
+	fmt.Printf("Scena (%s) CLI commands:\n", AppVersion)
+	for _, c := range cmds {
+		fmt.Printf("  %s %s [--json]\n", cliBinaryName(), c)
+	}
+	return 0
 }
 
 func runDoctor(asJSON bool) int {
@@ -79,247 +214,113 @@ func runDoctor(asJSON bool) int {
 	k, kErr := coreabi.Open("", `{"platform":"linux"}`)
 	coreOK := k != nil
 	corePath := ""
-	var abi uint32
+	var abiPtr *uint32
 	if k != nil {
 		corePath = k.ResolvedPath()
-		abi = k.ABIVersion()
+		abi := k.ABIVersion()
+		abiPtr = &abi
 		defer k.Close()
 	}
+
+	mgr := extplugin.NewManager(k, cfgDir, dataDir)
+	plugins, discErrs := mgr.Discover()
+	enabledCount := 0
+	for _, p := range plugins {
+		if p.Enabled {
+			enabledCount++
+		}
+	}
+	pluginErrors := map[string]string{}
+	for _, de := range discErrs {
+		key := de.Path
+		if de.PluginID != nil && *de.PluginID != "" {
+			key = *de.PluginID
+		}
+		pluginErrors[key] = de.Message
+	}
+
+	keyringAvailable := false
+	keyringUnlocked := false
+	keyringDetail := "org.freedesktop.secrets unavailable — using 0600 preferences.json fallback"
+	if svc, err := dbus.NewFreeDesktopSecrets(); err == nil {
+		keyringAvailable, keyringUnlocked, keyringDetail = svc.Status()
+		svc.Close()
+	} else if err != nil {
+		keyringDetail = err.Error()
+	}
+
 	cefPath := cefclient.ResolveHelperBinary()
 	ytPath := extplugin.LocateYtDlpExecutable()
 	wv := cefclient.DiscoverWidevineCDM("", dataDir)
-	report := map[string]any{
-		"version":     AppVersion,
-		"coreOK":      coreOK,
-		"coreABI":     abi,
-		"corePath":    corePath,
-		"coreError":   errStr(kErr),
-		"cefHelper":   cefPath,
-		"ytDlpPlugin": ytPath,
-		"widevine":    wv,
-		"configDir":   cfgDir,
-		"dataDir":     dataDir,
+
+	extras := map[string]any{
+		"keyringAvailable": keyringAvailable,
+		"keyringUnlocked":  keyringUnlocked,
+		"keyringDetail":    keyringDetail,
+		"cefHelper":        cefPath,
+		"ytDlpPlugin":      ytPath,
+		"widevine":         wv,
+		"configDir":        cfgDir,
+		"dataDir":          dataDir,
+	}
+
+	var report map[string]any
+	if k != nil {
+		if rep, rErr := k.BuildDoctorReport(coreabi.DoctorReportRequest{
+			Platform:          "linux",
+			App:               "Scena",
+			Version:           AppVersion,
+			Architecture:      runtime.GOARCH,
+			OSVersion:         runtime.GOOS,
+			CoreOK:            coreOK,
+			CoreABIVersion:    abiPtr,
+			CorePath:          corePath,
+			CoreError:         errStr(kErr),
+			SupportDirectory:  dataDir,
+			PluginsDirectory:  mgr.PluginsDir(),
+			RegisteredPlugins: len(plugins),
+			EnabledPlugins:    enabledCount,
+			PluginErrors:      pluginErrors,
+			PlaybackBackend:   map[string]any{"engine": "libmpv"},
+			Extras:            extras,
+		}); rErr == nil {
+			report = rep
+		}
+	}
+	if report == nil {
+		report = map[string]any{
+			"schemaVersion": 1,
+			"healthy":       coreOK && len(pluginErrors) == 0,
+			"app":           "Scena",
+			"platform":      "linux",
+			"version":       AppVersion,
+			"architecture":  runtime.GOARCH,
+			"core": map[string]any{
+				"ok":         coreOK,
+				"abiVersion": abiPtr,
+				"path":       corePath,
+				"error":      errStr(kErr),
+			},
+			"directories": map[string]any{
+				"support": dataDir,
+				"plugins": mgr.PluginsDir(),
+			},
+			"plugins": map[string]any{
+				"registered": len(plugins),
+				"enabled":    enabledCount,
+				"errors":     pluginErrors,
+			},
+			"extras": extras,
+		}
 	}
 	if asJSON {
 		printJSON(report)
 	} else {
-		fmt.Printf("Scena Doctor (%s)\n  core: %v (%s)\n  cef-helper: %s\n  yt-dlp plugin: %s\n  widevine: %v (%s)\n", AppVersion, coreOK, corePath, cefPath, ytPath, wv.Found, wv.Source)
+		fmt.Printf("Scena Doctor (%s)\n  core: %v (%s)\n  keyring: available=%v unlocked=%v (%s)\n  plugins: %d registered (%d enabled)\n  cef-helper: %s\n  yt-dlp plugin: %s\n  widevine: %v (%s)\n",
+			AppVersion, coreOK, corePath, keyringAvailable, keyringUnlocked, keyringDetail, len(plugins), enabledCount, cefPath, ytPath, wv.Found, wv.Source)
 	}
 	if !coreOK {
 		return 1
-	}
-	return 0
-}
-
-func runPluginCLI(args []string, asJSON bool) int {
-	return runPluginCLIWithLib(args, "", asJSON)
-}
-
-func runPluginCLIWithLib(args []string, libPath string, asJSON bool) int {
-	if len(args) == 0 || args[0] == "list" {
-		cfgDir, dataDir := state.XDGDirs()
-		prefs := state.NewPreferencesStore(cfgDir, dataDir)
-		k, err := coreabi.Open(libPath, `{"platform":"linux"}`)
-		if err != nil {
-			printCLIError("Rust core unavailable: "+err.Error(), asJSON)
-			return 1
-		}
-		defer k.Close()
-		cat := state.LoadChannelCatalog(k, "")
-		cs := state.NewChannelsStateStore(k, cfgDir, prefs, cat.AllIDs())
-		rows := make([]map[string]any, 0, len(cat.Channels)+1)
-		if yt := extplugin.LocateYtDlpExecutable(); yt != "" {
-			rows = append(rows, map[string]any{
-				"id":      YtDlpPluginID,
-				"name":    "yt-dlp",
-				"kind":    "external-stdio",
-				"enabled": prefs.IsPluginEnabled(YtDlpPluginID),
-				"path":    yt,
-			})
-		}
-		for _, ch := range cat.Channels {
-			rows = append(rows, map[string]any{"id": ch.PluginID(), "name": ch.Name(), "kind": "webChannel", "enabled": cs.IsChannelEnabled(ch.PluginID())})
-		}
-		if asJSON {
-			printJSON(map[string]any{"plugins": rows})
-		} else {
-			for _, r := range rows {
-				fmt.Printf("%-42s %-14s enabled=%v\n", r["id"], r["kind"], r["enabled"])
-			}
-		}
-		return 0
-	}
-	if (args[0] == "enable" || args[0] == "disable") && len(args) >= 2 {
-		targetID := strings.TrimSpace(args[1])
-		enabled := args[0] == "enable"
-		if strings.EqualFold(targetID, YtDlpPluginID) {
-			cfgDir, dataDir := state.XDGDirs()
-			prefs := state.NewPreferencesStore(cfgDir, dataDir)
-			if err := prefs.SetPluginEnabled(YtDlpPluginID, enabled); err != nil {
-				printCLIError(err.Error(), asJSON)
-				return 1
-			}
-			if asJSON {
-				printJSON(map[string]any{"ok": true, "id": YtDlpPluginID, "enabled": enabled})
-			} else {
-				fmt.Printf("%s enabled=%v\n", YtDlpPluginID, enabled)
-			}
-			return 0
-		}
-		return toggleChannelCLI(targetID, enabled, asJSON)
-	}
-	printCLIError(fmt.Sprintf("usage: %s plugin list|enable <id>|disable <id> [--json]", cliBinaryName()), asJSON)
-	return 2
-}
-
-func runChannelCLI(args []string, asJSON bool) int {
-	return runChannelCLIWithLib(args, "", asJSON)
-}
-
-func runChannelCLIWithLib(args []string, libPath string, asJSON bool) int {
-	if len(args) == 0 || args[0] == "list" {
-		cfgDir, dataDir := state.XDGDirs()
-		prefs := state.NewPreferencesStore(cfgDir, dataDir)
-		k, err := coreabi.Open(libPath, `{"platform":"linux"}`)
-		if err != nil {
-			printCLIError("Rust core unavailable: "+err.Error(), asJSON)
-			return 1
-		}
-		defer k.Close()
-		cat := state.LoadChannelCatalog(k, "")
-		cs := state.NewChannelsStateStore(k, cfgDir, prefs, cat.AllIDs())
-		cat.SyncCustomChannels(cs.Snapshot().CustomChannels)
-		rows := make([]map[string]any, 0, len(cat.Channels))
-		for _, ch := range cat.OrderedChannels(cs.Snapshot().ChannelOrder) {
-			rows = append(rows, map[string]any{
-				"id":       ch.PluginID(),
-				"slug":     ch.Slug,
-				"name":     ch.Name(),
-				"section":  ch.Section,
-				"enabled":  cs.IsChannelEnabled(ch.PluginID()),
-				"secret":   cs.IsChannelSecret(ch.PluginID()),
-				"pinned":   cs.IsChannelPinned(ch.PluginID()),
-				"isCustom": ch.IsCustom,
-			})
-		}
-		if asJSON {
-			printJSON(map[string]any{"masterEnabled": cs.MasterEnabled(), "channels": rows})
-		} else {
-			fmt.Printf("masterEnabled=%v (%d channels)\n", cs.MasterEnabled(), len(rows))
-			for _, r := range rows {
-				fmt.Printf("%-38s %-18s enabled=%v pinned=%v\n", r["id"], r["name"], r["enabled"], r["pinned"])
-			}
-		}
-		return 0
-	}
-	switch args[0] {
-	case "enable":
-		if len(args) < 2 {
-			printCLIError("missing channel id", asJSON)
-			return 2
-		}
-		return toggleChannelCLI(args[1], true, asJSON)
-	case "disable":
-		if len(args) < 2 {
-			printCLIError("missing channel id", asJSON)
-			return 2
-		}
-		return toggleChannelCLI(args[1], false, asJSON)
-	case "import":
-		if len(args) < 2 {
-			printCLIError("missing json file path", asJSON)
-			return 2
-		}
-		return importChannelCLI(args[1], asJSON)
-	case "remove":
-		if len(args) < 2 {
-			printCLIError("missing channel id", asJSON)
-			return 2
-		}
-		return removeChannelCLI(args[1], asJSON)
-	default:
-		printCLIError(fmt.Sprintf("usage: %s channel list|enable|disable|import|remove [--json]", cliBinaryName()), asJSON)
-		return 2
-	}
-}
-
-func toggleChannelCLI(id string, enabled, asJSON bool) int {
-	cfgDir, dataDir := state.XDGDirs()
-	prefs := state.NewPreferencesStore(cfgDir, dataDir)
-	k, err := coreabi.Open("", `{"platform":"linux"}`)
-	if err != nil {
-		printCLIError(err.Error(), asJSON)
-		return 1
-	}
-	defer k.Close()
-	cat := state.LoadChannelCatalog(k, "")
-	cs := state.NewChannelsStateStore(k, cfgDir, prefs, cat.AllIDs())
-	if err := cs.SetChannelEnabled(id, enabled); err != nil {
-		printCLIError(err.Error(), asJSON)
-		return 1
-	}
-	_ = prefs.SetChannelEnabled(id, enabled)
-	if asJSON {
-		printJSON(map[string]any{"ok": true, "id": id, "enabled": enabled})
-	} else {
-		fmt.Printf("%s enabled=%v\n", id, enabled)
-	}
-	return 0
-}
-
-func importChannelCLI(path string, asJSON bool) int {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		printCLIError(err.Error(), asJSON)
-		return 1
-	}
-	var desc coreabi.WebChannelDescriptor
-	if err := json.Unmarshal(raw, &desc); err != nil {
-		printCLIError(err.Error(), asJSON)
-		return 1
-	}
-	cfgDir, dataDir := state.XDGDirs()
-	prefs := state.NewPreferencesStore(cfgDir, dataDir)
-	k, err := coreabi.Open("", `{"platform":"linux"}`)
-	if err != nil {
-		printCLIError(err.Error(), asJSON)
-		return 1
-	}
-	defer k.Close()
-	cat := state.LoadChannelCatalog(k, "")
-	cs := state.NewChannelsStateStore(k, cfgDir, prefs, cat.AllIDs())
-	validated, err := cs.AddCustomChannel(desc, cat.AllIDs(), nil, nil)
-	if err != nil {
-		printCLIError(err.Error(), asJSON)
-		return 1
-	}
-	if asJSON {
-		printJSON(map[string]any{"ok": true, "channel": validated})
-	} else {
-		fmt.Printf("Imported %s (%s)\n", validated.Name, validated.ID)
-	}
-	return 0
-}
-
-func removeChannelCLI(id string, asJSON bool) int {
-	cfgDir, dataDir := state.XDGDirs()
-	prefs := state.NewPreferencesStore(cfgDir, dataDir)
-	k, err := coreabi.Open("", `{"platform":"linux"}`)
-	if err != nil {
-		printCLIError(err.Error(), asJSON)
-		return 1
-	}
-	defer k.Close()
-	cat := state.LoadChannelCatalog(k, "")
-	cs := state.NewChannelsStateStore(k, cfgDir, prefs, cat.AllIDs())
-	if err := cs.RemoveCustomChannel(strings.TrimSpace(id)); err != nil {
-		printCLIError(err.Error(), asJSON)
-		return 1
-	}
-	if asJSON {
-		printJSON(map[string]any{"ok": true, "removed": id})
-	} else {
-		fmt.Printf("Removed %s\n", id)
 	}
 	return 0
 }
@@ -336,158 +337,6 @@ func printCLIError(msg string, asJSON bool) {
 	} else {
 		fmt.Fprintln(os.Stderr, "error:", msg)
 	}
-}
-
-var reChannelSlugChars = regexp.MustCompile(`[^a-z0-9]+`)
-
-func runRatingsCLI(args []string, asJSON bool) int {
-	if len(args) < 1 || strings.TrimSpace(args[0]) == "" {
-		printCLIError(fmt.Sprintf("usage: %s --ratings <title> [--json]", cliBinaryName()), asJSON)
-		return 2
-	}
-	title := strings.TrimSpace(strings.Join(args, " "))
-	cfgDir, dataDir := state.XDGDirs()
-	prefs := state.NewPreferencesStore(cfgDir, dataDir)
-	k, _ := coreabi.Open("", `{"platform":"linux"}`)
-	var cacheHandle string
-	if k != nil {
-		defer k.Close()
-		cacheDB := filepath.Join(dataDir, "ratings-cache.sqlite")
-		if h, err := state.OpenRatingsCacheWithBackup(k, cacheDB); err == nil && h != "" {
-			cacheHandle = h
-			defer func() { _ = k.CloseRatingsCache(cacheHandle) }()
-		}
-	}
-	svc := state.NewRatingsService(k, prefs, cacheHandle)
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
-	defer cancel()
-	imdbHits, tmdbHits, _ := svc.SearchMatchCandidates(ctx, title, "")
-	knownIMDb := ""
-	if len(imdbHits) > 0 {
-		knownIMDb = imdbHits[0].IMDbID
-	}
-	res := svc.LookupTitle(ctx, title, "", "movie", nil, knownIMDb, "", nil, nil, nil)
-	if asJSON {
-		printJSON(map[string]any{
-			"ok":          true,
-			"result":      res,
-			"suggestions": append(imdbHits, tmdbHits...),
-		})
-	} else {
-		score := "n/a"
-		if res.IMDbScore != nil {
-			score = fmt.Sprintf("%.1f", *res.IMDbScore)
-		}
-		fmt.Printf("%s | IMDb: %s (%s) | Douban: %s\n", res.Title, res.IMDbID, score, res.DoubanSearchURL)
-	}
-	return 0
-}
-
-func runLibraryScanCLI(args []string, asJSON bool) int {
-	if len(args) < 1 || strings.TrimSpace(args[0]) == "" {
-		printCLIError(fmt.Sprintf("usage: %s --library-scan <dir> [--json]", cliBinaryName()), asJSON)
-		return 2
-	}
-	dir := strings.TrimSpace(args[0])
-	st, err := os.Stat(dir)
-	if err != nil || !st.IsDir() {
-		printCLIError("directory not found or not a directory: "+dir, asJSON)
-		return 1
-	}
-	cfgDir, dataDir := state.XDGDirs()
-	prefs := state.NewPreferencesStore(cfgDir, dataDir)
-	k, _ := coreabi.Open("", `{"platform":"linux"}`)
-	if k != nil {
-		defer k.Close()
-	}
-	items := state.ScanLibraryFolders(k, []string{dir}, nil, prefs.Snapshot().ImdbDatabasePath)
-	if asJSON {
-		printJSON(map[string]any{"ok": true, "dir": dir, "count": len(items), "items": items})
-	} else {
-		fmt.Printf("Scanned %s: %d item(s)\n", dir, len(items))
-		for _, it := range items {
-			fmt.Printf("  [%s] %s (%s)\n", it.Kind, it.Title, it.Path)
-		}
-	}
-	return 0
-}
-
-func runPodcastsListCLI(asJSON bool) int {
-	cfgDir, dataDir := state.XDGDirs()
-	prefs := state.NewPreferencesStore(cfgDir, dataDir)
-	store := state.NewPodcastStore(nil, prefs.PodcastsPath())
-	shows := store.Shows()
-	rows := make([]map[string]any, 0, len(shows))
-	for _, sh := range shows {
-		rows = append(rows, map[string]any{
-			"id":           sh.ID,
-			"title":        sh.Title,
-			"author":       sh.Author,
-			"feedURL":      sh.FeedURL,
-			"episodeCount": len(sh.Episodes),
-		})
-	}
-	if asJSON {
-		printJSON(map[string]any{"ok": true, "count": len(rows), "shows": rows})
-	} else {
-		fmt.Printf("%d subscribed podcast(s)\n", len(rows))
-		for _, r := range rows {
-			fmt.Printf("  %-24s %-32s %v ep(s)\n", r["title"], r["feedURL"], r["episodeCount"])
-		}
-	}
-	return 0
-}
-
-func runAddChannelCLI(args []string, asJSON bool) int {
-	if len(args) < 2 || strings.TrimSpace(args[0]) == "" || strings.TrimSpace(args[1]) == "" {
-		printCLIError(fmt.Sprintf("usage: %s --add-channel <name> <url> [--json]", cliBinaryName()), asJSON)
-		return 2
-	}
-	name := strings.TrimSpace(args[0])
-	rawURL := strings.TrimSpace(args[1])
-	parsed, err := url.Parse(rawURL)
-	if err != nil || !strings.EqualFold(parsed.Scheme, "https") || parsed.Hostname() == "" {
-		printCLIError("channel URL must be a valid https:// URL", asJSON)
-		return 1
-	}
-	host := strings.ToLower(parsed.Hostname())
-	slug := strings.Trim(reChannelSlugChars.ReplaceAllString(strings.ToLower(name), "-"), "-")
-	if slug == "" {
-		slug = strings.Trim(reChannelSlugChars.ReplaceAllString(host, "-"), "-")
-	}
-	if slug == "" {
-		slug = "custom"
-	}
-	pluginID := "com.scenaplayer.custom." + slug
-
-	cfgDir, dataDir := state.XDGDirs()
-	prefs := state.NewPreferencesStore(cfgDir, dataDir)
-	k, err := coreabi.Open("", `{"platform":"linux"}`)
-	if err != nil {
-		printCLIError("Rust core unavailable: "+err.Error(), asJSON)
-		return 1
-	}
-	defer k.Close()
-	cat := state.LoadChannelCatalog(k, "")
-	cs := state.NewChannelsStateStore(k, cfgDir, prefs, cat.AllIDs())
-	desc := coreabi.WebChannelDescriptor{
-		ID:           pluginID,
-		Name:         name,
-		HomeURL:      parsed.String(),
-		AllowedHosts: []string{host},
-		Category:     "custom",
-	}
-	validated, err := cs.AddCustomChannel(desc, cat.AllIDs(), nil, nil)
-	if err != nil {
-		printCLIError(err.Error(), asJSON)
-		return 1
-	}
-	if asJSON {
-		printJSON(map[string]any{"ok": true, "channel": validated})
-	} else {
-		fmt.Printf("Added %s (%s) -> %s\n", validated.Name, validated.ID, validated.HomeURL)
-	}
-	return 0
 }
 
 func errStr(err error) string {

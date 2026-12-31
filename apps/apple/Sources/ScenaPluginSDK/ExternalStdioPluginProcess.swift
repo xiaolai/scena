@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import RatingsCore
 
 final class BoundedDataBuffer: @unchecked Sendable {
     private let lock = NSLock()
@@ -157,12 +158,19 @@ extension ExternalStdioPlugin {
         allowEmptyResult: Bool,
         cancellationFlag: CancellationFlag? = nil
     ) -> Result<ResponseResult, ExternalPluginError> {
-        let request = JSONRPCRequest(id: requestID, method: method, params: params)
         let encodedRequest: Data
         do {
-            var data = try JSONEncoder().encode(request)
-            data.append(0x0A)
-            encodedRequest = data
+            let paramsData = try JSONEncoder().encode(params)
+            let paramsObj = (try? JSONSerialization.jsonObject(with: paramsData)) ?? [:]
+            let bridge = try ScenaCoreBridge.requireShared()
+            let framed = try bridge.dispatch(
+                op: "plugins.jsonrpc_frame",
+                payload: ["id": requestID, "method": method, "params": paramsObj]
+            )
+            guard let line = framed["line"] as? String else {
+                return .failure(.launchFailed("Rust core failed to frame JSON-RPC request."))
+            }
+            encodedRequest = Data(line.utf8)
         } catch {
             return .failure(.launchFailed(error.localizedDescription))
         }
@@ -334,25 +342,50 @@ extension ExternalStdioPlugin {
             return .failure(.invalidResponse("empty stdout"))
         }
 
-        let response: JSONRPCResponse<ResponseResult>
+        let bridge: ScenaCoreBridge
         do {
-            response = try JSONDecoder().decode(JSONRPCResponse<ResponseResult>.self, from: Data(stdoutText.utf8))
-        } catch let fullDecodeError {
-            guard let lastLine = stdoutText.split(whereSeparator: \.isNewline).last,
-                  let fallback = try? JSONDecoder().decode(JSONRPCResponse<ResponseResult>.self, from: Data(lastLine.utf8)) else {
-                return .failure(.invalidResponse(fullDecodeError.localizedDescription))
+            bridge = try ScenaCoreBridge.requireShared()
+        } catch {
+            return .failure(.launchFailed(error.localizedDescription))
+        }
+        let parsedEnvelope: [String: Any]
+        do {
+            parsedEnvelope = try bridge.dispatch(
+                op: "plugins.jsonrpc_parse",
+                payload: ["raw": stdoutText, "expectedId": requestID]
+            )
+        } catch let fullErr as ScenaCoreError {
+            guard let lastLine = stdoutText.split(whereSeparator: \.isNewline).last else {
+                return .failure(.invalidResponse(fullErr.message))
             }
-            response = fallback
+            do {
+                parsedEnvelope = try bridge.dispatch(
+                    op: "plugins.jsonrpc_parse",
+                    payload: ["raw": String(lastLine), "expectedId": requestID]
+                )
+            } catch let lineErr as ScenaCoreError {
+                return .failure(.invalidResponse(lineErr.message))
+            } catch {
+                return .failure(.invalidResponse(error.localizedDescription))
+            }
+        } catch {
+            return .failure(.invalidResponse(error.localizedDescription))
         }
 
-        if let rpcErr = response.error {
-            return .failure(.rpcError(rpcErr.message))
+        if (parsedEnvelope["ok"] as? Bool) == false {
+            let errObj = parsedEnvelope["error"] as? [String: Any]
+            let msg = (errObj?["message"] as? String) ?? "Unknown JSON-RPC error"
+            return .failure(.rpcError(msg))
         }
-        if let respID = response.id, respID != requestID {
-            return .failure(.invalidResponse("mismatched id \(respID)"))
-        }
-        if let result = response.result {
-            return .success(result)
+        let rawResult = parsedEnvelope["result"]
+        if let rawResult, !(rawResult is NSNull) {
+            do {
+                let resultData = try JSONSerialization.data(withJSONObject: rawResult, options: [])
+                let decoded = try JSONDecoder().decode(ResponseResult.self, from: resultData)
+                return .success(decoded)
+            } catch {
+                return .failure(.invalidResponse(error.localizedDescription))
+            }
         }
         if allowEmptyResult, let empty = MediaInspectResult() as? ResponseResult {
             return .success(empty)

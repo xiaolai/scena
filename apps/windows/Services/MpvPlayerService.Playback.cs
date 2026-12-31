@@ -399,7 +399,63 @@ public sealed unsafe partial class MpvPlayerService
                 return;
             }
             MpvNative.SetPropertyString(_mpv, "sid", trackId <= 0 ? "no" : trackId.ToString());
-            MpvNative.SetPropertyString(_mpv, "sub-visibility", renderNative && trackId > 0 ? "yes" : "no");
+            MpvNative.SetPropertyString(_mpv, "sub-visibility", renderNative ? "yes" : "no");
+        }
+    }
+
+    public void SetSecondarySubtitleTrack(int trackId, bool renderNative = false)
+    {
+        lock (_handleLock)
+        {
+            if (_mpv == IntPtr.Zero || _disposed)
+            {
+                return;
+            }
+            MpvNative.SetPropertyString(_mpv, "secondary-sid", trackId <= 0 ? "no" : trackId.ToString());
+            MpvNative.SetPropertyString(_mpv, "secondary-sub-visibility", renderNative && trackId > 0 ? "yes" : "no");
+        }
+    }
+
+    public void ApplyEmbeddedSubtitleStyle(SubtitleStyleSpec spec)
+    {
+        lock (_handleLock)
+        {
+            if (_mpv == IntPtr.Zero || _disposed)
+            {
+                return;
+            }
+            string font = string.IsNullOrWhiteSpace(spec.FontFamily) ? "Segoe UI Variable Text" : spec.FontFamily;
+            int fontSize = (int)Math.Round(Math.Clamp(spec.FontSize, 14, 72));
+            string color = string.IsNullOrWhiteSpace(spec.TextColorHex) ? "#F8FAFC" : spec.TextColorHex;
+            if (color.Length == 9 && color[0] == '#') color = "#" + color[3..];
+            int subPos = (spec.VerticalPosition?.ToLowerInvariant()) switch
+            {
+                "top" => (int)Math.Clamp(Math.Round(spec.VerticalMarginPercent + 4), 2, 40),
+                "lower" => 98,
+                _ => (int)Math.Clamp(Math.Round(100 - spec.VerticalMarginPercent), 60, 98),
+            };
+            int secPos = spec.SecondaryTopAnchored ? 5 : Math.Max(50, subPos - 10);
+            MpvNative.SetPropertyString(_mpv, "sub-font", font);
+            MpvNative.SetPropertyString(_mpv, "sub-font-size", fontSize.ToString(CultureInfo.InvariantCulture));
+            MpvNative.SetPropertyString(_mpv, "sub-color", color);
+            MpvNative.SetPropertyString(_mpv, "sub-pos", subPos.ToString(CultureInfo.InvariantCulture));
+            MpvNative.SetPropertyString(_mpv, "secondary-sub-pos", secPos.ToString(CultureInfo.InvariantCulture));
+            MpvNative.SetPropertyString(_mpv, "sub-bold", spec.FontWeight is "bold" or "semibold" ? "yes" : "no");
+            if (string.Equals(spec.BackdropStyle, "highContrastBox", StringComparison.OrdinalIgnoreCase))
+            {
+                MpvNative.SetPropertyString(_mpv, "sub-back-color", "#F2000000");
+                MpvNative.SetPropertyString(_mpv, "sub-border-style", "opaque-box");
+            }
+            else if (string.Equals(spec.BackdropStyle, "translucentPill", StringComparison.OrdinalIgnoreCase))
+            {
+                MpvNative.SetPropertyString(_mpv, "sub-back-color", "#B0090B10");
+                MpvNative.SetPropertyString(_mpv, "sub-border-style", "opaque-box");
+            }
+            else
+            {
+                MpvNative.SetPropertyString(_mpv, "sub-back-color", "#00000000");
+                MpvNative.SetPropertyString(_mpv, "sub-border-style", "outline-and-shadow");
+            }
         }
     }
 

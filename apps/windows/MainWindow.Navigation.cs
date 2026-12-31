@@ -222,9 +222,92 @@ public sealed partial class MainWindow
         PersistentWebStage.ActivateChannel(channel, targetUrl);
     }
 
+    private sealed class ChannelNavIndicator
+    {
+        public required string PluginId { get; init; }
+        public required Grid Row { get; init; }
+        public Button? MuteButton { get; set; }
+        public MenuFlyoutItem? MuteMenuItem { get; set; }
+    }
+
+    private readonly Dictionary<string, ChannelNavIndicator> _channelNavIndicators = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (Border Pill, TextBlock Label)> _navCountBadges = new(StringComparer.OrdinalIgnoreCase);
+
+    public void HideOrLeaveVideoWall()
+    {
+        if (_trayIcon?.IsRegistered == true)
+        {
+            ShowWindow(WindowNative.GetWindowHandle(this), 0); // SW_HIDE
+            return;
+        }
+        NavigateToRoute("recently-enjoyed");
+    }
+
     public void RefreshSidebarIndicators()
     {
-        OnCatalogChanged();
+        bool isDark = ResolveEffectiveIsDark(ActiveTheme);
+        ElementTheme theme = isDark ? ElementTheme.Dark : ElementTheme.Light;
+        RefreshNowPlayingRow(_services.Playback.Snapshot);
+
+        UpdateCountBadge("recently-enjoyed", _services.WatchHistory.Document.Entries.Count);
+        UpdateCountBadge("library", _services.Preferences.Current.LibraryFolders.Count);
+        UpdateCountBadge("video-wall", _services.VideoWall.Document.Tiles.Count);
+        UpdateCountBadge("podcasts", CountUnplayedPodcastEpisodes());
+
+        foreach (var indicator in _channelNavIndicators.Values)
+        {
+            bool isPlaying = PersistentWebStage.IsChannelPlaying(indicator.PluginId);
+            bool isMuted = PersistentWebStage.IsChannelMuted(indicator.PluginId);
+            if (isPlaying || isMuted)
+            {
+                if (indicator.MuteButton is null)
+                {
+                    var btn = CreateChannelMuteButton(indicator.PluginId, isMuted, theme);
+                    Grid.SetColumn(btn, 1);
+                    indicator.Row.Children.Add(btn);
+                    indicator.MuteButton = btn;
+                }
+                else if (indicator.MuteButton.Content is FontIcon icon)
+                {
+                    icon.Glyph = isMuted ? "\uE74F" : "\uE995";
+                    icon.Foreground = SpinaResources.Brush(isMuted ? "ScenaBrushOnSurface" : "ScenaBrushPrimary", theme);
+                    indicator.MuteButton.Visibility = Visibility.Visible;
+                }
+            }
+            else if (indicator.MuteButton is not null)
+            {
+                indicator.MuteButton.Visibility = Visibility.Collapsed;
+            }
+            if (indicator.MuteMenuItem is not null)
+            {
+                indicator.MuteMenuItem.Text = LocalizedStrings.Get(isMuted ? "nav_unmuteSource" : "nav_muteSource", isMuted ? "Unmute" : "Mute");
+            }
+        }
+    }
+
+    private void UpdateCountBadge(string tag, int count)
+    {
+        if (!_navCountBadges.TryGetValue(tag, out var badge)) return;
+        badge.Pill.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        badge.Label.Text = count > 99 ? "99+" : count.ToString();
+    }
+
+    private Button CreateChannelMuteButton(string pluginId, bool isMuted, ElementTheme theme)
+    {
+        var muteBtn = new Button
+        {
+            Padding = SpinaResources.Thickness("ScenaThicknessPadMuteBtn"),
+            Background = new SolidColorBrush(Colors.Transparent),
+            BorderThickness = SpinaResources.Thickness("ScenaThicknessNone"),
+            Content = new FontIcon
+            {
+                Glyph = isMuted ? "\uE74F" : "\uE995",
+                FontSize = SpinaResources.Double("ScenaFontSizeCaption", 11),
+                Foreground = SpinaResources.Brush(isMuted ? "ScenaBrushOnSurface" : "ScenaBrushPrimary", theme),
+            },
+        };
+        muteBtn.Click += (_, _) => PersistentWebStage.ToggleMuteChannel(pluginId);
+        return muteBtn;
     }
 
     private void RefreshNowPlayingRow(PlaybackSnapshot snap)
@@ -285,6 +368,8 @@ public sealed partial class MainWindow
     {
         _suppressNavSelection = true;
         NavView.MenuItems.Clear();
+        _channelNavIndicators.Clear();
+        _navCountBadges.Clear();
         bool isDark = ResolveEffectiveIsDark(ActiveTheme);
         ElementTheme theme = isDark ? ElementTheme.Dark : ElementTheme.Light;
 
@@ -410,22 +495,11 @@ public sealed partial class MainWindow
             MaxLines = 1,
         });
 
+        Button? muteBtn = null;
         if (isPlaying || isMuted)
         {
             ElementTheme theme = isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
-            var muteBtn = new Button
-            {
-                Padding = SpinaResources.Thickness("ScenaThicknessPadMuteBtn"),
-                Background = new SolidColorBrush(Colors.Transparent),
-                BorderThickness = SpinaResources.Thickness("ScenaThicknessNone"),
-                Content = new FontIcon
-                {
-                    Glyph = isMuted ? "\uE74F" : "\uE995",
-                    FontSize = SpinaResources.Double("ScenaFontSizeCaption", 11),
-                    Foreground = SpinaResources.Brush(isMuted ? "ScenaBrushOnSurface" : "ScenaBrushPrimary", theme),
-                },
-            };
-            muteBtn.Click += (_, _) => PersistentWebStage.ToggleMuteChannel(ch.PluginId);
+            muteBtn = CreateChannelMuteButton(ch.PluginId, isMuted, theme);
             Grid.SetColumn(muteBtn, 1);
             row.Children.Add(muteBtn);
         }
@@ -468,6 +542,14 @@ public sealed partial class MainWindow
         flyout.Items.Add(new MenuFlyoutSeparator());
         flyout.Items.Add(signOutItem);
 
+        _channelNavIndicators[ch.PluginId] = new ChannelNavIndicator
+        {
+            PluginId = ch.PluginId,
+            Row = row,
+            MuteButton = muteBtn,
+            MuteMenuItem = muteItem,
+        };
+
         var item = new NavigationViewItem
         {
             Content = row,
@@ -480,38 +562,36 @@ public sealed partial class MainWindow
         return item;
     }
 
-    private static NavigationViewItem MakeNavItem(string label, string tag, string glyph, bool isDarkTheme, int? countBadge = null)
+    private NavigationViewItem MakeNavItem(string label, string tag, string glyph, bool isDarkTheme, int? countBadge = null)
     {
-        object content = label;
-        if (countBadge is > 0)
+        ElementTheme theme = isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
+        var grid = new Grid { ColumnSpacing = 6 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        var countLabel = new TextBlock
         {
-            ElementTheme theme = isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
-            var grid = new Grid { ColumnSpacing = 6 };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
-            var pill = new Border
-            {
-                CornerRadius = SpinaResources.CornerRadius("ScenaCornerPill"),
-                Padding = SpinaResources.Thickness("ScenaThicknessPadBadgePill"),
-                Background = SpinaResources.Brush("ScenaBrushChrome", theme),
-                BorderBrush = SpinaResources.Brush("CardStrokeColorDefaultBrush", theme),
-                BorderThickness = SpinaResources.Thickness("ScenaThicknessStrokeThin"),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock
-                {
-                    Text = countBadge.Value > 99 ? "99+" : countBadge.Value.ToString(),
-                    FontSize = SpinaResources.Double("ScenaFontSizeBadge", 10),
-                    Foreground = SpinaResources.Brush("ScenaBrushOnSurface", theme),
-                },
-            };
-            Grid.SetColumn(pill, 1);
-            grid.Children.Add(pill);
-            content = grid;
-        }
+            Text = countBadge is > 99 ? "99+" : (countBadge is > 0 ? countBadge.Value.ToString() : string.Empty),
+            FontSize = SpinaResources.Double("ScenaFontSizeBadge", 10),
+            Foreground = SpinaResources.Brush("ScenaBrushOnSurface", theme),
+        };
+        var pill = new Border
+        {
+            CornerRadius = SpinaResources.CornerRadius("ScenaCornerPill"),
+            Padding = SpinaResources.Thickness("ScenaThicknessPadBadgePill"),
+            Background = SpinaResources.Brush("ScenaBrushChrome", theme),
+            BorderBrush = SpinaResources.Brush("CardStrokeColorDefaultBrush", theme),
+            BorderThickness = SpinaResources.Thickness("ScenaThicknessStrokeThin"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = countBadge is > 0 ? Visibility.Visible : Visibility.Collapsed,
+            Child = countLabel,
+        };
+        Grid.SetColumn(pill, 1);
+        grid.Children.Add(pill);
+        _navCountBadges[tag] = (pill, countLabel);
         var item = new NavigationViewItem
         {
-            Content = content,
+            Content = grid,
             Tag = tag,
             Icon = new FontIcon { Glyph = glyph },
         };

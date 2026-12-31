@@ -368,12 +368,12 @@ extension WallStageController {
             showStatus("No enabled offline feeds to fetch")
             return
         }
-        var validatedFeedArgs: [[String]] = []
+        var validatedFeedArgs: [(id: UUID, args: [String])] = []
         let outDir = favoritesStore.rootDirectory.appendingPathComponent("Feeds", isDirectory: true)
         for feed in enabledFeeds {
             do {
                 let args = try LaunchdPlistGenerator.ytDlpArguments(for: feed, outputDirectoryPath: outDir.path)
-                validatedFeedArgs.append(args)
+                validatedFeedArgs.append((feed.id, args))
             } catch {
                 lastFeedError = "Invalid feed '\(feed.name)': \(error.localizedDescription)"
                 showStatus("Invalid feed '\(feed.name)': \(error.localizedDescription)")
@@ -391,6 +391,8 @@ extension WallStageController {
         lastFeedError = nil
         isFetchingFeeds = true
         let feedArgsSnapshot = validatedFeedArgs
+        let keepDays = enabledFeeds.map(\.keepDays).min() ?? 7
+        let store = feedConfigStore
         showStatus("Fetching \(feedArgsSnapshot.count) feed(s)…")
 
         Task { @MainActor [weak self] in
@@ -398,16 +400,21 @@ extension WallStageController {
                 Self.subprocessQueue.async {
                     var okCount = 0
                     try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
-                    for args in feedArgsSnapshot {
+                    for entry in feedArgsSnapshot {
                         let result = Self.runBoundedSubprocess(
                             executableURL: URL(fileURLWithPath: ytdlpPath),
-                            arguments: args,
+                            arguments: entry.args,
                             timeout: 300
                         )
-                        if !result.timedOut && result.exitCode == 0 {
-                            okCount += 1
-                        }
+                        let ok = !result.timedOut && result.exitCode == 0
+                        if ok { okCount += 1 }
+                        _ = store.recordFeedRun(
+                            feedID: entry.id,
+                            lastStatus: ok ? "ok" : (result.timedOut ? "timeout" : "exit:\(result.exitCode)"),
+                            downloadedCount: ok ? 1 : 0
+                        )
                     }
+                    _ = store.pruneOldFiles(in: outDir, keepDays: keepDays, dryRun: false)
                     continuation.resume(returning: okCount)
                 }
             }

@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "event_id": "20261231T140211Z-DQV4F84JZWH1SM0Q",
+  "idempotency_key": "sha256:f9ed047c0cc6571540cb9c028b0b3d34ac5c673c19481abc705d919f1fd321ec",
+  "kind": "ui_change",
+  "created_at": "2026-12-31T14:02:11.798Z",
+  "origin_tree_sha": "59f71f36ddf6bf92931d88aba3b585d109069480",
+  "origin_platforms": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "capability_ids": [
+    "DESIGN_SYSTEM",
+    "UI-SYS-01",
+    "UI-WCH-01"
+  ],
+  "summary": "Fix WebChannel HTML5 fullscreen across all channels on macOS, Windows, and Linux",
+  "taxonomy": [
+    "flow_interaction",
+    "structure_layout"
+  ],
+  "spec_refs": [],
+  "required_platforms": [
+    "linux",
+    "windows"
+  ],
+  "required_by_capability": {
+    "DESIGN_SYSTEM": [
+      "linux",
+      "windows"
+    ],
+    "UI-SYS-01": [],
+    "UI-WCH-01": []
+  },
+  "auto_exempt_platforms": {},
+  "input_blobs": {
+    "apps/apple/Sources/ScenaApp/AppModel+Navigation.swift": "d256a1f4a7cef24c4e643559c3bdd96a13564a59e18ed16faf6e8d731932660e",
+    "apps/apple/Sources/ScenaApp/AppModel+WebChannels.swift": "0bda8c4215ee0b5759cc10f1dfb0a78d15c0fd4299f5f7866bff9885bd1df8bd",
+    "apps/apple/Sources/ScenaApp/AppModel.swift": "9e8fe38cc3019f2b957cc838daab5ba33cdea17002523d3cb7164833c5c80a96",
+    "apps/apple/Sources/ScenaDesignSystem/TheaterChromePolicy.swift": "e7581aa6b15cb649e737f04d44f1d3840998c5636f8fd3a89841341a8f287df2",
+    "apps/apple/Sources/StreamingChannelsPlugin/WebChannelFullscreenShim.swift": "89d0938974316ed8b8fae2e1dce08b76cd711ebc99058a81f22fe396a936aebc",
+    "apps/apple/Sources/StreamingChannelsPlugin/WebChannelPoolLifecycle.swift": "9c54f74af06031bac74a25db26391a0f3848c88b721096982cf2a5c047382f81",
+    "apps/apple/Sources/StreamingChannelsPlugin/WebChannelSessionMediaBridge.swift": "812d05673d879c53720ee881a60a820bce1dd0b1b677a99c7555dd3b44e8974b",
+    "apps/apple/Sources/StreamingChannelsPlugin/WebChannelSessionNavigation.swift": "e5b546dc61e245973debca519b65e18934ffe10e42fb101a4ac29a58866ba4d4",
+    "apps/apple/Sources/StreamingChannelsPlugin/WebChannelSessionPool.swift": "c53a19dfad2423eb2abfdbba7b5e232a21e4bc50867cb8b91d280f012ad6e780",
+    "apps/apple/Sources/StreamingChannelsPlugin/WebChannelStageView.swift": "272fee1f4335dcd0a4545e4a4332691aa8668761d107aead8d090e1a10783f30",
+    "apps/linux/cef-helper/src/main.cpp": "e179f9c13ae866b944f1e4e023d1a3e275e2849cd45d570a96bc76a4e08c48ac",
+    "apps/linux/cef-helper/src/scena_client.cpp": "59fffb2f3f63f1f7f767d6a059bec1b9e336fa30bc0f4c76dc30c78a7134967d",
+    "apps/linux/cef-helper/src/scena_client.hpp": "45c80a352c4852bd7e8309eebb90b672d351a5b89ab6d749adbc0398493dc60f",
+    "apps/linux/internal/cefclient/ipc.go": "d0451745fd8ce563712ba5e7f0d7c5918d05f8203b93d7cdb3f901052ba7c22e",
+    "apps/linux/internal/ui/policy.go": "48aa3776954fe5449216a626a1dc84d2e02c279e3ac56cb8021bb9bdfd07086c",
+    "apps/linux/internal/ui/view_webchannel.go": "55bc0a9e9afc1c6a2b785e6a22ddae922054bea1da8591707b721969d85af8db",
+    "apps/linux/internal/ui/view_webchannel_session.go": "627a81f12e94b08bb58bae95beccd0dd09fab4a1db95b13ba22a3a91563f930f",
+    "apps/linux/internal/ui/window.go": "9978df197fb12dd9d4d6821136831ae4d7d2a5d04caf4dd05f36c6de661f160b",
+    "apps/windows/MainWindow.xaml.cs": "7a1b37ce663ae18539bd4cb61fea8e5495bafb78729a4b96d47dea9edd19e098",
+    "apps/windows/Services/WebChannelFullscreenPolicy.cs": "993011bbd2a61b86d3206b57dbc2b8354c37a21d0a8b83a9cf2fbe901e1a0585",
+    "apps/windows/ViewModels/WebChannelStageViewModel.cs": "d086185e8f5d701b0053b00b90a2ea59446341f9f5108d0ddd24b7002734d98c",
+    "apps/windows/Views/WebChannelStagePage.FindAndZoom.cs": "92f2821cae736b6fdf99663032b65c403a44d5732c1d649c74c5a708f3127fb5",
+    "apps/windows/Views/WebChannelStagePage.WebViewEvents.cs": "a88d29402a7789ea9a274e60b7a042bafc1e699068832fb46a29c0247e4a218d",
+    "apps/windows/Views/WebChannelStagePage.xaml.cs": "37e17c95d27e6380a1e4eac9cef3fbfc927050e4ddaddba7e0c61b73749ccc26",
+    "contracts/capabilities/UI-WCH-01.json": "088c64a1ee51e7800a1b25b600af3ad43e95898705d7e419be6ee31b1a4423ce"
+  },
+  "sla_tier": "P0-MVP",
+  "due_at": "2027-01-07T14:02:11.798Z"
+}

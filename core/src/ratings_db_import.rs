@@ -88,7 +88,10 @@ where
     let gz_meta = fs::metadata(gz_path)
         .map_err(|e| CoreError::new("corruptData", format!("Unable to open gzip stream: {e}")))?;
     if gz_meta.len() > MAX_COMPRESSED_BYTES {
-        return Err(CoreError::new("compressedTooLarge", gz_meta.len().to_string()));
+        return Err(CoreError::new(
+            "compressedTooLarge",
+            gz_meta.len().to_string(),
+        ));
     }
 
     let parent = output_path
@@ -128,12 +131,18 @@ where
 
     let (valid_rows, bytes_compressed, bytes_inflated) = {
         let mut insert_stmt = conn
-            .prepare("INSERT OR REPLACE INTO imdb_ratings (tconst, rating, votes) VALUES (?1, ?2, ?3);")
+            .prepare(
+                "INSERT OR REPLACE INTO imdb_ratings (tconst, rating, votes) VALUES (?1, ?2, ?3);",
+            )
             .map_err(|e| CoreError::new("sqliteError", format!("Failed preparing insert: {e}")))?;
 
-        let file = File::open(gz_path)
-            .map_err(|e| CoreError::new("corruptData", format!("Unable to open gzip stream: {e}")))?;
-        let counting = CountingReader { inner: file, bytes_read: 0 };
+        let file = File::open(gz_path).map_err(|e| {
+            CoreError::new("corruptData", format!("Unable to open gzip stream: {e}"))
+        })?;
+        let counting = CountingReader {
+            inner: file,
+            bytes_read: 0,
+        };
         let mut decoder = MultiGzDecoder::new(BufReader::new(counting));
         let mut chunk = vec![0u8; 64 * 1024];
         let mut line_buf: Vec<u8> = Vec::with_capacity(256);
@@ -161,7 +170,10 @@ where
             }
             inflated_bytes = inflated_bytes.saturating_add(n as u64);
             if inflated_bytes > MAX_INFLATED_BYTES {
-                return Err(CoreError::new("inflatedTooLarge", inflated_bytes.to_string()));
+                return Err(CoreError::new(
+                    "inflatedTooLarge",
+                    inflated_bytes.to_string(),
+                ));
             }
             for &byte in &chunk[..n] {
                 if byte == b'\n' {
@@ -202,7 +214,10 @@ where
             ));
         }
         if valid_rows < min_rows {
-            return Err(CoreError::new("rowFloorNotMet", format!("{valid_rows}:{min_rows}")));
+            return Err(CoreError::new(
+                "rowFloorNotMet",
+                format!("{valid_rows}:{min_rows}"),
+            ));
         }
         let compressed = decoder.into_inner().into_inner().bytes_read;
         (valid_rows, compressed, inflated_bytes)
@@ -223,7 +238,11 @@ where
         .map_err(|e| CoreError::new("sqliteError", format!("Atomic rename failed: {e}")))?;
     cleanup.disarm();
 
-    Ok(ImportOutcome { row_count: valid_rows, bytes_compressed, bytes_inflated })
+    Ok(ImportOutcome {
+        row_count: valid_rows,
+        bytes_compressed,
+        bytes_inflated,
+    })
 }
 
 fn process_line(
@@ -258,9 +277,14 @@ fn process_line(
     if *valid_rows > MAX_ROWS {
         return Err(CoreError::new("tooManyRows", valid_rows.to_string()));
     }
-    insert_stmt.execute(params![tconst, rating, votes]).map_err(|e| {
-        CoreError::new("sqliteError", format!("Insert failed for row {}: {e}", *valid_rows))
-    })?;
+    insert_stmt
+        .execute(params![tconst, rating, votes])
+        .map_err(|e| {
+            CoreError::new(
+                "sqliteError",
+                format!("Insert failed for row {}: {e}", *valid_rows),
+            )
+        })?;
     Ok(())
 }
 
@@ -292,7 +316,10 @@ fn write_metadata(
     metadata: &ImportMetadata,
     row_count: usize,
 ) -> Result<(), CoreError> {
-    let stamp = metadata.imported_at.clone().unwrap_or_else(current_utc_iso8601);
+    let stamp = metadata
+        .imported_at
+        .clone()
+        .unwrap_or_else(current_utc_iso8601);
     let mut pairs: Vec<(&str, String)> = vec![
         ("schema_version", "1".to_string()),
         ("row_count", row_count.to_string()),
@@ -312,8 +339,9 @@ fn write_metadata(
         .prepare("INSERT OR REPLACE INTO meta (key, value) VALUES (?1, ?2);")
         .map_err(|e| CoreError::new("sqliteError", format!("Meta insert prepare failed: {e}")))?;
     for (k, v) in pairs {
-        stmt.execute(params![k, v])
-            .map_err(|e| CoreError::new("sqliteError", format!("Meta insert failed for {k}: {e}")))?;
+        stmt.execute(params![k, v]).map_err(|e| {
+            CoreError::new("sqliteError", format!("Meta insert failed for {k}: {e}"))
+        })?;
     }
     Ok(())
 }

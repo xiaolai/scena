@@ -5,14 +5,14 @@ use quick_xml::Reader;
 use serde::{Deserialize, Serialize};
 
 pub use crate::podcast_opml::{parse_opml, OPMLSubscription, MAX_OPML_BYTES};
+use crate::podcast_text::allowed_media_url;
 pub use crate::podcast_text::{
     decode_html_entities, parse_date, parse_duration, strip_html, strip_html_preserving_paragraphs,
 };
+pub(crate) use crate::podcast_xiaoyuzhou::parse_xiaoyuzhou_html_bytes;
 pub use crate::podcast_xiaoyuzhou::{
     parse_xiaoyuzhou_html, XiaoyuzhouMeta, MAX_XIAOYUZHOU_HTML_BYTES,
 };
-pub(crate) use crate::podcast_xiaoyuzhou::parse_xiaoyuzhou_html_bytes;
-use crate::podcast_text::allowed_media_url;
 use crate::{reject_forbidden_xml_directives, validated_https_url, CoreError};
 
 pub const MAX_FEED_BYTES: usize = 5 * 1024 * 1024;
@@ -120,7 +120,9 @@ impl FeedState {
         if !(self.in_channel || self.in_atom_feed) {
             return Ok(());
         }
-        if !self.in_item && ((self.in_channel && name == "item") || (self.in_atom_feed && name == "entry")) {
+        if !self.in_item
+            && ((self.in_channel && name == "item") || (self.in_atom_feed && name == "entry"))
+        {
             if !is_empty {
                 self.in_item = true;
                 self.item_depth = 0;
@@ -146,7 +148,9 @@ impl FeedState {
                     let rel = attr_value(e, b"rel")?.unwrap_or_else(|| "alternate".to_string());
                     if let Some(href) = attr_value(e, b"href")? {
                         if rel.eq_ignore_ascii_case("enclosure") {
-                            if let Some(valid) = allowed_media_url(&href, self.allow_local_file_urls) {
+                            if let Some(valid) =
+                                allowed_media_url(&href, self.allow_local_file_urls)
+                            {
                                 self.cur_item.audio_url = valid;
                             }
                         } else if rel.eq_ignore_ascii_case("alternate")
@@ -241,7 +245,9 @@ impl FeedState {
                     {
                         self.cur_item.pub_date_raw = trimmed;
                     }
-                    "itunes:duration" if !trimmed.is_empty() => self.cur_item.duration_raw = trimmed,
+                    "itunes:duration" if !trimmed.is_empty() => {
+                        self.cur_item.duration_raw = trimmed
+                    }
                     "link" if self.cur_item.link_url.is_none() && !self.in_atom_feed => {
                         self.cur_item.link_url =
                             allowed_media_url(&trimmed, self.allow_local_file_urls);
@@ -295,12 +301,18 @@ pub fn parse_feed(
     if data.len() > MAX_FEED_BYTES {
         return Err(CoreError::new(
             "payloadTooLarge",
-            format!("Podcast feed exceeds the 5 MB limit ({} bytes).", data.len()),
+            format!(
+                "Podcast feed exceeds the 5 MB limit ({} bytes).",
+                data.len()
+            ),
         ));
     }
     if allow_local_file_urls {
         let parsed = url::Url::parse(feed_url).map_err(|_| {
-            CoreError::new("invalidFeedURL", format!("Invalid podcast feed URL: '{feed_url}'."))
+            CoreError::new(
+                "invalidFeedURL",
+                format!("Invalid podcast feed URL: '{feed_url}'."),
+            )
         })?;
         if parsed.scheme().is_empty() {
             return Err(CoreError::new(
@@ -363,7 +375,10 @@ pub fn parse_feed(
     if !st.open_stack.is_empty() {
         return Err(CoreError::new(
             "malformedXML",
-            format!("Truncated podcast XML: unclosed element <{}>.", st.open_stack.last().unwrap()),
+            format!(
+                "Truncated podcast XML: unclosed element <{}>.",
+                st.open_stack.last().unwrap()
+            ),
         ));
     }
 
@@ -403,7 +418,8 @@ pub fn parse_feed(
         });
         let cleaned_summary_notes = strip_html_preserving_paragraphs(&draft.summary);
         let cleaned_content_notes = strip_html_preserving_paragraphs(&draft.content_encoded);
-        let show_notes = if cleaned_content_notes.chars().count() >= cleaned_summary_notes.chars().count()
+        let show_notes = if cleaned_content_notes.chars().count()
+            >= cleaned_summary_notes.chars().count()
             && !cleaned_content_notes.is_empty()
         {
             Some(cleaned_content_notes)
@@ -455,12 +471,16 @@ pub fn parse_feed(
 
 pub(crate) fn attr_value(e: &BytesStart<'_>, key: &[u8]) -> Result<Option<String>, CoreError> {
     for attr_res in e.attributes() {
-        let attr = attr_res
-            .map_err(|err| CoreError::new("malformedXML", format!("Malformed XML attribute: {err}.")))?;
+        let attr = attr_res.map_err(|err| {
+            CoreError::new("malformedXML", format!("Malformed XML attribute: {err}."))
+        })?;
         if attr.key.as_ref().eq_ignore_ascii_case(key) {
-            let val = attr
-                .unescape_value()
-                .map_err(|err| CoreError::new("malformedXML", format!("Invalid XML attribute value: {err}.")))?;
+            let val = attr.unescape_value().map_err(|err| {
+                CoreError::new(
+                    "malformedXML",
+                    format!("Invalid XML attribute value: {err}."),
+                )
+            })?;
             return Ok(Some(val.into_owned()));
         }
     }

@@ -5,9 +5,10 @@ use serde_json::{json, Value};
 
 use crate::ffi::KernelResources;
 use crate::{
-    audio_dsp, channels_state, current_utc_year, decode_base64_or_text, deeplink, media,
-    playback_policy, podcast, preferences, ratings_cache_ops, ratings_db, ratings_match, subtitle,
-    wall, watch_history, webchannel, CoreError,
+    audio_dsp, channels_state, cli, current_utc_year, decode_base64_or_text, deeplink, library,
+    media, playback_policy, plugins, podcast, podcast_store, preferences, ratings_cache_ops,
+    ratings_db, ratings_http, ratings_match, subtitle, wall, watch_history, webchannel,
+    webchannel_pool, CoreError,
 };
 
 const STATUS_OK: i32 = 0;
@@ -27,8 +28,9 @@ pub fn envelope_ok(data: Value) -> Vec<u8> {
 }
 
 pub fn envelope_err(code: &str, message: &str) -> Vec<u8> {
-    serde_json::to_vec(&json!({ "ok": false, "code": code, "message": message }))
-        .unwrap_or_else(|_| b"{\"ok\":false,\"code\":\"serializeError\",\"message\":\"failed\"}".to_vec())
+    serde_json::to_vec(&json!({ "ok": false, "code": code, "message": message })).unwrap_or_else(
+        |_| b"{\"ok\":false,\"code\":\"serializeError\",\"message\":\"failed\"}".to_vec(),
+    )
 }
 
 pub fn dispatch_bytes(cmd_bytes: &[u8]) -> (i32, Option<String>, Vec<u8>) {
@@ -53,7 +55,11 @@ pub fn dispatch_bytes_with_resources(
     let op = env.op.clone();
     match handle_op(&env.op, env.payload, resources) {
         Ok(data) => (STATUS_OK, Some(op), envelope_ok(data)),
-        Err(err) => (STATUS_DOMAIN_ERROR, Some(op), envelope_err(err.code, &err.message)),
+        Err(err) => (
+            STATUS_DOMAIN_ERROR,
+            Some(op),
+            envelope_err(err.code, &err.message),
+        ),
     }
 }
 
@@ -92,6 +98,24 @@ fn handle_op(
     if op.starts_with("preferences.") {
         return preferences::dispatch(op, payload);
     }
+    if op.starts_with("plugins.") {
+        return plugins::dispatch(op, payload);
+    }
+    if op.starts_with("webchannel_pool.") {
+        return webchannel_pool::dispatch(op, payload);
+    }
+    if op.starts_with("cli.") {
+        return cli::dispatch(op, payload);
+    }
+    if op.starts_with("library.") {
+        return library::dispatch(op, payload);
+    }
+    if op.starts_with("podcast_store.") {
+        return podcast_store::dispatch(op, payload);
+    }
+    if op.starts_with("ratings_http.") {
+        return ratings_http::dispatch(op, payload);
+    }
     match op {
         "subtitle.parse" => handle_subtitle_parse(payload),
         "media.parse_filename" => handle_media_parse_filename(payload),
@@ -104,7 +128,10 @@ fn handle_op(
         "webchannel.decide_navigation" => handle_webchannel_decide_navigation(payload),
         "webchannel.parse_watch_url" => handle_webchannel_parse_watch_url(payload),
         "webchannel.resolve_cover" => handle_webchannel_resolve_cover(payload),
-        other => Err(CoreError::new("unknownOp", format!("Unsupported op: {other}"))),
+        other => Err(CoreError::new(
+            "unknownOp",
+            format!("Unsupported op: {other}"),
+        )),
     }
 }
 
@@ -281,8 +308,12 @@ fn handle_webchannel_deterministic_uuid(payload: Value) -> Result<Value, CoreErr
         #[serde(rename = "channelID")]
         channel_id: String,
     }
-    let req: Req = serde_json::from_value(payload)
-        .map_err(|e| CoreError::new("invalidPayload", format!("webchannel.deterministic_uuid: {e}")))?;
+    let req: Req = serde_json::from_value(payload).map_err(|e| {
+        CoreError::new(
+            "invalidPayload",
+            format!("webchannel.deterministic_uuid: {e}"),
+        )
+    })?;
     Ok(json!({ "uuid": webchannel::deterministic_store_uuid(&req.channel_id) }))
 }
 
@@ -304,8 +335,12 @@ fn handle_webchannel_decide_navigation(payload: Value) -> Result<Value, CoreErro
     fn default_true() -> bool {
         true
     }
-    let req: Req = serde_json::from_value(payload)
-        .map_err(|e| CoreError::new("invalidPayload", format!("webchannel.decide_navigation: {e}")))?;
+    let req: Req = serde_json::from_value(payload).map_err(|e| {
+        CoreError::new(
+            "invalidPayload",
+            format!("webchannel.decide_navigation: {e}"),
+        )
+    })?;
     let desc = webchannel::validate_manifest_value(&req.descriptor)?;
     let decision = webchannel::decide_navigation(
         &req.url,
@@ -330,8 +365,9 @@ fn handle_webchannel_parse_watch_url(payload: Value) -> Result<Value, CoreError>
         subtitle: Option<String>,
         artwork_strategy: Option<String>,
     }
-    let req: Req = serde_json::from_value(payload)
-        .map_err(|e| CoreError::new("invalidPayload", format!("webchannel.parse_watch_url: {e}")))?;
+    let req: Req = serde_json::from_value(payload).map_err(|e| {
+        CoreError::new("invalidPayload", format!("webchannel.parse_watch_url: {e}"))
+    })?;
     let desc = webchannel::validate_manifest_value(&req.descriptor)?;
     let item = webchannel::parse_watch_url(
         &req.url,

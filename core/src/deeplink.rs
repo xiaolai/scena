@@ -5,7 +5,10 @@ use crate::CoreError;
 pub fn dispatch(op: &str, payload: Value) -> Result<Value, CoreError> {
     match op {
         "deeplink.parse" => handle_parse(payload),
-        other => Err(CoreError::new("unknownOp", format!("Unsupported deeplink op: {other}"))),
+        other => Err(CoreError::new(
+            "unknownOp",
+            format!("Unsupported deeplink op: {other}"),
+        )),
     }
 }
 
@@ -32,9 +35,7 @@ pub fn parse_deeplink(raw: &str, tab_layout: &str) -> Value {
     }
 
     let mut theme: Option<&'static str> = None;
-    let route_candidate: String;
-
-    if trimmed.contains("://") {
+    let route_candidate: String = if trimmed.contains("://") {
         let Ok(parsed) = url::Url::parse(trimmed) else {
             return json!({ "valid": false, "route": Value::Null, "error": "invalidURI" });
         };
@@ -48,18 +49,21 @@ pub fn parse_deeplink(raw: &str, tab_layout: &str) -> Value {
         }
         let host = parsed.host_str().unwrap_or("").to_ascii_lowercase();
         let path = parsed.path().trim_matches('/');
-        route_candidate = match host.as_str() {
+        match host.as_str() {
             "route" => path.to_string(),
             "channel" => format!("channel/{path}"),
             "" => path.to_string(),
             _ if path.is_empty() => host,
             _ => format!("{host}/{path}"),
-        };
+        }
     } else {
-        route_candidate = trimmed.trim_matches('/').to_string();
-    }
+        trimmed.trim_matches('/').to_string()
+    };
 
-    let norm = route_candidate.trim().trim_matches('/').to_ascii_lowercase();
+    let norm = route_candidate
+        .trim()
+        .trim_matches('/')
+        .to_ascii_lowercase();
     if norm.is_empty() {
         return json!({
             "valid": true,
@@ -153,11 +157,17 @@ pub fn parse_deeplink(raw: &str, tab_layout: &str) -> Value {
             "settingsTabKey": Value::Null,
             "theme": theme
         }),
-        "settings" | "preferences" | "settings/general" | "settings-tab-1" | "settings-tab-general" => {
-            settings_tab("general", 0)
+        "settings"
+        | "preferences"
+        | "settings/general"
+        | "settings-tab-1"
+        | "settings-tab-general" => settings_tab("general", 0),
+        "settings/playback" | "settings-tab-2" | "settings-tab-playback" => {
+            settings_tab("playback", 1)
         }
-        "settings/playback" | "settings-tab-2" | "settings-tab-playback" => settings_tab("playback", 1),
-        "settings/channels" | "settings-tab-3" | "settings-tab-channels" => settings_tab("channels", 2),
+        "settings/channels" | "settings-tab-3" | "settings-tab-channels" => {
+            settings_tab("channels", 2)
+        }
         "settings-tab-4" => {
             if apple_tabs {
                 settings_tab("videowall", 4)
@@ -173,8 +183,12 @@ pub fn parse_deeplink(raw: &str, tab_layout: &str) -> Value {
             }
         }
         "settings/plugins" | "settings-tab-plugins" => settings_tab("plugins", 3),
-        "settings/videowall" | "settings/wall" | "settings-tab-videowall" => settings_tab("videowall", 4),
-        "settings/ratings" | "settings-tab-6" | "settings-tab-ratings" => settings_tab("ratings", 5),
+        "settings/videowall" | "settings/wall" | "settings-tab-videowall" => {
+            settings_tab("videowall", 4)
+        }
+        "settings/ratings" | "settings-tab-6" | "settings-tab-ratings" => {
+            settings_tab("ratings", 5)
+        }
         "library-detail-sheet"
         | "fix-match-sheet"
         | "add-podcast-feed-sheet"
@@ -223,21 +237,48 @@ mod tests {
 
     #[test]
     fn parses_aliases_tabs_channels_themes_and_rejects_bad_inputs() {
-        assert_eq!(parse_deeplink("scena://route/local-media", "standard")["route"], "library");
-        assert_eq!(parse_deeplink("scena://route/tubewall", "standard")["route"], "wall");
+        assert_eq!(
+            parse_deeplink("scena://route/local-media", "standard")["route"],
+            "library"
+        );
+        assert_eq!(
+            parse_deeplink("scena://route/tubewall", "standard")["route"],
+            "wall"
+        );
         assert_eq!(parse_deeplink("video-wall", "standard")["route"], "wall");
-        assert_eq!(parse_deeplink("scena://route/videowall", "standard")["route"], "wall");
-        assert_eq!(parse_deeplink("scena://route/settings-tab-4", "standard")["settingsTabKey"], "plugins");
-        assert_eq!(parse_deeplink("scena://route/settings-tab-4", "apple")["settingsTabKey"], "videowall");
-        assert_eq!(parse_deeplink("scena://route/settings/ratings", "standard")["settingsTabIndex"], 5);
+        assert_eq!(
+            parse_deeplink("scena://route/videowall", "standard")["route"],
+            "wall"
+        );
+        assert_eq!(
+            parse_deeplink("scena://route/settings-tab-4", "standard")["settingsTabKey"],
+            "plugins"
+        );
+        assert_eq!(
+            parse_deeplink("scena://route/settings-tab-4", "apple")["settingsTabKey"],
+            "videowall"
+        );
+        assert_eq!(
+            parse_deeplink("scena://route/settings/ratings", "standard")["settingsTabIndex"],
+            5
+        );
 
         let ch = parse_deeplink("scena://route/channel/youtube?theme=LIGHT", "standard");
         assert_eq!(ch["valid"], true);
         assert_eq!(ch["channelSlug"], "youtube");
         assert_eq!(ch["theme"], "light");
 
-        assert_eq!(parse_deeplink("scena://route/channel/../../etc/passwd", "standard")["valid"], false);
-        assert_eq!(parse_deeplink("https://evil.example/route/cinema", "standard")["valid"], false);
-        assert_eq!(parse_deeplink("scena://route/nonexistent", "standard")["valid"], false);
+        assert_eq!(
+            parse_deeplink("scena://route/channel/../../etc/passwd", "standard")["valid"],
+            false
+        );
+        assert_eq!(
+            parse_deeplink("https://evil.example/route/cinema", "standard")["valid"],
+            false
+        );
+        assert_eq!(
+            parse_deeplink("scena://route/nonexistent", "standard")["valid"],
+            false
+        );
     }
 }

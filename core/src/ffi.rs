@@ -61,7 +61,9 @@ fn empty_buf() -> SpinaBuf {
 
 unsafe fn write_out_buf(out_buf: *mut SpinaBuf, bytes: Vec<u8>) {
     if !out_buf.is_null() {
-        *out_buf = buf_from_vec(bytes);
+        unsafe {
+            *out_buf = buf_from_vec(bytes);
+        }
     }
 }
 
@@ -72,7 +74,7 @@ unsafe fn read_input_slice<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], &
     if ptr.is_null() {
         return Err("null input pointer with non-zero length");
     }
-    Ok(slice::from_raw_parts(ptr, len))
+    Ok(unsafe { slice::from_raw_parts(ptr, len) })
 }
 
 #[no_mangle]
@@ -93,7 +95,7 @@ pub unsafe extern "C" fn spina_kernel_open(
     out_handle: *mut *mut SpinaKernelHandle,
     out_buf: *mut SpinaBuf,
 ) -> i32 {
-    let result = catch_unwind(AssertUnwindSafe(|| {
+    let result = catch_unwind(AssertUnwindSafe(|| unsafe {
         if out_buf.is_null() {
             return STATUS_INVALID_ARG;
         }
@@ -160,7 +162,12 @@ pub unsafe extern "C" fn spina_kernel_open(
         Ok(code) => code,
         Err(_) => {
             if !out_buf.is_null() {
-                write_out_buf(out_buf, envelope_err("panic", "panic inside spina_kernel_open"));
+                unsafe {
+                    write_out_buf(
+                        out_buf,
+                        envelope_err("panic", "panic inside spina_kernel_open"),
+                    );
+                }
             }
             STATUS_PANIC
         }
@@ -181,13 +188,16 @@ pub unsafe extern "C" fn spina_kernel_dispatch(
     cmd_len: usize,
     out_buf: *mut SpinaBuf,
 ) -> i32 {
-    let result = catch_unwind(AssertUnwindSafe(|| {
+    let result = catch_unwind(AssertUnwindSafe(|| unsafe {
         if out_buf.is_null() {
             return STATUS_INVALID_ARG;
         }
         *out_buf = empty_buf();
         if handle.is_null() {
-            write_out_buf(out_buf, envelope_err("invalidArg", "handle must not be null"));
+            write_out_buf(
+                out_buf,
+                envelope_err("invalidArg", "handle must not be null"),
+            );
             return STATUS_INVALID_ARG;
         }
         let cmd_bytes = match read_input_slice(cmd_ptr, cmd_len) {
@@ -204,7 +214,10 @@ pub unsafe extern "C" fn spina_kernel_dispatch(
         let mut guard = match (*handle).state.lock() {
             Ok(g) => g,
             Err(_) => {
-                write_out_buf(out_buf, envelope_err("lockPoisoned", "kernel mutex poisoned"));
+                write_out_buf(
+                    out_buf,
+                    envelope_err("lockPoisoned", "kernel mutex poisoned"),
+                );
                 return STATUS_POISONED;
             }
         };
@@ -222,10 +235,12 @@ pub unsafe extern "C" fn spina_kernel_dispatch(
         Ok(code) => code,
         Err(_) => {
             if !out_buf.is_null() {
-                write_out_buf(
-                    out_buf,
-                    envelope_err("panic", "panic inside spina_kernel_dispatch"),
-                );
+                unsafe {
+                    write_out_buf(
+                        out_buf,
+                        envelope_err("panic", "panic inside spina_kernel_dispatch"),
+                    );
+                }
             }
             STATUS_PANIC
         }
@@ -243,19 +258,25 @@ pub unsafe extern "C" fn spina_kernel_snapshot(
     handle: *mut SpinaKernelHandle,
     out_buf: *mut SpinaBuf,
 ) -> i32 {
-    let result = catch_unwind(AssertUnwindSafe(|| {
+    let result = catch_unwind(AssertUnwindSafe(|| unsafe {
         if out_buf.is_null() {
             return STATUS_INVALID_ARG;
         }
         *out_buf = empty_buf();
         if handle.is_null() {
-            write_out_buf(out_buf, envelope_err("invalidArg", "handle must not be null"));
+            write_out_buf(
+                out_buf,
+                envelope_err("invalidArg", "handle must not be null"),
+            );
             return STATUS_INVALID_ARG;
         }
         let guard = match (*handle).state.lock() {
             Ok(g) => g,
             Err(_) => {
-                write_out_buf(out_buf, envelope_err("lockPoisoned", "kernel mutex poisoned"));
+                write_out_buf(
+                    out_buf,
+                    envelope_err("lockPoisoned", "kernel mutex poisoned"),
+                );
                 return STATUS_POISONED;
             }
         };
@@ -274,10 +295,12 @@ pub unsafe extern "C" fn spina_kernel_snapshot(
         Ok(code) => code,
         Err(_) => {
             if !out_buf.is_null() {
-                write_out_buf(
-                    out_buf,
-                    envelope_err("panic", "panic inside spina_kernel_snapshot"),
-                );
+                unsafe {
+                    write_out_buf(
+                        out_buf,
+                        envelope_err("panic", "panic inside spina_kernel_snapshot"),
+                    );
+                }
             }
             STATUS_PANIC
         }
@@ -296,19 +319,25 @@ pub unsafe extern "C" fn spina_kernel_poll_effects(
     max_items: u32,
     out_buf: *mut SpinaBuf,
 ) -> i32 {
-    let result = catch_unwind(AssertUnwindSafe(|| {
+    let result = catch_unwind(AssertUnwindSafe(|| unsafe {
         if out_buf.is_null() {
             return STATUS_INVALID_ARG;
         }
         *out_buf = empty_buf();
         if handle.is_null() {
-            write_out_buf(out_buf, envelope_err("invalidArg", "handle must not be null"));
+            write_out_buf(
+                out_buf,
+                envelope_err("invalidArg", "handle must not be null"),
+            );
             return STATUS_INVALID_ARG;
         }
         let mut guard = match (*handle).state.lock() {
             Ok(g) => g,
             Err(_) => {
-                write_out_buf(out_buf, envelope_err("lockPoisoned", "kernel mutex poisoned"));
+                write_out_buf(
+                    out_buf,
+                    envelope_err("lockPoisoned", "kernel mutex poisoned"),
+                );
                 return STATUS_POISONED;
             }
         };
@@ -328,10 +357,12 @@ pub unsafe extern "C" fn spina_kernel_poll_effects(
         Ok(code) => code,
         Err(_) => {
             if !out_buf.is_null() {
-                write_out_buf(
-                    out_buf,
-                    envelope_err("panic", "panic inside spina_kernel_poll_effects"),
-                );
+                unsafe {
+                    write_out_buf(
+                        out_buf,
+                        envelope_err("panic", "panic inside spina_kernel_poll_effects"),
+                    );
+                }
             }
             STATUS_PANIC
         }
@@ -346,7 +377,9 @@ pub unsafe extern "C" fn spina_kernel_poll_effects(
 pub unsafe extern "C" fn spina_kernel_close(handle: *mut SpinaKernelHandle) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         if !handle.is_null() {
-            drop(Box::from_raw(handle));
+            unsafe {
+                drop(Box::from_raw(handle));
+            }
         }
     }));
 }
@@ -359,7 +392,9 @@ pub unsafe extern "C" fn spina_kernel_close(handle: *mut SpinaKernelHandle) {
 pub unsafe extern "C" fn spina_buf_free(buf: SpinaBuf) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         if !buf.ptr.is_null() && buf.cap > 0 {
-            drop(Vec::from_raw_parts(buf.ptr, buf.len, buf.cap));
+            unsafe {
+                drop(Vec::from_raw_parts(buf.ptr, buf.len, buf.cap));
+            }
         }
     }));
 }

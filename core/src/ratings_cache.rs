@@ -164,14 +164,16 @@ pub fn open_and_migrate(db_path: &Path) -> OpenResult {
     if current_version > SCHEMA_VERSION {
         drop(conn);
         let ro_flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        let ro_entry = Connection::open_with_flags(db_path, ro_flags).ok().map(|c| {
-            let _ = c.busy_timeout(Duration::from_millis(BUSY_TIMEOUT_MS));
-            CacheEntry {
-                conn: c,
-                db_path: db_path.to_path_buf(),
-                read_only_newer_schema: true,
-            }
-        });
+        let ro_entry = Connection::open_with_flags(db_path, ro_flags)
+            .ok()
+            .map(|c| {
+                let _ = c.busy_timeout(Duration::from_millis(BUSY_TIMEOUT_MS));
+                CacheEntry {
+                    conn: c,
+                    db_path: db_path.to_path_buf(),
+                    read_only_newer_schema: true,
+                }
+            });
         return OpenResult {
             entry: ro_entry,
             read_only_newer_schema: true,
@@ -275,7 +277,9 @@ fn quick_check(conn: &Connection) -> QuickCheckOutcome {
                 )
             }
         }
-        Ok(None) => QuickCheckOutcome::Corrupt("ratings_cache.sqlite quick_check returned no row".into()),
+        Ok(None) => {
+            QuickCheckOutcome::Corrupt("ratings_cache.sqlite quick_check returned no row".into())
+        }
         Err(err) => {
             let code = sqlite_primary_code(&err).unwrap_or(-1);
             if is_corruption_primary_code(code) {
@@ -347,8 +351,8 @@ fn recreate_fresh_db(db_path: &Path, schema_sql: &str) -> Result<CacheEntry, Str
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_CREATE
         | OpenFlags::SQLITE_OPEN_FULL_MUTEX;
-    let conn = Connection::open_with_flags(db_path, flags)
-        .map_err(|e| format!("open failed: {e}"))?;
+    let conn =
+        Connection::open_with_flags(db_path, flags).map_err(|e| format!("open failed: {e}"))?;
     conn.busy_timeout(Duration::from_millis(BUSY_TIMEOUT_MS))
         .map_err(|e| format!("busy_timeout failed: {e}"))?;
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
@@ -455,7 +459,9 @@ fn preserve_corrupt_and_recreate_with_sql(
             entry: Some(entry),
             read_only_newer_schema: false,
             user_version: SCHEMA_VERSION,
-            last_error: Some(format!("{reason}. Backed up corrupt file and recreated cache.")),
+            last_error: Some(format!(
+                "{reason}. Backed up corrupt file and recreated cache."
+            )),
             recovered_from_corrupt: true,
         },
         Err(err) => OpenResult {
@@ -490,8 +496,14 @@ mod tests {
         assert!(res.entry.is_none());
         assert_eq!(res.user_version, 0);
         let msg = res.last_error.expect("expected error message");
-        assert!(msg.contains("recreating cache failed"), "unexpected error: {msg}");
-        assert!(msg.contains("schema creation failed"), "unexpected error: {msg}");
+        assert!(
+            msg.contains("recreating cache failed"),
+            "unexpected error: {msg}"
+        );
+        assert!(
+            msg.contains("schema creation failed"),
+            "unexpected error: {msg}"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -519,7 +531,10 @@ mod tests {
         let (failed_target, _err, removed) = remove_stale_cache_files(&db).unwrap_err();
         assert!(failed_target.ends_with("-wal"));
         assert!(removed.is_empty());
-        assert!(db.exists(), "main DB must stay intact if sidecar removal fails");
+        assert!(
+            db.exists(),
+            "main DB must stay intact if sidecar removal fails"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }

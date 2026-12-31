@@ -31,8 +31,10 @@ fn preserve_corrupt_history(file_path: &Path) -> Result<PathBuf, String> {
 
 fn corrupt_response(file_path: &Path, message: String) -> Value {
     let backup = preserve_corrupt_history(file_path);
-    let mut paused = WatchHistoryDocument::default();
-    paused.is_history_paused = true;
+    let paused = WatchHistoryDocument {
+        is_history_paused: true,
+        ..Default::default()
+    };
     json!({
         "exists": true,
         "corrupt": true,
@@ -72,8 +74,10 @@ pub fn handle_load(payload: Value) -> Result<Value, CoreError> {
             }));
         }
         Err(err) => {
-            let mut paused = WatchHistoryDocument::default();
-            paused.is_history_paused = true;
+            let paused = WatchHistoryDocument {
+                is_history_paused: true,
+                ..Default::default()
+            };
             return Ok(json!({
                 "exists": true,
                 "corrupt": true,
@@ -88,9 +92,11 @@ pub fn handle_load(payload: Value) -> Result<Value, CoreError> {
     // required fields report unsupportedFutureSchema instead of corrupt_response.
     if let Ok(header) = serde_json::from_slice::<SchemaHeader>(&raw) {
         if header.schema_version > CURRENT_SCHEMA_VERSION {
-            let mut paused = WatchHistoryDocument::default();
-            paused.schema_version = header.schema_version;
-            paused.is_history_paused = true;
+            let paused = WatchHistoryDocument {
+                schema_version: header.schema_version,
+                is_history_paused: true,
+                ..Default::default()
+            };
             return Ok(json!({
                 "exists": true,
                 "corrupt": false,
@@ -107,7 +113,12 @@ pub fn handle_load(payload: Value) -> Result<Value, CoreError> {
     }
     let mut doc: WatchHistoryDocument = match serde_json::from_slice(&raw) {
         Ok(d) => d,
-        Err(err) => return Ok(corrupt_response(path, format!("Failed decoding watch history: {err}"))),
+        Err(err) => {
+            return Ok(corrupt_response(
+                path,
+                format!("Failed decoding watch history: {err}"),
+            ))
+        }
     };
 
     let mut folder_set = HashSet::new();
@@ -286,7 +297,10 @@ pub fn handle_save_atomic(payload: Value) -> Result<Value, CoreError> {
     })();
     if let Err(err) = write_res {
         let _ = fs::remove_file(&tmp_path);
-        return Err(CoreError::new("ioError", format!("Atomic save failed: {err}")));
+        return Err(CoreError::new(
+            "ioError",
+            format!("Atomic save failed: {err}"),
+        ));
     }
     Ok(json!({ "saved": true, "filePath": req.file_path }))
 }

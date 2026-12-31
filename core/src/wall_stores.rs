@@ -21,7 +21,10 @@ fn preserve_corrupt_file(file_path: &Path) -> Option<PathBuf> {
         .file_stem()
         .and_then(|s| s.to_str())
         .unwrap_or("wall-store");
-    let ext = file_path.extension().and_then(|s| s.to_str()).unwrap_or("json");
+    let ext = file_path
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("json");
     let mut candidate = parent.join(format!("{stem}.corrupt.{stamp}.{ext}"));
     let mut counter = 2u32;
     while candidate.exists() {
@@ -70,7 +73,10 @@ fn write_json_atomic(file_path: &str, bytes: &[u8]) -> Result<(), CoreError> {
     })();
     if let Err(err) = res {
         let _ = fs::remove_file(&tmp_path);
-        return Err(CoreError::new("ioError", format!("Atomic save failed: {err}")));
+        return Err(CoreError::new(
+            "ioError",
+            format!("Atomic save failed: {err}"),
+        ));
     }
     Ok(())
 }
@@ -94,11 +100,17 @@ pub struct TasteProfileDoc {
     pub updated_at: Option<String>,
 }
 
-fn default_one() -> i32 { 1 }
+fn default_one() -> i32 {
+    1
+}
 
 fn normalize_taste_key(raw: &str) -> Option<String> {
     let trimmed = raw.trim().to_ascii_lowercase();
-    if trimmed.is_empty() { None } else { Some(trimmed) }
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed)
+    }
 }
 
 fn encode_taste_dialect(doc: &TasteProfileDoc, dialect: &str) -> Result<Vec<u8>, CoreError> {
@@ -135,10 +147,16 @@ fn encode_taste_dialect(doc: &TasteProfileDoc, dialect: &str) -> Result<Vec<u8>,
 
 fn detect_taste_dialect(raw: &Value) -> &'static str {
     if let Some(obj) = raw.as_object() {
-        if obj.contains_key("tagWeights") || obj.contains_key("channelBoosts") || obj.contains_key("schemaVersion") {
+        if obj.contains_key("tagWeights")
+            || obj.contains_key("channelBoosts")
+            || obj.contains_key("schemaVersion")
+        {
             return "linux";
         }
-        if obj.contains_key("TagScores") || obj.contains_key("ChannelScores") || obj.contains_key("Version") {
+        if obj.contains_key("TagScores")
+            || obj.contains_key("ChannelScores")
+            || obj.contains_key("Version")
+        {
             return "windows";
         }
     }
@@ -303,7 +321,12 @@ pub struct WallFeedEntry {
     pub id: String,
     #[serde(default, alias = "Name")]
     pub name: String,
-    #[serde(default, rename = "queryOrURL", alias = "QueryOrUrl", alias = "queryOrUrl")]
+    #[serde(
+        default,
+        rename = "queryOrURL",
+        alias = "QueryOrUrl",
+        alias = "queryOrUrl"
+    )]
     pub query_or_url: String,
     #[serde(default, alias = "Tags")]
     pub tags: Vec<String>,
@@ -311,27 +334,59 @@ pub struct WallFeedEntry {
     pub daily_count: i32,
     #[serde(default = "default_max_height", alias = "MaxHeight")]
     pub max_height: i32,
-    #[serde(default = "default_delivery_mode", alias = "DeliveryMode", alias = "mode")]
+    #[serde(
+        default = "default_delivery_mode",
+        alias = "DeliveryMode",
+        alias = "mode"
+    )]
     pub delivery_mode: String,
     #[serde(default = "default_keep_days", alias = "KeepDays")]
     pub keep_days: i32,
     #[serde(default = "default_true", alias = "Enabled")]
     pub enabled: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none", alias = "ScheduleTime")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        alias = "ScheduleTime"
+    )]
     pub schedule_time: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none", alias = "LastFetchedAt")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        alias = "LastFetchedAt"
+    )]
     pub last_fetched_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none", alias = "LastStatus")]
     pub last_status: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        alias = "DownloadedCount"
+    )]
+    pub downloaded_count: Option<i64>,
 }
 
-fn default_daily_count() -> i32 { 9 }
-fn default_max_height() -> i32 { 1080 }
-fn default_delivery_mode() -> String { "offlineNightly".to_string() }
-fn default_keep_days() -> i32 { 7 }
-fn default_true() -> bool { true }
-fn default_schedule_hour() -> i32 { 3 }
-fn default_trim_window() -> i32 { 30 }
+fn default_daily_count() -> i32 {
+    9
+}
+fn default_max_height() -> i32 {
+    1080
+}
+fn default_delivery_mode() -> String {
+    "offlineNightly".to_string()
+}
+fn default_keep_days() -> i32 {
+    7
+}
+fn default_true() -> bool {
+    true
+}
+fn default_schedule_hour() -> i32 {
+    3
+}
+fn default_trim_window() -> i32 {
+    30
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -378,7 +433,14 @@ fn encode_feeds_dialect(doc: &WallFeedsDoc, dialect: &str) -> Result<Vec<u8>, Co
                     m.insert("id".to_string(), json!(f.id));
                     m.insert("name".to_string(), json!(f.name));
                     m.insert("queryOrURL".to_string(), json!(f.query_or_url));
-                    m.insert("mode".to_string(), json!(if f.delivery_mode == "offlineNightly" { "offlineNightly" } else { "streamLive" }));
+                    m.insert(
+                        "mode".to_string(),
+                        json!(if f.delivery_mode == "offlineNightly" {
+                            "offlineNightly"
+                        } else {
+                            "streamLive"
+                        }),
+                    );
                     if let Some(st) = &f.schedule_time {
                         if !st.is_empty() {
                             m.insert("scheduleTime".to_string(), json!(st));
@@ -395,6 +457,9 @@ fn encode_feeds_dialect(doc: &WallFeedsDoc, dialect: &str) -> Result<Vec<u8>, Co
                             m.insert("lastStatus".to_string(), json!(ls));
                         }
                     }
+                    if let Some(dc) = f.downloaded_count {
+                        m.insert("downloadedCount".to_string(), json!(dc));
+                    }
                     Value::Object(m)
                 })
                 .collect();
@@ -405,18 +470,32 @@ fn encode_feeds_dialect(doc: &WallFeedsDoc, dialect: &str) -> Result<Vec<u8>, Co
                 .feeds
                 .iter()
                 .map(|f| {
-                    json!({
-                        "Id": f.id,
-                        "Name": f.name,
-                        "QueryOrUrl": f.query_or_url,
-                        "Tags": f.tags,
-                        "DailyCount": if f.daily_count >= 16 { 16 } else { 9 },
-                        "MaxHeight": if f.max_height <= 720 { 720 } else { 1080 },
-                        "DeliveryMode": f.delivery_mode,
-                        "KeepDays": f.keep_days.max(1),
-                        "Enabled": f.enabled,
-                        "LastFetchedAt": f.last_fetched_at
-                    })
+                    let mut m = Map::new();
+                    m.insert("Id".to_string(), json!(f.id));
+                    m.insert("Name".to_string(), json!(f.name));
+                    m.insert("QueryOrUrl".to_string(), json!(f.query_or_url));
+                    m.insert("Tags".to_string(), json!(f.tags));
+                    m.insert(
+                        "DailyCount".to_string(),
+                        json!(if f.daily_count >= 16 { 16 } else { 9 }),
+                    );
+                    m.insert(
+                        "MaxHeight".to_string(),
+                        json!(if f.max_height <= 720 { 720 } else { 1080 }),
+                    );
+                    m.insert("DeliveryMode".to_string(), json!(f.delivery_mode));
+                    m.insert("KeepDays".to_string(), json!(f.keep_days.max(1)));
+                    m.insert("Enabled".to_string(), json!(f.enabled));
+                    m.insert("LastFetchedAt".to_string(), json!(f.last_fetched_at));
+                    if let Some(ls) = &f.last_status {
+                        if !ls.is_empty() {
+                            m.insert("LastStatus".to_string(), json!(ls));
+                        }
+                    }
+                    if let Some(dc) = f.downloaded_count {
+                        m.insert("DownloadedCount".to_string(), json!(dc));
+                    }
+                    Value::Object(m)
                 })
                 .collect();
             let mut root = Map::new();
@@ -432,27 +511,62 @@ fn encode_feeds_dialect(doc: &WallFeedsDoc, dialect: &str) -> Result<Vec<u8>, Co
                 .feeds
                 .iter()
                 .map(|f| {
-                    json!({
-                        "id": f.id,
-                        "name": f.name,
-                        "queryOrURL": f.query_or_url,
-                        "tags": f.tags,
-                        "dailyCount": if f.daily_count >= 16 { 16 } else { 9 },
-                        "maxHeight": if f.max_height <= 720 { 720 } else { 1080 },
-                        "deliveryMode": f.delivery_mode,
-                        "keepDays": f.keep_days.max(1),
-                        "enabled": f.enabled
-                    })
+                    let mut m = Map::new();
+                    m.insert("id".to_string(), json!(f.id));
+                    m.insert("name".to_string(), json!(f.name));
+                    m.insert("queryOrURL".to_string(), json!(f.query_or_url));
+                    m.insert("tags".to_string(), json!(f.tags));
+                    m.insert(
+                        "dailyCount".to_string(),
+                        json!(if f.daily_count >= 16 { 16 } else { 9 }),
+                    );
+                    m.insert(
+                        "maxHeight".to_string(),
+                        json!(if f.max_height <= 720 { 720 } else { 1080 }),
+                    );
+                    m.insert("deliveryMode".to_string(), json!(f.delivery_mode));
+                    m.insert("keepDays".to_string(), json!(f.keep_days.max(1)));
+                    m.insert("enabled".to_string(), json!(f.enabled));
+                    if let Some(lf) = &f.last_fetched_at {
+                        if !lf.is_empty() {
+                            m.insert("lastFetchedAt".to_string(), json!(lf));
+                        }
+                    }
+                    if let Some(ls) = &f.last_status {
+                        if !ls.is_empty() {
+                            m.insert("lastStatus".to_string(), json!(ls));
+                        }
+                    }
+                    if let Some(dc) = f.downloaded_count {
+                        m.insert("downloadedCount".to_string(), json!(dc));
+                    }
+                    Value::Object(m)
                 })
                 .collect();
             let mut root = Map::new();
             root.insert("version".to_string(), json!(ver));
             root.insert("feeds".to_string(), Value::Array(feeds));
-            root.insert("scheduleHour".to_string(), json!(doc.schedule_hour.clamp(0, 23)));
-            root.insert("scheduleMinute".to_string(), json!(doc.schedule_minute.clamp(0, 59)));
+            root.insert(
+                "scheduleHour".to_string(),
+                json!(doc.schedule_hour.clamp(0, 23)),
+            );
+            root.insert(
+                "scheduleMinute".to_string(),
+                json!(doc.schedule_minute.clamp(0, 59)),
+            );
             root.insert("scheduleEnabled".to_string(), json!(doc.schedule_enabled));
-            root.insert("boostSimilarToFavorites".to_string(), json!(doc.boost_similar_to_favorites));
-            root.insert("trimWindowSeconds".to_string(), json!(if doc.trim_window_seconds >= 60 { 60 } else { 30 }));
+            root.insert(
+                "boostSimilarToFavorites".to_string(),
+                json!(doc.boost_similar_to_favorites),
+            );
+            root.insert(
+                "trimWindowSeconds".to_string(),
+                json!(if doc.trim_window_seconds >= 60 {
+                    60
+                } else {
+                    30
+                }),
+            );
             for (k, v) in &doc.extra {
                 root.entry(k.clone()).or_insert_with(|| v.clone());
             }
@@ -556,7 +670,10 @@ pub fn handle_feeds_save(payload: Value) -> Result<Value, CoreError> {
 
 fn detect_favorites_dialect(val: &Value) -> &'static str {
     if let Some(obj) = val.as_object() {
-        if obj.contains_key("favorites") || obj.contains_key("superFavorites") || obj.contains_key("schemaVersion") {
+        if obj.contains_key("favorites")
+            || obj.contains_key("superFavorites")
+            || obj.contains_key("schemaVersion")
+        {
             return "linux";
         }
     }
@@ -642,14 +759,25 @@ pub fn handle_favorites_load(payload: Value) -> Result<Value, CoreError> {
     let dialect = detect_favorites_dialect(&parsed);
     if let Some(obj) = parsed.as_object_mut() {
         if dialect == "linux" {
-            let ver = obj.get("schemaVersion").and_then(Value::as_i64).unwrap_or(1).max(1);
+            let ver = obj
+                .get("schemaVersion")
+                .and_then(Value::as_i64)
+                .unwrap_or(1)
+                .max(1);
             obj.insert("schemaVersion".to_string(), json!(ver));
-            obj.entry("favorites".to_string()).or_insert_with(|| json!([]));
-            obj.entry("superFavorites".to_string()).or_insert_with(|| json!([]));
+            obj.entry("favorites".to_string())
+                .or_insert_with(|| json!([]));
+            obj.entry("superFavorites".to_string())
+                .or_insert_with(|| json!([]));
         } else {
-            let ver = obj.get("version").and_then(Value::as_i64).unwrap_or(1).max(1);
+            let ver = obj
+                .get("version")
+                .and_then(Value::as_i64)
+                .unwrap_or(1)
+                .max(1);
             obj.insert("version".to_string(), json!(ver));
-            obj.entry("records".to_string()).or_insert_with(|| json!({}));
+            obj.entry("records".to_string())
+                .or_insert_with(|| json!({}));
         }
     }
     Ok(json!({
@@ -670,7 +798,10 @@ pub fn handle_favorites_save(payload: Value) -> Result<Value, CoreError> {
         .cloned()
         .ok_or_else(|| CoreError::new("invalidPayload", "wall.favorites_save: missing document"))?;
     if !doc.is_object() {
-        return Err(CoreError::new("invalidPayload", "wall.favorites_save: document must be an object"));
+        return Err(CoreError::new(
+            "invalidPayload",
+            "wall.favorites_save: document must be an object",
+        ));
     }
     let dialect = payload
         .get("dialect")
@@ -687,8 +818,10 @@ pub fn handle_favorites_save(payload: Value) -> Result<Value, CoreError> {
                 .max(1);
             obj.remove("version");
             obj.insert("schemaVersion".to_string(), json!(ver));
-            obj.entry("favorites".to_string()).or_insert_with(|| json!([]));
-            obj.entry("superFavorites".to_string()).or_insert_with(|| json!([]));
+            obj.entry("favorites".to_string())
+                .or_insert_with(|| json!([]));
+            obj.entry("superFavorites".to_string())
+                .or_insert_with(|| json!([]));
         } else {
             let ver = obj
                 .get("version")
@@ -698,11 +831,13 @@ pub fn handle_favorites_save(payload: Value) -> Result<Value, CoreError> {
                 .max(1);
             obj.remove("schemaVersion");
             obj.insert("version".to_string(), json!(ver));
-            obj.entry("records".to_string()).or_insert_with(|| json!({}));
+            obj.entry("records".to_string())
+                .or_insert_with(|| json!({}));
         }
     }
-    let bytes = serde_json::to_vec_pretty(&doc)
-        .map_err(|e| CoreError::new("serializeError", format!("favorites serialize failed: {e}")))?;
+    let bytes = serde_json::to_vec_pretty(&doc).map_err(|e| {
+        CoreError::new("serializeError", format!("favorites serialize failed: {e}"))
+    })?;
     write_json_atomic(file_path, &bytes)?;
     Ok(json!({ "saved": true, "filePath": file_path, "dialect": dialect }))
 }
@@ -737,9 +872,18 @@ mod tests {
         assert_eq!(rec["score"], 6.0);
         assert_eq!(rec["document"]["keepCount"], 1);
 
-        handle_taste_save(json!({ "filePath": mac_path, "document": rec["document"], "dialect": "macos" })).unwrap();
-        handle_taste_save(json!({ "filePath": win_path, "document": rec["document"], "dialect": "windows" })).unwrap();
-        handle_taste_save(json!({ "filePath": lin_path, "document": rec["document"], "dialect": "linux" })).unwrap();
+        handle_taste_save(
+            json!({ "filePath": mac_path, "document": rec["document"], "dialect": "macos" }),
+        )
+        .unwrap();
+        handle_taste_save(
+            json!({ "filePath": win_path, "document": rec["document"], "dialect": "windows" }),
+        )
+        .unwrap();
+        handle_taste_save(
+            json!({ "filePath": lin_path, "document": rec["document"], "dialect": "linux" }),
+        )
+        .unwrap();
 
         let mac_raw: Value = serde_json::from_slice(&fs::read(&mac_path).unwrap()).unwrap();
         assert!(mac_raw.get("tagScores").is_some() && mac_raw.get("version").is_some());
@@ -748,7 +892,11 @@ mod tests {
         let lin_raw: Value = serde_json::from_slice(&fs::read(&lin_path).unwrap()).unwrap();
         assert!(lin_raw.get("tagWeights").is_some() && lin_raw.get("schemaVersion").is_some());
 
-        for (p, expected_dialect) in [(&mac_path, "macos"), (&win_path, "windows"), (&lin_path, "linux")] {
+        for (p, expected_dialect) in [
+            (&mac_path, "macos"),
+            (&win_path, "windows"),
+            (&lin_path, "linux"),
+        ] {
             let loaded = handle_taste_load(json!({ "filePath": p })).unwrap();
             assert_eq!(loaded["dialect"], expected_dialect);
             assert_eq!(loaded["document"]["tagScores"]["sci-fi"], 2.0);
@@ -782,8 +930,14 @@ mod tests {
                 "lastFetchedAt": "2026-12-31T00:00:00Z"
             }]
         });
-        handle_feeds_save(json!({ "filePath": mac_feeds, "document": feed_doc, "dialect": "macos" })).unwrap();
-        handle_feeds_save(json!({ "filePath": lin_feeds, "document": feed_doc, "dialect": "linux" })).unwrap();
+        handle_feeds_save(
+            json!({ "filePath": mac_feeds, "document": feed_doc, "dialect": "macos" }),
+        )
+        .unwrap();
+        handle_feeds_save(
+            json!({ "filePath": lin_feeds, "document": feed_doc, "dialect": "linux" }),
+        )
+        .unwrap();
 
         let mac_l = handle_feeds_load(json!({ "filePath": mac_feeds })).unwrap();
         assert_eq!(mac_l["dialect"], "macos");
@@ -806,8 +960,14 @@ mod tests {
             "dialect": "linux",
             "document": { "schemaVersion": 1, "favorites": ["/v.mp4"], "superFavorites": ["/v.mp4"] }
         })).unwrap();
-        assert_eq!(handle_favorites_load(json!({ "filePath": mac_favs })).unwrap()["dialect"], "macos");
-        assert_eq!(handle_favorites_load(json!({ "filePath": lin_favs })).unwrap()["dialect"], "linux");
+        assert_eq!(
+            handle_favorites_load(json!({ "filePath": mac_favs })).unwrap()["dialect"],
+            "macos"
+        );
+        assert_eq!(
+            handle_favorites_load(json!({ "filePath": lin_favs })).unwrap()["dialect"],
+            "linux"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }

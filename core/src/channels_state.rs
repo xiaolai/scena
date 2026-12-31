@@ -142,7 +142,10 @@ pub fn dispatch(op: &str, payload: Value) -> Result<Value, CoreError> {
         "channels_state.merge_delta" => handle_merge_delta(payload),
         "channels_state.validate_descriptor" => handle_validate_descriptor(payload),
         "channels_state.effective_enabled" => handle_effective_enabled(payload),
-        other => Err(CoreError::new("unknownOp", format!("Unsupported op: {other}"))),
+        other => Err(CoreError::new(
+            "unknownOp",
+            format!("Unsupported op: {other}"),
+        )),
     }
 }
 
@@ -185,9 +188,7 @@ fn dedupe_preserving_order(items: impl IntoIterator<Item = String>) -> Vec<Strin
     out
 }
 
-fn normalize_extra_hosts(
-    raw: BTreeMap<String, Vec<String>>,
-) -> BTreeMap<String, Vec<String>> {
+fn normalize_extra_hosts(raw: BTreeMap<String, Vec<String>>) -> BTreeMap<String, Vec<String>> {
     let mut out = BTreeMap::new();
     for (channel_id, hosts) in raw {
         let cid = channel_id.trim();
@@ -304,9 +305,11 @@ fn preserve_corrupt_backup_ms_at(file_path: &Path, epoch_ms: u128) -> Result<Pat
 
 fn corrupt_response(file_path: &Path, message: String) -> Value {
     let backup = preserve_corrupt_backup_ms(file_path);
-    let mut state = ChannelsState::default();
     // Do not silently re-migrate or overwrite recovered corrupt state on load.
-    state.migrated_from_plugins_state = true;
+    let state = ChannelsState {
+        migrated_from_plugins_state: true,
+        ..Default::default()
+    };
     json!({
         "exists": true,
         "corrupt": true,
@@ -329,32 +332,34 @@ fn migrate_from_legacy_snapshot(
         Some(set) => set.contains(id),
         None => true,
     };
-    let mut state = ChannelsState::default();
-    state.disabled_ids = dedupe_sorted(
-        legacy
-            .disabled_ids
-            .unwrap_or_default()
-            .into_iter()
-            .map(|id| migrate_legacy_id(&id))
-            .filter(|id| matches_known(id)),
-    );
-    state.pinned_ids = dedupe_preserving_order(
-        legacy
-            .pinned_channel_ids
-            .unwrap_or_default()
-            .into_iter()
-            .map(|id| migrate_legacy_id(&id))
-            .filter(|id| matches_known(id)),
-    );
-    state.channel_order = dedupe_preserving_order(
-        legacy
-            .channel_order
-            .unwrap_or_default()
-            .into_iter()
-            .map(|id| migrate_legacy_id(&id))
-            .filter(|id| matches_known(id)),
-    );
-    state.migrated_from_plugins_state = true;
+    let state = ChannelsState {
+        disabled_ids: dedupe_sorted(
+            legacy
+                .disabled_ids
+                .unwrap_or_default()
+                .into_iter()
+                .map(|id| migrate_legacy_id(&id))
+                .filter(|id| matches_known(id)),
+        ),
+        pinned_ids: dedupe_preserving_order(
+            legacy
+                .pinned_channel_ids
+                .unwrap_or_default()
+                .into_iter()
+                .map(|id| migrate_legacy_id(&id))
+                .filter(|id| matches_known(id)),
+        ),
+        channel_order: dedupe_preserving_order(
+            legacy
+                .channel_order
+                .unwrap_or_default()
+                .into_iter()
+                .map(|id| migrate_legacy_id(&id))
+                .filter(|id| matches_known(id)),
+        ),
+        migrated_from_plugins_state: true,
+        ..Default::default()
+    };
     Some(state)
 }
 
@@ -379,11 +384,16 @@ fn handle_load(payload: Value) -> Result<Value, CoreError> {
             if req.auto_migrate {
                 if let Some(legacy_str) = req.legacy_plugins_state_path.as_deref() {
                     let legacy_path = Path::new(legacy_str);
-                    let known_set: Option<HashSet<String>> = req
-                        .known_channel_ids
-                        .map(|v| v.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect());
+                    let known_set: Option<HashSet<String>> = req.known_channel_ids.map(|v| {
+                        v.into_iter()
+                            .map(|s| s.trim().to_string())
+                            .filter(|s| !s.is_empty())
+                            .collect()
+                    });
                     if legacy_path.is_file() {
-                        if let Some(migrated) = migrate_from_legacy_snapshot(legacy_path, known_set.as_ref()) {
+                        if let Some(migrated) =
+                            migrate_from_legacy_snapshot(legacy_path, known_set.as_ref())
+                        {
                             return Ok(json!({
                                 "exists": false,
                                 "corrupt": false,
@@ -404,8 +414,10 @@ fn handle_load(payload: Value) -> Result<Value, CoreError> {
             }));
         }
         Err(err) => {
-            let mut state = ChannelsState::default();
-            state.migrated_from_plugins_state = true;
+            let state = ChannelsState {
+                migrated_from_plugins_state: true,
+                ..Default::default()
+            };
             return Ok(json!({
                 "exists": true,
                 "corrupt": true,
@@ -421,9 +433,11 @@ fn handle_load(payload: Value) -> Result<Value, CoreError> {
 
     if let Ok(header) = serde_json::from_slice::<SchemaHeader>(&raw) {
         if header.schema_version > CURRENT_SCHEMA_VERSION {
-            let mut state = ChannelsState::default();
-            state.schema_version = header.schema_version;
-            state.migrated_from_plugins_state = true;
+            let state = ChannelsState {
+                schema_version: header.schema_version,
+                migrated_from_plugins_state: true,
+                ..Default::default()
+            };
             return Ok(json!({
                 "exists": true,
                 "corrupt": false,
@@ -466,8 +480,9 @@ fn handle_save_atomic(payload: Value) -> Result<Value, CoreError> {
         #[serde(default)]
         allow_replace_corrupt: bool,
     }
-    let req: Req = serde_json::from_value(payload)
-        .map_err(|e| CoreError::new("invalidPayload", format!("channels_state.save_atomic: {e}")))?;
+    let req: Req = serde_json::from_value(payload).map_err(|e| {
+        CoreError::new("invalidPayload", format!("channels_state.save_atomic: {e}"))
+    })?;
 
     if req.state.schema_version > CURRENT_SCHEMA_VERSION {
         return Err(CoreError::new(
@@ -554,7 +569,10 @@ fn handle_save_atomic(payload: Value) -> Result<Value, CoreError> {
     })();
     if let Err(err) = write_res {
         let _ = fs::remove_file(&tmp_path);
-        return Err(CoreError::new("ioError", format!("Atomic save failed: {err}")));
+        return Err(CoreError::new(
+            "ioError",
+            format!("Atomic save failed: {err}"),
+        ));
     }
 
     #[cfg(unix)]
@@ -570,7 +588,11 @@ fn handle_save_atomic(payload: Value) -> Result<Value, CoreError> {
 }
 
 fn check_disjoint(a: &[String], b: &[String], a_name: &str, b_name: &str) -> Result<(), CoreError> {
-    let set_a: HashSet<&str> = a.iter().map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
+    let set_a: HashSet<&str> = a
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .collect();
     for item in b {
         let trimmed = item.trim();
         if !trimmed.is_empty() && set_a.contains(trimmed) {
@@ -603,13 +625,14 @@ fn validate_descriptor_value(
     }
 
     let desc = validate_manifest_value(raw)?;
-    let store_id = desc
-        .isolated_data_store_id
-        .as_deref()
-        .ok_or_else(|| CoreError::new("invalidManifest", "Missing resolved isolatedDataStoreID."))?;
+    let store_id = desc.isolated_data_store_id.as_deref().ok_or_else(|| {
+        CoreError::new("invalidManifest", "Missing resolved isolatedDataStoreID.")
+    })?;
     let shared_default = shared_default_data_store_id();
     let shared_secret = shared_secret_data_store_id();
-    if store_id.eq_ignore_ascii_case(&shared_default) || store_id.eq_ignore_ascii_case(&shared_secret) {
+    if store_id.eq_ignore_ascii_case(&shared_default)
+        || store_id.eq_ignore_ascii_case(&shared_secret)
+    {
         return Err(CoreError::new(
             "reservedDataStoreID",
             "isolatedDataStoreID uses a reserved shared profile UUID.",
@@ -630,7 +653,10 @@ fn validate_descriptor_value(
     }
 
     for cid in &check_ids {
-        if reserved_plugin_ids.iter().any(|r| r.eq_ignore_ascii_case(cid)) {
+        if reserved_plugin_ids
+            .iter()
+            .any(|r| r.eq_ignore_ascii_case(cid))
+        {
             return Err(CoreError::new(
                 "reservedPluginID",
                 format!("Channel ID '{cid}' conflicts with a registered plugin ID."),
@@ -644,7 +670,10 @@ fn validate_descriptor_value(
         }
     }
 
-    if existing_store_ids.iter().any(|s| s.eq_ignore_ascii_case(store_id)) {
+    if existing_store_ids
+        .iter()
+        .any(|s| s.eq_ignore_ascii_case(store_id))
+    {
         return Err(CoreError::new(
             "duplicateDataStoreID",
             format!("isolatedDataStoreID '{store_id}' conflicts with an existing channel."),
@@ -658,8 +687,18 @@ pub fn apply_delta(
     base: &ChannelsState,
     delta: ChannelsStateDelta,
 ) -> Result<(ChannelsState, bool), CoreError> {
-    check_disjoint(&delta.enable_ids, &delta.disable_ids, "enableIds", "disableIds")?;
-    check_disjoint(&delta.add_secret_ids, &delta.remove_secret_ids, "addSecretIds", "removeSecretIds")?;
+    check_disjoint(
+        &delta.enable_ids,
+        &delta.disable_ids,
+        "enableIds",
+        "disableIds",
+    )?;
+    check_disjoint(
+        &delta.add_secret_ids,
+        &delta.remove_secret_ids,
+        "addSecretIds",
+        "removeSecretIds",
+    )?;
     check_disjoint(&delta.pin_ids, &delta.unpin_ids, "pinIds", "unpinIds")?;
 
     let prev = canonicalize_state(base.clone());
@@ -764,10 +803,16 @@ pub fn apply_delta(
         }
         let to_remove: HashSet<String> = hosts
             .into_iter()
-            .filter_map(|h| normalize_host_pattern(&h).or_else(|| {
-                let t = h.trim().to_ascii_lowercase();
-                if t.is_empty() { None } else { Some(t) }
-            }))
+            .filter_map(|h| {
+                normalize_host_pattern(&h).or_else(|| {
+                    let t = h.trim().to_ascii_lowercase();
+                    if t.is_empty() {
+                        None
+                    } else {
+                        Some(t)
+                    }
+                })
+            })
             .collect();
         if let Some(entry) = next.extra_allowed_hosts.get_mut(cid) {
             entry.retain(|e| !to_remove.contains(e));
@@ -839,7 +884,8 @@ pub fn apply_delta(
         next.secret_ids.retain(|id| !rm_set.contains(id));
         next.pinned_ids.retain(|id| !rm_set.contains(id));
         next.channel_order.retain(|id| !rm_set.contains(id));
-        next.extra_allowed_hosts.retain(|cid, _| !rm_set.contains(cid));
+        next.extra_allowed_hosts
+            .retain(|cid, _| !rm_set.contains(cid));
         next.custom_channels
             .retain(|c| !rm_lower.contains(&c.id.to_ascii_lowercase()));
     }
@@ -856,8 +902,9 @@ fn handle_merge_delta(payload: Value) -> Result<Value, CoreError> {
         state: ChannelsState,
         delta: ChannelsStateDelta,
     }
-    let req: Req = serde_json::from_value(payload)
-        .map_err(|e| CoreError::new("invalidPayload", format!("channels_state.merge_delta: {e}")))?;
+    let req: Req = serde_json::from_value(payload).map_err(|e| {
+        CoreError::new("invalidPayload", format!("channels_state.merge_delta: {e}"))
+    })?;
     let (state, changed) = apply_delta(&req.state, req.delta)?;
     Ok(json!({ "state": state, "changed": changed }))
 }
@@ -875,7 +922,10 @@ fn handle_validate_descriptor(payload: Value) -> Result<Value, CoreError> {
         reserved_plugin_ids: Vec<String>,
     }
     let req: Req = serde_json::from_value(payload).map_err(|e| {
-        CoreError::new("invalidPayload", format!("channels_state.validate_descriptor: {e}"))
+        CoreError::new(
+            "invalidPayload",
+            format!("channels_state.validate_descriptor: {e}"),
+        )
     })?;
     let desc = validate_descriptor_value(
         &req.descriptor,
@@ -899,7 +949,10 @@ fn handle_effective_enabled(payload: Value) -> Result<Value, CoreError> {
         known_channel_ids: Option<Vec<String>>,
     }
     let req: Req = serde_json::from_value(payload).map_err(|e| {
-        CoreError::new("invalidPayload", format!("channels_state.effective_enabled: {e}"))
+        CoreError::new(
+            "invalidPayload",
+            format!("channels_state.effective_enabled: {e}"),
+        )
     })?;
     let cid = req.channel_id.trim();
     let known = match &req.known_channel_ids {
@@ -957,11 +1010,20 @@ mod tests {
         assert_eq!(loaded["migratedNow"], false);
         assert_eq!(loaded["state"]["schemaVersion"], 1);
         assert_eq!(loaded["state"]["masterEnabled"], true);
-        assert_eq!(loaded["state"]["disabledIds"], json!(["com.scena.plugin.oldsite"]));
-        assert_eq!(loaded["state"]["pinnedIds"], json!(["com.scenaplayer.plugin.primevideo"]));
+        assert_eq!(
+            loaded["state"]["disabledIds"],
+            json!(["com.scena.plugin.oldsite"])
+        );
+        assert_eq!(
+            loaded["state"]["pinnedIds"],
+            json!(["com.scenaplayer.plugin.primevideo"])
+        );
         assert_eq!(
             loaded["state"]["channelOrder"],
-            json!(["com.scenaplayer.plugin.primevideo", "com.scenaplayer.plugin.netflix"])
+            json!([
+                "com.scenaplayer.plugin.primevideo",
+                "com.scenaplayer.plugin.netflix"
+            ])
         );
         assert_eq!(loaded["state"]["migratedFromPluginsState"], true);
 
@@ -1000,14 +1062,26 @@ mod tests {
 
         assert_eq!(loaded["exists"], false);
         assert_eq!(loaded["migratedNow"], true);
-        assert_eq!(loaded["state"]["disabledIds"], json!(["com.scenaplayer.plugin.primevideo"]));
-        assert_eq!(loaded["state"]["pinnedIds"], json!(["com.scenaplayer.plugin.netflix"]));
+        assert_eq!(
+            loaded["state"]["disabledIds"],
+            json!(["com.scenaplayer.plugin.primevideo"])
+        );
+        assert_eq!(
+            loaded["state"]["pinnedIds"],
+            json!(["com.scenaplayer.plugin.netflix"])
+        );
         assert_eq!(
             loaded["state"]["channelOrder"],
-            json!(["com.scenaplayer.plugin.primevideo", "com.scenaplayer.plugin.netflix"])
+            json!([
+                "com.scenaplayer.plugin.primevideo",
+                "com.scenaplayer.plugin.netflix"
+            ])
         );
         assert_eq!(loaded["state"]["migratedFromPluginsState"], true);
-        assert!(!state_file.exists(), "load must not write channels-state.json as a side effect");
+        assert!(
+            !state_file.exists(),
+            "load must not write channels-state.json as a side effect"
+        );
         assert_eq!(fs::read(&legacy_file).unwrap(), legacy_bytes);
 
         let _ = fs::remove_dir_all(&dir);
@@ -1062,9 +1136,11 @@ mod tests {
         let dir = temp_dir("save");
         let state_file = dir.join("channels-state.json");
 
-        let mut st = ChannelsState::default();
-        st.disabled_ids = vec!["b".into(), "a".into(), "b".into()];
-        st.migrated_from_plugins_state = true;
+        let st = ChannelsState {
+            disabled_ids: vec!["b".into(), "a".into(), "b".into()],
+            migrated_from_plugins_state: true,
+            ..Default::default()
+        };
         let saved = handle_save_atomic(json!({
             "filePath": state_file.to_string_lossy(),
             "state": st
@@ -1274,10 +1350,16 @@ mod tests {
         assert_eq!(st.custom_channels.len(), 1);
         assert_eq!(st.custom_channels[0].id, "com.example.descriptor.alias");
         assert_eq!(st.custom_channels[0].name, "Alias V2");
-        assert_eq!(st.custom_channels[0].home_url, "https://alias.example.org/v2");
+        assert_eq!(
+            st.custom_channels[0].home_url,
+            "https://alias.example.org/v2"
+        );
 
         // Distinct channel colliding on another entry's store ID must still fail.
-        let alias_store = st.custom_channels[0].isolated_data_store_id.clone().unwrap();
+        let alias_store = st.custom_channels[0]
+            .isolated_data_store_id
+            .clone()
+            .unwrap();
         let collision = handle_merge_delta(json!({
             "state": r2["state"],
             "delta": {
@@ -1300,44 +1382,65 @@ mod tests {
         let file = dir.join("channels-state.json");
         let call = |op_name: &str, payload: Value| -> Value {
             let cmd = json!({ "op": op_name, "payload": payload });
-            let (code, op, out) = crate::dispatch::dispatch_bytes(&serde_json::to_vec(&cmd).unwrap());
-            assert_eq!(code, 0, "op {op_name} failed: {}", String::from_utf8_lossy(&out));
+            let (code, op, out) =
+                crate::dispatch::dispatch_bytes(&serde_json::to_vec(&cmd).unwrap());
+            assert_eq!(
+                code,
+                0,
+                "op {op_name} failed: {}",
+                String::from_utf8_lossy(&out)
+            );
             assert_eq!(op.as_deref(), Some(op_name));
             let v: Value = serde_json::from_slice(&out).unwrap();
             assert_eq!(v["ok"], true);
             v["data"].clone()
         };
 
-        let loaded = call("channels_state.load", json!({ "filePath": file.to_string_lossy() }));
+        let loaded = call(
+            "channels_state.load",
+            json!({ "filePath": file.to_string_lossy() }),
+        );
         assert_eq!(loaded["exists"], false);
 
-        let valid = call("channels_state.validate_descriptor", json!({
-            "descriptor": {
-                "id": "com.example.dispatch",
-                "name": "Dispatch Test",
-                "homeURL": "https://dispatch.example.org/",
-                "allowedHosts": ["dispatch.example.org"]
-            }
-        }));
+        let valid = call(
+            "channels_state.validate_descriptor",
+            json!({
+                "descriptor": {
+                    "id": "com.example.dispatch",
+                    "name": "Dispatch Test",
+                    "homeURL": "https://dispatch.example.org/",
+                    "allowedHosts": ["dispatch.example.org"]
+                }
+            }),
+        );
         assert_eq!(valid["valid"], true);
 
-        let merged = call("channels_state.merge_delta", json!({
-            "state": loaded["state"],
-            "delta": { "pinIds": ["com.example.dispatch"], "addSecretIds": ["com.example.dispatch"] }
-        }));
+        let merged = call(
+            "channels_state.merge_delta",
+            json!({
+                "state": loaded["state"],
+                "delta": { "pinIds": ["com.example.dispatch"], "addSecretIds": ["com.example.dispatch"] }
+            }),
+        );
         assert_eq!(merged["changed"], true);
 
-        let saved = call("channels_state.save_atomic", json!({
-            "filePath": file.to_string_lossy(),
-            "state": merged["state"]
-        }));
+        let saved = call(
+            "channels_state.save_atomic",
+            json!({
+                "filePath": file.to_string_lossy(),
+                "state": merged["state"]
+            }),
+        );
         assert_eq!(saved["saved"], true);
 
-        let eff = call("channels_state.effective_enabled", json!({
-            "state": merged["state"],
-            "channelId": "com.example.dispatch",
-            "isSecretRevealed": false
-        }));
+        let eff = call(
+            "channels_state.effective_enabled",
+            json!({
+                "state": merged["state"],
+                "channelId": "com.example.dispatch",
+                "isSecretRevealed": false
+            }),
+        );
         assert_eq!(eff["enabled"], true);
         assert_eq!(eff["isPinned"], true);
         assert_eq!(eff["isSecret"], true);

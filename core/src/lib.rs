@@ -1,21 +1,26 @@
 #![deny(unsafe_code)]
 
-#[allow(dead_code)]
+#[allow(dead_code, clippy::redundant_static_lifetimes)]
 #[path = "../generated/spina_defaults.rs"]
 pub mod spina_defaults;
 
 pub mod audio_dsp;
 pub mod channels_state;
+pub mod cli;
 pub mod deeplink;
 pub mod dispatch;
 #[allow(unsafe_code)]
 pub mod ffi;
+mod fs_atomic;
+pub mod library;
 pub mod media;
 mod media_cleanup;
 mod media_nfo;
 pub mod playback_policy;
+pub mod plugins;
 pub mod podcast;
 mod podcast_opml;
+pub mod podcast_store;
 mod podcast_text;
 mod podcast_xiaoyuzhou;
 pub mod preferences;
@@ -24,14 +29,17 @@ mod ratings_cache_maintenance;
 mod ratings_cache_ops;
 pub mod ratings_db;
 mod ratings_db_import;
+pub mod ratings_http;
 pub mod ratings_match;
 pub mod subtitle;
 mod subtitle_decode;
 pub mod wall;
+mod wall_feeds;
 mod wall_stores;
 pub mod watch_history;
 mod watch_history_io;
 pub mod webchannel;
+pub mod webchannel_pool;
 mod webchannel_validate;
 mod webchannel_watch;
 
@@ -87,11 +95,13 @@ pub(crate) fn reject_forbidden_xml_directives(data: &[u8]) -> Result<(), &'stati
 }
 
 pub(crate) fn decode_utf16_bytes(bytes: &[u8], little_endian: bool) -> Option<String> {
-    if bytes.len() % 2 != 0 {
+    if !bytes.len().is_multiple_of(2) {
         return None;
     }
     let units: Vec<u16> = bytes
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|chunk| {
             if little_endian {
                 u16::from_le_bytes([chunk[0], chunk[1]])
@@ -125,11 +135,11 @@ pub(crate) fn decode_xml_to_utf8(data: &[u8]) -> Result<std::borrow::Cow<'_, str
 }
 
 pub(crate) fn decode_utf32_bytes(bytes: &[u8], little_endian: bool) -> Option<String> {
-    if bytes.len() % 4 != 0 {
+    if !bytes.len().is_multiple_of(4) {
         return None;
     }
     let mut out = String::with_capacity(bytes.len() / 4);
-    for chunk in bytes.chunks_exact(4) {
+    for chunk in bytes.as_chunks::<4>().0 {
         let code = if little_endian {
             u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]])
         } else {
@@ -150,7 +160,12 @@ pub(crate) fn decode_base64_or_text(
     if let Some(b64) = data_base64 {
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(b64.trim())
-            .map_err(|e| ("invalidBase64".to_string(), format!("Invalid base64 payload: {e}")))?;
+            .map_err(|e| {
+                (
+                    "invalidBase64".to_string(),
+                    format!("Invalid base64 payload: {e}"),
+                )
+            })?;
         if bytes.len() > max_bytes {
             return Err((
                 "payloadTooLarge".to_string(),

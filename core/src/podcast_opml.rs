@@ -27,7 +27,10 @@ pub fn parse_opml(data: &[u8]) -> Result<Vec<OPMLSubscription>, CoreError> {
         ));
     }
     reject_forbidden_xml_directives(data).map_err(|code| {
-        CoreError::new(code, "OPML XML contains forbidden DOCTYPE or ENTITY declarations.")
+        CoreError::new(
+            code,
+            "OPML XML contains forbidden DOCTYPE or ENTITY declarations.",
+        )
     })?;
 
     let xml = crate::decode_xml_to_utf8(data)?;
@@ -109,7 +112,10 @@ pub fn parse_opml(data: &[u8]) -> Result<Vec<OPMLSubscription>, CoreError> {
     if !open_stack.is_empty() {
         return Err(CoreError::new(
             "malformedXML",
-            format!("Truncated OPML XML: unclosed element <{}>.", open_stack.last().unwrap()),
+            format!(
+                "Truncated OPML XML: unclosed element <{}>.",
+                open_stack.last().unwrap()
+            ),
         ));
     }
 

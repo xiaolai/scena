@@ -10,7 +10,10 @@ pub fn dispatch(op: &str, payload: Value) -> Result<Value, CoreError> {
     match op {
         "playback.handle_eof" => handle_eof(payload),
         "playback.sleep_fade" => handle_sleep_fade(payload),
-        other => Err(CoreError::new("unknownOp", format!("Unsupported playback op: {other}"))),
+        other => Err(CoreError::new(
+            "unknownOp",
+            format!("Unsupported playback op: {other}"),
+        )),
     }
 }
 
@@ -135,9 +138,21 @@ pub fn compute_sleep_fade(
     user_modified_volume: bool,
     should_fade: bool,
 ) -> SleepFadePlan {
-    let total = if total_seconds.is_finite() { total_seconds.max(0.0) } else { 0.0 };
-    let init_vol = if initial_volume.is_finite() { initial_volume.max(0.0) } else { 0.0 };
-    let base_fade = if fade_duration_seconds.is_finite() { fade_duration_seconds.max(0.0) } else { DEFAULT_FADE_DURATION_SECONDS };
+    let total = if total_seconds.is_finite() {
+        total_seconds.max(0.0)
+    } else {
+        0.0
+    };
+    let init_vol = if initial_volume.is_finite() {
+        initial_volume.max(0.0)
+    } else {
+        0.0
+    };
+    let base_fade = if fade_duration_seconds.is_finite() {
+        fade_duration_seconds.max(0.0)
+    } else {
+        DEFAULT_FADE_DURATION_SECONDS
+    };
     let n_steps = fade_steps.max(1);
 
     let effective_fade = if !should_fade || total <= 0.0 || base_fade <= 0.0 {
@@ -193,10 +208,18 @@ fn handle_sleep_fade(payload: Value) -> Result<Value, CoreError> {
         #[serde(default = "default_true")]
         should_fade: bool,
     }
-    fn default_vol() -> f64 { 1.0 }
-    fn default_fade() -> f64 { DEFAULT_FADE_DURATION_SECONDS }
-    fn default_steps() -> usize { DEFAULT_FADE_STEPS }
-    fn default_true() -> bool { true }
+    fn default_vol() -> f64 {
+        1.0
+    }
+    fn default_fade() -> f64 {
+        DEFAULT_FADE_DURATION_SECONDS
+    }
+    fn default_steps() -> usize {
+        DEFAULT_FADE_STEPS
+    }
+    fn default_true() -> bool {
+        true
+    }
 
     let req: Req = serde_json::from_value(payload)
         .map_err(|e| CoreError::new("invalidPayload", format!("playback.sleep_fade: {e}")))?;

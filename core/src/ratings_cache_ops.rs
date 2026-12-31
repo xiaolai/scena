@@ -34,9 +34,14 @@ pub fn dispatch(
         "ratings_cache.backup_corrupt_files" => maint::handle_backup_corrupt_files(payload),
         "ratings_cache.user_version" => maint::handle_user_version(payload),
         "ratings_cache.seed_v1_schema" => maint::handle_seed_v1_schema(payload),
-        "ratings_cache.hold_exclusive_lock" => maint::handle_hold_exclusive_lock(payload, resources),
+        "ratings_cache.hold_exclusive_lock" => {
+            maint::handle_hold_exclusive_lock(payload, resources)
+        }
         "ratings_cache.release_lock" => maint::handle_release_lock(payload, resources),
-        other => Err(CoreError::new("unknownOp", format!("Unsupported op: {other}"))),
+        other => Err(CoreError::new(
+            "unknownOp",
+            format!("Unsupported op: {other}"),
+        )),
     }
 }
 
@@ -56,7 +61,12 @@ where
             .ratings_caches
             .get(handle_id)
             .cloned()
-            .ok_or_else(|| CoreError::new("invalidHandle", format!("Unknown cache handle: {handle_id}")))?
+            .ok_or_else(|| {
+                CoreError::new(
+                    "invalidHandle",
+                    format!("Unknown cache handle: {handle_id}"),
+                )
+            })?
     };
     let guard = arc
         .lock()
@@ -80,7 +90,12 @@ where
             .ratings_caches
             .get(handle_id)
             .cloned()
-            .ok_or_else(|| CoreError::new("invalidHandle", format!("Unknown cache handle: {handle_id}")))?
+            .ok_or_else(|| {
+                CoreError::new(
+                    "invalidHandle",
+                    format!("Unknown cache handle: {handle_id}"),
+                )
+            })?
     };
     let mut guard = arc
         .lock()
@@ -88,7 +103,10 @@ where
     f(&mut guard)
 }
 
-fn handle_get_id_map(payload: Value, resources: &Mutex<KernelResources>) -> Result<Value, CoreError> {
+fn handle_get_id_map(
+    payload: Value,
+    resources: &Mutex<KernelResources>,
+) -> Result<Value, CoreError> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Req {
@@ -122,23 +140,31 @@ fn handle_get_id_map(payload: Value, resources: &Mutex<KernelResources>) -> Resu
             .optional()
             .map_err(|e| CoreError::new("sqliteError", format!("get_id_map failed: {e}")))?;
         match row {
-            Some((norm_key, imdb_id, tmdb_id, source, confidence, fetched_at, expires_at, poster_url))
-                if expires_at > now =>
-            {
-                Ok(json!({
-                    "entry": {
-                        "normKey": norm_key, "imdbId": imdb_id, "tmdbId": tmdb_id,
-                        "source": source, "confidence": confidence,
-                        "fetchedAtEpoch": fetched_at, "expiresAtEpoch": expires_at, "posterUrl": poster_url
-                    }
-                }))
-            }
+            Some((
+                norm_key,
+                imdb_id,
+                tmdb_id,
+                source,
+                confidence,
+                fetched_at,
+                expires_at,
+                poster_url,
+            )) if expires_at > now => Ok(json!({
+                "entry": {
+                    "normKey": norm_key, "imdbId": imdb_id, "tmdbId": tmdb_id,
+                    "source": source, "confidence": confidence,
+                    "fetchedAtEpoch": fetched_at, "expiresAtEpoch": expires_at, "posterUrl": poster_url
+                }
+            })),
             _ => Ok(json!({ "entry": Value::Null })),
         }
     })
 }
 
-fn handle_put_id_map(payload: Value, resources: &Mutex<KernelResources>) -> Result<Value, CoreError> {
+fn handle_put_id_map(
+    payload: Value,
+    resources: &Mutex<KernelResources>,
+) -> Result<Value, CoreError> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Req {
@@ -154,10 +180,17 @@ fn handle_put_id_map(payload: Value, resources: &Mutex<KernelResources>) -> Resu
     }
     let req: Req = serde_json::from_value(payload)
         .map_err(|e| CoreError::new("invalidPayload", format!("ratings_cache.put_id_map: {e}")))?;
-    let safe_poster = req.poster_url.as_deref().and_then(validated_https_url).map(|u| u.to_string());
+    let safe_poster = req
+        .poster_url
+        .as_deref()
+        .and_then(validated_https_url)
+        .map(|u| u.to_string());
     with_cache(resources, &req.handle_id, |entry| {
         if entry.read_only_newer_schema {
-            return Err(CoreError::new("readOnlySchema", "Cache opened read-only for newer schema"));
+            return Err(CoreError::new(
+                "readOnlySchema",
+                "Cache opened read-only for newer schema",
+            ));
         }
         entry
             .conn
@@ -198,7 +231,9 @@ fn handle_get_tmdb(payload: Value, resources: &Mutex<KernelResources>) -> Result
             .optional()
             .map_err(|e| CoreError::new("sqliteError", format!("get_tmdb failed: {e}")))?;
         match row {
-            Some((payload_json, expires_at)) if expires_at > now => Ok(json!({ "payloadJson": payload_json })),
+            Some((payload_json, expires_at)) if expires_at > now => {
+                Ok(json!({ "payloadJson": payload_json }))
+            }
             _ => Ok(json!({ "payloadJson": Value::Null })),
         }
     })
@@ -218,7 +253,10 @@ fn handle_put_tmdb(payload: Value, resources: &Mutex<KernelResources>) -> Result
         .map_err(|e| CoreError::new("invalidPayload", format!("ratings_cache.put_tmdb: {e}")))?;
     with_cache(resources, &req.handle_id, |entry| {
         if entry.read_only_newer_schema {
-            return Err(CoreError::new("readOnlySchema", "Cache opened read-only for newer schema"));
+            return Err(CoreError::new(
+                "readOnlySchema",
+                "Cache opened read-only for newer schema",
+            ));
         }
         entry
             .conn
@@ -234,7 +272,10 @@ fn handle_put_tmdb(payload: Value, resources: &Mutex<KernelResources>) -> Result
     })
 }
 
-fn handle_get_douban(payload: Value, resources: &Mutex<KernelResources>) -> Result<Value, CoreError> {
+fn handle_get_douban(
+    payload: Value,
+    resources: &Mutex<KernelResources>,
+) -> Result<Value, CoreError> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Req {
@@ -263,23 +304,32 @@ fn handle_get_douban(payload: Value, resources: &Mutex<KernelResources>) -> Resu
             .optional()
             .map_err(|e| CoreError::new("sqliteError", format!("get_douban failed: {e}")))?;
         match row {
-            Some((norm_key, douban_id, title, rating, votes, source, status, fetched_at, expires_at))
-                if expires_at > now =>
-            {
-                Ok(json!({
-                    "entry": {
-                        "normKey": norm_key, "doubanId": douban_id, "title": title, "rating": rating,
-                        "votes": votes, "source": source, "status": status,
-                        "fetchedAtEpoch": fetched_at, "expiresAtEpoch": expires_at
-                    }
-                }))
-            }
+            Some((
+                norm_key,
+                douban_id,
+                title,
+                rating,
+                votes,
+                source,
+                status,
+                fetched_at,
+                expires_at,
+            )) if expires_at > now => Ok(json!({
+                "entry": {
+                    "normKey": norm_key, "doubanId": douban_id, "title": title, "rating": rating,
+                    "votes": votes, "source": source, "status": status,
+                    "fetchedAtEpoch": fetched_at, "expiresAtEpoch": expires_at
+                }
+            })),
             _ => Ok(json!({ "entry": Value::Null })),
         }
     })
 }
 
-fn handle_put_douban(payload: Value, resources: &Mutex<KernelResources>) -> Result<Value, CoreError> {
+fn handle_put_douban(
+    payload: Value,
+    resources: &Mutex<KernelResources>,
+) -> Result<Value, CoreError> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Req {
@@ -298,7 +348,10 @@ fn handle_put_douban(payload: Value, resources: &Mutex<KernelResources>) -> Resu
         .map_err(|e| CoreError::new("invalidPayload", format!("ratings_cache.put_douban: {e}")))?;
     with_cache(resources, &req.handle_id, |entry| {
         if entry.read_only_newer_schema {
-            return Err(CoreError::new("readOnlySchema", "Cache opened read-only for newer schema"));
+            return Err(CoreError::new(
+                "readOnlySchema",
+                "Cache opened read-only for newer schema",
+            ));
         }
         entry
             .conn
@@ -328,7 +381,10 @@ fn pin_to_json(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
 fn handle_get_pin(payload: Value, resources: &Mutex<KernelResources>) -> Result<Value, CoreError> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
-    struct Req { handle_id: String, subject_key: String }
+    struct Req {
+        handle_id: String,
+        subject_key: String,
+    }
     let req: Req = serde_json::from_value(payload)
         .map_err(|e| CoreError::new("invalidPayload", format!("ratings_cache.get_pin: {e}")))?;
     with_cache(resources, &req.handle_id, |entry| {
@@ -364,7 +420,10 @@ fn handle_put_pin(payload: Value, resources: &Mutex<KernelResources>) -> Result<
         .map_err(|e| CoreError::new("invalidPayload", format!("ratings_cache.put_pin: {e}")))?;
     with_cache(resources, &req.handle_id, |entry| {
         if entry.read_only_newer_schema {
-            return Err(CoreError::new("readOnlySchema", "Cache opened read-only for newer schema"));
+            return Err(CoreError::new(
+                "readOnlySchema",
+                "Cache opened read-only for newer schema",
+            ));
         }
         entry
             .conn
@@ -382,28 +441,45 @@ fn handle_put_pin(payload: Value, resources: &Mutex<KernelResources>) -> Result<
     })
 }
 
-fn handle_delete_pin(payload: Value, resources: &Mutex<KernelResources>) -> Result<Value, CoreError> {
+fn handle_delete_pin(
+    payload: Value,
+    resources: &Mutex<KernelResources>,
+) -> Result<Value, CoreError> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
-    struct Req { handle_id: String, subject_key: String }
+    struct Req {
+        handle_id: String,
+        subject_key: String,
+    }
     let req: Req = serde_json::from_value(payload)
         .map_err(|e| CoreError::new("invalidPayload", format!("ratings_cache.delete_pin: {e}")))?;
     with_cache(resources, &req.handle_id, |entry| {
         if entry.read_only_newer_schema {
-            return Err(CoreError::new("readOnlySchema", "Cache opened read-only for newer schema"));
+            return Err(CoreError::new(
+                "readOnlySchema",
+                "Cache opened read-only for newer schema",
+            ));
         }
         let deleted = entry
             .conn
-            .execute("DELETE FROM user_pins WHERE subject_key = ?1;", params![req.subject_key])
+            .execute(
+                "DELETE FROM user_pins WHERE subject_key = ?1;",
+                params![req.subject_key],
+            )
             .map_err(|e| CoreError::new("sqliteError", format!("delete_pin failed: {e}")))?;
         Ok(json!({ "deleted": deleted }))
     })
 }
 
-fn handle_list_pins(payload: Value, resources: &Mutex<KernelResources>) -> Result<Value, CoreError> {
+fn handle_list_pins(
+    payload: Value,
+    resources: &Mutex<KernelResources>,
+) -> Result<Value, CoreError> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
-    struct Req { handle_id: String }
+    struct Req {
+        handle_id: String,
+    }
     let req: Req = serde_json::from_value(payload)
         .map_err(|e| CoreError::new("invalidPayload", format!("ratings_cache.list_pins: {e}")))?;
     with_cache(resources, &req.handle_id, |entry| {
@@ -419,7 +495,9 @@ fn handle_list_pins(payload: Value, resources: &Mutex<KernelResources>) -> Resul
             .map_err(|e| CoreError::new("sqliteError", format!("list_pins query failed: {e}")))?;
         let mut pins = Vec::new();
         for item in rows {
-            pins.push(item.map_err(|e| CoreError::new("sqliteError", format!("list_pins row failed: {e}")))?);
+            pins.push(item.map_err(|e| {
+                CoreError::new("sqliteError", format!("list_pins row failed: {e}"))
+            })?);
         }
         Ok(json!({ "pins": pins }))
     })

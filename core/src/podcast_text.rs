@@ -161,8 +161,10 @@ pub fn parse_date(raw: &str) -> Option<(String, i64)> {
 fn parse_iso8601(s: &str) -> Option<(String, i64)> {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
-        Regex::new(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})$")
-            .unwrap()
+        Regex::new(
+            r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})$",
+        )
+        .unwrap()
     });
     let caps = re.captures(s)?;
     let y: i32 = caps[1].parse().ok()?;
@@ -246,7 +248,15 @@ fn parse_tz_offset(tz: &str) -> Option<i64> {
     Some(sign * (oh * 3600 + om * 60))
 }
 
-fn build_epoch_and_iso(y: i32, m: u32, d: u32, hh: i64, mm: i64, ss: i64, tz_offset: i64) -> Option<(String, i64)> {
+fn build_epoch_and_iso(
+    y: i32,
+    m: u32,
+    d: u32,
+    hh: i64,
+    mm: i64,
+    ss: i64,
+    tz_offset: i64,
+) -> Option<(String, i64)> {
     if !(1..=12).contains(&m) || !(1..=31).contains(&d) || hh >= 24 || mm >= 60 || ss >= 60 {
         return None;
     }
@@ -261,5 +271,8 @@ fn build_epoch_and_iso(y: i32, m: u32, d: u32, hh: i64, mm: i64, ss: i64, tz_off
     let uh = sod / 3600;
     let umin = (sod % 3600) / 60;
     let us = sod % 60;
-    Some((format!("{uy:04}-{um:02}-{ud:02}T{uh:02}:{umin:02}:{us:02}Z"), epoch))
+    Some((
+        format!("{uy:04}-{um:02}-{ud:02}T{uh:02}:{umin:02}:{us:02}Z"),
+        epoch,
+    ))
 }

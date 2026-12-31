@@ -258,11 +258,17 @@ pub fn parse_nfo(data: &[u8]) -> Result<NFOMetadata, CoreError> {
     if data.len() > MAX_NFO_BYTES {
         return Err(CoreError::new(
             "payloadTooLarge",
-            format!("NFO file exceeds the 2 MB safety limit ({} bytes).", data.len()),
+            format!(
+                "NFO file exceeds the 2 MB safety limit ({} bytes).",
+                data.len()
+            ),
         ));
     }
     reject_forbidden_xml_directives(data).map_err(|code| {
-        CoreError::new(code, "NFO XML contains forbidden DOCTYPE or ENTITY declarations.")
+        CoreError::new(
+            code,
+            "NFO XML contains forbidden DOCTYPE or ENTITY declarations.",
+        )
     })?;
 
     let xml = crate::decode_xml_to_utf8(data)?;
@@ -353,7 +359,10 @@ pub fn parse_nfo(data: &[u8]) -> Result<NFOMetadata, CoreError> {
     if !st.stack.is_empty() {
         return Err(CoreError::new(
             "malformedXML",
-            format!("Truncated NFO XML: unclosed element <{}>.", st.stack.last().unwrap()),
+            format!(
+                "Truncated NFO XML: unclosed element <{}>.",
+                st.stack.last().unwrap()
+            ),
         ));
     }
 
@@ -424,7 +433,7 @@ fn extract_douban_id(raw: &str) -> Option<String> {
         return Some(trimmed.to_string());
     }
     let parsed = url::Url::parse(trimmed).ok()?;
-    if parsed.host_str()?.to_ascii_lowercase() != "movie.douban.com" {
+    if !parsed.host_str()?.eq_ignore_ascii_case("movie.douban.com") {
         return None;
     }
     let segs: Vec<&str> = parsed.path_segments()?.collect();

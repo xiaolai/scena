@@ -35,7 +35,12 @@ pub struct WatchHistoryEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subtitle: Option<String>,
     pub resume_target: String,
-    #[serde(default, rename = "artworkPathOrURL", alias = "artworkPathOrUrl", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        rename = "artworkPathOrURL",
+        alias = "artworkPathOrUrl",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub artwork_path_or_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cover_aspect: Option<String>,
@@ -101,7 +106,10 @@ pub fn dispatch(op: &str, payload: Value) -> Result<Value, CoreError> {
         "watch_history.merge_cover" => handle_merge_cover(payload),
         "watch_history.load" => watch_history_io::handle_load(payload),
         "watch_history.save_atomic" => watch_history_io::handle_save_atomic(payload),
-        other => Err(CoreError::new("unknownOp", format!("Unsupported op: {other}"))),
+        other => Err(CoreError::new(
+            "unknownOp",
+            format!("Unsupported op: {other}"),
+        )),
     }
 }
 
@@ -207,11 +215,7 @@ fn normalize_for_prefix_compare(raw: &str) -> String {
     }
 }
 
-fn expand_tilde_with(
-    path: &str,
-    home_env: Option<&str>,
-    userprofile_env: Option<&str>,
-) -> String {
+fn expand_tilde_with(path: &str, home_env: Option<&str>, userprofile_env: Option<&str>) -> String {
     let home = home_env
         .filter(|v| !v.is_empty())
         .or_else(|| userprofile_env.filter(|v| !v.is_empty()));
@@ -243,7 +247,11 @@ fn lexically_normalize(path: &Path) -> PathBuf {
             other => out.push(other.as_os_str()),
         }
     }
-    if out.as_os_str().is_empty() { PathBuf::from(".") } else { out }
+    if out.as_os_str().is_empty() {
+        PathBuf::from(".")
+    } else {
+        out
+    }
 }
 
 pub fn is_path_inside_folder(candidate_path: &str, folder_path: &str) -> bool {
@@ -296,7 +304,9 @@ pub fn normalize_remote_url(raw_url: &str) -> Option<String> {
 pub fn cover_provenance_rank(provenance: Option<&str>) -> i32 {
     match provenance.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
         Some("official_poster") | Some("sidecar_poster") => 60,
-        Some("url_template") | Some("media_session") | Some("embedded_artwork")
+        Some("url_template")
+        | Some("media_session")
+        | Some("embedded_artwork")
         | Some("rss_artwork") => 50,
         Some("json_ld") | Some("og_image") => 40,
         Some("dom_selector") => 30,
@@ -308,7 +318,11 @@ pub fn cover_provenance_rank(provenance: Option<&str>) -> i32 {
 
 pub(crate) fn local_thumbnail_filename_str(raw: &str) -> Option<&str> {
     let trimmed = raw.trim();
-    if trimmed.is_empty() || trimmed.contains('/') || trimmed.contains('\\') || trimmed.contains("..") {
+    if trimmed.is_empty()
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains("..")
+    {
         return None;
     }
     let lower = trimmed.to_ascii_lowercase();
@@ -346,7 +360,9 @@ pub fn sanitize_artwork(raw: Option<&str>) -> Option<String> {
         return Some(u.to_string());
     }
     let lower = trimmed.to_ascii_lowercase();
-    let is_unsafe = ["http://", "file:", "javascript:", "data:"].iter().any(|p| lower.starts_with(p));
+    let is_unsafe = ["http://", "file:", "javascript:", "data:"]
+        .iter()
+        .any(|p| lower.starts_with(p));
     if !trimmed.contains('/') && !trimmed.contains('\\') && !trimmed.contains("..") && !is_unsafe {
         return Some(trimmed.to_string());
     }
@@ -364,39 +380,66 @@ fn handle_canonical_entry_id(payload: Value) -> Result<Value, CoreError> {
         content_id: Option<String>,
     }
     let req: Req = serde_json::from_value(payload).map_err(|e| {
-        CoreError::new("invalidPayload", format!("watch_history.canonical_entry_id: {e}"))
+        CoreError::new(
+            "invalidPayload",
+            format!("watch_history.canonical_entry_id: {e}"),
+        )
     })?;
     match req.kind.as_str() {
         "local" => {
-            let raw = req.path.ok_or_else(|| CoreError::new("invalidPayload", "missing path for local kind"))?;
+            let raw = req
+                .path
+                .ok_or_else(|| CoreError::new("invalidPayload", "missing path for local kind"))?;
             let canonical = canonicalize_path(&raw);
             Ok(json!({ "entryId": format!("file:{canonical}"), "canonicalPath": canonical }))
         }
         "url" => {
-            let raw = req.url.ok_or_else(|| CoreError::new("invalidPayload", "missing url for url kind"))?;
+            let raw = req
+                .url
+                .ok_or_else(|| CoreError::new("invalidPayload", "missing url for url kind"))?;
             let norm = normalize_remote_url(&raw).unwrap_or_else(|| raw.trim().to_string());
             Ok(json!({ "entryId": format!("url:{norm}"), "canonicalPath": Value::Null }))
         }
         "channel" => {
-            let plugin = req.plugin_id.ok_or_else(|| CoreError::new("invalidPayload", "missing pluginId"))?;
-            let content = req.content_id.ok_or_else(|| CoreError::new("invalidPayload", "missing contentId"))?;
-            Ok(json!({ "entryId": format!("channel:{}:{}", plugin.trim(), content.trim()), "canonicalPath": Value::Null }))
+            let plugin = req
+                .plugin_id
+                .ok_or_else(|| CoreError::new("invalidPayload", "missing pluginId"))?;
+            let content = req
+                .content_id
+                .ok_or_else(|| CoreError::new("invalidPayload", "missing contentId"))?;
+            Ok(
+                json!({ "entryId": format!("channel:{}:{}", plugin.trim(), content.trim()), "canonicalPath": Value::Null }),
+            )
         }
-        other => Err(CoreError::new("invalidPayload", format!("Unsupported entry kind: {other}"))),
+        other => Err(CoreError::new(
+            "invalidPayload",
+            format!("Unsupported entry kind: {other}"),
+        )),
     }
 }
 
 fn handle_is_path_hidden(payload: Value) -> Result<Value, CoreError> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
-    struct Req { path: String, hidden_folders: Vec<String> }
-    let req: Req = serde_json::from_value(payload)
-        .map_err(|e| CoreError::new("invalidPayload", format!("watch_history.is_path_hidden: {e}")))?;
+    struct Req {
+        path: String,
+        hidden_folders: Vec<String>,
+    }
+    let req: Req = serde_json::from_value(payload).map_err(|e| {
+        CoreError::new(
+            "invalidPayload",
+            format!("watch_history.is_path_hidden: {e}"),
+        )
+    })?;
     let trimmed = req.path.trim();
     if trimmed.is_empty() || req.hidden_folders.is_empty() {
         return Ok(json!({ "hidden": false, "matchedFolder": Value::Null }));
     }
-    let matched = req.hidden_folders.iter().find(|f| is_path_inside_folder(trimmed, f)).map(|f| canonicalize_path(f));
+    let matched = req
+        .hidden_folders
+        .iter()
+        .find(|f| is_path_inside_folder(trimmed, f))
+        .map(|f| canonicalize_path(f));
     Ok(json!({ "hidden": matched.is_some(), "matchedFolder": matched }))
 }
 
@@ -410,12 +453,19 @@ fn handle_provenance_rank(payload: Value) -> Result<Value, CoreError> {
         #[serde(default)]
         is_incoming: bool,
     }
-    let req: Req = serde_json::from_value(payload)
-        .map_err(|e| CoreError::new("invalidPayload", format!("watch_history.provenance_rank: {e}")))?;
+    let req: Req = serde_json::from_value(payload).map_err(|e| {
+        CoreError::new(
+            "invalidPayload",
+            format!("watch_history.provenance_rank: {e}"),
+        )
+    })?;
     let rank = if req.is_incoming {
         incoming_provenance_rank(req.provenance.as_deref())
     } else {
-        effective_provenance_rank(req.provenance.as_deref(), req.artwork_path_or_url.as_deref())
+        effective_provenance_rank(
+            req.provenance.as_deref(),
+            req.artwork_path_or_url.as_deref(),
+        )
     };
     Ok(json!({ "rank": rank }))
 }
@@ -433,9 +483,20 @@ fn handle_merge_cover(payload: Value) -> Result<Value, CoreError> {
     }
     let req: Req = serde_json::from_value(payload)
         .map_err(|e| CoreError::new("invalidPayload", format!("watch_history.merge_cover: {e}")))?;
-    let norm_aspect = req.incoming_aspect.as_deref().map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty());
-    let norm_prov = req.incoming_provenance.as_deref().map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty());
-    let existing_rank = effective_provenance_rank(req.existing_provenance.as_deref(), req.existing_artwork.as_deref());
+    let norm_aspect = req
+        .incoming_aspect
+        .as_deref()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
+    let norm_prov = req
+        .incoming_provenance
+        .as_deref()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
+    let existing_rank = effective_provenance_rank(
+        req.existing_provenance.as_deref(),
+        req.existing_artwork.as_deref(),
+    );
     let incoming_rank = incoming_provenance_rank(norm_prov.as_deref());
 
     let Some(sanitized) = sanitize_artwork(req.incoming_artwork.as_deref()) else {
@@ -445,8 +506,13 @@ fn handle_merge_cover(payload: Value) -> Result<Value, CoreError> {
             "existingRank": existing_rank, "incomingRank": incoming_rank
         }));
     };
-    let existing_local = req.existing_artwork.as_deref().and_then(local_thumbnail_filename_str).is_some();
-    let keeps_local_thumb = existing_local && sanitized.to_ascii_lowercase().starts_with("https://");
+    let existing_local = req
+        .existing_artwork
+        .as_deref()
+        .and_then(local_thumbnail_filename_str)
+        .is_some();
+    let keeps_local_thumb =
+        existing_local && sanitized.to_ascii_lowercase().starts_with("https://");
     let can_replace = !keeps_local_thumb
         && (req.existing_artwork.is_none() || existing_rank == 0 || incoming_rank >= existing_rank);
     if can_replace {

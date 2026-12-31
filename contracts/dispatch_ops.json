@@ -58,6 +58,28 @@
       "description": "Validate a Web Channel descriptor payload"
     },
     {
+      "op": "cli.doctor_report",
+      "namespace": "cli",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Build canonical structured --doctor diagnostic JSON envelope"
+    },
+    {
+      "op": "cli.parse_args",
+      "namespace": "cli",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Parse unified headless CLI flags and UI launch flags across platforms"
+    },
+    {
       "op": "deeplink.parse",
       "namespace": "deeplink",
       "owner": "core",
@@ -89,6 +111,39 @@
         "linux"
       ],
       "description": "Return canonical 10-band EQ preset table, frequencies, labels, and Q factor"
+    },
+    {
+      "op": "library.group_items",
+      "namespace": "library",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Group scanned media items into Movies, Audio, and TV Shows/Seasons/Episodes"
+    },
+    {
+      "op": "library.resolve_sidecar_artwork",
+      "namespace": "library",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Resolve canonical poster/fanart/thumb sidecar artwork paths with symlink containment"
+    },
+    {
+      "op": "library.scan_folder",
+      "namespace": "library",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Recursively scan local media folder with symlink cycle guard and filename parsing"
     },
     {
       "op": "media.parse_filename",
@@ -135,6 +190,61 @@
       "description": "Compute 5s/20-step sleep fade-out volume curve and volume restore decision"
     },
     {
+      "op": "plugins.discover_stdio",
+      "namespace": "plugins",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Discover and validate plugin.json manifests in a plugins directory"
+    },
+    {
+      "op": "plugins.jsonrpc_frame",
+      "namespace": "plugins",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Frame a JSON-RPC 2.0 request object and newline-delimited payload"
+    },
+    {
+      "op": "plugins.jsonrpc_parse",
+      "namespace": "plugins",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Parse and validate a JSON-RPC 2.0 response or error payload"
+    },
+    {
+      "op": "plugins.registry_load",
+      "namespace": "plugins",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Load persisted plugin registry with corrupt-file backup recovery"
+    },
+    {
+      "op": "plugins.registry_save",
+      "namespace": "plugins",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Atomically persist normalized plugin registry document"
+    },
+    {
       "op": "podcast.parse_feed",
       "namespace": "podcast",
       "owner": "core",
@@ -166,6 +276,72 @@
         "linux"
       ],
       "description": "Extract episode audio, title, and artwork from Xiaoyuzhou HTML"
+    },
+    {
+      "op": "podcast_store.load",
+      "namespace": "podcast_store",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Load persisted podcast subscriptions store with corrupt-file backup recovery"
+    },
+    {
+      "op": "podcast_store.merge_episodes",
+      "namespace": "podcast_store",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Merge refreshed podcast episodes while preserving played/progress/downloaded fields"
+    },
+    {
+      "op": "podcast_store.save",
+      "namespace": "podcast_store",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Atomically persist podcast subscriptions store"
+    },
+    {
+      "op": "podcast_store.update_progress",
+      "namespace": "podcast_store",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Apply canonical podcast episode playback progress and played-threshold transition"
+    },
+    {
+      "op": "preferences.load",
+      "namespace": "preferences",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Load persisted preferences JSON with automatic schema validation and corrupt-file backup"
+    },
+    {
+      "op": "preferences.save",
+      "namespace": "preferences",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Validate and atomically persist preferences JSON document"
     },
     {
       "op": "preferences.validate",
@@ -344,6 +520,28 @@
       "description": "Store TMDb metadata entry in ratings cache"
     },
     {
+      "op": "ratings_http.build_request",
+      "namespace": "ratings_http",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Build canonical Sans-I/O HTTPS URL and headers for TMDb, Douban, and IMDb suggestion APIs"
+    },
+    {
+      "op": "ratings_http.parse_response",
+      "namespace": "ratings_http",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Parse TMDb, Douban JSON/JSON-LD (with CAPTCHA detection), and IMDb suggestion responses"
+    },
+    {
       "op": "ratings_imdb.close",
       "namespace": "ratings_imdb",
       "owner": "core",
@@ -498,6 +696,39 @@
       "description": "Atomically save Wall favorites metadata in explicit OS dialect"
     },
     {
+      "op": "wall.feed_build_args",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Build canonical yt-dlp CLI argument vector for a Video Wall feed entry"
+    },
+    {
+      "op": "wall.feed_prune_old",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Compute keep-days pruning plan and optionally delete expired Video Wall feed files"
+    },
+    {
+      "op": "wall.feed_record_run",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Atomically record Video Wall feed run timestamp, status, and downloaded count"
+    },
+    {
       "op": "wall.feeds_load",
       "namespace": "wall",
       "owner": "core",
@@ -518,6 +749,39 @@
         "linux"
       ],
       "description": "Atomically save Wall feeds configuration in explicit OS dialect"
+    },
+    {
+      "op": "wall.paginate",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Slice Video Wall items into deterministic paginated pages"
+    },
+    {
+      "op": "wall.scan_folder",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Recursively scan a Video Wall media folder with symlink cycle guard and hidden-folder exclusion"
+    },
+    {
+      "op": "wall.shuffle_tiles",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Shuffle Video Wall tiles using deterministic Fisher-Yates avoiding identity order when len > 1"
     },
     {
       "op": "wall.taste_load",
@@ -672,6 +936,17 @@
         "linux"
       ],
       "description": "Validate a Web Channel manifest JSON object"
+    },
+    {
+      "op": "webchannel_pool.update",
+      "namespace": "webchannel_pool",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Apply bounded LRU multi-session pool transition (touch/remove/evict/snapshot)"
     }
   ]
 }

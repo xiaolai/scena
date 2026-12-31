@@ -965,6 +965,41 @@
       "path": "apps/windows/scripts/register-protocol.ps1",
       "kind": "tooling",
       "reason": "PowerShell script registering the scena:// custom URI protocol."
+    },
+    {
+      "path": "core/.cargo/config.toml",
+      "kind": "build_tooling",
+      "reason": "Target-scoped static CRT (+crt-static) config for Windows MSVC Rust builds."
+    },
+    {
+      "path": "core/README.md",
+      "kind": "tooling",
+      "reason": "Rust core architecture, Sans-I/O boundary, C-ABI envelope, and dev command guide."
+    },
+    {
+      "path": "core/clippy.toml",
+      "kind": "tooling",
+      "reason": "Workspace Clippy threshold configuration for scena_core."
+    },
+    {
+      "path": "core/deny.toml",
+      "kind": "tooling",
+      "reason": "cargo-deny advisories, licenses, bans, and sources policy for scena_core."
+    },
+    {
+      "path": "core/rustfmt.toml",
+      "kind": "tooling",
+      "reason": "Stable rustfmt formatting configuration for scena_core."
+    },
+    {
+      "path": "justfile",
+      "kind": "build_tooling",
+      "reason": "Root task runner wrapping Rust core checks, ABI builds, and Spina contract gates."
+    },
+    {
+      "path": "scripts/core-dev.sh",
+      "kind": "tooling",
+      "reason": "Unified Rust core dev wrapper (fmt, clippy, nextest/test, deny, audit, abi, check, all)."
     }
   ]
 }

@@ -27,7 +27,9 @@ pub fn handle_open(payload: Value, resources: &Mutex<KernelResources>) -> Result
         let mut guard = resources
             .lock()
             .map_err(|_| CoreError::new("lockPoisoned", "kernel resources mutex poisoned"))?;
-        guard.ratings_caches.insert(id.clone(), Arc::new(Mutex::new(entry)));
+        guard
+            .ratings_caches
+            .insert(id.clone(), Arc::new(Mutex::new(entry)));
         Some(id)
     } else {
         None
@@ -41,7 +43,10 @@ pub fn handle_open(payload: Value, resources: &Mutex<KernelResources>) -> Result
     }))
 }
 
-pub fn handle_close(payload: Value, resources: &Mutex<KernelResources>) -> Result<Value, CoreError> {
+pub fn handle_close(
+    payload: Value,
+    resources: &Mutex<KernelResources>,
+) -> Result<Value, CoreError> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Req {
@@ -70,28 +75,48 @@ pub fn handle_clear_expired(
         now_epoch: Option<i64>,
     }
     let req: Req = serde_json::from_value(payload).map_err(|e| {
-        CoreError::new("invalidPayload", format!("ratings_cache.clear_expired: {e}"))
+        CoreError::new(
+            "invalidPayload",
+            format!("ratings_cache.clear_expired: {e}"),
+        )
     })?;
     let now = req.now_epoch.unwrap_or_else(current_utc_epoch);
     with_cache(resources, &req.handle_id, |entry| {
         if entry.read_only_newer_schema {
-            return Err(CoreError::new("readOnlySchema", "Cache opened read-only for newer schema"));
+            return Err(CoreError::new(
+                "readOnlySchema",
+                "Cache opened read-only for newer schema",
+            ));
         }
         let d_id = entry
             .conn
             .execute("DELETE FROM id_map WHERE expires_at <= ?1;", params![now])
-            .map_err(|e| CoreError::new("sqliteError", format!("clear_expired id_map failed: {e}")))?;
+            .map_err(|e| {
+                CoreError::new("sqliteError", format!("clear_expired id_map failed: {e}"))
+            })?;
         let d_db = entry
             .conn
-            .execute("DELETE FROM douban_cache WHERE expires_at <= ?1;", params![now])
+            .execute(
+                "DELETE FROM douban_cache WHERE expires_at <= ?1;",
+                params![now],
+            )
             .map_err(|e| {
-                CoreError::new("sqliteError", format!("clear_expired douban_cache failed: {e}"))
+                CoreError::new(
+                    "sqliteError",
+                    format!("clear_expired douban_cache failed: {e}"),
+                )
             })?;
         let d_tm = entry
             .conn
-            .execute("DELETE FROM tmdb_cache WHERE expires_at <= ?1;", params![now])
+            .execute(
+                "DELETE FROM tmdb_cache WHERE expires_at <= ?1;",
+                params![now],
+            )
             .map_err(|e| {
-                CoreError::new("sqliteError", format!("clear_expired tmdb_cache failed: {e}"))
+                CoreError::new(
+                    "sqliteError",
+                    format!("clear_expired tmdb_cache failed: {e}"),
+                )
             })?;
         Ok(json!({ "deleted": { "idMap": d_id, "doubanCache": d_db, "tmdbCache": d_tm } }))
     })
@@ -114,20 +139,35 @@ pub fn handle_clear_caches_preserving_pins(
     })?;
     with_cache_mut(resources, &req.handle_id, |entry| {
         if entry.read_only_newer_schema {
-            return Err(CoreError::new("readOnlySchema", "Cache opened read-only for newer schema"));
+            return Err(CoreError::new(
+                "readOnlySchema",
+                "Cache opened read-only for newer schema",
+            ));
         }
         let tx = entry
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(|e| CoreError::new("sqliteError", format!("clear_caches begin failed: {e}")))?;
-        tx.execute("DELETE FROM id_map;", [])
-            .map_err(|e| CoreError::new("sqliteError", format!("clear_caches id_map failed: {e}")))?;
-        tx.execute("DELETE FROM douban_cache;", [])
-            .map_err(|e| CoreError::new("sqliteError", format!("clear_caches douban_cache failed: {e}")))?;
-        tx.execute("DELETE FROM tmdb_cache;", [])
-            .map_err(|e| CoreError::new("sqliteError", format!("clear_caches tmdb_cache failed: {e}")))?;
-        tx.commit()
-            .map_err(|e| CoreError::new("sqliteError", format!("clear_caches commit failed: {e}")))?;
+            .map_err(|e| {
+                CoreError::new("sqliteError", format!("clear_caches begin failed: {e}"))
+            })?;
+        tx.execute("DELETE FROM id_map;", []).map_err(|e| {
+            CoreError::new("sqliteError", format!("clear_caches id_map failed: {e}"))
+        })?;
+        tx.execute("DELETE FROM douban_cache;", []).map_err(|e| {
+            CoreError::new(
+                "sqliteError",
+                format!("clear_caches douban_cache failed: {e}"),
+            )
+        })?;
+        tx.execute("DELETE FROM tmdb_cache;", []).map_err(|e| {
+            CoreError::new(
+                "sqliteError",
+                format!("clear_caches tmdb_cache failed: {e}"),
+            )
+        })?;
+        tx.commit().map_err(|e| {
+            CoreError::new("sqliteError", format!("clear_caches commit failed: {e}"))
+        })?;
         Ok(json!({ "cleared": true }))
     })
 }
@@ -140,7 +180,10 @@ pub fn handle_backup_corrupt_files(payload: Value) -> Result<Value, CoreError> {
         backup_base: String,
     }
     let req: Req = serde_json::from_value(payload).map_err(|e| {
-        CoreError::new("invalidPayload", format!("ratings_cache.backup_corrupt_files: {e}"))
+        CoreError::new(
+            "invalidPayload",
+            format!("ratings_cache.backup_corrupt_files: {e}"),
+        )
     })?;
     let copied = backup_corrupt_files(Path::new(&req.db_path), Path::new(&req.backup_base))?;
     let paths: Vec<String> = copied
@@ -233,7 +276,10 @@ pub fn handle_seed_v1_schema(payload: Value) -> Result<Value, CoreError> {
         1
     }
     let req: Req = serde_json::from_value(payload).map_err(|e| {
-        CoreError::new("invalidPayload", format!("ratings_cache.seed_v1_schema: {e}"))
+        CoreError::new(
+            "invalidPayload",
+            format!("ratings_cache.seed_v1_schema: {e}"),
+        )
     })?;
     let path = Path::new(&req.db_path);
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
@@ -257,28 +303,60 @@ pub fn handle_seed_v1_schema(payload: Value) -> Result<Value, CoreError> {
     for p in req.pins {
         conn.execute(
             "INSERT OR REPLACE INTO user_pins VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8);",
-            params![p.subject_key, p.imdb_id, p.tmdb_id, p.tmdb_type, p.douban_id, p.douban_score, p.douban_votes, p.locked_at_epoch],
+            params![
+                p.subject_key,
+                p.imdb_id,
+                p.tmdb_id,
+                p.tmdb_type,
+                p.douban_id,
+                p.douban_score,
+                p.douban_votes,
+                p.locked_at_epoch
+            ],
         )
         .map_err(|e| CoreError::new("sqliteError", format!("seed pin failed: {e}")))?;
     }
     for m in req.id_maps {
         conn.execute(
             "INSERT OR REPLACE INTO id_map VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7);",
-            params![m.norm_key, m.imdb_id, m.tmdb_id, m.source, m.confidence, m.fetched_at_epoch, m.expires_at_epoch],
+            params![
+                m.norm_key,
+                m.imdb_id,
+                m.tmdb_id,
+                m.source,
+                m.confidence,
+                m.fetched_at_epoch,
+                m.expires_at_epoch
+            ],
         )
         .map_err(|e| CoreError::new("sqliteError", format!("seed id_map failed: {e}")))?;
     }
     for d in req.douban {
         conn.execute(
             "INSERT OR REPLACE INTO douban_cache VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9);",
-            params![d.norm_key, d.douban_id, d.title, d.rating, d.votes, d.source, d.status, d.fetched_at_epoch, d.expires_at_epoch],
+            params![
+                d.norm_key,
+                d.douban_id,
+                d.title,
+                d.rating,
+                d.votes,
+                d.source,
+                d.status,
+                d.fetched_at_epoch,
+                d.expires_at_epoch
+            ],
         )
         .map_err(|e| CoreError::new("sqliteError", format!("seed douban failed: {e}")))?;
     }
     for t in req.tmdb {
         conn.execute(
             "INSERT OR REPLACE INTO tmdb_cache VALUES (?1, ?2, ?3, ?4);",
-            params![t.cache_key, t.payload_json, t.fetched_at_epoch, t.expires_at_epoch],
+            params![
+                t.cache_key,
+                t.payload_json,
+                t.fetched_at_epoch,
+                t.expires_at_epoch
+            ],
         )
         .map_err(|e| CoreError::new("sqliteError", format!("seed tmdb failed: {e}")))?;
     }
@@ -299,7 +377,10 @@ pub fn handle_hold_exclusive_lock(
         db_path: String,
     }
     let req: Req = serde_json::from_value(payload).map_err(|e| {
-        CoreError::new("invalidPayload", format!("ratings_cache.hold_exclusive_lock: {e}"))
+        CoreError::new(
+            "invalidPayload",
+            format!("ratings_cache.hold_exclusive_lock: {e}"),
+        )
     })?;
     let conn = Connection::open_with_flags(
         Path::new(&req.db_path),
@@ -379,7 +460,10 @@ mod tests {
                 .conn
                 .query_row("SELECT COUNT(*) FROM id_map;", [], |r| r.get(0))
                 .unwrap();
-            assert_eq!(count, 1, "id_map delete must roll back when douban_cache fails");
+            assert_eq!(
+                count, 1,
+                "id_map delete must roll back when douban_cache fails"
+            );
             assert!(
                 entry.conn.is_autocommit(),
                 "connection must return to autocommit after rollback"
@@ -407,7 +491,10 @@ mod tests {
 
         std::fs::write(&db, b"NOT A SQLITE DATABASE").unwrap();
         let recovered = handle_open(json!({ "dbPath": db.to_string_lossy() }), &resources).unwrap();
-        assert_eq!(recovered["userVersion"], crate::ratings_cache::SCHEMA_VERSION);
+        assert_eq!(
+            recovered["userVersion"],
+            crate::ratings_cache::SCHEMA_VERSION
+        );
         assert_eq!(recovered["recoveredFromCorrupt"], true);
         let rec_hid = recovered["handleId"].as_str().unwrap().to_string();
         handle_close(json!({ "handleId": rec_hid }), &resources).unwrap();

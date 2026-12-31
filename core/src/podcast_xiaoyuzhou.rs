@@ -24,10 +24,7 @@ pub(crate) fn parse_xiaoyuzhou_html_bytes(data: &[u8]) -> Result<XiaoyuzhouMeta,
     if data.len() > MAX_XIAOYUZHOU_HTML_BYTES {
         return Err(CoreError::new(
             "payloadTooLarge",
-            format!(
-                "Xiaoyuzhou page exceeds 1 MB limit ({} bytes).",
-                data.len()
-            ),
+            format!("Xiaoyuzhou page exceeds 1 MB limit ({} bytes).", data.len()),
         ));
     }
     let html = String::from_utf8_lossy(data);
@@ -35,8 +32,8 @@ pub(crate) fn parse_xiaoyuzhou_html_bytes(data: &[u8]) -> Result<XiaoyuzhouMeta,
 
     static META_RE: OnceLock<Regex> = OnceLock::new();
     static ATTR_RE: OnceLock<Regex> = OnceLock::new();
-    let meta_re = META_RE
-        .get_or_init(|| Regex::new(r#"(?i)<meta\b((?:"[^"]*"|'[^']*'|[^'">])*)>"#).unwrap());
+    let meta_re =
+        META_RE.get_or_init(|| Regex::new(r#"(?i)<meta\b((?:"[^"]*"|'[^']*'|[^'">])*)>"#).unwrap());
     let attr_re = ATTR_RE.get_or_init(|| {
         Regex::new(r#"(?i)\b(property|content)\s*=\s*(?:"([^"]*)"|'([^']*)')"#).unwrap()
     });
@@ -104,8 +101,9 @@ fn decode_entities(input: &str) -> String {
     entity_re
         .replace_all(input, |caps: &regex::Captures<'_>| {
             let token = &caps[1];
-            let replacement = if let Some(hex) =
-                token.strip_prefix("#x").or_else(|| token.strip_prefix("#X"))
+            let replacement = if let Some(hex) = token
+                .strip_prefix("#x")
+                .or_else(|| token.strip_prefix("#X"))
             {
                 u32::from_str_radix(hex, 16)
                     .ok()
@@ -244,8 +242,8 @@ mod tests {
             assert_eq!(err.code, expected_code, "html={html}");
         }
 
-        let mut exact = r#"<meta property="og:audio" content="https://media.xyzcdn.net/ok.m4a">"#
-            .to_string();
+        let mut exact =
+            r#"<meta property="og:audio" content="https://media.xyzcdn.net/ok.m4a">"#.to_string();
         exact.push_str(&" ".repeat(MAX_XIAOYUZHOU_HTML_BYTES - exact.len()));
         assert_eq!(exact.len(), MAX_XIAOYUZHOU_HTML_BYTES);
         assert!(parse_xiaoyuzhou_html(&exact).is_ok());
@@ -276,7 +274,8 @@ mod tests {
             })
         );
 
-        let no_opt_html = r#"<meta property="og:audio" content="https://media.xyzcdn.net/ok2.m4a" />"#;
+        let no_opt_html =
+            r#"<meta property="og:audio" content="https://media.xyzcdn.net/ok2.m4a" />"#;
         let b64 = base64::engine::general_purpose::STANDARD.encode(no_opt_html.as_bytes());
         let (status, res) = run_op(json!({ "dataBase64": b64 }));
         assert_eq!(status, 0);

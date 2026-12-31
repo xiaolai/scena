@@ -109,7 +109,8 @@ fn cabi_lifecycle_and_null_guards() {
         len: 0,
         cap: 0,
     };
-    let null_code = unsafe { spina_kernel_dispatch(std::ptr::null_mut(), b"{}".as_ptr(), 2, &mut out) };
+    let null_code =
+        unsafe { spina_kernel_dispatch(std::ptr::null_mut(), b"{}".as_ptr(), 2, &mut out) };
     assert_ne!(null_code, 0);
     let err_env = buf_to_json(out);
     assert_eq!(err_env["ok"], false);
@@ -141,7 +142,10 @@ fn subtitles_golden_vectors_and_limits() {
         }
         let (code, res) = k.dispatch("subtitle.parse", payload);
         assert_eq!(code, 0, "subtitle case {name} failed: {res}");
-        assert_eq!(res["data"]["cues"], case["expectedCues"], "mismatch on {name}");
+        assert_eq!(
+            res["data"]["cues"], case["expectedCues"],
+            "mismatch on {name}"
+        );
     }
 
     for ts in vec_data["invalidTimestamps"].as_array().unwrap() {
@@ -159,7 +163,10 @@ fn subtitles_golden_vectors_and_limits() {
             json!({ "format": case["format"], "dataBase64": case["dataBase64"] }),
         );
         assert_ne!(code, 0, "expected failure on {name}");
-        assert_eq!(res["code"], case["expectedCode"], "wrong error code on {name}");
+        assert_eq!(
+            res["code"], case["expectedCode"],
+            "wrong error code on {name}"
+        );
     }
 
     // 16 MB + 1 byte cap check (direct library call to avoid huge JSON encoding overhead).
@@ -199,7 +206,10 @@ fn filenames_and_nfo_golden_vectors_and_xxe() {
     assert_eq!(data["tmdbID"], exp["tmdbID"]);
     assert_eq!(data["doubanID"], exp["doubanID"]);
     assert_eq!(data["genres"], exp["genres"]);
-    assert_eq!(data["ratings"].as_array().unwrap().len(), exp["ratingsCount"].as_u64().unwrap() as usize);
+    assert_eq!(
+        data["ratings"].as_array().unwrap().len(),
+        exp["ratingsCount"].as_u64().unwrap() as usize
+    );
     assert_eq!(data["thumbURLs"], exp["thumbURLs"]);
     assert_eq!(data["fanartURLs"], exp["fanartURLs"]);
 
@@ -237,7 +247,10 @@ fn filenames_and_nfo_golden_vectors_and_xxe() {
     assert_eq!(res["code"], "forbiddenXMLDirective");
 
     // Truncated NFO XML rejected
-    let (code, res) = k.dispatch("media.parse_nfo", json!({ "xml": "<movie><title>Unclosed" }));
+    let (code, res) = k.dispatch(
+        "media.parse_nfo",
+        json!({ "xml": "<movie><title>Unclosed" }),
+    );
     assert_ne!(code, 0);
     assert_eq!(res["code"], "malformedXML");
 
@@ -250,7 +263,8 @@ fn filenames_and_nfo_golden_vectors_and_xxe() {
     assert_eq!(res["code"], "malformedXML");
 
     // Valid UTF-16LE CJK NFO XML parsed cleanly
-    let valid_utf16_xml = "<?xml version=\"1.0\" encoding=\"UTF-16\"?><movie><title>盗梦空间</title></movie>";
+    let valid_utf16_xml =
+        "<?xml version=\"1.0\" encoding=\"UTF-16\"?><movie><title>盗梦空间</title></movie>";
     let mut valid_le = vec![0xFF, 0xFE];
     for u in valid_utf16_xml.encode_utf16() {
         valid_le.extend_from_slice(&u.to_le_bytes());
@@ -283,7 +297,10 @@ fn podcasts_golden_vectors_and_security() {
     assert_eq!(res["data"]["title"], rss["expectedTitle"]);
     assert_eq!(res["data"]["author"], rss["expectedAuthor"]);
     let eps = res["data"]["episodes"].as_array().unwrap();
-    assert_eq!(eps.len(), rss["expectedEpisodeCount"].as_u64().unwrap() as usize);
+    assert_eq!(
+        eps.len(),
+        rss["expectedEpisodeCount"].as_u64().unwrap() as usize
+    );
     let first = &eps[0];
     let exp_first = &rss["expectedFirstEpisode"];
     assert_eq!(first["guid"], exp_first["guid"]);
@@ -299,8 +316,14 @@ fn podcasts_golden_vectors_and_security() {
         json!({ "xml": tz["xml"], "feedURL": tz["feedURL"] }),
     );
     assert_eq!(code, 0, "tz/showNotes parse failed: {res}");
-    assert_eq!(res["data"]["episodes"][0]["pubDateISO"], tz["expectedPubDateISO"]);
-    assert_eq!(res["data"]["episodes"][0]["showNotes"], tz["expectedShowNotes"]);
+    assert_eq!(
+        res["data"]["episodes"][0]["pubDateISO"],
+        tz["expectedPubDateISO"]
+    );
+    assert_eq!(
+        res["data"]["episodes"][0]["showNotes"],
+        tz["expectedShowNotes"]
+    );
 
     // Truncated RSS and OPML XML rejected
     let (code, res) = k.dispatch(
@@ -370,7 +393,10 @@ fn podcasts_golden_vectors_and_security() {
     assert_eq!(res["data"]["id"], atom["expectedShowID"]);
     assert_eq!(res["data"]["title"], atom["expectedTitle"]);
     assert_eq!(res["data"]["author"], atom["expectedAuthor"]);
-    assert_eq!(res["data"]["episodes"][0]["audioURL"], atom["expectedFirstAudioURL"]);
+    assert_eq!(
+        res["data"]["episodes"][0]["audioURL"],
+        atom["expectedFirstAudioURL"]
+    );
 
     let opml = &vec_data["opml"];
     let (code, res) = k.dispatch("podcast.parse_opml", json!({ "xml": opml["xml"] }));
@@ -449,7 +475,11 @@ fn webchannels_golden_vectors_and_all_29_manifests() {
             }),
         );
         assert_eq!(code, 0, "nav case failed: {res}");
-        assert_eq!(res["data"]["decision"], case["expected"], "url={}", case["url"]);
+        assert_eq!(
+            res["data"]["decision"], case["expected"],
+            "url={}",
+            case["url"]
+        );
     }
 
     for case in vec_data["watchURLCases"].as_array().unwrap() {
@@ -482,16 +512,40 @@ fn webchannels_golden_vectors_and_all_29_manifests() {
         );
         assert_eq!(code, 0, "cover case failed: {res}");
         let data = &res["data"];
-        assert_eq!(data["isKnownDRMHost"], case["expectedIsKnownDRM"], "{}", case["name"]);
-        assert_eq!(data["allowsWebViewSnapshot"], case["expectedAllowsSnapshot"], "{}", case["name"]);
-        assert_eq!(data["refererURL"], case["expectedReferer"], "{}", case["name"]);
-        assert_eq!(data["templateCoverURL"], case["expectedTemplateCover"], "{}", case["name"]);
+        assert_eq!(
+            data["isKnownDRMHost"], case["expectedIsKnownDRM"],
+            "{}",
+            case["name"]
+        );
+        assert_eq!(
+            data["allowsWebViewSnapshot"], case["expectedAllowsSnapshot"],
+            "{}",
+            case["name"]
+        );
+        assert_eq!(
+            data["refererURL"], case["expectedReferer"],
+            "{}",
+            case["name"]
+        );
+        assert_eq!(
+            data["templateCoverURL"], case["expectedTemplateCover"],
+            "{}",
+            case["name"]
+        );
     }
 
     for case in vec_data["invalidManifests"].as_array().unwrap() {
         let (code, res) = k.dispatch("webchannel.validate_manifest", case["manifest"].clone());
-        assert_ne!(code, 0, "expected invalid manifest rejection for {}", case["name"]);
-        assert_eq!(res["code"], case["expectedCode"], "wrong code for {}", case["name"]);
+        assert_ne!(
+            code, 0,
+            "expected invalid manifest rejection for {}",
+            case["name"]
+        );
+        assert_eq!(
+            res["code"], case["expectedCode"],
+            "wrong code for {}",
+            case["name"]
+        );
     }
 
     // Load and validate all 29 real plugins/streaming/channels/*/plugin.json manifests.

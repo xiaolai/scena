@@ -32,7 +32,10 @@ impl FileIdentity {
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
-            Some(Self { dev: meta.dev(), ino: meta.ino() })
+            Some(Self {
+                dev: meta.dev(),
+                ino: meta.ino(),
+            })
         }
         #[cfg(not(unix))]
         {
@@ -42,7 +45,10 @@ impl FileIdentity {
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map(|d| d.as_nanos())
                 .unwrap_or(0);
-            Some(Self { len: meta.len(), modified_nanos })
+            Some(Self {
+                len: meta.len(),
+                modified_nanos,
+            })
         }
     }
 }
@@ -63,7 +69,10 @@ pub fn dispatch(
         "ratings_imdb.status" => handle_status(payload, resources),
         "ratings_imdb.update_last_checked" => handle_update_last_checked(payload, resources),
         "ratings_imdb.close" => handle_close(payload, resources),
-        other => Err(CoreError::new("unknownOp", format!("Unsupported op: {other}"))),
+        other => Err(CoreError::new(
+            "unknownOp",
+            format!("Unsupported op: {other}"),
+        )),
     }
 }
 
@@ -130,10 +139,12 @@ fn handle_lookup(payload: Value, resources: &Mutex<KernelResources>) -> Result<V
             .map_err(|e| CoreError::new("sqliteError", format!("Lookup step failed: {e}")))?
         {
             Ok(Some((
-                row.get::<_, f64>(0)
-                    .map_err(|e| CoreError::new("sqliteError", format!("Read rating failed: {e}")))?,
-                row.get::<_, i64>(1)
-                    .map_err(|e| CoreError::new("sqliteError", format!("Read votes failed: {e}")))?,
+                row.get::<_, f64>(0).map_err(|e| {
+                    CoreError::new("sqliteError", format!("Read rating failed: {e}"))
+                })?,
+                row.get::<_, i64>(1).map_err(|e| {
+                    CoreError::new("sqliteError", format!("Read votes failed: {e}"))
+                })?,
             )))
         } else {
             Ok(None)
@@ -185,7 +196,9 @@ fn handle_status(payload: Value, resources: &Mutex<KernelResources>) -> Result<V
             .map_err(|e| CoreError::new("sqliteError", format!("Meta prepare failed: {e}")))?;
         let mut map = HashMap::new();
         let rows = stmt
-            .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
             .map_err(|e| CoreError::new("sqliteError", format!("Meta query failed: {e}")))?;
         for pair in rows {
             let (k, v) =
@@ -202,7 +215,10 @@ fn handle_status(payload: Value, resources: &Mutex<KernelResources>) -> Result<V
             "fileSizeBytes": 0
         }));
     };
-    let row_count = meta.get("row_count").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
+    let row_count = meta
+        .get("row_count")
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(0);
     Ok(json!({
         "exists": true,
         "dbPath": req.db_path,
@@ -227,7 +243,10 @@ fn handle_update_last_checked(
         timestamp: Option<String>,
     }
     let req: Req = serde_json::from_value(payload).map_err(|e| {
-        CoreError::new("invalidPayload", format!("ratings_imdb.update_last_checked: {e}"))
+        CoreError::new(
+            "invalidPayload",
+            format!("ratings_imdb.update_last_checked: {e}"),
+        )
     })?;
     drop_reader(resources, &req.db_path)?;
     let stamp = req.timestamp.unwrap_or_else(current_utc_iso8601);
@@ -294,7 +313,10 @@ where
         }
     }
     let conn = open_read_only(path)?;
-    let arc = Arc::new(Mutex::new(CachedReader { identity: ident, conn }));
+    let arc = Arc::new(Mutex::new(CachedReader {
+        identity: ident,
+        conn,
+    }));
     {
         let mut guard = resources
             .lock()
@@ -319,7 +341,12 @@ pub fn update_last_checked(db_path: &Path, iso_timestamp: &str) -> Result<(), Co
         "INSERT OR REPLACE INTO meta (key, value) VALUES ('last_checked_at', ?1);",
         params![iso_timestamp],
     )
-    .map_err(|e| CoreError::new("sqliteError", format!("Failed updating last_checked_at: {e}")))?;
+    .map_err(|e| {
+        CoreError::new(
+            "sqliteError",
+            format!("Failed updating last_checked_at: {e}"),
+        )
+    })?;
     conn.close()
         .map_err(|(_, e)| CoreError::new("sqliteError", format!("Failed closing DB: {e}")))?;
     Ok(())

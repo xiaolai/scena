@@ -4,15 +4,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-pub use crate::webchannel_watch::{
-    matches_watch_url, parse_watch_url, resolve_cover, ParsedWebChannelWatchItem, ResolvedCover,
-};
+use crate::validated_https_url;
 pub use crate::webchannel_validate::{
     has_catastrophic_quantifier, validate_dark_theme, validate_descriptor,
     validate_history_patterns, validate_manifest_value, validate_recently_enjoyed,
     validate_relative_asset_path,
 };
-use crate::validated_https_url;
+pub use crate::webchannel_watch::{
+    matches_watch_url, parse_watch_url, resolve_cover, ParsedWebChannelWatchItem, ResolvedCover,
+};
 
 pub const DEFAULT_SYSTEM_IMAGE: &str = "play.tv";
 pub const MAX_HISTORY_PATTERNS: usize = 16;
@@ -74,15 +74,21 @@ const EXCLUDED_PRIMARY_LINK_HOSTS: &[&str] = &[
     "youtube-nocookie.com",
 ];
 
-const MULTI_TENANT_CDN_HOSTS: &[&str] = &[
-    "cloudfront.net",
-    "akamaized.net",
-    "myqcloud.com",
-];
+const MULTI_TENANT_CDN_HOSTS: &[&str] = &["cloudfront.net", "akamaized.net", "myqcloud.com"];
 
 const AUTH_SUBDOMAIN_PREFIXES: &[&str] = &[
-    "signin.", "ap.", "account.", "accounts.", "auth.", "login.",
-    "passport.", "id.", "oauth.", "sso.", "ptlogin2.", "xui.",
+    "signin.",
+    "ap.",
+    "account.",
+    "accounts.",
+    "auth.",
+    "login.",
+    "passport.",
+    "id.",
+    "oauth.",
+    "sso.",
+    "ptlogin2.",
+    "xui.",
 ];
 
 pub const FAIRPLAY_DRM_CINEMA_HOSTS: &[&str] = &[
@@ -179,32 +185,73 @@ impl WebChannelCategory {
             .unwrap_or_default();
 
         let music_keys = [
-            "spotify", "music", "applemusic", "applepodcasts", "audible", "netease", "163.com",
-            "qqmusic", "y.qq.com", "youtubemusic", "music.youtube.com", "ximalaya", "podcast",
-            "tidal", "soundcloud",
+            "spotify",
+            "music",
+            "applemusic",
+            "applepodcasts",
+            "audible",
+            "netease",
+            "163.com",
+            "qqmusic",
+            "y.qq.com",
+            "youtubemusic",
+            "music.youtube.com",
+            "ximalaya",
+            "podcast",
+            "tidal",
+            "soundcloud",
         ];
-        if music_keys.iter().any(|k| lower_id.contains(k) || host.contains(k)) {
+        if music_keys
+            .iter()
+            .any(|k| lower_id.contains(k) || host.contains(k))
+        {
             return Self::Music;
         }
         let reading_keys = [
-            "weread", "weread.qq.com", "kindle", "read.amazon.", "readmoo", "bookwalker",
-            "hyread", "kobo",
+            "weread",
+            "weread.qq.com",
+            "kindle",
+            "read.amazon.",
+            "readmoo",
+            "bookwalker",
+            "hyread",
+            "kobo",
         ];
-        if reading_keys.iter().any(|k| lower_id.contains(k) || host.contains(k)) {
+        if reading_keys
+            .iter()
+            .any(|k| lower_id.contains(k) || host.contains(k))
+        {
             return Self::Reading;
         }
         let cn_keys = [
             "bilibili", "douyin", "iqiyi", "mgtv", "migu", "mini4k", "tencent", "qq.com", "xigua",
             "youku", "ixigua",
         ];
-        if cn_keys.iter().any(|k| lower_id.contains(k) || host.contains(k)) {
+        if cn_keys
+            .iter()
+            .any(|k| lower_id.contains(k) || host.contains(k))
+        {
             return Self::Cn;
         }
         let intl_keys = [
-            "netflix", "primevideo", "amazon", "appletv", "tv.apple.com", "disneyplus", "hulu",
-            "max", "hbomax", "paramountplus", "crunchyroll", "youtube", "twitch",
+            "netflix",
+            "primevideo",
+            "amazon",
+            "appletv",
+            "tv.apple.com",
+            "disneyplus",
+            "hulu",
+            "max",
+            "hbomax",
+            "paramountplus",
+            "crunchyroll",
+            "youtube",
+            "twitch",
         ];
-        if intl_keys.iter().any(|k| lower_id.contains(k) || host.contains(k)) {
+        if intl_keys
+            .iter()
+            .any(|k| lower_id.contains(k) || host.contains(k))
+        {
             return Self::International;
         }
         Self::Custom
@@ -456,14 +503,20 @@ impl WebChannelDescriptor {
             let Some(raw_host) = parsed.host_str() else {
                 continue;
             };
-            let host = raw_host.to_ascii_lowercase().trim_end_matches('.').to_string();
+            let host = raw_host
+                .to_ascii_lowercase()
+                .trim_end_matches('.')
+                .to_string();
             if host.is_empty() {
                 continue;
             }
             if COMMON_AUTH_HOSTS.iter().any(|p| host_matches(&host, p)) {
                 continue;
             }
-            if MULTI_TENANT_CDN_HOSTS.iter().any(|p| host_matches(&host, p)) {
+            if MULTI_TENANT_CDN_HOSTS
+                .iter()
+                .any(|p| host_matches(&host, p))
+            {
                 continue;
             }
             let stripped = strip_www(&host);
@@ -504,7 +557,6 @@ pub fn deterministic_store_uuid(channel_id: &str) -> String {
     )
 }
 
-
 pub fn normalize_host_pattern(raw: &str) -> Option<String> {
     let mut value = raw.trim().to_ascii_lowercase();
     if let Some(rest) = value.strip_prefix("*.") {
@@ -541,7 +593,6 @@ pub fn host_matches(host: &str, pattern: &str) -> bool {
     }
     norm_host == norm_pattern || norm_host.ends_with(&format!(".{norm_pattern}"))
 }
-
 
 pub fn is_known_drm_host_str(raw_url: &str) -> bool {
     let Ok(parsed) = url::Url::parse(raw_url) else {
@@ -600,9 +651,10 @@ fn has_dot_dot_path_segment(raw_url: &str, parsed: &url::Url) -> bool {
         parsed.path(),
         decoded_parsed.as_str(),
     ] {
-        if candidate.split(['/', '\\']).any(|seg| {
-            seg == ".." || crate::webchannel_watch::percent_decode_utf8(seg) == ".."
-        }) {
+        if candidate
+            .split(['/', '\\'])
+            .any(|seg| seg == ".." || crate::webchannel_watch::percent_decode_utf8(seg) == "..")
+        {
             return true;
         }
     }
@@ -712,15 +764,25 @@ pub fn decide_navigation(
         if scheme == "blob" || scheme == "https" || scheme == "data" {
             return NavigationDecision::Allow;
         }
-        return NavigationDecision::Block(format!("Blocked subframe navigation with scheme '{scheme}'."));
+        return NavigationDecision::Block(format!(
+            "Blocked subframe navigation with scheme '{scheme}'."
+        ));
     }
     if scheme != "https" {
-        let display = if scheme.is_empty() { "unknown".to_string() } else { format!("{scheme}:") };
+        let display = if scheme.is_empty() {
+            "unknown".to_string()
+        } else {
+            format!("{scheme}:")
+        };
         return NavigationDecision::Block(format!(
             "Blocked top-level navigation to {display} (only https:// is allowed)."
         ));
     }
-    let Some(host) = parsed.host_str().map(|h| h.to_ascii_lowercase()).filter(|h| !h.is_empty()) else {
+    let Some(host) = parsed
+        .host_str()
+        .map(|h| h.to_ascii_lowercase())
+        .filter(|h| !h.is_empty())
+    else {
         return NavigationDecision::Block("Blocked navigation with missing host.".to_string());
     };
     let mut permitted = descriptor.effective_allowed_hosts(active_region_id);
@@ -757,11 +819,25 @@ mod tests {
             NavigationDecision::Allow
         );
         assert_eq!(
-            decide_navigation("blob:https://video.example.com/1234", &desc, None, false, true, &[]),
+            decide_navigation(
+                "blob:https://video.example.com/1234",
+                &desc,
+                None,
+                false,
+                true,
+                &[]
+            ),
             NavigationDecision::Allow
         );
         assert_eq!(
-            decide_navigation("https://cdn.example.net/player", &desc, None, false, true, &[]),
+            decide_navigation(
+                "https://cdn.example.net/player",
+                &desc,
+                None,
+                false,
+                true,
+                &[]
+            ),
             NavigationDecision::Allow
         );
         assert!(matches!(
@@ -827,14 +903,20 @@ mod tests {
             }
         });
         let desc = validate_manifest_value(&raw).expect("valid darkTheme manifest");
-        let dark = desc.dark_theme.as_ref().expect("darkTheme must be preserved");
+        let dark = desc
+            .dark_theme
+            .as_ref()
+            .expect("darkTheme must be preserved");
         assert_eq!(dark.color_scheme.as_deref(), Some("dark"));
         assert_eq!(dark.cookies.len(), 1);
         assert_eq!(dark.cookies[0].name, "PREF");
         assert_eq!(dark.cookies[0].value, "f6=400");
         assert_eq!(dark.cookies[0].merge_separator.as_deref(), Some("&"));
         assert_eq!(dark.cookies[0].skip_if_contains, vec!["f6=400"]);
-        assert_eq!(dark.local_storage.get("theme").map(String::as_str), Some("dark"));
+        assert_eq!(
+            dark.local_storage.get("theme").map(String::as_str),
+            Some("dark")
+        );
 
         let serialized = serde_json::to_value(&desc).unwrap();
         assert_eq!(serialized["darkTheme"]["colorScheme"], "dark");
@@ -965,7 +1047,13 @@ mod tests {
         );
         assert_eq!(
             audible.effective_allowed_hosts(Some("jp")),
-            vec!["audible.com", "audible.co.jp", "audible.co.uk", "audible.de", "audible.co.jp"]
+            vec![
+                "audible.com",
+                "audible.co.jp",
+                "audible.co.uk",
+                "audible.de",
+                "audible.co.jp"
+            ]
         );
         assert_eq!(
             decide_navigation(
@@ -1037,7 +1125,10 @@ mod tests {
             ]
         }))
         .unwrap();
-        assert_eq!(imdb_ca_au.primary_link_hosts(), vec!["www.imdb.com", "imdb.com"]);
+        assert_eq!(
+            imdb_ca_au.primary_link_hosts(),
+            vec!["www.imdb.com", "imdb.com"]
+        );
     }
 
     #[test]
@@ -1088,77 +1179,196 @@ mod tests {
 
         for desc in [&kindle, &audible, &imdb, &prime_video] {
             assert_eq!(
-                decide_navigation("https://www.amazon.com/ap/signin", desc, None, true, true, &[]),
+                decide_navigation(
+                    "https://www.amazon.com/ap/signin",
+                    desc,
+                    None,
+                    true,
+                    true,
+                    &[]
+                ),
                 NavigationDecision::Allow
             );
             assert_eq!(
-                decide_navigation("https://www.amazon.co.jp/ax/claim/web", desc, None, true, true, &[]),
+                decide_navigation(
+                    "https://www.amazon.co.jp/ax/claim/web",
+                    desc,
+                    None,
+                    true,
+                    true,
+                    &[]
+                ),
                 NavigationDecision::Allow
             );
             assert_eq!(
-                decide_navigation("https://www.amazon.com/dp/B012345678", desc, None, true, true, &[]),
+                decide_navigation(
+                    "https://www.amazon.com/dp/B012345678",
+                    desc,
+                    None,
+                    true,
+                    true,
+                    &[]
+                ),
                 NavigationDecision::OpenExternally
             );
             assert_eq!(
-                decide_navigation("https://www.amazon.com/ap/../dp/B012345678", desc, None, true, true, &[]),
+                decide_navigation(
+                    "https://www.amazon.com/ap/../dp/B012345678",
+                    desc,
+                    None,
+                    true,
+                    true,
+                    &[]
+                ),
                 NavigationDecision::OpenExternally
             );
             assert_eq!(
-                decide_navigation("https://www.amazon.com/ap/%2e%2e/dp/B012345678", desc, None, true, true, &[]),
+                decide_navigation(
+                    "https://www.amazon.com/ap/%2e%2e/dp/B012345678",
+                    desc,
+                    None,
+                    true,
+                    true,
+                    &[]
+                ),
                 NavigationDecision::OpenExternally
             );
             assert_eq!(
-                decide_navigation("https://www.amazon.com/ap/..%2fdp/B012345678", desc, None, true, true, &[]),
+                decide_navigation(
+                    "https://www.amazon.com/ap/..%2fdp/B012345678",
+                    desc,
+                    None,
+                    true,
+                    true,
+                    &[]
+                ),
                 NavigationDecision::OpenExternally
             );
             assert_eq!(
-                decide_navigation("https://evil.amazon.com/ap/signin", desc, None, true, true, &[]),
+                decide_navigation(
+                    "https://evil.amazon.com/ap/signin",
+                    desc,
+                    None,
+                    true,
+                    true,
+                    &[]
+                ),
                 NavigationDecision::OpenExternally
             );
         }
 
         // Non-Amazon channels must never get scoped Amazon auth bypass.
         assert_eq!(
-            decide_navigation("https://www.amazon.com/ap/signin", &yt_music, None, true, true, &[]),
+            decide_navigation(
+                "https://www.amazon.com/ap/signin",
+                &yt_music,
+                None,
+                true,
+                true,
+                &[]
+            ),
             NavigationDecision::OpenExternally
         );
 
         // Prime Video allows /gp/video and /detail/ on regional amazon.* hosts, but never /dp/, evil.*, or traversal.
         assert_eq!(
-            decide_navigation("https://www.amazon.com/gp/video", &prime_video, Some("global"), true, true, &[]),
+            decide_navigation(
+                "https://www.amazon.com/gp/video",
+                &prime_video,
+                Some("global"),
+                true,
+                true,
+                &[]
+            ),
             NavigationDecision::Allow
         );
         assert_eq!(
-            decide_navigation("https://www.amazon.com/gp/video/detail/0ABC12345", &prime_video, Some("global"), true, true, &[]),
+            decide_navigation(
+                "https://www.amazon.com/gp/video/detail/0ABC12345",
+                &prime_video,
+                Some("global"),
+                true,
+                true,
+                &[]
+            ),
             NavigationDecision::Allow
         );
         assert_eq!(
-            decide_navigation("https://www.amazon.co.jp/detail/0ABC12345", &prime_video, Some("global"), true, true, &[]),
+            decide_navigation(
+                "https://www.amazon.co.jp/detail/0ABC12345",
+                &prime_video,
+                Some("global"),
+                true,
+                true,
+                &[]
+            ),
             NavigationDecision::Allow
         );
         assert_eq!(
-            decide_navigation("https://www.amazon.com/dp/B012345678", &prime_video, Some("global"), true, true, &[]),
+            decide_navigation(
+                "https://www.amazon.com/dp/B012345678",
+                &prime_video,
+                Some("global"),
+                true,
+                true,
+                &[]
+            ),
             NavigationDecision::OpenExternally
         );
         assert_eq!(
-            decide_navigation("https://evil.amazon.com/gp/video", &prime_video, Some("global"), true, true, &[]),
+            decide_navigation(
+                "https://evil.amazon.com/gp/video",
+                &prime_video,
+                Some("global"),
+                true,
+                true,
+                &[]
+            ),
             NavigationDecision::OpenExternally
         );
         assert_eq!(
-            decide_navigation("https://www.amazon.com/gp/video/../../dp/B012345678", &prime_video, Some("global"), true, true, &[]),
+            decide_navigation(
+                "https://www.amazon.com/gp/video/../../dp/B012345678",
+                &prime_video,
+                Some("global"),
+                true,
+                true,
+                &[]
+            ),
             NavigationDecision::OpenExternally
         );
         assert_eq!(
-            decide_navigation("https://www.amazon.com/gp/video/%2e%2e/%2e%2e/dp/B012345678", &prime_video, Some("global"), true, true, &[]),
+            decide_navigation(
+                "https://www.amazon.com/gp/video/%2e%2e/%2e%2e/dp/B012345678",
+                &prime_video,
+                Some("global"),
+                true,
+                true,
+                &[]
+            ),
             NavigationDecision::OpenExternally
         );
         assert_eq!(
-            decide_navigation("https://www.amazon.com/gp/video/..%2f..%2fdp/B012345678", &prime_video, Some("global"), true, true, &[]),
+            decide_navigation(
+                "https://www.amazon.com/gp/video/..%2f..%2fdp/B012345678",
+                &prime_video,
+                Some("global"),
+                true,
+                true,
+                &[]
+            ),
             NavigationDecision::OpenExternally
         );
         // Non-Prime Amazon sibling must not gain /gp/video or /detail/ routing.
         assert_eq!(
-            decide_navigation("https://www.amazon.com/gp/video/detail/0ABC12345", &kindle, None, true, true, &[]),
+            decide_navigation(
+                "https://www.amazon.com/gp/video/detail/0ABC12345",
+                &kindle,
+                None,
+                true,
+                true,
+                &[]
+            ),
             NavigationDecision::OpenExternally
         );
     }

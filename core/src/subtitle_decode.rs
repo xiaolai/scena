@@ -18,33 +18,42 @@ pub fn decode_text(data: &[u8]) -> Result<String, CoreError> {
     }
 
     if data.len() >= 4 && data[0] == 0xFF && data[1] == 0xFE && data[2] == 0x00 && data[3] == 0x00 {
-        let s = decode_utf32_bytes(&data[4..], true)
-            .ok_or_else(|| CoreError::new("binaryOrCorruptData", "Invalid UTF-32 LE subtitle data."))?;
+        let s = decode_utf32_bytes(&data[4..], true).ok_or_else(|| {
+            CoreError::new("binaryOrCorruptData", "Invalid UTF-32 LE subtitle data.")
+        })?;
         return validate_decoded_text(s);
     }
     if data.len() >= 4 && data[0] == 0x00 && data[1] == 0x00 && data[2] == 0xFE && data[3] == 0xFF {
-        let s = decode_utf32_bytes(&data[4..], false)
-            .ok_or_else(|| CoreError::new("binaryOrCorruptData", "Invalid UTF-32 BE subtitle data."))?;
+        let s = decode_utf32_bytes(&data[4..], false).ok_or_else(|| {
+            CoreError::new("binaryOrCorruptData", "Invalid UTF-32 BE subtitle data.")
+        })?;
         return validate_decoded_text(s);
     }
     if data.len() >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF {
-        let s = std::str::from_utf8(&data[3..])
-            .map_err(|_| CoreError::new("binaryOrCorruptData", "Invalid UTF-8 BOM subtitle data."))?;
+        let s = std::str::from_utf8(&data[3..]).map_err(|_| {
+            CoreError::new("binaryOrCorruptData", "Invalid UTF-8 BOM subtitle data.")
+        })?;
         return validate_decoded_text(s.to_string());
     }
     if data.len() >= 2 && data[0] == 0xFF && data[1] == 0xFE {
-        let s = decode_utf16_bytes(&data[2..], true)
-            .ok_or_else(|| CoreError::new("binaryOrCorruptData", "Invalid UTF-16 LE subtitle data."))?;
+        let s = decode_utf16_bytes(&data[2..], true).ok_or_else(|| {
+            CoreError::new("binaryOrCorruptData", "Invalid UTF-16 LE subtitle data.")
+        })?;
         return validate_decoded_text(s);
     }
     if data.len() >= 2 && data[0] == 0xFE && data[1] == 0xFF {
-        let s = decode_utf16_bytes(&data[2..], false)
-            .ok_or_else(|| CoreError::new("binaryOrCorruptData", "Invalid UTF-16 BE subtitle data."))?;
+        let s = decode_utf16_bytes(&data[2..], false).ok_or_else(|| {
+            CoreError::new("binaryOrCorruptData", "Invalid UTF-16 BE subtitle data.")
+        })?;
         return validate_decoded_text(s);
     }
     if let Some(little_endian) = detect_bomless_utf16(data) {
-        let s = decode_utf16_bytes(data, little_endian)
-            .ok_or_else(|| CoreError::new("binaryOrCorruptData", "Invalid BOM-less UTF-16 subtitle data."))?;
+        let s = decode_utf16_bytes(data, little_endian).ok_or_else(|| {
+            CoreError::new(
+                "binaryOrCorruptData",
+                "Invalid BOM-less UTF-16 subtitle data.",
+            )
+        })?;
         return validate_decoded_text(s);
     }
     if contains_binary_bytes(data) {
@@ -104,8 +113,21 @@ fn score_cjk_candidate(text: &str, raw_bytes: &[u8], is_gb18030: bool) -> i32 {
             score += 2;
         } else if matches!(
             v,
-            0x3001 | 0x3002 | 0xFF0C | 0xFF01 | 0xFF1F | 0xFF1A | 0xFF1B
-                | 0x201C | 0x201D | 0x2018 | 0x2019 | 0xFF08 | 0xFF09 | 0x300A | 0x300B
+            0x3001
+                | 0x3002
+                | 0xFF0C
+                | 0xFF01
+                | 0xFF1F
+                | 0xFF1A
+                | 0xFF1B
+                | 0x201C
+                | 0x201D
+                | 0x2018
+                | 0x2019
+                | 0xFF08
+                | 0xFF09
+                | 0x300A
+                | 0x300B
         ) {
             score += 4;
         } else if (0x3100..=0x312F).contains(&v) || (0x3040..=0x30FF).contains(&v) {
@@ -148,7 +170,7 @@ fn score_cjk_candidate(text: &str, raw_bytes: &[u8], is_gb18030: bool) -> i32 {
 }
 
 fn detect_bomless_utf16(bytes: &[u8]) -> Option<bool> {
-    if bytes.len() < 4 || bytes.len() % 2 != 0 {
+    if bytes.len() < 4 || !bytes.len().is_multiple_of(2) {
         return None;
     }
     let sample_len = bytes.len().min(4096);

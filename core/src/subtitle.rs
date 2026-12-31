@@ -226,7 +226,9 @@ fn parse_ass(text: &str) -> Vec<SubtitleCue> {
         let payload = &line["dialogue:".len()..];
         let start_idx = *columns.get("start").unwrap_or(&1);
         let end_idx = *columns.get("end").unwrap_or(&2);
-        let text_idx = *columns.get("text").unwrap_or(&column_count.saturating_sub(1));
+        let text_idx = *columns
+            .get("text")
+            .unwrap_or(&column_count.saturating_sub(1));
         let max_idx = start_idx.max(end_idx).max(text_idx);
         let effective_cols = column_count.max(max_idx + 1);
         let fields: Vec<&str> = payload.splitn(effective_cols, ',').collect();

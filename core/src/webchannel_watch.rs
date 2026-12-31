@@ -15,17 +15,68 @@ const PRIME_VIDEO_ID: &str = "com.scenaplayer.plugin.primevideo";
 const MAX_PATH_LENGTH: usize = 1024;
 
 const TWITCH_NON_CHANNEL_SEGMENTS: &[&str] = &[
-    "directory", "downloads", "jobs", "products", "search", "settings", "subscriptions",
-    "inventory", "drops", "wallet", "turbo", "videos", "popout", "friends", "messages",
-    "following", "browse", "login", "signup", "terms", "privacy", "security", "store",
-    "teams", "moderator", "dashboard", "creatorcamp", "clip", "clips", "about", "press",
-    "blog", "help", "support", "safety", "cookies", "payments", "prime",
+    "directory",
+    "downloads",
+    "jobs",
+    "products",
+    "search",
+    "settings",
+    "subscriptions",
+    "inventory",
+    "drops",
+    "wallet",
+    "turbo",
+    "videos",
+    "popout",
+    "friends",
+    "messages",
+    "following",
+    "browse",
+    "login",
+    "signup",
+    "terms",
+    "privacy",
+    "security",
+    "store",
+    "teams",
+    "moderator",
+    "dashboard",
+    "creatorcamp",
+    "clip",
+    "clips",
+    "about",
+    "press",
+    "blog",
+    "help",
+    "support",
+    "safety",
+    "cookies",
+    "payments",
+    "prime",
 ];
 
 const SOUNDCLOUD_NON_CONTENT_FIRST_SEGMENTS: &[&str] = &[
-    "discover", "you", "search", "settings", "pages", "charts", "stations", "upload", "stream",
-    "feed", "messages", "notifications", "pro", "people", "tags", "popular", "jobs",
-    "mobile", "apps", "terms-of-use", "imprint",
+    "discover",
+    "you",
+    "search",
+    "settings",
+    "pages",
+    "charts",
+    "stations",
+    "upload",
+    "stream",
+    "feed",
+    "messages",
+    "notifications",
+    "pro",
+    "people",
+    "tags",
+    "popular",
+    "jobs",
+    "mobile",
+    "apps",
+    "terms-of-use",
+    "imprint",
 ];
 
 fn is_non_content_route(host: &str, lower_id: &str, trimmed_path: &str) -> bool {
@@ -35,14 +86,13 @@ fn is_non_content_route(host: &str, lower_id: &str, trimmed_path: &str) -> bool 
         return false;
     };
 
-    let is_twitch = lower_id == "com.scenaplayer.plugin.twitch"
-        || host_matches(host, "twitch.tv");
+    let is_twitch = lower_id == "com.scenaplayer.plugin.twitch" || host_matches(host, "twitch.tv");
     if is_twitch && host != "clips.twitch.tv" && parts.len() == 1 {
         return TWITCH_NON_CHANNEL_SEGMENTS.contains(&first);
     }
 
-    let is_soundcloud = lower_id == "com.scenaplayer.plugin.soundcloud"
-        || host_matches(host, "soundcloud.com");
+    let is_soundcloud =
+        lower_id == "com.scenaplayer.plugin.soundcloud" || host_matches(host, "soundcloud.com");
     if is_soundcloud && SOUNDCLOUD_NON_CONTENT_FIRST_SEGMENTS.contains(&first) {
         return true;
     }
@@ -54,11 +104,37 @@ pub fn matches_watch_url(raw_url: &str, descriptor: &WebChannelDescriptor) -> bo
 }
 
 const COMMON_SITE_SUFFIXES: &[&str] = &[
-    "YouTube Music", "YouTube", "bilibili", "哔哩哔哩", "iQIYI", "爱奇艺", "Tencent Video",
-    "腾讯视频", "Youku", "优酷", "MangoTV", "芒果TV", "Twitch", "Spotify", "Apple TV+",
-    "Apple TV", "Apple Music", "Disney+", "Hulu", "Max", "Crunchyroll", "Paramount+",
-    "SoundCloud", "Douyin", "抖音", "Ximalaya", "喜马拉雅", "QQ Music", "QQ音乐",
-    "NetEase Cloud Music", "网易云音乐",
+    "YouTube Music",
+    "YouTube",
+    "bilibili",
+    "哔哩哔哩",
+    "iQIYI",
+    "爱奇艺",
+    "Tencent Video",
+    "腾讯视频",
+    "Youku",
+    "优酷",
+    "MangoTV",
+    "芒果TV",
+    "Twitch",
+    "Spotify",
+    "Apple TV+",
+    "Apple TV",
+    "Apple Music",
+    "Disney+",
+    "Hulu",
+    "Max",
+    "Crunchyroll",
+    "Paramount+",
+    "SoundCloud",
+    "Douyin",
+    "抖音",
+    "Ximalaya",
+    "喜马拉雅",
+    "QQ Music",
+    "QQ音乐",
+    "NetEase Cloud Music",
+    "网易云音乐",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -109,7 +185,9 @@ pub fn parse_watch_url(
         if let Some(idx) = parts.iter().position(|s| s.eq_ignore_ascii_case("watch")) {
             if let Some(&raw_id) = parts.get(idx + 1) {
                 if !raw_id.is_empty()
-                    && raw_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                    && raw_id
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
                 {
                     let canonical = format!("https://{host}/watch/{raw_id}");
                     let title = clean_title(page_title, &descriptor.name, &["Netflix"]);
@@ -206,7 +284,11 @@ pub fn parse_watch_url(
     let kindle_asin = if is_kindle {
         query_param("asin")
             .map(|v| v.trim().to_ascii_uppercase())
-            .filter(|v| v.len() == 10 && v.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()))
+            .filter(|v| {
+                v.len() == 10
+                    && v.bytes()
+                        .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+            })
     } else {
         None
     };
@@ -229,7 +311,11 @@ pub fn parse_watch_url(
         "/"
     } else {
         let stripped = effective_path.trim_end_matches('/');
-        if stripped.is_empty() { "/" } else { stripped }
+        if stripped.is_empty() {
+            "/"
+        } else {
+            stripped
+        }
     };
     let mut canonical = if used_hash_route {
         let mut u = url::Url::parse(&format!("https://{host}/")).ok()?;
@@ -239,8 +325,8 @@ pub fn parse_watch_url(
         url::Url::parse(&format!("https://{host}{trimmed_canonical_path}")).ok()?
     };
     let mut raw_content_id = trimmed_path.replace('/', "_");
-    let is_audible = lower_id == "com.scenaplayer.plugin.audible"
-        || host.split('.').any(|seg| seg == "audible");
+    let is_audible =
+        lower_id == "com.scenaplayer.plugin.audible" || host.split('.').any(|seg| seg == "audible");
     let is_netease = lower_id == "com.scenaplayer.plugin.neteasemusic"
         || lower_id == "com.scenaplayer.plugin.netease-music"
         || host_matches(&host, "music.163.com");
@@ -279,7 +365,9 @@ pub fn parse_watch_url(
     {
         if let Some(asin) = query_param("asin")
             .map(|v| v.trim().to_ascii_uppercase())
-            .filter(|v| !v.is_empty() && v.len() <= 32 && v.bytes().all(|b| b.is_ascii_alphanumeric()))
+            .filter(|v| {
+                !v.is_empty() && v.len() <= 32 && v.bytes().all(|b| b.is_ascii_alphanumeric())
+            })
         {
             canonical.query_pairs_mut().append_pair("asin", &asin);
             raw_content_id = format!("{raw_content_id}_{asin}");
@@ -288,7 +376,8 @@ pub fn parse_watch_url(
         if let Some(item_id) = query_param("id").filter(|v| {
             !v.is_empty()
                 && v.len() <= 64
-                && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                && v.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
         }) {
             if used_hash_route {
                 canonical.set_fragment(Some(&format!("{trimmed_canonical_path}?id={item_id}")));
@@ -301,7 +390,8 @@ pub fn parse_watch_url(
         if let Some(item_id) = query_param("i").filter(|v| {
             !v.is_empty()
                 && v.len() <= 64
-                && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                && v.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
         }) {
             canonical.query_pairs_mut().append_pair("i", &item_id);
             raw_content_id = format!("{raw_content_id}_{item_id}");
@@ -336,7 +426,14 @@ fn extract_hash_route(parsed: &url::Url) -> Option<(String, Option<String>)> {
         return None;
     }
     let (frag_path, frag_query) = match frag.split_once('?') {
-        Some((p, q)) => (p.to_string(), if q.is_empty() { None } else { Some(q.to_string()) }),
+        Some((p, q)) => (
+            p.to_string(),
+            if q.is_empty() {
+                None
+            } else {
+                Some(q.to_string())
+            },
+        ),
         None => (frag.to_string(), None),
     };
     if frag_path.len() > MAX_PATH_LENGTH {
@@ -349,9 +446,8 @@ fn segment_pattern_matches(lower_path: &str, lower_pat: &str) -> bool {
     if lower_pat.is_empty() || lower_pat.contains("..") {
         return false;
     }
-    let pat_ends_with_delim = lower_pat.ends_with('/')
-        || lower_pat.ends_with('_')
-        || lower_pat.ends_with('-');
+    let pat_ends_with_delim =
+        lower_pat.ends_with('/') || lower_pat.ends_with('_') || lower_pat.ends_with('-');
     let mut offset = 0usize;
     while let Some(rel) = lower_path[offset..].find(lower_pat) {
         let start = offset + rel;
@@ -387,7 +483,9 @@ pub fn path_matches_any_pattern(path: &str, patterns: &[String], regex_only: boo
             if !regex_only && segment_pattern_matches(&lower_path, &pat.to_ascii_lowercase()) {
                 return true;
             }
-        } else if pat.chars().count() <= MAX_HISTORY_REGEX_LENGTH && !has_catastrophic_quantifier(pat) {
+        } else if pat.chars().count() <= MAX_HISTORY_REGEX_LENGTH
+            && !has_catastrophic_quantifier(pat)
+        {
             if let Ok(re) = Regex::new(&format!("(?i){pat}")) {
                 if re.is_match(path) {
                     return true;
@@ -460,7 +558,10 @@ fn strip_suffix_ci<'a>(s: &'a str, suffix: &str) -> Option<&'a str> {
     let tail_start_char = s_chars.len() - suf_chars.len();
     let tail: String = s_chars[tail_start_char..].iter().collect();
     if tail.to_lowercase() == suffix.to_lowercase() {
-        let byte_idx: usize = s_chars[..tail_start_char].iter().map(|c| c.len_utf8()).sum();
+        let byte_idx: usize = s_chars[..tail_start_char]
+            .iter()
+            .map(|c| c.len_utf8())
+            .sum();
         Some(&s[..byte_idx])
     } else {
         None
@@ -477,7 +578,11 @@ pub fn clean_subtitle(raw: Option<&str>, channel_name: &str, title: &str) -> Opt
         return None;
     }
     let capped: String = collapsed.chars().take(160).collect();
-    if clean_channel.is_empty() || capped.to_lowercase().contains(&clean_channel.to_lowercase()) {
+    if clean_channel.is_empty()
+        || capped
+            .to_lowercase()
+            .contains(&clean_channel.to_lowercase())
+    {
         Some(capped)
     } else {
         Some(format!("{capped} · {clean_channel}"))
@@ -504,7 +609,10 @@ pub fn resolve_cover(
         false
     } else if let Some(desc) = descriptor {
         let cfg = desc.resolved_recently_enjoyed();
-        !cfg.drm_protected && cfg.cover_strategies.contains(&WebChannelCoverStrategy::Snapshot)
+        !cfg.drm_protected
+            && cfg
+                .cover_strategies
+                .contains(&WebChannelCoverStrategy::Snapshot)
     } else {
         true
     };
@@ -597,7 +705,8 @@ fn expand_template(template: &str, caps: &regex::Captures<'_>) -> Option<String>
             }
             let group_idx = (digit_char as u8 - b'0') as usize;
             let captured = caps.get(group_idx)?.as_str();
-            if captured.is_empty() || captured == "." || captured == ".." || captured.contains("..") {
+            if captured.is_empty() || captured == "." || captured == ".." || captured.contains("..")
+            {
                 return None;
             }
             out.push_str(&percent_encode_capture(captured));
@@ -643,7 +752,24 @@ fn percent_encode_capture(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for byte in input.bytes() {
         let safe = byte.is_ascii_alphanumeric()
-            || matches!(byte, b'-' | b'.' | b'_' | b'~' | b'!' | b'$' | b'\'' | b'(' | b')' | b'*' | b'+' | b',' | b';' | b'=' | b':' | b'@');
+            || matches!(
+                byte,
+                b'-' | b'.'
+                    | b'_'
+                    | b'~'
+                    | b'!'
+                    | b'$'
+                    | b'\''
+                    | b'('
+                    | b')'
+                    | b'*'
+                    | b'+'
+                    | b','
+                    | b';'
+                    | b'='
+                    | b':'
+                    | b'@'
+            );
         if safe {
             out.push(byte as char);
         } else {
@@ -658,7 +784,13 @@ mod tests {
     use super::*;
     use crate::webchannel::WebChannelDescriptor;
 
-    fn desc(id: &str, name: &str, home: &str, hosts: &[&str], patterns: &[&str]) -> WebChannelDescriptor {
+    fn desc(
+        id: &str,
+        name: &str,
+        home: &str,
+        hosts: &[&str],
+        patterns: &[&str],
+    ) -> WebChannelDescriptor {
         serde_json::from_value(serde_json::json!({
             "id": id,
             "name": name,
@@ -697,7 +829,10 @@ mod tests {
         )
         .expect("Apple Music track 2 should match");
         assert_eq!(item.content_id, "us_album_midnights_1649434004_1649434008");
-        assert_eq!(item.canonical_url, "https://music.apple.com/us/album/midnights/1649434004?i=1649434008");
+        assert_eq!(
+            item.canonical_url,
+            "https://music.apple.com/us/album/midnights/1649434004?i=1649434008"
+        );
         assert_eq!(item2.content_id, "us_album_midnights_1649434004_1649434009");
         assert_ne!(item.content_id, item2.content_id);
 
@@ -727,7 +862,10 @@ mod tests {
         )
         .expect("Apple Podcasts ep 2 should match");
         assert_eq!(pod1.content_id, "us_podcast_acquired_id1050462261_100001");
-        assert_eq!(pod1.canonical_url, "https://podcasts.apple.com/us/podcast/acquired/id1050462261?i=100001");
+        assert_eq!(
+            pod1.canonical_url,
+            "https://podcasts.apple.com/us/podcast/acquired/id1050462261?i=100001"
+        );
         assert_eq!(pod2.content_id, "us_podcast_acquired_id1050462261_100002");
         assert_ne!(pod1.content_id, pod2.content_id);
 
@@ -765,7 +903,10 @@ mod tests {
         )
         .expect("QQ Music /n/ryqq/songDetail/ should match");
         assert_eq!(qq_item.content_id, "n_ryqq_songDetail_0039MnYb0qxYhV");
-        assert_eq!(qq_item.canonical_url, "https://y.qq.com/n/ryqq/songDetail/0039MnYb0qxYhV");
+        assert_eq!(
+            qq_item.canonical_url,
+            "https://y.qq.com/n/ryqq/songDetail/0039MnYb0qxYhV"
+        );
 
         let disney = desc(
             "com.scenaplayer.plugin.disneyplus",
@@ -847,11 +988,31 @@ mod tests {
 
     #[test]
     fn segment_matching_respects_word_boundaries() {
-        assert!(path_matches_any_pattern("/es/watch", &["/watch".to_string()], false));
-        assert!(path_matches_any_pattern("/es/watch/123", &["/watch".to_string()], false));
-        assert!(!path_matches_any_pattern("/es/watching/123", &["/watch".to_string()], false));
-        assert!(!path_matches_any_pattern("/display/123", &["/play/".to_string()], false));
-        assert!(!path_matches_any_pattern("/myalbum/123", &["/album/".to_string()], false));
+        assert!(path_matches_any_pattern(
+            "/es/watch",
+            &["/watch".to_string()],
+            false
+        ));
+        assert!(path_matches_any_pattern(
+            "/es/watch/123",
+            &["/watch".to_string()],
+            false
+        ));
+        assert!(!path_matches_any_pattern(
+            "/es/watching/123",
+            &["/watch".to_string()],
+            false
+        ));
+        assert!(!path_matches_any_pattern(
+            "/display/123",
+            &["/play/".to_string()],
+            false
+        ));
+        assert!(!path_matches_any_pattern(
+            "/myalbum/123",
+            &["/album/".to_string()],
+            false
+        ));
     }
 
     #[test]
@@ -885,7 +1046,10 @@ mod tests {
         )
         .expect("NetEase #/playlist?id= should match");
         assert_eq!(playlist.content_id, "playlist_3778678");
-        assert_eq!(playlist.canonical_url, "https://music.163.com/#/playlist?id=3778678");
+        assert_eq!(
+            playlist.canonical_url,
+            "https://music.163.com/#/playlist?id=3778678"
+        );
 
         let album = parse_watch_url(
             "https://music.163.com/#/album/?id=32311",
@@ -897,7 +1061,10 @@ mod tests {
         )
         .expect("NetEase #/album/?id= should match");
         assert_eq!(album.content_id, "album_32311");
-        assert_eq!(album.canonical_url, "https://music.163.com/#/album?id=32311");
+        assert_eq!(
+            album.canonical_url,
+            "https://music.163.com/#/album?id=32311"
+        );
 
         let direct = parse_watch_url(
             "https://music.163.com/song?id=55555",
@@ -940,7 +1107,10 @@ mod tests {
         )
         .expect("Audible webplayer 2 should match");
         assert_eq!(a1.content_id, "webplayer_B002V5D7RU");
-        assert_eq!(a1.canonical_url, "https://www.audible.com/webplayer?asin=B002V5D7RU");
+        assert_eq!(
+            a1.canonical_url,
+            "https://www.audible.com/webplayer?asin=B002V5D7RU"
+        );
         assert_eq!(a2.content_id, "webplayer_B08G9PRS1K");
         assert_ne!(a1.content_id, a2.content_id);
 
@@ -970,7 +1140,10 @@ mod tests {
         )
         .expect("YT Music playlist 2 should match");
         assert_eq!(p1.content_id, "playlist_PL12345_abc");
-        assert_eq!(p1.canonical_url, "https://music.youtube.com/playlist?list=PL12345_abc");
+        assert_eq!(
+            p1.canonical_url,
+            "https://music.youtube.com/playlist?list=PL12345_abc"
+        );
         assert_eq!(p2.content_id, "playlist_PL99999-xyz");
         assert_ne!(p1.content_id, p2.content_id);
 
@@ -984,7 +1157,10 @@ mod tests {
         )
         .expect("YT Music watch should match");
         assert_eq!(w.content_id, "watch_dQw4w9WgXcQ");
-        assert_eq!(w.canonical_url, "https://music.youtube.com/watch?v=dQw4w9WgXcQ");
+        assert_eq!(
+            w.canonical_url,
+            "https://music.youtube.com/watch?v=dQw4w9WgXcQ"
+        );
     }
 
     #[test]
@@ -1084,13 +1260,28 @@ mod tests {
             &["twitch.tv"],
             &["/videos/", "/clip/", "/clips/", "^/[A-Za-z0-9_]{3,25}/?$"],
         );
-        assert!(matches_watch_url("https://www.twitch.tv/videos/123456789", &twitch));
-        assert!(matches_watch_url("https://www.twitch.tv/shroud/clip/PrettyClip", &twitch));
+        assert!(matches_watch_url(
+            "https://www.twitch.tv/videos/123456789",
+            &twitch
+        ));
+        assert!(matches_watch_url(
+            "https://www.twitch.tv/shroud/clip/PrettyClip",
+            &twitch
+        ));
         assert!(matches_watch_url("https://www.twitch.tv/shroud", &twitch));
-        assert!(!matches_watch_url("https://www.twitch.tv/directory", &twitch));
+        assert!(!matches_watch_url(
+            "https://www.twitch.tv/directory",
+            &twitch
+        ));
         assert!(!matches_watch_url("https://www.twitch.tv/search", &twitch));
-        assert!(!matches_watch_url("https://www.twitch.tv/settings", &twitch));
-        assert!(matches_watch_url("https://clips.twitch.tv/directory", &twitch));
+        assert!(!matches_watch_url(
+            "https://www.twitch.tv/settings",
+            &twitch
+        ));
+        assert!(matches_watch_url(
+            "https://clips.twitch.tv/directory",
+            &twitch
+        ));
 
         let soundcloud = desc(
             "com.scenaplayer.plugin.soundcloud",
@@ -1099,12 +1290,33 @@ mod tests {
             &["soundcloud.com"],
             &["/sets/", "/tracks/", "^/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/?$"],
         );
-        assert!(matches_watch_url("https://soundcloud.com/artist/sets/album", &soundcloud));
-        assert!(matches_watch_url("https://soundcloud.com/artist/track-name", &soundcloud));
-        assert!(matches_watch_url("https://soundcloud.com/tracks/12345", &soundcloud));
-        assert!(!matches_watch_url("https://soundcloud.com/you/likes", &soundcloud));
-        assert!(!matches_watch_url("https://soundcloud.com/you/sets", &soundcloud));
-        assert!(!matches_watch_url("https://soundcloud.com/search/sounds", &soundcloud));
-        assert!(!matches_watch_url("https://soundcloud.com/discover/sets", &soundcloud));
+        assert!(matches_watch_url(
+            "https://soundcloud.com/artist/sets/album",
+            &soundcloud
+        ));
+        assert!(matches_watch_url(
+            "https://soundcloud.com/artist/track-name",
+            &soundcloud
+        ));
+        assert!(matches_watch_url(
+            "https://soundcloud.com/tracks/12345",
+            &soundcloud
+        ));
+        assert!(!matches_watch_url(
+            "https://soundcloud.com/you/likes",
+            &soundcloud
+        ));
+        assert!(!matches_watch_url(
+            "https://soundcloud.com/you/sets",
+            &soundcloud
+        ));
+        assert!(!matches_watch_url(
+            "https://soundcloud.com/search/sounds",
+            &soundcloud
+        ));
+        assert!(!matches_watch_url(
+            "https://soundcloud.com/discover/sets",
+            &soundcloud
+        ));
     }
 }

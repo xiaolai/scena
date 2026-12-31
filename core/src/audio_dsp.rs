@@ -14,20 +14,41 @@ pub const MAX_GAIN_DB: f64 = 12.0;
 
 pub const CANONICAL_PRESETS: [(&str, [f64; 10]); 8] = [
     ("flat", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
-    ("dialogue", [-2.0, -2.0, -1.0, 1.0, 3.0, 4.5, 4.0, 2.0, 0.0, -1.0]),
-    ("cinema", [3.5, 3.0, 1.5, 0.0, -0.5, 1.0, 2.0, 2.5, 3.0, 2.0]),
-    ("lateNight", [-8.0, -6.0, -3.0, 0.0, 2.0, 3.5, 2.5, 0.0, -1.0, -2.0]),
-    ("bassBoost", [6.0, 5.5, 4.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
-    ("trebleLift", [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.5, 4.0, 5.5, 6.0]),
+    (
+        "dialogue",
+        [-2.0, -2.0, -1.0, 1.0, 3.0, 4.5, 4.0, 2.0, 0.0, -1.0],
+    ),
+    (
+        "cinema",
+        [3.5, 3.0, 1.5, 0.0, -0.5, 1.0, 2.0, 2.5, 3.0, 2.0],
+    ),
+    (
+        "lateNight",
+        [-8.0, -6.0, -3.0, 0.0, 2.0, 3.5, 2.5, 0.0, -1.0, -2.0],
+    ),
+    (
+        "bassBoost",
+        [6.0, 5.5, 4.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    ),
+    (
+        "trebleLift",
+        [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.5, 4.0, 5.5, 6.0],
+    ),
     ("music", [3.0, 2.5, 1.0, 0.0, -1.0, 0.0, 1.5, 2.5, 3.0, 2.0]),
-    ("voiceClarity", [-4.0, -3.0, -1.0, 1.0, 3.0, 5.0, 4.0, 2.0, 0.0, -1.0]),
+    (
+        "voiceClarity",
+        [-4.0, -3.0, -1.0, 1.0, 3.0, 5.0, 4.0, 2.0, 0.0, -1.0],
+    ),
 ];
 
 pub fn dispatch(op: &str, payload: Value) -> Result<Value, CoreError> {
     match op {
         "dsp.presets" => handle_presets(payload),
         "dsp.build_lavfi" => handle_build_lavfi(payload),
-        other => Err(CoreError::new("unknownOp", format!("Unsupported dsp op: {other}"))),
+        other => Err(CoreError::new(
+            "unknownOp",
+            format!("Unsupported dsp op: {other}"),
+        )),
     }
 }
 
@@ -51,7 +72,9 @@ pub fn clamp_gain(db: f64) -> f64 {
 pub fn is_valid_preset_name(name: &str) -> bool {
     let key = name.trim();
     key.eq_ignore_ascii_case("custom")
-        || CANONICAL_PRESETS.iter().any(|(n, _)| n.eq_ignore_ascii_case(key))
+        || CANONICAL_PRESETS
+            .iter()
+            .any(|(n, _)| n.eq_ignore_ascii_case(key))
 }
 
 fn fmt_freq(f: f64) -> String {
@@ -132,7 +155,10 @@ fn handle_presets(payload: Value) -> Result<Value, CoreError> {
 }
 
 fn handle_build_lavfi(payload: Value) -> Result<Value, CoreError> {
-    let enabled = payload.get("enabled").and_then(Value::as_bool).unwrap_or(true);
+    let enabled = payload
+        .get("enabled")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
     let mode = payload
         .get("mode")
         .and_then(Value::as_str)
@@ -153,7 +179,8 @@ fn handle_build_lavfi(payload: Value) -> Result<Value, CoreError> {
     } else {
         [0.0; 10]
     };
-    let (filter, parts, clamped) = build_lavfi(bands, enabled, mode, boost_pct, late_night, voice_clarity);
+    let (filter, parts, clamped) =
+        build_lavfi(bands, enabled, mode, boost_pct, late_night, voice_clarity);
     Ok(json!({
         "filter": filter,
         "parts": parts,
@@ -197,7 +224,14 @@ mod tests {
             "lavfi=[highpass=f=90],lavfi=[equalizer=f=1800:t=q:w=1.2:g=4.0],lavfi=[acompressor=threshold=-20dB:ratio=3:attack=10:release=120]"
         );
 
-        let (empty, _, _) = build_lavfi(preset_bands("flat"), true, "single_graph", Some(100.0), false, false);
+        let (empty, _, _) = build_lavfi(
+            preset_bands("flat"),
+            true,
+            "single_graph",
+            Some(100.0),
+            false,
+            false,
+        );
         assert_eq!(empty, "");
     }
 }

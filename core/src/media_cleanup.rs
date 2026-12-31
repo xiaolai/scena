@@ -47,7 +47,6 @@ pub(crate) fn season_folder_re() -> &'static Regex {
     })
 }
 
-
 pub(crate) fn extract_title_and_year(raw: &str, max_year: i32) -> (String, Option<i32>) {
     let head = strip_release_tail(raw);
     if let Some(last_paren) = paren_year_re().captures_iter(&head).last() {
@@ -143,7 +142,12 @@ pub(crate) fn normalize_separators(text: &str) -> String {
     }
     let collapsed = out.split_whitespace().collect::<Vec<_>>().join(" ");
     collapsed
-        .trim_matches(|c: char| matches!(c, '-' | '–' | '—' | '_' | ':' | '·' | '(' | ')' | '[' | ']' | '【' | '】' | ' '))
+        .trim_matches(|c: char| {
+            matches!(
+                c,
+                '-' | '–' | '—' | '_' | ':' | '·' | '(' | ')' | '[' | ']' | '【' | '】' | ' '
+            )
+        })
         .to_string()
 }
 
@@ -159,7 +163,10 @@ pub(crate) fn extract_source_tags(raw: &str) -> Vec<String> {
         ("720p", &["720p"]),
         ("480p", &["480p"]),
         ("HDR", &["hdr10+", "hdr10", "hdr", "hlg"]),
-        ("DV", &["dolby.vision", "dolby vision", "dolby_vision", "dovi", "dv"]),
+        (
+            "DV",
+            &["dolby.vision", "dolby vision", "dolby_vision", "dovi", "dv"],
+        ),
         ("BluRay", &["bluray", "blu-ray", "bdrip", "brrip", "remux"]),
         ("WEB-DL", &["web-dl", "webdl"]),
         ("WEBRip", &["webrip"]),
@@ -245,5 +252,9 @@ pub(crate) fn parse_arabic_or_chinese_number(raw: &str) -> Option<i32> {
         }
     }
     let result = total + current;
-    if result > 0 { Some(result) } else { None }
+    if result > 0 {
+        Some(result)
+    } else {
+        None
+    }
 }

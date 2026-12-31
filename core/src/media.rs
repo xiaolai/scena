@@ -67,7 +67,9 @@ fn cjk_season_ep_re() -> &'static Regex {
 
 fn cjk_ep_only_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"第\s*([0-9零〇一二三四五六七八九十百]{1,4})\s*[集话期]").unwrap())
+    RE.get_or_init(|| {
+        Regex::new(r"第\s*([0-9零〇一二三四五六七八九十百]{1,4})\s*[集话期]").unwrap()
+    })
 }
 
 fn ep_token_re() -> &'static Regex {
@@ -85,11 +87,10 @@ fn leading_ep_re() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r"^(\d{1,3})(?:[\s._\-]+(.*))?$").unwrap())
 }
 
-
 use crate::media_cleanup::{
     extract_source_tags, extract_standalone_year, extract_title_and_year, is_only_year,
-    normalize_separators, parse_arabic_or_chinese_number, parse_season_folder, strip_outer_brackets,
-    strip_release_tail, trim_title_edges,
+    normalize_separators, parse_arabic_or_chinese_number, parse_season_folder,
+    strip_outer_brackets, strip_release_tail, trim_title_edges,
 };
 
 pub fn parse_filename(raw_path: &str, current_year: i32) -> ParsedMediaFilename {
@@ -137,20 +138,50 @@ pub fn parse_filename(raw_path: &str, current_year: i32) -> ParsedMediaFilename 
     let source_tags = extract_source_tags(raw_stem);
     let stripped = strip_outer_brackets(raw_stem);
 
-    if let Some(tv) = match_sxx_eyy(&stripped, folder_season, parent_name, grandparent_name, max_year, &source_tags) {
+    if let Some(tv) = match_sxx_eyy(
+        &stripped,
+        folder_season,
+        parent_name,
+        grandparent_name,
+        max_year,
+        &source_tags,
+    ) {
         return tv;
     }
-    if let Some(tv) = match_nxnn(&stripped, folder_season, parent_name, grandparent_name, max_year, &source_tags) {
+    if let Some(tv) = match_nxnn(
+        &stripped,
+        folder_season,
+        parent_name,
+        grandparent_name,
+        max_year,
+        &source_tags,
+    ) {
         return tv;
     }
-    if let Some(tv) = match_cjk(&stripped, folder_season, parent_name, grandparent_name, max_year, &source_tags) {
+    if let Some(tv) = match_cjk(
+        &stripped,
+        folder_season,
+        parent_name,
+        grandparent_name,
+        max_year,
+        &source_tags,
+    ) {
         return tv;
     }
-    if let Some(tv) = match_ep(&stripped, folder_season, parent_name, grandparent_name, max_year, &source_tags) {
+    if let Some(tv) = match_ep(
+        &stripped,
+        folder_season,
+        parent_name,
+        grandparent_name,
+        max_year,
+        &source_tags,
+    ) {
         return tv;
     }
     if let Some(season) = folder_season {
-        if let Some(tv) = match_folder_fallback(&stripped, season, grandparent_name, max_year, &source_tags) {
+        if let Some(tv) =
+            match_folder_fallback(&stripped, season, grandparent_name, max_year, &source_tags)
+        {
             return tv;
         }
     }
@@ -356,7 +387,8 @@ fn match_folder_fallback(
         .get(2)
         .map(|m| normalize_separators(&strip_release_tail(m.as_str())))
         .filter(|s| !s.is_empty());
-    let (show_title, show_year) = extract_title_and_year(&strip_outer_brackets(show_folder_name), max_year);
+    let (show_title, show_year) =
+        extract_title_and_year(&strip_outer_brackets(show_folder_name), max_year);
     if show_title.is_empty() {
         return None;
     }
@@ -430,4 +462,3 @@ fn build_episode(
         source_tags: tags.to_vec(),
     }
 }
-

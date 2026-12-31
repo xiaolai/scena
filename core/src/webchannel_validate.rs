@@ -42,17 +42,28 @@ pub fn validate_manifest_value(value: &Value) -> Result<WebChannelDescriptor, Co
     validate_descriptor(desc)
 }
 
-pub fn validate_descriptor(mut desc: WebChannelDescriptor) -> Result<WebChannelDescriptor, CoreError> {
+pub fn validate_descriptor(
+    mut desc: WebChannelDescriptor,
+) -> Result<WebChannelDescriptor, CoreError> {
     if desc.id.is_empty() {
-        return Err(CoreError::new("emptyChannelID", "Web channel descriptor requires a non-empty id."));
+        return Err(CoreError::new(
+            "emptyChannelID",
+            "Web channel descriptor requires a non-empty id.",
+        ));
     }
     if desc.name.is_empty() {
-        return Err(CoreError::new("emptyChannelName", "Web channel descriptor requires a non-empty name."));
+        return Err(CoreError::new(
+            "emptyChannelName",
+            "Web channel descriptor requires a non-empty name.",
+        ));
     }
     if validated_https_url(&desc.home_url).is_none() {
         return Err(CoreError::new(
             "invalidHomeURL",
-            format!("Web channel homeURL '{}' must be a valid https:// URL with a host.", desc.home_url),
+            format!(
+                "Web channel homeURL '{}' must be a valid https:// URL with a host.",
+                desc.home_url
+            ),
         ));
     }
     let cleaned_allowed = validate_host_patterns(&desc.allowed_hosts, true)?;
@@ -64,7 +75,10 @@ pub fn validate_descriptor(mut desc: WebChannelDescriptor) -> Result<WebChannelD
         let pid = preset.id.trim();
         let plabel = preset.label.trim();
         if pid.is_empty() || plabel.is_empty() {
-            return Err(CoreError::new("invalidRegionPreset", "Preset id and label must be non-empty."));
+            return Err(CoreError::new(
+                "invalidRegionPreset",
+                "Preset id and label must be non-empty.",
+            ));
         }
         if !seen_regions.insert(pid.to_string()) {
             return Err(CoreError::new(
@@ -115,15 +129,24 @@ pub fn validate_descriptor(mut desc: WebChannelDescriptor) -> Result<WebChannelD
     desc.dark_theme = cleaned_dark;
     desc.user_agent = desc.user_agent.and_then(|s| {
         let t = s.trim();
-        if t.is_empty() { None } else { Some(t.to_string()) }
+        if t.is_empty() {
+            None
+        } else {
+            Some(t.to_string())
+        }
     });
     desc.category = desc.category.and_then(|s| {
         let t = s.trim();
-        if t.is_empty() { None } else { Some(t.to_string()) }
+        if t.is_empty() {
+            None
+        } else {
+            Some(t.to_string())
+        }
     });
     match desc.isolated_data_store_id.as_deref().map(str::trim) {
         None | Some("") => {
-            desc.isolated_data_store_id = Some(crate::webchannel::deterministic_store_uuid(&desc.id));
+            desc.isolated_data_store_id =
+                Some(crate::webchannel::deterministic_store_uuid(&desc.id));
         }
         Some(raw_uuid) => {
             if !is_canonical_uuid(raw_uuid) {
@@ -210,9 +233,7 @@ pub fn validate_dark_theme(
         }
         let merge_separator = match cookie.merge_separator {
             Some(sep) if !sep.is_empty() => {
-                if sep.chars().count() > 2
-                    || sep.contains(';')
-                    || sep.chars().any(char::is_control)
+                if sep.chars().count() > 2 || sep.contains(';') || sep.chars().any(char::is_control)
                 {
                     return Err(CoreError::new(
                         "invalidDarkTheme",
@@ -283,7 +304,10 @@ pub fn validate_recently_enjoyed(
     cfg: WebChannelRecentlyEnjoyedConfig,
 ) -> Result<WebChannelRecentlyEnjoyedConfig, CoreError> {
     if cfg.cover_strategies.is_empty() {
-        return Err(CoreError::new("invalidRecentlyEnjoyed", "coverStrategies must not be empty."));
+        return Err(CoreError::new(
+            "invalidRecentlyEnjoyed",
+            "coverStrategies must not be empty.",
+        ));
     }
     if cfg.cover_strategies.len() > MAX_STRATEGIES {
         return Err(CoreError::new(
@@ -300,7 +324,11 @@ pub fn validate_recently_enjoyed(
             ));
         }
     }
-    if cfg.drm_protected && cfg.cover_strategies.contains(&WebChannelCoverStrategy::Snapshot) {
+    if cfg.drm_protected
+        && cfg
+            .cover_strategies
+            .contains(&WebChannelCoverStrategy::Snapshot)
+    {
         return Err(CoreError::new(
             "invalidRecentlyEnjoyed",
             "DRM-protected channels cannot include the 'snapshot' cover strategy.",
@@ -316,18 +344,25 @@ pub fn validate_recently_enjoyed(
     for entry in &cfg.cover_url_templates {
         let regex_raw = entry.url_regex.trim();
         if regex_raw.is_empty() {
-            return Err(CoreError::new("invalidRecentlyEnjoyed", "coverURLTemplates.urlRegex must be non-empty."));
+            return Err(CoreError::new(
+                "invalidRecentlyEnjoyed",
+                "coverURLTemplates.urlRegex must be non-empty.",
+            ));
         }
         if regex_raw.chars().count() > MAX_HISTORY_REGEX_LENGTH {
             return Err(CoreError::new(
                 "invalidRecentlyEnjoyed",
-                format!("coverURLTemplates.urlRegex exceeds {MAX_HISTORY_REGEX_LENGTH} characters."),
+                format!(
+                    "coverURLTemplates.urlRegex exceeds {MAX_HISTORY_REGEX_LENGTH} characters."
+                ),
             ));
         }
         if has_catastrophic_quantifier(regex_raw) {
             return Err(CoreError::new(
                 "invalidRecentlyEnjoyed",
-                format!("coverURLTemplates.urlRegex '{regex_raw}' contains unsafe nested quantifiers."),
+                format!(
+                    "coverURLTemplates.urlRegex '{regex_raw}' contains unsafe nested quantifiers."
+                ),
             ));
         }
         Regex::new(regex_raw).map_err(|e| {
@@ -377,9 +412,14 @@ pub fn validate_recently_enjoyed(
     let cleaned_selectors = WebChannelDOMSelectors {
         title: validate_selector_list(&cfg.dom_selectors.title, "domSelectors.title")?,
         subtitle: validate_selector_list(&cfg.dom_selectors.subtitle, "domSelectors.subtitle")?,
-        cover_image: validate_selector_list(&cfg.dom_selectors.cover_image, "domSelectors.coverImage")?,
+        cover_image: validate_selector_list(
+            &cfg.dom_selectors.cover_image,
+            "domSelectors.coverImage",
+        )?,
     };
-    if cfg.cover_strategies.contains(&WebChannelCoverStrategy::DomSelector)
+    if cfg
+        .cover_strategies
+        .contains(&WebChannelCoverStrategy::DomSelector)
         && cleaned_selectors.cover_image.is_empty()
     {
         return Err(CoreError::new(
@@ -437,7 +477,10 @@ fn validate_selector_list(selectors: &[String], field: &str) -> Result<Vec<Strin
     for raw in selectors {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
-            return Err(CoreError::new("invalidRecentlyEnjoyed", format!("{field} entries must be non-empty.")));
+            return Err(CoreError::new(
+                "invalidRecentlyEnjoyed",
+                format!("{field} entries must be non-empty."),
+            ));
         }
         if trimmed.chars().count() > MAX_SELECTOR_LENGTH {
             return Err(CoreError::new(
@@ -467,7 +510,10 @@ pub fn validate_history_patterns(raw_patterns: &[String]) -> Result<Vec<String>,
     for raw in raw_patterns {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
-            return Err(CoreError::new("invalidHistoryPattern", "Patterns must be non-empty."));
+            return Err(CoreError::new(
+                "invalidHistoryPattern",
+                "Patterns must be non-empty.",
+            ));
         }
         if trimmed.chars().count() > MAX_HISTORY_PATTERN_LENGTH {
             return Err(CoreError::new(
@@ -496,7 +542,10 @@ pub fn validate_history_patterns(raw_patterns: &[String]) -> Result<Vec<String>,
                 ));
             }
             Regex::new(&format!("(?i){trimmed}")).map_err(|e| {
-                CoreError::new("invalidHistoryPattern", format!("Invalid regex '{trimmed}': {e}"))
+                CoreError::new(
+                    "invalidHistoryPattern",
+                    format!("Invalid regex '{trimmed}': {e}"),
+                )
             })?;
         }
         if !cleaned.iter().any(|p| p == trimmed) {
@@ -524,7 +573,11 @@ pub fn has_catastrophic_quantifier(pattern: &str) -> bool {
                     if c == ',' && !saw_comma {
                         saw_comma = true;
                     } else if c.is_ascii_digit() {
-                        if saw_comma { max_s.push(c); } else { min_s.push(c); }
+                        if saw_comma {
+                            max_s.push(c);
+                        } else {
+                            min_s.push(c);
+                        }
                     } else {
                         return (false, start);
                     }
@@ -558,23 +611,37 @@ pub fn has_catastrophic_quantifier(pattern: &str) -> bool {
             continue;
         }
         if in_class {
-            if ch == ']' { in_class = false; }
+            if ch == ']' {
+                in_class = false;
+            }
             i += 1;
             continue;
         }
         match ch {
-            '[' => { in_class = true; i += 1; }
-            '(' => { group_has_quant.push(false); i += 1; }
+            '[' => {
+                in_class = true;
+                i += 1;
+            }
+            '(' => {
+                group_has_quant.push(false);
+                i += 1;
+            }
             ')' => {
                 let inner = group_has_quant.pop().unwrap_or(false);
                 let (rep, next) = parse_quant(i + 1);
                 if rep {
-                    if inner { return true; }
-                    if let Some(top) = group_has_quant.last_mut() { *top = true; }
+                    if inner {
+                        return true;
+                    }
+                    if let Some(top) = group_has_quant.last_mut() {
+                        *top = true;
+                    }
                     i = next;
                 } else {
                     if inner {
-                        if let Some(top) = group_has_quant.last_mut() { *top = true; }
+                        if let Some(top) = group_has_quant.last_mut() {
+                            *top = true;
+                        }
                     }
                     i += 1;
                 }
@@ -582,7 +649,9 @@ pub fn has_catastrophic_quantifier(pattern: &str) -> bool {
             _ => {
                 let (rep, next) = parse_quant(i);
                 if rep {
-                    if let Some(top) = group_has_quant.last_mut() { *top = true; }
+                    if let Some(top) = group_has_quant.last_mut() {
+                        *top = true;
+                    }
                     i = next;
                 } else {
                     i += 1;
@@ -593,12 +662,17 @@ pub fn has_catastrophic_quantifier(pattern: &str) -> bool {
     false
 }
 
-
-fn validate_host_patterns(raw_list: &[String], require_non_empty: bool) -> Result<Vec<String>, CoreError> {
+fn validate_host_patterns(
+    raw_list: &[String],
+    require_non_empty: bool,
+) -> Result<Vec<String>, CoreError> {
     let mut result = Vec::new();
     for raw in raw_list {
         let norm = normalize_host_pattern(raw).ok_or_else(|| {
-            CoreError::new("invalidHostPattern", format!("Invalid host pattern '{raw}' in web channel descriptor."))
+            CoreError::new(
+                "invalidHostPattern",
+                format!("Invalid host pattern '{raw}' in web channel descriptor."),
+            )
         })?;
         if !result.contains(&norm) {
             result.push(norm);
@@ -616,7 +690,10 @@ fn validate_host_patterns(raw_list: &[String], require_non_empty: bool) -> Resul
 pub fn validate_relative_asset_path(raw_path: &str) -> Result<(), CoreError> {
     let trimmed = raw_path.trim();
     if trimmed.is_empty() || trimmed.contains('\0') {
-        return Err(CoreError::new("invalidAssetPath", format!("Invalid web channel asset path '{raw_path}'.")));
+        return Err(CoreError::new(
+            "invalidAssetPath",
+            format!("Invalid web channel asset path '{raw_path}'."),
+        ));
     }
     if trimmed.starts_with('/') || trimmed.starts_with('\\') {
         return Err(CoreError::new(
@@ -624,7 +701,7 @@ pub fn validate_relative_asset_path(raw_path: &str) -> Result<(), CoreError> {
             format!("Web channel asset path '{raw_path}' escapes the plugin directory."),
         ));
     }
-    let mut parts = trimmed.split(|c| c == '/' || c == '\\');
+    let mut parts = trimmed.split(['/', '\\']);
     if let Some(first) = parts.next() {
         if first.contains(':') || first == ".." {
             return Err(CoreError::new(
@@ -635,9 +712,7 @@ pub fn validate_relative_asset_path(raw_path: &str) -> Result<(), CoreError> {
     }
     if parts.any(|c| {
         c == ".."
-            || (c.len() >= 2
-                && c.as_bytes()[0].is_ascii_alphabetic()
-                && c.as_bytes()[1] == b':')
+            || (c.len() >= 2 && c.as_bytes()[0].is_ascii_alphabetic() && c.as_bytes()[1] == b':')
     }) {
         return Err(CoreError::new(
             "assetOutsidePluginDirectory",
@@ -673,12 +748,25 @@ mod tests {
             assert_eq!(err.code, "assetOutsidePluginDirectory", "path: {bad}");
         }
 
-        assert_eq!(validate_relative_asset_path("").unwrap_err().code, "invalidAssetPath");
-        assert_eq!(validate_relative_asset_path("a\0b.js").unwrap_err().code, "invalidAssetPath");
+        assert_eq!(
+            validate_relative_asset_path("").unwrap_err().code,
+            "invalidAssetPath"
+        );
+        assert_eq!(
+            validate_relative_asset_path("a\0b.js").unwrap_err().code,
+            "invalidAssetPath"
+        );
 
-        for ok in ["inject.js", "./inject.js", "scripts/player.js", "styles/theme.css"] {
-            assert!(validate_relative_asset_path(ok).is_ok(), "expected ok for {ok}");
+        for ok in [
+            "inject.js",
+            "./inject.js",
+            "scripts/player.js",
+            "styles/theme.css",
+        ] {
+            assert!(
+                validate_relative_asset_path(ok).is_ok(),
+                "expected ok for {ok}"
+            );
         }
     }
 }
-

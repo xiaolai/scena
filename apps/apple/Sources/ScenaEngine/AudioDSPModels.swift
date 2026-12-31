@@ -1,4 +1,5 @@
 import Foundation
+import RatingsCore
 
 public enum AudioEQPreset: String, CaseIterable, Codable, Sendable, Identifiable {
     case flat
@@ -25,17 +26,40 @@ public enum AudioEQPreset: String, CaseIterable, Codable, Sendable, Identifiable
         }
     }
 
-    /// 10-band gains in dB for `[31.25, 62.5, 125, 250, 500, 1k, 2k, 4k, 8k, 16k]` Hz.
+    /// 10-band gains in dB for `[31.25, 62.5, 125, 250, 500, 1k, 2k, 4k, 8k, 16k]` Hz (canonical Rust core).
     public var gainsDB: [Double] {
-        switch self {
-        case .flat, .custom: return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        case .dialogue: return [-2, -2, -1, 1, 3, 4.5, 4, 2, 0, -1]
-        case .cinema: return [3.5, 3, 1.5, 0, -0.5, 1, 2, 2.5, 3, 2]
-        case .lateNight: return [-8, -6, -3, 0, 2, 3.5, 2.5, 0, -1, -2]
-        case .bassBoost: return [6, 5.5, 4, 2, 0, 0, 0, 0, 0, 0]
-        case .trebleLift: return [0, 0, 0, 0, 0, 1, 2.5, 4, 5.5, 6]
-        case .music: return [3, 2.5, 1, 0, -1, 0, 1.5, 2.5, 3, 2]
+        if self == .custom { return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(op: "dsp.presets", payload: ["preset": rawValue]),
+              let bands = res["selectedBands"] as? [NSNumber],
+              bands.count == 10 else {
+            fatalError("dsp.presets failed in Rust core for preset '\(rawValue)'")
         }
+        return bands.map(\.doubleValue)
+    }
+
+    public static func buildLavfiFilter(
+        bands: [Double],
+        enabled: Bool = true,
+        mode: String = "single_graph",
+        boostPct: Double? = nil,
+        lateNightCompressor: Bool = false,
+        voiceClarity: Bool = false
+    ) -> String {
+        let bridge = try! ScenaCoreBridge.requireShared()
+        var payload: [String: Any] = [
+            "bands": bands,
+            "enabled": enabled,
+            "mode": mode,
+            "lateNightCompressor": lateNightCompressor,
+            "voiceClarity": voiceClarity
+        ]
+        if let boostPct { payload["boostPct"] = boostPct }
+        guard let res = try? bridge.dispatch(op: "dsp.build_lavfi", payload: payload),
+              let filter = res["filter"] as? String else {
+            fatalError("dsp.build_lavfi failed in Rust core")
+        }
+        return filter
     }
 }
 
@@ -243,7 +267,26 @@ public enum AudioDSPSettingsStore {
         }
         do {
             let data = try Data(contentsOf: url)
-            return try JSONDecoder().decode(AudioDSPSettings.self, from: data)
+            var decoded = try JSONDecoder().decode(AudioDSPSettings.self, from: data)
+            if let bridge = ScenaCoreBridge.shared,
+               let res = try? bridge.dispatch(
+                   op: "preferences.validate",
+                   payload: [
+                       "preferences": [
+                           "volume": decoded.volume,
+                           "audioDelayMs": decoded.delayMs,
+                           "audioEQPreset": decoded.eqPreset.rawValue
+                       ]
+                   ]
+               ),
+               let norm = res["normalized"] as? [String: Any] {
+                if let vol = (norm["volume"] as? NSNumber)?.doubleValue { decoded.volume = vol }
+                if let delay = (norm["audioDelayMs"] as? NSNumber)?.intValue { decoded.delayMs = delay }
+                if let preset = (norm["audioEQPreset"] as? String).flatMap(AudioEQPreset.init(rawValue:)) {
+                    decoded.eqPreset = preset
+                }
+            }
+            return decoded
         } catch {
             preserveCorruptBackup(at: url)
             return AudioDSPSettings(volume: defaultVolume)

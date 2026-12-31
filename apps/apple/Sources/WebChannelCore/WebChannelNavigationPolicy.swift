@@ -176,77 +176,38 @@ public enum WebChannelNavigationPolicy {
         allowCommonAuthHosts: Bool = true,
         extraAllowedHosts: [String] = []
     ) -> WebChannelNavigationDecision {
-        let scheme = url.scheme?.lowercased() ?? ""
-        // Align with MacOSUXWaveTests and Linux CEF helper (core/src/webchannel.rs currently omits data: in subframes).
-        if !isMainFrame && scheme == "data" {
+        let bridge: ScenaCoreBridge
+        do {
+            bridge = try ScenaCoreBridge.requireShared()
+        } catch {
+            return .block(reason: "Core navigation policy unavailable: \(error.localizedDescription)")
+        }
+        guard let descData = try? JSONEncoder().encode(descriptor),
+              let descObj = try? JSONSerialization.jsonObject(with: descData, options: []) as? [String: Any] else {
+            return .block(reason: "Failed encoding channel descriptor.")
+        }
+        var payload: [String: Any] = [
+            "url": url.absoluteString,
+            "descriptor": descObj,
+            "isMainFrame": isMainFrame,
+            "allowCommonAuthHosts": allowCommonAuthHosts,
+            "extraAllowedHosts": extraAllowedHosts
+        ]
+        if let activeRegionID { payload["activeRegionID"] = activeRegionID }
+        guard let res = try? bridge.dispatch(op: "webchannel.decide_navigation", payload: payload),
+              let decision = res["decision"] as? String else {
+            return .block(reason: "Core navigation decision failed.")
+        }
+        switch decision {
+        case "allow":
             return .allow
+        case "openExternally":
+            return .openExternally
+        case "block":
+            return .block(reason: (res["reason"] as? String) ?? "Blocked navigation.")
+        default:
+            return .block(reason: "Unknown navigation decision '\(decision)'.")
         }
-        if let bridge = ScenaCoreBridge.shared,
-           let descData = try? JSONEncoder().encode(descriptor),
-           let descObj = try? JSONSerialization.jsonObject(with: descData, options: []) as? [String: Any] {
-            var payload: [String: Any] = [
-                "url": url.absoluteString,
-                "descriptor": descObj,
-                "isMainFrame": isMainFrame,
-                "allowCommonAuthHosts": allowCommonAuthHosts,
-                "extraAllowedHosts": extraAllowedHosts
-            ]
-            if let activeRegionID { payload["activeRegionID"] = activeRegionID }
-            if let res = try? bridge.dispatch(op: "webchannel.decide_navigation", payload: payload),
-               let decision = res["decision"] as? String {
-                switch decision {
-                case "allow":
-                    return .allow
-                case "openExternally":
-                    return .openExternally
-                case "block":
-                    return .block(reason: (res["reason"] as? String) ?? "Blocked navigation.")
-                default:
-                    break
-                }
-            }
-        }
-
-        // Allow empty/srcdoc bootstrap frames used by WKWebView and SSO redirects.
-        if scheme == "about" {
-            let resource = url.absoluteString.lowercased()
-            if resource == "about:blank" || resource == "about:srcdoc" {
-                return .allow
-            }
-            return .block(reason: "Blocked unsupported about: navigation.")
-        }
-
-        // Subframes may use blob:, data:, or https: for DRM/player widgets; block dangerous schemes everywhere.
-        if !isMainFrame {
-            if scheme == "blob" || scheme == "https" || scheme == "data" {
-                return .allow
-            }
-            return .block(reason: "Blocked subframe navigation with scheme '\(scheme)'.")
-        }
-
-        guard scheme == "https" else {
-            let displayScheme = scheme.isEmpty ? "unknown" : "\(scheme):"
-            return .block(reason: "Blocked top-level navigation to \(displayScheme) (only https:// is allowed).")
-        }
-
-        guard let host = url.host?.lowercased(), !host.isEmpty else {
-            return .block(reason: "Blocked navigation with missing host.")
-        }
-
-        var permittedPatterns = descriptor.effectiveAllowedHosts(selectedRegionID: activeRegionID)
-        permittedPatterns.append(contentsOf: descriptor.authHosts)
-        permittedPatterns.append(contentsOf: extraAllowedHosts)
-        if allowCommonAuthHosts {
-            permittedPatterns.append(contentsOf: commonAuthHosts)
-        }
-
-        if permittedPatterns.contains(where: { hostMatches(host: host, pattern: $0) })
-            || isScopedAmazonAuthURL(url, descriptor: descriptor)
-            || isScopedPrimeVideoAmazonURL(url, descriptor: descriptor) {
-            return .allow
-        }
-
-        return .openExternally
     }
 
     /// Resolves an optional third-party plugin JS/CSS asset strictly inside `pluginDirectoryURL`.

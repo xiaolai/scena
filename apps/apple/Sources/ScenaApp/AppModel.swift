@@ -1945,15 +1945,19 @@ public final class AppModel {
 
     @discardableResult
     public func handleDeepLink(_ url: URL) -> Bool {
-        guard url.scheme?.lowercased() == "scena" else { return false }
-        let host = (url.host ?? "").lowercased()
-        let pathParts = url.pathComponents.filter { $0 != "/" }
-        let routeID: String
-        if host == "route", let first = pathParts.first {
-            routeID = first.lowercased()
-        } else if !host.isEmpty {
-            routeID = host
+        let parsed: [String: Any]
+        if let bridge = ScenaCoreBridge.shared,
+           let res = try? bridge.dispatch(
+               op: "deeplink.parse",
+               payload: ["raw": url.absoluteString, "tabLayout": "apple"]
+           ) {
+            parsed = res
         } else {
+            return false
+        }
+        guard (parsed["valid"] as? Bool) == true,
+              let routeID = (parsed["rawRoute"] as? String)?.lowercased(),
+              !routeID.isEmpty else {
             return false
         }
 

@@ -102,6 +102,29 @@ public sealed class AppPreferencesStore
             {
                 return false;
             }
+            var kernel = CoreKernelService.Shared;
+            if (kernel.IsAvailable)
+            {
+                var validated = kernel.DispatchData("preferences.validate", new
+                {
+                    preferences = new
+                    {
+                        playbackSpeed = parsed.PlaybackSpeed,
+                        volume = parsed.Volume,
+                        audioDelayMs = parsed.AudioDelayMs,
+                        audioEQPreset = parsed.AudioEQPreset,
+                        theme = parsed.Theme,
+                    },
+                });
+                if (validated.TryGetProperty("normalized", out var norm))
+                {
+                    if (norm.TryGetProperty("playbackSpeed", out var ps)) parsed.PlaybackSpeed = ps.GetDouble();
+                    if (norm.TryGetProperty("volume", out var vol)) parsed.Volume = vol.GetDouble();
+                    if (norm.TryGetProperty("audioDelayMs", out var ad)) parsed.AudioDelayMs = ad.GetInt64();
+                    if (norm.TryGetProperty("audioEQPreset", out var eq) && eq.GetString() is { } eqStr) parsed.AudioEQPreset = eqStr;
+                    if (norm.TryGetProperty("theme", out var th) && th.GetString() is { } thStr) parsed.Theme = thStr;
+                }
+            }
             preferences = parsed;
             return true;
         }

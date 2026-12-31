@@ -12,12 +12,8 @@ import WebKit
 
 @Suite("WebChannelCore & StreamingChannelsPlugin Tests")
 struct WebChannelTests {
-    @Test("PureSHA256 matches NIST vector and deterministic UUID is stable, RFC 4122 v5-formatted, and distinct per channel")
+    @Test("Deterministic store UUID via Rust core is stable, RFC 4122 v5-formatted, and distinct per channel")
     func deterministicUUIDAndSHA256() {
-        let digest = PureSHA256.hash(Array("abc".utf8))
-        let hex = digest.map { String(format: "%02x", $0) }.joined()
-        #expect(hex == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
-
         let n1 = WebChannelDescriptor.deterministicStoreUUID(for: WebChannelCatalog.netflixID)
         let n2 = WebChannelDescriptor.deterministicStoreUUID(for: "COM.SCENAPLAYER.PLUGIN.NETFLIX")
         let p1 = WebChannelDescriptor.deterministicStoreUUID(for: WebChannelCatalog.primeVideoID)

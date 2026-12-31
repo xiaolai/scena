@@ -1,4 +1,5 @@
 import Foundation
+import RatingsCore
 
 /// Auto-director scheduling modes for TubeWall.
 public enum DirectorMode: String, CaseIterable, Codable, Sendable, Identifiable {
@@ -509,5 +510,48 @@ public final class DirectorScheduler {
             return nil
         }
         return max(0, nextPeak - max(0, leadSeconds))
+    }
+
+    /// Queries canonical Rust Director pacing timings (`calm`, `balanced`, `energetic`).
+    public static func pacingTimings(for preset: String) -> (minHoldSec: Double, maxHoldSec: Double, cooldownSec: Double) {
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(
+            op: "wall.director_decide",
+            payload: ["action": "timings", "preset": preset]
+        ),
+        let minHold = (res["minHoldSec"] as? NSNumber)?.doubleValue,
+        let maxHold = (res["maxHoldSec"] as? NSNumber)?.doubleValue,
+        let cooldown = (res["cooldownSec"] as? NSNumber)?.doubleValue else {
+            return (12.0, 35.0, 35.0)
+        }
+        return (minHold, maxHold, cooldown)
+    }
+
+    /// Evaluates a single Heat Director switch decision via Rust `wall.director_decide`.
+    public static func evaluateSwitchDecision(
+        mode: String,
+        elapsedSeconds: Double,
+        minHoldSeconds: Double,
+        maxHoldSeconds: Double,
+        currentHeat: Double,
+        pickHeat: Double
+    ) -> String {
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(
+            op: "wall.director_decide",
+            payload: [
+                "action": "evaluate_switch",
+                "mode": mode,
+                "elapsedSeconds": elapsedSeconds,
+                "minHoldSeconds": minHoldSeconds,
+                "maxHoldSeconds": maxHoldSeconds,
+                "currentHeat": currentHeat,
+                "pickHeat": pickHeat
+            ]
+        ),
+        let decision = res["decision"] as? String else {
+            return "hold"
+        }
+        return decision
     }
 }

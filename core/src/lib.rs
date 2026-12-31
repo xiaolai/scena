@@ -4,24 +4,31 @@
 #[path = "../generated/spina_defaults.rs"]
 pub mod spina_defaults;
 
+pub mod audio_dsp;
 pub mod channels_state;
+pub mod deeplink;
 pub mod dispatch;
 #[allow(unsafe_code)]
 pub mod ffi;
 pub mod media;
 mod media_cleanup;
 mod media_nfo;
+pub mod playback_policy;
 pub mod podcast;
 mod podcast_opml;
 mod podcast_text;
 mod podcast_xiaoyuzhou;
+pub mod preferences;
 pub mod ratings_cache;
 mod ratings_cache_maintenance;
 mod ratings_cache_ops;
 pub mod ratings_db;
 mod ratings_db_import;
+pub mod ratings_match;
 pub mod subtitle;
 mod subtitle_decode;
+pub mod wall;
+mod wall_stores;
 pub mod watch_history;
 mod watch_history_io;
 pub mod webchannel;

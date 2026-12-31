@@ -40,6 +40,9 @@ public sealed class CoreKernelService : IDisposable
     private IntPtr _handle;
     private bool _disposed;
 
+    private static readonly Lazy<CoreKernelService> SharedLazy = new(() => new CoreKernelService());
+    public static CoreKernelService Shared => SharedLazy.Value;
+
     public bool IsAvailable { get; }
     public uint AbiVersion { get; }
     public string? ResolvedLibraryPath => s_resolvedDllPath;

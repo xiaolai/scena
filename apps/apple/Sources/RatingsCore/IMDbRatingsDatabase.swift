@@ -128,6 +128,21 @@ public final class IMDbRatingsDatabase: @unchecked Sendable {
         guard enabled else { return false }
         let st = status()
         guard st.exists else { return false }
+        if let bridge = ScenaCoreBridge.shared {
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime]
+            var payload: [String: Any] = [
+                "action": "weekly_refresh_due",
+                "exists": st.exists,
+                "nowEpoch": Int64(now.timeIntervalSince1970)
+            ]
+            if let last = st.lastCheckedAt { payload["lastCheckedIso"] = iso.string(from: last) }
+            if let imp = st.importedAt { payload["importedAtIso"] = iso.string(from: imp) }
+            if let res = try? bridge.dispatch(op: "ratings_match.score_candidates", payload: payload),
+               let due = res["due"] as? Bool {
+                return due
+            }
+        }
         guard let anchor = [st.lastCheckedAt, st.importedAt].compactMap({ $0 }).max() else {
             return true
         }

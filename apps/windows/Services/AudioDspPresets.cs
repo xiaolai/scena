@@ -27,6 +27,15 @@ public static class AudioDspPresets
     public static double[] GetBandsForPreset(string? preset)
     {
         string key = string.IsNullOrWhiteSpace(preset) ? "flat" : preset.Trim();
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("dsp.presets", new { preset = key });
+            if (data.TryGetProperty("selectedBands", out var sb) && sb.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                return [.. sb.EnumerateArray().Select(e => e.GetDouble())];
+            }
+        }
         if (!Presets.TryGetValue(key, out double[]? gains))
         {
             gains = Presets["flat"];
@@ -49,6 +58,17 @@ public static class AudioDspPresets
         {
             return string.Empty;
         }
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("dsp.build_lavfi", new
+            {
+                bands = bands.ToArray(),
+                enabled = true,
+                mode = "chained",
+            });
+            return data.GetProperty("filter").GetString() ?? string.Empty;
+        }
         var filters = new List<string>(Frequencies.Length);
         int count = Math.Min(Frequencies.Length, bands.Count);
         for (int i = 0; i < count; i++)
@@ -61,11 +81,26 @@ public static class AudioDspPresets
                 continue;
             }
             filters.Add(
-                $"lavfi=[equalizer=f={Frequencies[i]}:t=q:w=1.4:g={g.ToString("0.0", CultureInfo.InvariantCulture)}]");
+                $"lavfi=[equalizer=f={Frequencies[i]}:t=q:w=1.414:g={g.ToString("0.0", CultureInfo.InvariantCulture)}]");
         }
         return string.Join(",", filters);
     }
 
-    public static string BuildVoiceClarityFilter(bool enabled) =>
-        enabled ? "lavfi=[highpass=f=90],lavfi=[equalizer=f=1800:t=q:w=1.2:g=4.0],lavfi=[acompressor=threshold=-20dB:ratio=3:attack=10:release=120]" : string.Empty;
+    public static string BuildVoiceClarityFilter(bool enabled)
+    {
+        if (!enabled) return string.Empty;
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("dsp.build_lavfi", new
+            {
+                bands = new double[10],
+                enabled = false,
+                mode = "chained",
+                voiceClarity = true,
+            });
+            return data.GetProperty("filter").GetString() ?? string.Empty;
+        }
+        return "lavfi=[highpass=f=90],lavfi=[equalizer=f=1800:t=q:w=1.2:g=4.0],lavfi=[acompressor=threshold=-20dB:ratio=3:attack=10:release=120]";
+    }
 }

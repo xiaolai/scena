@@ -22,28 +22,47 @@ public enum WallDirectorDecision
 
 public static class WallDirectorPacing
 {
-    public static (double MinHoldSec, double MaxHoldSec, double CooldownSec) GetTimings(string? preset) =>
-        preset?.Trim().ToLowerInvariant() switch
+    public static (double MinHoldSec, double MaxHoldSec, double CooldownSec) GetTimings(string? preset)
+    {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("wall.director_decide", new { action = "timings", preset });
+            return (
+                data.GetProperty("minHoldSec").GetDouble(),
+                data.GetProperty("maxHoldSec").GetDouble(),
+                data.GetProperty("cooldownSec").GetDouble());
+        }
+        return preset?.Trim().ToLowerInvariant() switch
         {
             "calm" => (25.0, 60.0, 60.0),
             "energetic" => (6.0, 18.0, 15.0),
             _ => (12.0, 35.0, 35.0),
         };
+    }
 
     public static string? InferPreset(double minHoldSec, double maxHoldSec, double cooldownSec)
     {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("wall.director_decide", new
+            {
+                action = "infer_preset",
+                minHoldSec,
+                maxHoldSec,
+                cooldownSec,
+            });
+            return data.TryGetProperty("preset", out var p) && p.ValueKind == JsonValueKind.String
+                ? p.GetString()
+                : null;
+        }
         if (Math.Abs(minHoldSec - 25.0) < 0.5 && Math.Abs(maxHoldSec - 60.0) < 0.5 && Math.Abs(cooldownSec - 60.0) < 0.5)
-        {
             return "calm";
-        }
         if (Math.Abs(minHoldSec - 12.0) < 0.5 && Math.Abs(maxHoldSec - 35.0) < 0.5 && Math.Abs(cooldownSec - 35.0) < 0.5)
-        {
             return "balanced";
-        }
         if (Math.Abs(minHoldSec - 6.0) < 0.5 && Math.Abs(maxHoldSec - 18.0) < 0.5 && Math.Abs(cooldownSec - 15.0) < 0.5)
-        {
             return "energetic";
-        }
         return null;
     }
 }
@@ -67,6 +86,26 @@ public static class WallLayoutHelper
         double currentHeat,
         double pickHeat)
     {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("wall.director_decide", new
+            {
+                action = "evaluate_switch",
+                mode,
+                elapsedSeconds,
+                minHoldSeconds,
+                maxHoldSeconds,
+                currentHeat,
+                pickHeat,
+            });
+            return data.GetProperty("decision").GetString() switch
+            {
+                "switchNow" => WallDirectorDecision.SwitchNow,
+                "markUpNext" => WallDirectorDecision.MarkUpNext,
+                _ => WallDirectorDecision.Hold,
+            };
+        }
         if (string.Equals(mode, "off", StringComparison.OrdinalIgnoreCase) || elapsedSeconds < minHoldSeconds)
         {
             return WallDirectorDecision.Hold;
@@ -77,12 +116,7 @@ public static class WallLayoutHelper
             if (elapsedSeconds >= maxHoldSeconds) return WallDirectorDecision.SwitchNow;
             return elapsedSeconds >= maxHoldSeconds - 4.0 ? WallDirectorDecision.MarkUpNext : WallDirectorDecision.Hold;
         }
-        // Smart Heat switches promptly once elapsed >= minHold and a hotter tile beats current heat + margin.
-        if (pickHeat > currentHeat + 0.05)
-        {
-            return WallDirectorDecision.SwitchNow;
-        }
-        if (elapsedSeconds >= maxHoldSeconds)
+        if (pickHeat > currentHeat + 0.05 || elapsedSeconds >= maxHoldSeconds)
         {
             return WallDirectorDecision.SwitchNow;
         }
@@ -103,6 +137,39 @@ public static class WallLayoutHelper
         if (count <= 0 || canvasWidth <= 0 || canvasHeight <= 0)
         {
             return [];
+        }
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("wall.compute_frames", new
+            {
+                count,
+                style = layout ?? "2x2",
+                canvasWidth,
+                canvasHeight,
+                heroIndex,
+                gutter,
+                tileRadius,
+                heroRadius,
+                heroWidthRatio,
+                fullBleedSpotlight = false,
+            });
+            var outFrames = new List<WallTileFrame>();
+            foreach (var el in data.GetProperty("frames").EnumerateArray())
+            {
+                var r = el.GetProperty("rect");
+                outFrames.Add(new WallTileFrame(
+                    el.GetProperty("index").GetInt32(),
+                    new WallRect(
+                        r.GetProperty("x").GetDouble(),
+                        r.GetProperty("y").GetDouble(),
+                        r.GetProperty("width").GetDouble(),
+                        r.GetProperty("height").GetDouble()),
+                    (int)Math.Round(el.GetProperty("zIndex").GetDouble()),
+                    el.GetProperty("cornerRadius").GetDouble(),
+                    el.GetProperty("isHero").GetBoolean()));
+            }
+            return outFrames;
         }
 
         int safeHero = Math.Clamp(heroIndex, 0, count - 1);
@@ -224,6 +291,18 @@ public static class WallLayoutHelper
     /// </summary>
     public static (double FadeOutVolume, double FadeInVolume) ComputeCrossfadeVolumes(double t, double targetVolumePercent = 100.0)
     {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("wall.compute_crossfade", new
+            {
+                t,
+                targetVolumePercent,
+            });
+            return (
+                data.GetProperty("fadeOutVolume").GetDouble(),
+                data.GetProperty("fadeInVolume").GetDouble());
+        }
         double clampedT = Math.Clamp(double.IsFinite(t) ? t : 1.0, 0.0, 1.0);
         double target = Math.Clamp(double.IsFinite(targetVolumePercent) ? targetVolumePercent : 100.0, 0.0, 150.0);
         double angle = clampedT * (Math.PI * 0.5);

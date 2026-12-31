@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import RatingsCore
 
 public enum SleepTimerPreset: Equatable, Hashable, Sendable, Identifiable {
     case off
@@ -112,12 +113,34 @@ public final class SleepTimerController {
         fireDate = nowFn().addingTimeInterval(totalSeconds)
         generation += 1
         let expectedGen = generation
-        let effectiveFade = totalSeconds >= fadeDurationSeconds * 2
-            ? fadeDurationSeconds
-            : min(fadeDurationSeconds, totalSeconds * 0.5)
-        let waitBeforeFade = max(0, totalSeconds - effectiveFade)
+        let fadePlan: (effectiveFade: TimeInterval, waitBeforeFade: TimeInterval, stepSeconds: TimeInterval) = {
+            if let bridge = ScenaCoreBridge.shared,
+               let res = try? bridge.dispatch(
+                   op: "playback.sleep_fade",
+                   payload: [
+                       "totalSeconds": totalSeconds,
+                       "initialVolume": 1.0,
+                       "fadeDurationSeconds": fadeDurationSeconds,
+                       "fadeSteps": max(1, fadeSteps),
+                       "shouldFade": true
+                   ]
+               ),
+               let eff = (res["effectiveFadeSeconds"] as? NSNumber)?.doubleValue,
+               let wait = (res["waitBeforeFadeSeconds"] as? NSNumber)?.doubleValue,
+               let step = (res["stepSeconds"] as? NSNumber)?.doubleValue {
+                return (eff, wait, step)
+            }
+            let eff = totalSeconds >= fadeDurationSeconds * 2
+                ? fadeDurationSeconds
+                : min(fadeDurationSeconds, totalSeconds * 0.5)
+            let wait = max(0, totalSeconds - eff)
+            let stepsCount = max(1, fadeSteps)
+            return (eff, wait, eff > 0 ? eff / Double(stepsCount) : 0)
+        }()
+        let effectiveFade = fadePlan.effectiveFade
+        let waitBeforeFade = fadePlan.waitBeforeFade
         let steps = max(1, fadeSteps)
-        let stepSeconds = effectiveFade > 0 ? effectiveFade / Double(steps) : 0
+        let stepSeconds = fadePlan.stepSeconds
 
         timerTask = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -187,7 +210,25 @@ public final class SleepTimerController {
     /// Invoked when the current media item finishes naturally.
     /// Returns `true` if the sleep timer stopped playback (preventing auto-next or repeat).
     public func handleItemDidReachEnd() -> Bool {
-        guard activePreset == .endOfCurrentItem else { return false }
+        let sleepAtEnd = (activePreset == .endOfCurrentItem)
+        let shouldPause: Bool
+        if let bridge = ScenaCoreBridge.shared,
+           let res = try? bridge.dispatch(
+               op: "playback.handle_eof",
+               payload: [
+                   "sleepAtEndOfItem": sleepAtEnd,
+                   "autoNextEpisode": false,
+                   "loopEnabled": false,
+                   "playlistLength": 1,
+                   "currentIndex": 0
+               ]
+           ),
+           let paused = res["shouldPause"] as? Bool {
+            shouldPause = paused
+        } else {
+            shouldPause = sleepAtEnd
+        }
+        guard shouldPause else { return false }
         cancel(restoreVolumeIfFading: false)
         onExpire()
         return true

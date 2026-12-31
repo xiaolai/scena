@@ -20,7 +20,20 @@ public sealed class FeedConfigStore
         _videoWall = videoWall;
     }
 
-    public bool Load() => _videoWall.Load();
+    public bool Load()
+    {
+        bool ok = _videoWall.Load();
+        var kernel = CoreKernelService.Shared;
+        if (ok && kernel.IsAvailable)
+        {
+            string feedsSidecar = Path.Combine(Path.GetDirectoryName(FilePath) ?? string.Empty, "wall-feeds.json");
+            if (File.Exists(feedsSidecar))
+            {
+                _ = kernel.DispatchData("wall.feeds_load", new { filePath = feedsSidecar });
+            }
+        }
+        return ok;
+    }
 
     public VideoWallFeedEntry? AddOrUpdateFeed(
         string name,
@@ -63,6 +76,17 @@ public sealed class FeedConfigStore
             doc.Feeds.RemoveAll(f => string.Equals(f.Id, entry.Id, StringComparison.OrdinalIgnoreCase));
             doc.Feeds.Add(entry);
         });
+        var kernel = CoreKernelService.Shared;
+        if (ok && kernel.IsAvailable)
+        {
+            string feedsSidecar = Path.Combine(Path.GetDirectoryName(FilePath) ?? string.Empty, "wall-feeds.json");
+            _ = kernel.DispatchData("wall.feeds_save", new
+            {
+                filePath = feedsSidecar,
+                dialect = "windows",
+                document = new { SchemaVersion = 1, Feeds = _videoWall.Document.Feeds },
+            });
+        }
         return ok ? entry : null;
     }
 
@@ -157,6 +181,37 @@ public sealed class TasteProfileStore
 
     public bool Load() => WithMutex(() =>
     {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("wall.taste_load", new { filePath = FilePath });
+            if (data.TryGetProperty("corrupt", out var c) && c.GetBoolean())
+            {
+                return false;
+            }
+            if (!data.TryGetProperty("exists", out var ex) || !ex.GetBoolean())
+            {
+                Document = new TasteProfileDocument();
+                return true;
+            }
+            var docEl = data.GetProperty("document");
+            var loaded = new TasteProfileDocument
+            {
+                Version = docEl.TryGetProperty("version", out var v) ? v.GetInt32() : 1,
+                TagScores = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase),
+                ChannelScores = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase),
+            };
+            if (docEl.TryGetProperty("tagScores", out var ts) && ts.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var p in ts.EnumerateObject()) loaded.TagScores[p.Name] = p.Value.GetDouble();
+            }
+            if (docEl.TryGetProperty("channelScores", out var cs) && cs.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var p in cs.EnumerateObject()) loaded.ChannelScores[p.Name] = p.Value.GetDouble();
+            }
+            Document = loaded;
+            return true;
+        }
         if (!File.Exists(FilePath))
         {
             Document = new TasteProfileDocument();
@@ -223,26 +278,61 @@ public sealed class TasteProfileStore
 
     private bool Apply(double delta, IReadOnlyList<string>? tags, string? channel) => WithMutex(() =>
     {
-        var next = new TasteProfileDocument
+        var kernel = CoreKernelService.Shared;
+        TasteProfileDocument next;
+        if (kernel.IsAvailable)
         {
-            Version = 1,
-            TagScores = new Dictionary<string, double>(Document.TagScores, StringComparer.OrdinalIgnoreCase),
-            ChannelScores = new Dictionary<string, double>(Document.ChannelScores, StringComparer.OrdinalIgnoreCase),
-        };
-        string? ch = Normalize(channel);
-        if (ch is not null)
-        {
-            next.ChannelScores[ch] = next.ChannelScores.GetValueOrDefault(ch) + delta;
-        }
-        if (tags is not null)
-        {
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string raw in tags)
+            var res = kernel.DispatchData("wall.taste_record_signal", new
             {
-                string? key = Normalize(raw);
-                if (key is not null && seen.Add(key))
+                document = new
                 {
-                    next.TagScores[key] = next.TagScores.GetValueOrDefault(key) + delta;
+                    version = 1,
+                    tagScores = Document.TagScores,
+                    channelScores = Document.ChannelScores,
+                },
+                tags = tags ?? [],
+                channel,
+                delta,
+            });
+            var docEl = res.GetProperty("document");
+            next = new TasteProfileDocument
+            {
+                Version = 1,
+                TagScores = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase),
+                ChannelScores = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase),
+            };
+            if (docEl.TryGetProperty("tagScores", out var ts) && ts.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var p in ts.EnumerateObject()) next.TagScores[p.Name] = p.Value.GetDouble();
+            }
+            if (docEl.TryGetProperty("channelScores", out var cs) && cs.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var p in cs.EnumerateObject()) next.ChannelScores[p.Name] = p.Value.GetDouble();
+            }
+        }
+        else
+        {
+            next = new TasteProfileDocument
+            {
+                Version = 1,
+                TagScores = new Dictionary<string, double>(Document.TagScores, StringComparer.OrdinalIgnoreCase),
+                ChannelScores = new Dictionary<string, double>(Document.ChannelScores, StringComparer.OrdinalIgnoreCase),
+            };
+            string? ch = Normalize(channel);
+            if (ch is not null)
+            {
+                next.ChannelScores[ch] = next.ChannelScores.GetValueOrDefault(ch) + delta;
+            }
+            if (tags is not null)
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string raw in tags)
+                {
+                    string? key = Normalize(raw);
+                    if (key is not null && seen.Add(key))
+                    {
+                        next.TagScores[key] = next.TagScores.GetValueOrDefault(key) + delta;
+                    }
                 }
             }
         }
@@ -256,6 +346,24 @@ public sealed class TasteProfileStore
 
     private bool WriteUnlocked(TasteProfileDocument doc)
     {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            try
+            {
+                _ = kernel.DispatchData("wall.taste_save", new
+                {
+                    filePath = FilePath,
+                    dialect = "windows",
+                    document = doc,
+                });
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
         string? dir = Path.GetDirectoryName(FilePath);
         if (!string.IsNullOrEmpty(dir))
         {
@@ -497,6 +605,16 @@ public sealed class FavoritesStore
             MigratedFromLegacy = true;
             LastMigratedFileCount = copied;
             ActiveDirectory = PrimaryDirectory;
+            var kernel = CoreKernelService.Shared;
+            if (kernel.IsAvailable)
+            {
+                string metaPath = Path.Combine(Path.GetDirectoryName(PrimaryDirectory) ?? PrimaryDirectory, "favorites-meta.json");
+                var loaded = kernel.DispatchData("wall.favorites_load", new { filePath = metaPath, dialect = "macos" });
+                if (loaded.TryGetProperty("document", out var docEl))
+                {
+                    _ = kernel.DispatchData("wall.favorites_save", new { filePath = metaPath, dialect = "macos", document = docEl });
+                }
+            }
         }
         return copied;
     }
@@ -597,6 +715,19 @@ public static class VideoWallClipHelper
         double totalDurationSeconds,
         double halfWindowSeconds = 30.0)
     {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("wall.compute_trim_window", new
+            {
+                currentSeconds,
+                totalDurationSeconds,
+                halfWindowSeconds,
+            });
+            return (
+                data.GetProperty("startSeconds").GetDouble(),
+                data.GetProperty("durationSeconds").GetDouble());
+        }
         double safeCurrent = double.IsFinite(currentSeconds) ? Math.Max(0, currentSeconds) : 0;
         double safeHalf = double.IsFinite(halfWindowSeconds) && halfWindowSeconds > 0 ? halfWindowSeconds : 30.0;
         double start = Math.Max(0, safeCurrent - safeHalf);

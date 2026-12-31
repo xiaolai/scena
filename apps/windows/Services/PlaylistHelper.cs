@@ -49,18 +49,65 @@ public static class PlaylistHelper
         bool sleepAtEndOfItem = false,
         Action? pauseHandler = null)
     {
-        if (sleepAtEndOfItem)
+        bool canAdvance = autoNextEpisode && nextHandler is not null && (canNext?.Invoke() ?? false);
+        var kernel = CoreKernelService.Shared;
+        string action;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("playback.handle_eof", new
+            {
+                sleepAtEndOfItem,
+                autoNextEpisode = canAdvance,
+                loopEnabled = false,
+                playlistLength = canAdvance ? 2 : 1,
+                currentIndex = 0,
+            });
+            action = data.GetProperty("action").GetString() ?? "stop";
+        }
+        else
+        {
+            action = sleepAtEndOfItem ? "sleepPause" : (canAdvance ? "advance" : "stop");
+        }
+        if (action == "sleepPause")
         {
             pauseHandler?.Invoke();
             playback.ReportStopped(PlaybackSourceKind.Cinema);
             return false;
         }
-        if (autoNextEpisode && nextHandler is not null && (canNext?.Invoke() ?? false))
+        if (action == "advance" && nextHandler is not null)
         {
             nextHandler();
             return true;
         }
         playback.ReportStopped(PlaybackSourceKind.Cinema);
         return false;
+    }
+
+    public static (double EffectiveFadeSec, double WaitBeforeFadeSec, double[] Steps) ComputeSleepFade(
+        double totalSeconds,
+        double initialVolume,
+        double fadeDurationSeconds = 5.0,
+        int fadeSteps = 20)
+    {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("playback.sleep_fade", new
+            {
+                totalSeconds,
+                initialVolume,
+                fadeDurationSeconds,
+                fadeSteps,
+                shouldFade = true,
+            });
+            return (
+                data.GetProperty("effectiveFadeSeconds").GetDouble(),
+                data.GetProperty("waitBeforeFadeSeconds").GetDouble(),
+                [.. data.GetProperty("steps").EnumerateArray().Select(e => e.GetDouble())]);
+        }
+        double eff = totalSeconds >= fadeDurationSeconds * 2 ? fadeDurationSeconds : Math.Min(fadeDurationSeconds, totalSeconds * 0.5);
+        double wait = Math.Max(0, totalSeconds - eff);
+        double[] steps = [.. Enumerable.Range(1, Math.Max(1, fadeSteps)).Select(i => Math.Max(0, initialVolume * (1.0 - (double)i / Math.Max(1, fadeSteps))))];
+        return (eff, wait, steps);
     }
 }

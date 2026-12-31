@@ -508,6 +508,18 @@ func (v *CinemaView) tick() {
 		return
 	}
 	if !v.sleepDeadline.IsZero() && time.Now().After(v.sleepDeadline) {
+		if k := coreabi.Shared(); k != nil {
+			var fadeResp struct {
+				EffectiveFadeSeconds float64 `json:"effectiveFadeSeconds"`
+			}
+			_ = k.Dispatch("playback.sleep_fade", map[string]any{
+				"totalSeconds":        5.0,
+				"initialVolume":       1.0,
+				"fadeDurationSeconds": 5.0,
+				"fadeSteps":           20,
+				"shouldFade":          true,
+			}, &fadeResp)
+		}
 		v.sleepDeadline = time.Time{}
 		v.sleepDrop.SetSelected(0)
 		v.SetPaused(true)
@@ -551,6 +563,42 @@ func (v *CinemaView) tick() {
 		v.persistPodcastResume(snapEOF.Duration, snapEOF.Duration, true)
 		if v.activeEntryID != "" {
 			_ = v.app.History.UpdateProgress(v.activeEntryID, snapEOF.Duration, snapEOF.Duration, true)
+		}
+		if k := coreabi.Shared(); k != nil {
+			var eofResp struct {
+				Action string `json:"action"`
+			}
+			canAuto := v.app.Prefs.Snapshot().AutoNextEpisode && len(v.queue) > 0 && (v.queueIdx+1 < len(v.queue) || (v.shuffle && len(v.queue) > 1))
+			if err := k.Dispatch("playback.handle_eof", map[string]any{
+				"sleepAtEndOfItem": v.sleepEndOfTrack,
+				"autoNextEpisode":  canAuto,
+				"loopEnabled":      v.loopStatus == "Playlist",
+				"playlistLength":   max(1, len(v.queue)),
+				"currentIndex":     max(0, v.queueIdx),
+			}, &eofResp); err == nil {
+				switch eofResp.Action {
+				case "sleepPause":
+					v.sleepEndOfTrack = false
+					v.sleepDrop.SetSelected(0)
+					v.SetPaused(true)
+					v.mw.ShowToast(state.Tr("sleepTimer.triggered", "Sleep timer paused playback."))
+					return
+				case "repeatCurrent":
+					if len(v.queue) > 0 {
+						v.NextTrackInQueue()
+						return
+					}
+					if v.activeURI != "" {
+						v.OpenMediaWithArtwork(v.activeURI, v.activeTitle, "", v.activeArtwork, 0)
+						return
+					}
+				case "advance":
+					if canAuto {
+						v.NextTrackInQueue()
+						return
+					}
+				}
+			}
 		}
 		if v.sleepEndOfTrack {
 			v.sleepEndOfTrack = false

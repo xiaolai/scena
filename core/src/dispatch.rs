@@ -5,8 +5,9 @@ use serde_json::{json, Value};
 
 use crate::ffi::KernelResources;
 use crate::{
-    channels_state, current_utc_year, decode_base64_or_text, media, podcast, ratings_cache_ops,
-    ratings_db, subtitle, watch_history, webchannel, CoreError,
+    audio_dsp, channels_state, current_utc_year, decode_base64_or_text, deeplink, media,
+    playback_policy, podcast, preferences, ratings_cache_ops, ratings_db, ratings_match, subtitle,
+    wall, watch_history, webchannel, CoreError,
 };
 
 const STATUS_OK: i32 = 0;
@@ -72,6 +73,24 @@ fn handle_op(
     }
     if op.starts_with("watch_history.") {
         return watch_history::dispatch(op, payload);
+    }
+    if op.starts_with("wall.") {
+        return wall::dispatch(op, payload);
+    }
+    if op.starts_with("dsp.") {
+        return audio_dsp::dispatch(op, payload);
+    }
+    if op.starts_with("playback.") {
+        return playback_policy::dispatch(op, payload);
+    }
+    if op.starts_with("ratings_match.") {
+        return ratings_match::dispatch(op, payload);
+    }
+    if op.starts_with("deeplink.") {
+        return deeplink::dispatch(op, payload);
+    }
+    if op.starts_with("preferences.") {
+        return preferences::dispatch(op, payload);
     }
     match op {
         "subtitle.parse" => handle_subtitle_parse(payload),

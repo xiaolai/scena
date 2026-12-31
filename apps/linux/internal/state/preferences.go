@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/xiaolai/scena/apps/linux/generated"
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 )
 
@@ -125,6 +126,28 @@ func (s *PreferencesStore) load() {
 		s.corruptError = fmt.Sprintf("Preferences file was corrupt and backed up to %s (writes paused to prevent data loss): %v", filepath.Base(backup), err)
 		return
 	}
+	if k := coreabi.Shared(); k != nil {
+		var resp struct {
+			Normalized struct {
+				Theme         string  `json:"theme"`
+				Volume        float64 `json:"volume"`
+				PlaybackSpeed float64 `json:"playbackSpeed"`
+			} `json:"normalized"`
+		}
+		if err := k.Dispatch("preferences.validate", map[string]any{
+			"preferences": map[string]any{
+				"theme":         loaded.Theme,
+				"volume":        loaded.Volume,
+				"playbackSpeed": loaded.PlaybackSpeed,
+			},
+		}, &resp); err == nil {
+			if resp.Normalized.Theme != "" {
+				loaded.Theme = resp.Normalized.Theme
+			}
+			loaded.Volume = resp.Normalized.Volume
+			loaded.PlaybackSpeed = resp.Normalized.PlaybackSpeed
+		}
+	}
 	if loaded.Theme != "light" && loaded.Theme != "dark" && loaded.Theme != "system" {
 		loaded.Theme = "dark"
 	}
@@ -171,11 +194,24 @@ func (s *PreferencesStore) WidevineDefaultDir() string { return filepath.Join(s.
 
 // WallPacingDefaults returns (minHoldSec, maxHoldSec, cooldownSec) for calm, balanced, or energetic presets.
 func WallPacingDefaults(preset string) (minHold, maxHold, cooldown float64) {
+	if k := coreabi.Shared(); k != nil {
+		var resp struct {
+			MinHoldSec  float64 `json:"minHoldSec"`
+			MaxHoldSec  float64 `json:"maxHoldSec"`
+			CooldownSec float64 `json:"cooldownSec"`
+		}
+		if err := k.Dispatch("wall.director_decide", map[string]any{
+			"action": "timings",
+			"preset": preset,
+		}, &resp); err == nil {
+			return resp.MinHoldSec, resp.MaxHoldSec, resp.CooldownSec
+		}
+	}
 	switch strings.ToLower(strings.TrimSpace(preset)) {
 	case "calm":
 		return 25, 60, 60
 	case "energetic":
-		return 6, 18, 12
+		return 6, 18, 15
 	default:
 		return generated.DefaultTubeWallMinHoldSec, generated.DefaultTubeWallMaxHoldSec, generated.DefaultTubeWallCooldownSec
 	}

@@ -103,6 +103,37 @@ func ResolveLibraryPath() string {
 	return ""
 }
 
+var (
+	sharedMu     sync.Mutex
+	sharedKernel *Kernel
+	sharedTried  bool
+)
+
+// SetShared registers an already-opened process-wide Rust kernel handle.
+func SetShared(k *Kernel) {
+	sharedMu.Lock()
+	defer sharedMu.Unlock()
+	sharedKernel = k
+	sharedTried = k != nil
+}
+
+// Shared returns the lazily initialized process-wide Rust kernel handle (or nil if unavailable).
+func Shared() *Kernel {
+	sharedMu.Lock()
+	defer sharedMu.Unlock()
+	if sharedKernel != nil {
+		return sharedKernel
+	}
+	if sharedTried {
+		return nil
+	}
+	sharedTried = true
+	if k, err := Open("", `{"platform":"linux"}`); err == nil {
+		sharedKernel = k
+	}
+	return sharedKernel
+}
+
 // Open loads libscena_core.so and opens a Rust SpinaKernelHandle.
 func Open(libPath string, configJSON string) (*Kernel, error) {
 	if libPath == "" {

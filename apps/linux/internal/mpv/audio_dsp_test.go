@@ -20,7 +20,7 @@ func TestBuildLavfiEQFilter(t *testing.T) {
 	if !strings.HasPrefix(got, "lavfi=[") || !strings.HasSuffix(got, "]") {
 		t.Fatalf("invalid lavfi wrapper: %q", got)
 	}
-	if !strings.Contains(got, "equalizer=f=1000:t=q:w=1.41:g=4.0") {
+	if !strings.Contains(got, "equalizer=f=1000:t=q:w=1.414:g=4.5") {
 		t.Fatalf("missing 1kHz dialogue lift: %q", got)
 	}
 	if !strings.Contains(got, "volume=1.25") {

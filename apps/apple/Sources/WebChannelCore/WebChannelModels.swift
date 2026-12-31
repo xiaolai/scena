@@ -734,328 +734,50 @@ public struct WebChannelDescriptor: Codable, Sendable, Equatable, Identifiable {
               isolatedDataStoreID != Self.sharedSecretDataStoreID else {
             throw WebChannelValidationError.reservedDataStoreID(isolatedDataStoreID)
         }
-        if let bridge = ScenaCoreBridge.shared,
-           let encoded = try? JSONEncoder().encode(self),
-           let payload = try? JSONSerialization.jsonObject(with: encoded, options: []) as? [String: Any] {
-            let res: [String: Any]
-            do {
-                res = try bridge.dispatch(op: "webchannel.validate_manifest", payload: payload)
-            } catch let err as ScenaCoreError {
-                switch err.code {
-                case "emptyChannelID":
-                    throw WebChannelValidationError.emptyChannelID
-                case "emptyChannelName":
-                    throw WebChannelValidationError.emptyChannelName
-                case "invalidHomeURL":
-                    throw WebChannelValidationError.invalidHomeURL(homeURL)
-                case "emptyAllowedHosts":
-                    throw WebChannelValidationError.emptyAllowedHosts
-                case "invalidHostPattern":
-                    throw WebChannelValidationError.invalidHostPattern(err.message)
-                case "invalidRegionPreset":
-                    throw WebChannelValidationError.invalidRegionPreset(err.message)
-                case "invalidAssetPath":
-                    throw WebChannelValidationError.invalidAssetPath(err.message)
-                case "assetOutsidePluginDirectory":
-                    throw WebChannelValidationError.assetOutsidePluginDirectory(err.message)
-                case "invalidHistoryPattern":
-                    throw WebChannelValidationError.invalidHistoryPattern(err.message)
-                case "invalidRecentlyEnjoyed":
-                    throw WebChannelValidationError.invalidRecentlyEnjoyed(err.message)
-                case "invalidDarkTheme":
-                    throw WebChannelValidationError.invalidDarkTheme(err.message)
-                case "reservedDataStoreID":
-                    throw WebChannelValidationError.reservedDataStoreID(isolatedDataStoreID)
-                default:
-                    throw err
-                }
-            }
-            if let descDict = res["descriptor"] as? [String: Any],
-               let descData = try? JSONSerialization.data(withJSONObject: descDict, options: []),
-               let decoded = try? JSONDecoder().decode(WebChannelDescriptor.self, from: descData) {
-                return decoded
-            }
-        }
-        return try validatedFallback()
-    }
-
-    private func validatedFallback() throws -> WebChannelDescriptor {
-        guard !id.isEmpty else {
+        let bridge = try ScenaCoreBridge.requireShared()
+        let encoded = try JSONEncoder().encode(self)
+        guard let payload = try JSONSerialization.jsonObject(with: encoded, options: []) as? [String: Any] else {
             throw WebChannelValidationError.emptyChannelID
         }
-        guard isolatedDataStoreID != Self.sharedDefaultDataStoreID,
-              isolatedDataStoreID != Self.sharedSecretDataStoreID else {
-            throw WebChannelValidationError.reservedDataStoreID(isolatedDataStoreID)
-        }
-        guard !name.isEmpty else {
-            throw WebChannelValidationError.emptyChannelName
-        }
-        guard WebChannelNavigationPolicy.validatedHTTPSURL(homeURL) != nil else {
-            throw WebChannelValidationError.invalidHomeURL(homeURL)
-        }
-        let cleanedAllowed = try validateHostPatterns(allowedHosts, requireNonEmpty: true)
-        let cleanedAuth = try validateHostPatterns(authHosts, requireNonEmpty: false)
-
-        var seenRegionIDs = Set<String>()
-        var cleanedPresets: [WebChannelRegionPreset] = []
-        for preset in regionPresets {
-            let pid = preset.id.trimmingCharacters(in: .whitespacesAndNewlines)
-            let plabel = preset.label.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !pid.isEmpty, !plabel.isEmpty else {
-                throw WebChannelValidationError.invalidRegionPreset("Preset id and label must be non-empty.")
-            }
-            guard seenRegionIDs.insert(pid).inserted else {
-                throw WebChannelValidationError.invalidRegionPreset("Duplicate preset id '\(pid)'.")
-            }
-            guard WebChannelNavigationPolicy.validatedHTTPSURL(preset.homeURL) != nil else {
-                throw WebChannelValidationError.invalidRegionPreset("Preset '\(pid)' homeURL must be https://.")
-            }
-            let presetHosts = try validateHostPatterns(preset.allowedHosts, requireNonEmpty: true)
-            cleanedPresets.append(
-                WebChannelRegionPreset(id: pid, label: plabel, homeURL: preset.homeURL.trimmingCharacters(in: .whitespacesAndNewlines), allowedHosts: presetHosts)
-            )
-        }
-
-        if let userScriptPath {
-            try Self.validateRelativeAssetPathSyntax(userScriptPath)
-        }
-        if let customCSSPath {
-            try Self.validateRelativeAssetPathSyntax(customCSSPath)
-        }
-        let cleanedHistoryPatterns = try Self.validateHistoryPatterns(historyPatterns)
-        let cleanedRecentlyEnjoyed = try recentlyEnjoyed.map { try Self.validateRecentlyEnjoyed($0) }
-        let cleanedDarkTheme = try darkTheme.map { try Self.validateDarkTheme($0) }
-
-        let resolvedDefaultRegion: String?
-        if let defaultRegionID, cleanedPresets.contains(where: { $0.id == defaultRegionID }) {
-            resolvedDefaultRegion = defaultRegionID
-        } else {
-            resolvedDefaultRegion = cleanedPresets.first?.id
-        }
-
-        return WebChannelDescriptor(
-            id: id,
-            name: name,
-            systemImage: systemImage,
-            homeURL: homeURL,
-            allowedHosts: cleanedAllowed,
-            authHosts: cleanedAuth,
-            regionPresets: cleanedPresets,
-            defaultRegionID: resolvedDefaultRegion,
-            userAgent: userAgent,
-            isolatedDataStoreID: isolatedDataStoreID,
-            userScriptPath: userScriptPath,
-            customCSSPath: customCSSPath,
-            historyPatterns: cleanedHistoryPatterns,
-            category: category,
-            recentlyEnjoyed: cleanedRecentlyEnjoyed,
-            darkTheme: cleanedDarkTheme
-        )
-    }
-
-    public static func validateDarkTheme(_ config: WebChannelDarkThemeConfig) throws -> WebChannelDarkThemeConfig {
-        var normalizedScheme: String?
-        if let rawScheme = config.colorScheme?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-           !rawScheme.isEmpty {
-            guard rawScheme == "dark" || rawScheme == "auto" else {
-                throw WebChannelValidationError.invalidDarkTheme("colorScheme must be 'dark' or 'auto'.")
-            }
-            normalizedScheme = rawScheme
-        }
-        guard config.cookies.count <= WebChannelDarkThemeConfig.maxCookies else {
-            throw WebChannelValidationError.invalidDarkTheme("At most \(WebChannelDarkThemeConfig.maxCookies) cookie hints are allowed.")
-        }
-        let cookieNameRegex = try NSRegularExpression(pattern: "^[A-Za-z0-9_.-]{1,64}$")
-        let cookieValueRegex = try NSRegularExpression(pattern: "^[A-Za-z0-9_=&:.-]{1,128}$")
-        var cleanedCookies: [WebChannelDarkThemeCookieHint] = []
-        for cookie in config.cookies {
-            let name = cookie.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let value = cookie.value.trimmingCharacters(in: .whitespacesAndNewlines)
-            let nameRange = NSRange(name.startIndex..<name.endIndex, in: name)
-            let valueRange = NSRange(value.startIndex..<value.endIndex, in: value)
-            guard cookieNameRegex.firstMatch(in: name, range: nameRange) != nil else {
-                throw WebChannelValidationError.invalidDarkTheme("Invalid cookie name '\(name)'.")
-            }
-            guard cookieValueRegex.firstMatch(in: value, range: valueRange) != nil else {
-                throw WebChannelValidationError.invalidDarkTheme("Invalid cookie value for '\(name)'.")
-            }
-            let cleanedSep: String?
-            if let sep = cookie.mergeSeparator, !sep.isEmpty {
-                guard sep.count <= 2,
-                      !sep.contains(";"),
-                      !sep.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) }) else {
-                    throw WebChannelValidationError.invalidDarkTheme("Invalid cookie mergeSeparator for '\(name)'.")
-                }
-                cleanedSep = sep
-            } else {
-                cleanedSep = nil
-            }
-            var cleanedSkips: [String] = []
-            for token in cookie.skipIfContains {
-                let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !trimmed.isEmpty, trimmed.count <= 64,
-                      !trimmed.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) }) else {
-                    throw WebChannelValidationError.invalidDarkTheme("Invalid cookie skipIfContains entry for '\(name)'.")
-                }
-                cleanedSkips.append(trimmed)
-            }
-            cleanedCookies.append(
-                WebChannelDarkThemeCookieHint(
-                    name: name,
-                    value: value,
-                    mergeSeparator: cleanedSep,
-                    skipIfContains: cleanedSkips
-                )
-            )
-        }
-
-        guard config.localStorage.count <= WebChannelDarkThemeConfig.maxLocalStorageEntries else {
-            throw WebChannelValidationError.invalidDarkTheme("At most \(WebChannelDarkThemeConfig.maxLocalStorageEntries) localStorage entries are allowed.")
-        }
-        var cleanedStorage: [String: String] = [:]
-        for (rawKey, rawVal) in config.localStorage {
-            let key = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
-            let val = rawVal.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !key.isEmpty, key.count <= WebChannelDarkThemeConfig.maxValueLength,
-                  val.count <= WebChannelDarkThemeConfig.maxValueLength,
-                  !key.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) }),
-                  !val.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) }) else {
-                throw WebChannelValidationError.invalidDarkTheme("Invalid localStorage entry '\(rawKey)'.")
-            }
-            cleanedStorage[key] = val
-        }
-
-        return WebChannelDarkThemeConfig(
-            colorScheme: normalizedScheme,
-            cookies: cleanedCookies,
-            localStorage: cleanedStorage
-        )
-    }
-
-    public static func validateRecentlyEnjoyed(_ config: WebChannelRecentlyEnjoyedConfig) throws -> WebChannelRecentlyEnjoyedConfig {
-        guard !config.coverStrategies.isEmpty else {
-            throw WebChannelValidationError.invalidRecentlyEnjoyed("coverStrategies must not be empty.")
-        }
-        guard config.coverStrategies.count <= WebChannelRecentlyEnjoyedConfig.maxStrategies else {
-            throw WebChannelValidationError.invalidRecentlyEnjoyed("At most \(WebChannelRecentlyEnjoyedConfig.maxStrategies) coverStrategies are allowed.")
-        }
-        var seenStrategies = Set<WebChannelCoverStrategy>()
-        for strategy in config.coverStrategies {
-            guard seenStrategies.insert(strategy).inserted else {
-                throw WebChannelValidationError.invalidRecentlyEnjoyed("Duplicate cover strategy '\(strategy.rawValue)'.")
+        let res: [String: Any]
+        do {
+            res = try bridge.dispatch(op: "webchannel.validate_manifest", payload: payload)
+        } catch let err as ScenaCoreError {
+            switch err.code {
+            case "emptyChannelID":
+                throw WebChannelValidationError.emptyChannelID
+            case "emptyChannelName":
+                throw WebChannelValidationError.emptyChannelName
+            case "invalidHomeURL":
+                throw WebChannelValidationError.invalidHomeURL(homeURL)
+            case "emptyAllowedHosts":
+                throw WebChannelValidationError.emptyAllowedHosts
+            case "invalidHostPattern":
+                throw WebChannelValidationError.invalidHostPattern(err.message)
+            case "invalidRegionPreset":
+                throw WebChannelValidationError.invalidRegionPreset(err.message)
+            case "invalidAssetPath":
+                throw WebChannelValidationError.invalidAssetPath(err.message)
+            case "assetOutsidePluginDirectory":
+                throw WebChannelValidationError.assetOutsidePluginDirectory(err.message)
+            case "invalidHistoryPattern":
+                throw WebChannelValidationError.invalidHistoryPattern(err.message)
+            case "invalidRecentlyEnjoyed":
+                throw WebChannelValidationError.invalidRecentlyEnjoyed(err.message)
+            case "invalidDarkTheme":
+                throw WebChannelValidationError.invalidDarkTheme(err.message)
+            case "reservedDataStoreID":
+                throw WebChannelValidationError.reservedDataStoreID(isolatedDataStoreID)
+            default:
+                throw err
             }
         }
-        if config.drmProtected && config.coverStrategies.contains(.snapshot) {
-            throw WebChannelValidationError.invalidRecentlyEnjoyed("DRM-protected channels cannot include the 'snapshot' cover strategy.")
+        guard let descDict = res["descriptor"] as? [String: Any],
+              let descData = try? JSONSerialization.data(withJSONObject: descDict, options: []),
+              let decoded = try? JSONDecoder().decode(WebChannelDescriptor.self, from: descData) else {
+            throw WebChannelValidationError.emptyChannelID
         }
-
-        guard config.coverURLTemplates.count <= WebChannelRecentlyEnjoyedConfig.maxURLTemplates else {
-            throw WebChannelValidationError.invalidRecentlyEnjoyed("At most \(WebChannelRecentlyEnjoyedConfig.maxURLTemplates) coverURLTemplates are allowed.")
-        }
-        var cleanedTemplates: [WebChannelCoverURLTemplate] = []
-        for entry in config.coverURLTemplates {
-            let regexRaw = entry.urlRegex.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !regexRaw.isEmpty else {
-                throw WebChannelValidationError.invalidRecentlyEnjoyed("coverURLTemplates.urlRegex must be non-empty.")
-            }
-            guard regexRaw.count <= maxHistoryRegexLength else {
-                throw WebChannelValidationError.invalidRecentlyEnjoyed("coverURLTemplates.urlRegex exceeds \(maxHistoryRegexLength) characters.")
-            }
-            guard !hasCatastrophicQuantifier(regexRaw) else {
-                throw WebChannelValidationError.invalidRecentlyEnjoyed("coverURLTemplates.urlRegex '\(regexRaw)' contains unsafe nested quantifiers.")
-            }
-            do {
-                _ = try NSRegularExpression(pattern: regexRaw, options: [])
-            } catch {
-                throw WebChannelValidationError.invalidRecentlyEnjoyed("Invalid coverURLTemplates.urlRegex '\(regexRaw)': \(error.localizedDescription)")
-            }
-
-            let templateRaw = entry.template.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard templateRaw.hasPrefix("https://") else {
-                throw WebChannelValidationError.invalidRecentlyEnjoyed("coverURLTemplates.template '\(templateRaw)' must start with https://.")
-            }
-            guard !templateRaw.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) }) else {
-                throw WebChannelValidationError.invalidRecentlyEnjoyed("coverURLTemplates.template cannot contain control characters or newlines.")
-            }
-            try validateTemplatePlaceholders(templateRaw)
-            let afterScheme = templateRaw.dropFirst("https://".count)
-            let authority = afterScheme.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
-            guard !authority.isEmpty, !authority.contains("$") else {
-                throw WebChannelValidationError.invalidRecentlyEnjoyed("coverURLTemplates.template host must be static and non-empty.")
-            }
-            var dummy = templateRaw
-            for index in 1...9 {
-                dummy = dummy.replacingOccurrences(of: "$\(index)", with: "TOKEN\(index)")
-            }
-            guard WebChannelNavigationPolicy.validatedHTTPSURL(dummy) != nil else {
-                throw WebChannelValidationError.invalidRecentlyEnjoyed("coverURLTemplates.template '\(templateRaw)' is not a valid https:// URL.")
-            }
-            cleanedTemplates.append(WebChannelCoverURLTemplate(urlRegex: regexRaw, template: templateRaw))
-        }
-
-        let cleanedSelectors = WebChannelDOMSelectors(
-            title: try validateSelectorList(config.domSelectors.title, fieldName: "domSelectors.title"),
-            subtitle: try validateSelectorList(config.domSelectors.subtitle, fieldName: "domSelectors.subtitle"),
-            coverImage: try validateSelectorList(config.domSelectors.coverImage, fieldName: "domSelectors.coverImage")
-        )
-        if config.coverStrategies.contains(.domSelector) && cleanedSelectors.coverImage.isEmpty {
-            throw WebChannelValidationError.invalidRecentlyEnjoyed("coverStrategies includes 'domSelector' but domSelectors.coverImage is empty.")
-        }
-
-        return WebChannelRecentlyEnjoyedConfig(
-            mediaKind: config.mediaKind,
-            coverAspect: config.coverAspect,
-            drmProtected: config.drmProtected,
-            coverStrategies: config.coverStrategies,
-            coverURLTemplates: cleanedTemplates,
-            domSelectors: cleanedSelectors,
-            carryCoverAcrossRoutes: config.carryCoverAcrossRoutes,
-            refererPolicy: config.refererPolicy,
-            enrichment: config.enrichment
-        )
-    }
-
-    private static func validateTemplatePlaceholders(_ template: String) throws {
-        let chars = Array(template)
-        var i = 0
-        while i < chars.count {
-            if chars[i] == "$" {
-                guard i + 1 < chars.count else {
-                    throw WebChannelValidationError.invalidRecentlyEnjoyed("coverURLTemplates.template ends with a bare '$'.")
-                }
-                let next = chars[i + 1]
-                guard next >= "1" && next <= "9" else {
-                    throw WebChannelValidationError.invalidRecentlyEnjoyed("coverURLTemplates.template only supports $1..$9 placeholders (found '$\(next)').")
-                }
-                if i + 2 < chars.count && chars[i + 2].isNumber {
-                    throw WebChannelValidationError.invalidRecentlyEnjoyed("coverURLTemplates.template only supports $1..$9 placeholders (multi-digit capture rejected).")
-                }
-                i += 2
-                continue
-            }
-            i += 1
-        }
-    }
-
-    private static func validateSelectorList(_ selectors: [String], fieldName: String) throws -> [String] {
-        guard selectors.count <= WebChannelRecentlyEnjoyedConfig.maxSelectorsPerList else {
-            throw WebChannelValidationError.invalidRecentlyEnjoyed("\(fieldName) allows at most \(WebChannelRecentlyEnjoyedConfig.maxSelectorsPerList) selectors.")
-        }
-        var cleaned: [String] = []
-        for raw in selectors {
-            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else {
-                throw WebChannelValidationError.invalidRecentlyEnjoyed("\(fieldName) entries must be non-empty.")
-            }
-            guard trimmed.count <= WebChannelRecentlyEnjoyedConfig.maxSelectorLength else {
-                throw WebChannelValidationError.invalidRecentlyEnjoyed("\(fieldName) entry exceeds \(WebChannelRecentlyEnjoyedConfig.maxSelectorLength) characters.")
-            }
-            guard !trimmed.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) }) else {
-                throw WebChannelValidationError.invalidRecentlyEnjoyed("\(fieldName) entries cannot contain control characters or newlines.")
-            }
-            cleaned.append(trimmed)
-        }
-        return cleaned
+        return decoded
     }
 
     public static let maxHistoryPatterns = 16
@@ -1063,40 +785,14 @@ public struct WebChannelDescriptor: Codable, Sendable, Equatable, Identifiable {
     public static let maxHistoryRegexLength = 200
 
     public static func validateHistoryPatterns(_ rawPatterns: [String]) throws -> [String] {
-        guard rawPatterns.count <= maxHistoryPatterns else {
-            throw WebChannelValidationError.invalidHistoryPattern("At most \(maxHistoryPatterns) patterns are allowed.")
-        }
-        var cleaned: [String] = []
-        for raw in rawPatterns {
-            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else {
-                throw WebChannelValidationError.invalidHistoryPattern("Patterns must be non-empty.")
-            }
-            guard trimmed.count <= maxHistoryPatternLength else {
-                throw WebChannelValidationError.invalidHistoryPattern("Pattern exceeds \(maxHistoryPatternLength) characters.")
-            }
-            if trimmed.hasPrefix("/") {
-                if trimmed.contains("..") || trimmed.contains(where: \.isWhitespace) {
-                    throw WebChannelValidationError.invalidHistoryPattern("Path prefix '\(trimmed)' cannot contain '..' or whitespace.")
-                }
-            } else {
-                guard trimmed.count <= maxHistoryRegexLength else {
-                    throw WebChannelValidationError.invalidHistoryPattern("Regex pattern exceeds \(maxHistoryRegexLength) characters.")
-                }
-                guard !hasCatastrophicQuantifier(trimmed) else {
-                    throw WebChannelValidationError.invalidHistoryPattern("Regex pattern '\(trimmed)' contains unsafe nested quantifiers.")
-                }
-                do {
-                    _ = try NSRegularExpression(pattern: trimmed, options: [.caseInsensitive])
-                } catch {
-                    throw WebChannelValidationError.invalidHistoryPattern("Invalid regex '\(trimmed)': \(error.localizedDescription)")
-                }
-            }
-            if !cleaned.contains(trimmed) {
-                cleaned.append(trimmed)
-            }
-        }
-        return cleaned
+        let probe = WebChannelDescriptor(
+            id: "com.scenaplayer.plugin.validation-probe",
+            name: "Probe",
+            homeURL: "https://example.com/",
+            allowedHosts: ["example.com"],
+            historyPatterns: rawPatterns
+        )
+        return try probe.validated().historyPatterns
     }
 
     /// Rejects obvious catastrophic backtracking patterns such as `(a+)+`, `(.*)*`, `([^/]+)+`, or `(.+){2,}`.
@@ -1199,22 +895,6 @@ public struct WebChannelDescriptor: Codable, Sendable, Equatable, Identifiable {
         return false
     }
 
-    private func validateHostPatterns(_ rawList: [String], requireNonEmpty: Bool) throws -> [String] {
-        var result: [String] = []
-        for raw in rawList {
-            guard let normalized = WebChannelNavigationPolicy.normalizeHostPattern(raw) else {
-                throw WebChannelValidationError.invalidHostPattern(raw)
-            }
-            if !result.contains(normalized) {
-                result.append(normalized)
-            }
-        }
-        if requireNonEmpty && result.isEmpty {
-            throw WebChannelValidationError.emptyAllowedHosts
-        }
-        return result
-    }
-
     public static func validateRelativeAssetPathSyntax(_ rawPath: String) throws {
         let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.contains("\0") else {
@@ -1227,99 +907,5 @@ public struct WebChannelDescriptor: Codable, Sendable, Equatable, Identifiable {
         if components.contains("..") {
             throw WebChannelValidationError.assetOutsidePluginDirectory(rawPath)
         }
-    }
-}
-
-/// Dependency-free FIPS 180-4 SHA-256 implementation so `WebChannelCore` remains pure Swift across platforms.
-enum PureSHA256 {
-    // FIPS 180-4 SHA-256 round constants in decimal form (avoids false-positive hex-color lint hits).
-    private static let k: [UInt32] = [
-        1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993, 2453635748, 2870763221,
-        3624381080, 310598401, 607225278, 1426881987, 1925078388, 2162078206, 2614888103, 3248222580,
-        3835390401, 4022224774, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986,
-        2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711, 113926993, 338241895,
-        666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, 2177026350, 2456956037,
-        2730485921, 2820302411, 3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344,
-        430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779,
-        1955562222, 2024104815, 2227730452, 2361852424, 2428436474, 2756734187, 3204031479, 3329325298
-    ]
-
-    static func hash(_ message: [UInt8]) -> [UInt8] {
-        var bytes = message
-        let bitLength = UInt64(bytes.count) &* 8
-        bytes.append(0x80)
-        while bytes.count % 64 != 56 {
-            bytes.append(0)
-        }
-        for shift in stride(from: 56, through: 0, by: -8) {
-            bytes.append(UInt8((bitLength >> shift) & 0xFF))
-        }
-
-        var h0: UInt32 = 1779033703
-        var h1: UInt32 = 3144134277
-        var h2: UInt32 = 1013904242
-        var h3: UInt32 = 2773480762
-        var h4: UInt32 = 1359893119
-        var h5: UInt32 = 2600822924
-        var h6: UInt32 = 528734635
-        var h7: UInt32 = 1541459225
-
-        var w = [UInt32](repeating: 0, count: 64)
-        for chunkStart in stride(from: 0, to: bytes.count, by: 64) {
-            for i in 0..<16 {
-                let offset = chunkStart + i * 4
-                w[i] = (UInt32(bytes[offset]) << 24)
-                    | (UInt32(bytes[offset + 1]) << 16)
-                    | (UInt32(bytes[offset + 2]) << 8)
-                    | UInt32(bytes[offset + 3])
-            }
-            for i in 16..<64 {
-                let s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3)
-                let s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10)
-                w[i] = w[i - 16] &+ s0 &+ w[i - 7] &+ s1
-            }
-
-            var a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7
-            for i in 0..<64 {
-                let s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)
-                let ch = (e & f) ^ (~e & g)
-                let temp1 = h &+ s1 &+ ch &+ k[i] &+ w[i]
-                let s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)
-                let maj = (a & b) ^ (a & c) ^ (b & c)
-                let temp2 = s0 &+ maj
-
-                h = g
-                g = f
-                f = e
-                e = d &+ temp1
-                d = c
-                c = b
-                b = a
-                a = temp1 &+ temp2
-            }
-
-            h0 = h0 &+ a
-            h1 = h1 &+ b
-            h2 = h2 &+ c
-            h3 = h3 &+ d
-            h4 = h4 &+ e
-            h5 = h5 &+ f
-            h6 = h6 &+ g
-            h7 = h7 &+ h
-        }
-
-        var output = [UInt8]()
-        output.reserveCapacity(32)
-        for word in [h0, h1, h2, h3, h4, h5, h6, h7] {
-            output.append(UInt8((word >> 24) & 0xFF))
-            output.append(UInt8((word >> 16) & 0xFF))
-            output.append(UInt8((word >> 8) & 0xFF))
-            output.append(UInt8(word & 0xFF))
-        }
-        return output
-    }
-
-    private static func rotr(_ x: UInt32, _ n: UInt32) -> UInt32 {
-        (x >> n) | (x << (32 - n))
     }
 }

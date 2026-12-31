@@ -42,6 +42,14 @@ public enum MediaIdentityNormalizer {
 
     /// Canonical grouping/cache key: `<kind>|<normalizedTitle>|<yearOr0>`.
     public static func normalizedKey(kind: String, title: String, year: Int?) -> String {
+        if let bridge = ScenaCoreBridge.shared {
+            var payload: [String: Any] = ["kind": kind, "title": title]
+            if let year { payload["year"] = year }
+            if let res = try? bridge.dispatch(op: "ratings_match.normalize_identity", payload: payload),
+               let key = res["normalizedKey"] as? String {
+                return key
+            }
+        }
         let safeKind = kind.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let safeYear = year.flatMap { (1888...2200).contains($0) ? $0 : 0 } ?? 0
         return "\(safeKind)|\(normalize(title))|\(safeYear)"

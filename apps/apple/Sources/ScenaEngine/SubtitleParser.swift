@@ -33,15 +33,6 @@ public enum SubtitleParserError: Error, LocalizedError, Equatable, Sendable {
 public enum SubtitleParser {
     public static let maxSubtitleBytes: Int = 16 * 1024 * 1024
     private static let lookbackWindow = 16
-    private static let htmlEntityMap: [(String, String)] = [
-        ("&nbsp;", "\u{00A0}"),
-        ("&quot;", "\""),
-        ("&#39;", "'"),
-        ("&apos;", "'"),
-        ("&lt;", "<"),
-        ("&gt;", ">"),
-        ("&amp;", "&")
-    ]
 
     public static func loadFile(at url: URL) throws -> ExternalSubtitleTrack {
         guard let format = SubtitleFormat.from(url: url) else {
@@ -82,16 +73,13 @@ public enum SubtitleParser {
         guard data.count <= maxSubtitleBytes else {
             throw SubtitleParserError.fileTooLarge(Int64(data.count), maxSubtitleBytes)
         }
-        if let bridge = ScenaCoreBridge.shared {
-            return try parseViaCore(
-                bridge: bridge,
-                payload: ["dataBase64": data.base64EncodedString(), "format": format.rawValue],
-                format: format,
-                byteCount: data.count
-            )
-        }
-        let text = try decodeText(from: data)
-        return try parseFallback(text: text, format: format)
+        let bridge = try ScenaCoreBridge.requireShared()
+        return try parseViaCore(
+            bridge: bridge,
+            payload: ["dataBase64": data.base64EncodedString(), "format": format.rawValue],
+            format: format,
+            byteCount: data.count
+        )
     }
 
     public static func parse(text rawText: String, format: SubtitleFormat) throws -> [SubtitleCue] {
@@ -101,15 +89,13 @@ public enum SubtitleParser {
         guard rawText.utf8.count <= maxSubtitleBytes else {
             throw SubtitleParserError.fileTooLarge(Int64(rawText.utf8.count), maxSubtitleBytes)
         }
-        if let bridge = ScenaCoreBridge.shared {
-            return try parseViaCore(
-                bridge: bridge,
-                payload: ["text": rawText, "format": format.rawValue],
-                format: format,
-                byteCount: rawText.utf8.count
-            )
-        }
-        return try parseFallback(text: rawText, format: format)
+        let bridge = try ScenaCoreBridge.requireShared()
+        return try parseViaCore(
+            bridge: bridge,
+            payload: ["text": rawText, "format": format.rawValue],
+            format: format,
+            byteCount: rawText.utf8.count
+        )
     }
 
     private static func parseViaCore(
@@ -147,20 +133,6 @@ public enum SubtitleParser {
             let id = (entry["id"] as? NSNumber)?.intValue ?? fallbackID
             return SubtitleCue(id: id, startTime: start, endTime: end, text: text)
         }
-    }
-
-    private static func parseFallback(text rawText: String, format: SubtitleFormat) throws -> [SubtitleCue] {
-        let normalized = normalizeLineEndings(rawText)
-        let rawCues: [SubtitleCue]
-        switch format {
-        case .srt:
-            rawCues = parseSRT(normalized)
-        case .vtt:
-            rawCues = parseVTT(normalized)
-        case .ass, .ssa:
-            rawCues = parseASS(normalized)
-        }
-        return sortAndReindex(rawCues)
     }
 
     // MARK: - Encoding Detection
@@ -460,240 +432,7 @@ public enum SubtitleParser {
         return active.isEmpty ? nil : active.joined(separator: "\n")
     }
 
-    // MARK: - SRT
-
-    private static func parseSRT(_ text: String) -> [SubtitleCue] {
-        let blocks = text.components(separatedBy: "\n\n")
-        var result: [SubtitleCue] = []
-        result.reserveCapacity(blocks.count)
-
-        for block in blocks {
-            let lines = block
-                .split(separator: "\n", omittingEmptySubsequences: false)
-                .map { String($0).trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-            guard !lines.isEmpty else { continue }
-
-            let timingIndex: Int
-            if lines[0].contains("-->") {
-                timingIndex = 0
-            } else if lines.count >= 2 && lines[1].contains("-->") {
-                timingIndex = 1
-            } else {
-                continue
-            }
-
-            guard let (start, end) = parseTimingLine(lines[timingIndex]), end > start else {
-                continue
-            }
-            let bodyLines = lines.dropFirst(timingIndex + 1)
-            let cleaned = stripBasicHTMLTags(bodyLines.joined(separator: "\n"))
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !cleaned.isEmpty else { continue }
-            result.append(SubtitleCue(id: result.count, startTime: start, endTime: end, text: cleaned))
-        }
-        return result
-    }
-
-    // MARK: - WebVTT
-
-    private static func parseVTT(_ text: String) -> [SubtitleCue] {
-        let blocks = text.components(separatedBy: "\n\n")
-        var result: [SubtitleCue] = []
-        result.reserveCapacity(blocks.count)
-
-        for (blockIdx, block) in blocks.enumerated() {
-            let lines = block
-                .split(separator: "\n", omittingEmptySubsequences: false)
-                .map { String($0).trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-            guard !lines.isEmpty else { continue }
-
-            let firstUpper = lines[0].uppercased()
-            if blockIdx == 0 && firstUpper.hasPrefix("WEBVTT") {
-                continue
-            }
-            if firstUpper == "NOTE" || firstUpper.hasPrefix("NOTE ") || firstUpper.hasPrefix("NOTE\t")
-                || firstUpper == "STYLE" || firstUpper.hasPrefix("STYLE ")
-                || firstUpper == "REGION" || firstUpper.hasPrefix("REGION ") {
-                continue
-            }
-
-            let timingIndex: Int
-            if lines[0].contains("-->") {
-                timingIndex = 0
-            } else if lines.count >= 2 && lines[1].contains("-->") {
-                timingIndex = 1
-            } else {
-                continue
-            }
-
-            guard let (start, end) = parseTimingLine(lines[timingIndex]), end > start else {
-                continue
-            }
-            let bodyLines = lines.dropFirst(timingIndex + 1)
-            let cleaned = stripVTTTags(bodyLines.joined(separator: "\n"))
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !cleaned.isEmpty else { continue }
-            result.append(SubtitleCue(id: result.count, startTime: start, endTime: end, text: cleaned))
-        }
-        return result
-    }
-
-    // MARK: - ASS / SSA
-
-    private static func parseASS(_ text: String) -> [SubtitleCue] {
-        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        var inEvents = false
-        var columns: [String: Int] = [:]
-        var columnCount = 10
-        var result: [SubtitleCue] = []
-
-        for rawLine in lines {
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
-            guard !line.isEmpty, !line.hasPrefix(";") else { continue }
-
-            if line.hasPrefix("[") && line.hasSuffix("]") {
-                let sectionName = line.dropFirst().dropLast().trimmingCharacters(in: .whitespaces).lowercased()
-                inEvents = (sectionName == "events")
-                continue
-            }
-            guard inEvents else { continue }
-
-            let lower = line.lowercased()
-            if lower.hasPrefix("format:") {
-                let payload = line.dropFirst("format:".count)
-                let names = payload.split(separator: ",").map {
-                    $0.trimmingCharacters(in: .whitespaces).lowercased()
-                }
-                if !names.isEmpty {
-                    columnCount = names.count
-                    columns.removeAll()
-                    for (idx, name) in names.enumerated() {
-                        columns[name] = idx
-                    }
-                }
-                continue
-            }
-
-            // Skip Comment: and any non-Dialogue rows
-            guard lower.hasPrefix("dialogue:") else { continue }
-
-            let payload = String(line.dropFirst("dialogue:".count))
-            let startIdx = columns["start"] ?? 1
-            let endIdx = columns["end"] ?? 2
-            let textIdx = columns["text"] ?? (columnCount - 1)
-            let effectiveColumnCount = max(columnCount, max(startIdx, max(endIdx, textIdx)) + 1)
-
-            let fields = payload.split(
-                separator: ",",
-                maxSplits: max(0, effectiveColumnCount - 1),
-                omittingEmptySubsequences: false
-            ).map { String($0) }
-
-            guard fields.count > max(startIdx, max(endIdx, textIdx)) else { continue }
-            guard let start = parseTimestamp(fields[startIdx]),
-                  let end = parseTimestamp(fields[endIdx]),
-                  end > start else {
-                continue
-            }
-
-            let cleaned = cleanASSText(fields[textIdx])
-            guard !cleaned.isEmpty else { continue }
-            result.append(SubtitleCue(id: result.count, startTime: start, endTime: end, text: cleaned))
-        }
-        return result
-    }
-
-    /// Strips `{...}` override blocks, drops drawing-mode (`\p1`..`\pN`) path payloads,
-    /// converts `\N`/`\n` to newline and `\h` to non-breaking space.
-    private static func cleanASSText(_ raw: String) -> String {
-        var output = ""
-        output.reserveCapacity(raw.count)
-        var drawingMode = 0
-        var index = raw.startIndex
-
-        while index < raw.endIndex {
-            let ch = raw[index]
-            if ch == "{", let closeIdx = raw[index...].firstIndex(of: "}") {
-                let tagStart = raw.index(after: index)
-                let tagContent = raw[tagStart..<closeIdx]
-                if let newDrawingMode = parseASSDrawingMode(in: tagContent) {
-                    drawingMode = newDrawingMode
-                }
-                index = raw.index(after: closeIdx)
-                continue
-            }
-            if drawingMode == 0 {
-                if ch == "\\", raw.index(after: index) < raw.endIndex {
-                    let nextIdx = raw.index(after: index)
-                    let next = raw[nextIdx]
-                    if next == "N" || next == "n" {
-                        output.append("\n")
-                        index = raw.index(after: nextIdx)
-                        continue
-                    } else if next == "h" {
-                        output.append("\u{00A0}")
-                        index = raw.index(after: nextIdx)
-                        continue
-                    }
-                }
-                output.append(ch)
-            }
-            index = raw.index(after: index)
-        }
-
-        let trimmedLines = output
-            .split(separator: "\n", omittingEmptySubsequences: false)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        return trimmedLines.joined(separator: "\n")
-    }
-
-    private static func parseASSDrawingMode(in tagContent: Substring) -> Int? {
-        var latest: Int?
-        var idx = tagContent.startIndex
-        while idx < tagContent.endIndex {
-            if tagContent[idx] == "\\" {
-                let next = tagContent.index(after: idx)
-                if next < tagContent.endIndex && tagContent[next] == "p" {
-                    let digitStart = tagContent.index(after: next)
-                    if digitStart < tagContent.endIndex, tagContent[digitStart].isNumber {
-                        var digitEnd = digitStart
-                        while digitEnd < tagContent.endIndex && tagContent[digitEnd].isNumber {
-                            digitEnd = tagContent.index(after: digitEnd)
-                        }
-                        if let val = Int(tagContent[digitStart..<digitEnd]) {
-                            latest = val
-                        }
-                        idx = digitEnd
-                        continue
-                    }
-                }
-            }
-            idx = tagContent.index(after: idx)
-        }
-        return latest
-    }
-
-    // MARK: - Helpers
-
-    private static func normalizeLineEndings(_ text: String) -> String {
-        text
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n")
-    }
-
-    private static func parseTimingLine(_ line: String) -> (Double, Double)? {
-        guard let arrowRange = line.range(of: "-->") else { return nil }
-        let startRaw = line[..<arrowRange.lowerBound].trimmingCharacters(in: .whitespaces)
-        let endRemainder = line[arrowRange.upperBound...].trimmingCharacters(in: .whitespaces)
-        let endToken = endRemainder.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? ""
-        guard let start = parseTimestamp(startRaw), let end = parseTimestamp(endToken) else {
-            return nil
-        }
-        return (start, end)
-    }
+    // MARK: - Timestamp Helper
 
     public static func parseTimestamp(_ raw: String) -> Double? {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
@@ -741,57 +480,5 @@ public enum SubtitleParser {
 
     private static func isASCIIDigits(_ value: Substring) -> Bool {
         !value.isEmpty && value.allSatisfy { $0.isASCII && $0.isNumber }
-    }
-
-    private static func stripBasicHTMLTags(_ text: String) -> String {
-        let stripped = text.replacingOccurrences(
-            of: #"</?(?:i|b|u|s|font|span|div|ruby|rt|em|strong)(?:\s[^>]*)?>"#,
-            with: "",
-            options: [.regularExpression, .caseInsensitive]
-        )
-        return decodeHTMLEntities(stripped)
-    }
-
-    private static func stripVTTTags(_ text: String) -> String {
-        let stripped = text
-            .replacingOccurrences(
-                of: #"</?(?:v|c|i|b|u|s|lang|ruby|rt)(?:[.\s][^>]*)?>"#,
-                with: "",
-                options: [.regularExpression, .caseInsensitive]
-            )
-            .replacingOccurrences(
-                of: #"<\d{1,2}:\d{2}(?::\d{2})?\.\d{1,3}>"#,
-                with: "",
-                options: .regularExpression
-            )
-        return decodeHTMLEntities(stripped)
-    }
-
-    private static func decodeHTMLEntities(_ text: String) -> String {
-        var out = text
-        for (entity, replacement) in htmlEntityMap {
-            out = out.replacingOccurrences(of: entity, with: replacement)
-        }
-        return out
-    }
-
-    private static func sortAndReindex(_ cues: [SubtitleCue]) -> [SubtitleCue] {
-        let sorted = cues.enumerated().sorted { lhs, rhs in
-            if lhs.element.startTime != rhs.element.startTime {
-                return lhs.element.startTime < rhs.element.startTime
-            }
-            if lhs.element.endTime != rhs.element.endTime {
-                return lhs.element.endTime < rhs.element.endTime
-            }
-            return lhs.offset < rhs.offset
-        }
-        return sorted.enumerated().map { index, pair in
-            SubtitleCue(
-                id: index,
-                startTime: pair.element.startTime,
-                endTime: pair.element.endTime,
-                text: pair.element.text
-            )
-        }
     }
 }

@@ -189,6 +189,25 @@ public static class DeepLinkRouter
         {
             return (DefaultRoute, null, null);
         }
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("deeplink.parse", new { raw = rawRoute, tabLayout = "standard" });
+            if (data.TryGetProperty("valid", out var valid) && valid.GetBoolean())
+            {
+                string route = data.GetProperty("route").GetString() ?? DefaultRoute;
+                string? slug = data.TryGetProperty("channelSlug", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? s.GetString()
+                    : null;
+                int? tabIdx = data.TryGetProperty("settingsTabIndex", out var t) && t.ValueKind == System.Text.Json.JsonValueKind.Number
+                    ? t.GetInt32()
+                    : null;
+                if (route == "wall") route = "video-wall";
+                if (tabIdx.HasValue) route = $"settings-tab-{tabIdx.Value + 1}";
+                return (route, slug, tabIdx);
+            }
+            return (DefaultRoute, null, null);
+        }
 
         string normalized = rawRoute.Trim().Trim('/').ToLowerInvariant();
         if (normalized.StartsWith("channel/", StringComparison.Ordinal))

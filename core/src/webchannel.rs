@@ -709,7 +709,7 @@ pub fn decide_navigation(
         return NavigationDecision::Block("Blocked unsupported about: navigation.".to_string());
     }
     if !is_main_frame {
-        if scheme == "blob" || scheme == "https" {
+        if scheme == "blob" || scheme == "https" || scheme == "data" {
             return NavigationDecision::Allow;
         }
         return NavigationDecision::Block(format!("Blocked subframe navigation with scheme '{scheme}'."));
@@ -742,6 +742,41 @@ pub fn decide_navigation(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subframe_allows_data_blob_https_and_blocks_dangerous_schemes() {
+        let desc: WebChannelDescriptor = serde_json::from_value(json!({
+            "id": "com.example.video",
+            "name": "Video",
+            "homeURL": "https://video.example.com/",
+            "allowedHosts": ["video.example.com"]
+        }))
+        .unwrap();
+        assert_eq!(
+            decide_navigation("data:text/html,<h1>ok</h1>", &desc, None, false, true, &[]),
+            NavigationDecision::Allow
+        );
+        assert_eq!(
+            decide_navigation("blob:https://video.example.com/1234", &desc, None, false, true, &[]),
+            NavigationDecision::Allow
+        );
+        assert_eq!(
+            decide_navigation("https://cdn.example.net/player", &desc, None, false, true, &[]),
+            NavigationDecision::Allow
+        );
+        assert!(matches!(
+            decide_navigation("javascript:alert(1)", &desc, None, false, true, &[]),
+            NavigationDecision::Block(_)
+        ));
+        assert!(matches!(
+            decide_navigation("file:///etc/passwd", &desc, None, false, true, &[]),
+            NavigationDecision::Block(_)
+        ));
+        assert!(matches!(
+            decide_navigation("data:text/html,<h1>top</h1>", &desc, None, true, true, &[]),
+            NavigationDecision::Block(_)
+        ));
+    }
 
     #[test]
     fn common_auth_hosts_includes_all_13_expected_hosts() {

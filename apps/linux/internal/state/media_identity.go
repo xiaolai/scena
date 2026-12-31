@@ -184,6 +184,14 @@ func isMediaDetailRoute(rawURL string, desc coreabi.WebChannelDescriptor) bool {
 }
 
 func extractIMDbIDFromURL(rawURL string) string {
+	if k := coreabi.Shared(); k != nil {
+		var resp struct {
+			IMDbID string `json:"imdbId"`
+		}
+		if err := k.Dispatch("ratings_match.normalize_identity", map[string]any{"url": rawURL, "rawId": rawURL}, &resp); err == nil {
+			return resp.IMDbID
+		}
+	}
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return ""

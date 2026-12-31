@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "strict": false,
+  "strict": true,
   "ops": [
     {
       "op": "channels_state.effective_enabled",
@@ -58,6 +58,39 @@
       "description": "Validate a Web Channel descriptor payload"
     },
     {
+      "op": "deeplink.parse",
+      "namespace": "deeplink",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Parse scena:// URIs and route aliases across platforms"
+    },
+    {
+      "op": "dsp.build_lavfi",
+      "namespace": "dsp",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Build canonical libmpv lavfi EQ/boost/compressor/voice-clarity filter strings"
+    },
+    {
+      "op": "dsp.presets",
+      "namespace": "dsp",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Return canonical 10-band EQ preset table, frequencies, labels, and Q factor"
+    },
+    {
       "op": "media.parse_filename",
       "namespace": "media",
       "owner": "core",
@@ -78,6 +111,28 @@
         "linux"
       ],
       "description": "Parse Kodi/Emby-style NFO metadata XML"
+    },
+    {
+      "op": "playback.handle_eof",
+      "namespace": "playback",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Evaluate deterministic EOF policy (sleep-at-end, loop, auto-next, stop)"
+    },
+    {
+      "op": "playback.sleep_fade",
+      "namespace": "playback",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Compute 5s/20-step sleep fade-out volume curve and volume restore decision"
     },
     {
       "op": "podcast.parse_feed",
@@ -111,6 +166,17 @@
         "linux"
       ],
       "description": "Extract episode audio, title, and artwork from Xiaoyuzhou HTML"
+    },
+    {
+      "op": "preferences.validate",
+      "namespace": "preferences",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Validate and clamp cross-platform preferences against schema bounds"
     },
     {
       "op": "ratings_cache.backup_corrupt_files",
@@ -333,6 +399,28 @@
       "description": "Persist IMDb ratings dataset last-checked timestamp"
     },
     {
+      "op": "ratings_match.normalize_identity",
+      "namespace": "ratings_match",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Normalize media titles, detect CJK, strip suffixes/years, extract IDs, validate URLs"
+    },
+    {
+      "op": "ratings_match.score_candidates",
+      "namespace": "ratings_match",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Score match candidates, format vote counts, map/dedup providers, and check weekly refresh"
+    },
+    {
       "op": "subtitle.parse",
       "namespace": "subtitle",
       "owner": "core",
@@ -342,6 +430,127 @@
         "linux"
       ],
       "description": "Parse SRT, WebVTT, ASS, or SSA subtitle bytes into cues"
+    },
+    {
+      "op": "wall.compute_crossfade",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Compute equal-power cos/sin crossfade volumes"
+    },
+    {
+      "op": "wall.compute_frames",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Compute unified Wall tile layout frames across stageRail, spotlight, grid, 1x2, 2x2, 2x3"
+    },
+    {
+      "op": "wall.compute_trim_window",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Compute clamped clip-trim window start and duration"
+    },
+    {
+      "op": "wall.director_decide",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Evaluate Heat Director pacing, heatmap parsing, peak picking, curve coordinates, and switch decisions"
+    },
+    {
+      "op": "wall.favorites_load",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Load Wall favorites metadata across macOS and Linux dialects"
+    },
+    {
+      "op": "wall.favorites_save",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Atomically save Wall favorites metadata in explicit OS dialect"
+    },
+    {
+      "op": "wall.feeds_load",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Load Wall feeds configuration across macOS, Windows, and Linux dialects"
+    },
+    {
+      "op": "wall.feeds_save",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Atomically save Wall feeds configuration in explicit OS dialect"
+    },
+    {
+      "op": "wall.taste_load",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Load Wall taste profile across macOS, Windows, and Linux dialects"
+    },
+    {
+      "op": "wall.taste_record_signal",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Apply normalized taste signal delta and compute candidate score"
+    },
+    {
+      "op": "wall.taste_save",
+      "namespace": "wall",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Atomically save Wall taste profile in explicit OS dialect"
     },
     {
       "op": "watch_history.canonical_entry_id",

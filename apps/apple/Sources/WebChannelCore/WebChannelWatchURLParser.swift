@@ -127,300 +127,39 @@ public enum WebChannelWatchURLParser {
         subtitle: String? = nil,
         artworkStrategy: String? = nil
     ) -> ParsedWebChannelWatchItem? {
-        if let bridge = ScenaCoreBridge.shared,
-           let descData = try? JSONEncoder().encode(descriptor),
-           let descObj = try? JSONSerialization.jsonObject(with: descData, options: []) as? [String: Any] {
-            var payload: [String: Any] = [
-                "url": url.absoluteString,
-                "pageTitle": pageTitle,
-                "descriptor": descObj
-            ]
-            if let ogImageURL { payload["ogImageURL"] = ogImageURL }
-            if let subtitle { payload["subtitle"] = subtitle }
-            if let artworkStrategy { payload["artworkStrategy"] = artworkStrategy }
-            if let res = try? bridge.dispatch(op: "webchannel.parse_watch_url", payload: payload) {
-                guard let item = res["item"] as? [String: Any],
-                      let pluginID = item["pluginID"] as? String,
-                      let contentID = item["contentID"] as? String,
-                      let canonicalStr = item["canonicalURL"] as? String,
-                      let canonicalURL = URL(string: canonicalStr),
-                      let title = item["title"] as? String,
-                      let channelName = item["channelName"] as? String else {
-                    return nil
-                }
-                return ParsedWebChannelWatchItem(
-                    pluginID: pluginID,
-                    contentID: contentID,
-                    canonicalURL: canonicalURL,
-                    title: title,
-                    subtitle: item["subtitle"] as? String,
-                    channelName: channelName,
-                    artworkURL: item["artworkURL"] as? String,
-                    artworkStrategy: item["artworkStrategy"] as? String
-                )
-            }
-        }
-        return parseFallback(
-            url: url,
-            pageTitle: pageTitle,
-            ogImageURL: ogImageURL,
-            descriptor: descriptor,
-            subtitle: subtitle,
-            artworkStrategy: artworkStrategy
-        )
-    }
-
-    private static func parseFallback(
-        url: URL,
-        pageTitle: String,
-        ogImageURL: String?,
-        descriptor: WebChannelDescriptor,
-        subtitle: String? = nil,
-        artworkStrategy: String? = nil
-    ) -> ParsedWebChannelWatchItem? {
-        guard let scheme = url.scheme?.lowercased(), scheme == "https",
-              let host = url.host?.lowercased(), !host.isEmpty else {
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let descData = try? JSONEncoder().encode(descriptor),
+              let descObj = try? JSONSerialization.jsonObject(with: descData, options: []) as? [String: Any] else {
             return nil
         }
-        let path = url.path
-        let lowerID = descriptor.id.lowercased()
-
-        // Built-in Netflix canonical parser: /watch/<id>
-        if lowerID == WebChannelCatalog.netflixID || WebChannelNavigationPolicy.hostMatches(host: host, pattern: "netflix.com") {
-            let parts = path.split(separator: "/").map(String.init)
-            if let idx = parts.firstIndex(where: { $0.lowercased() == "watch" }),
-               idx + 1 < parts.count {
-                let rawID = parts[idx + 1]
-                guard !rawID.isEmpty, rawID.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }) else {
-                    return nil
-                }
-                guard let canonical = URL(string: "https://\(host)/watch/\(rawID)") else { return nil }
-                let cleanedTitle = cleanTitle(pageTitle, channelName: descriptor.name, extraSuffixes: ["Netflix"])
-                return ParsedWebChannelWatchItem(
-                    pluginID: descriptor.id,
-                    contentID: rawID,
-                    canonicalURL: canonical,
-                    title: cleanedTitle,
-                    subtitle: cleanSubtitle(subtitle, channelName: descriptor.name, title: cleanedTitle),
-                    channelName: descriptor.name,
-                    artworkURL: validatedHTTPSImageURL(ogImageURL),
-                    artworkStrategy: artworkStrategy
-                )
-            }
-            if lowerID == WebChannelCatalog.netflixID {
-                return nil
-            }
-        }
-
-        // Built-in Prime Video canonical parser: /detail/<id> or /gp/video/detail/<id>
-        if lowerID == WebChannelCatalog.primeVideoID
-            || WebChannelNavigationPolicy.hostMatches(host: host, pattern: "primevideo.com") {
-            let parts = path.split(separator: "/").map(String.init)
-            if let idx = parts.firstIndex(where: { $0.lowercased() == "detail" }),
-               idx + 1 < parts.count {
-                let rawID = parts[idx + 1]
-                guard !rawID.isEmpty,
-                      rawID.lowercased() != "ref",
-                      !rawID.lowercased().hasPrefix("ref="),
-                      rawID.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" || $0 == "." }) else {
-                    return nil
-                }
-                let isGPVideo = idx >= 2 && parts[idx - 2].lowercased() == "gp" && parts[idx - 1].lowercased() == "video"
-                let canonicalPath = isGPVideo ? "/gp/video/detail/\(rawID)" : "/detail/\(rawID)"
-                guard let canonical = URL(string: "https://\(host)\(canonicalPath)") else { return nil }
-                let cleanedTitle = cleanTitle(
-                    pageTitle,
-                    channelName: descriptor.name,
-                    extraSuffixes: ["Prime Video", "Amazon Prime Video", "Amazon.com", "Amazon"]
-                )
-                return ParsedWebChannelWatchItem(
-                    pluginID: descriptor.id,
-                    contentID: rawID,
-                    canonicalURL: canonical,
-                    title: cleanedTitle,
-                    subtitle: cleanSubtitle(subtitle, channelName: descriptor.name, title: cleanedTitle),
-                    channelName: descriptor.name,
-                    artworkURL: validatedHTTPSImageURL(ogImageURL),
-                    artworkStrategy: artworkStrategy
-                )
-            }
-            if lowerID == WebChannelCatalog.primeVideoID {
-                return nil
-            }
-        }
-
-        // Generic declarative `historyPatterns` matcher for 3rd-party `.webChannel` plugins.
-        guard !descriptor.historyPatterns.isEmpty else { return nil }
-        let urlComponents = URLComponents(url: url, resolvingAgainstBaseURL: false)
-
-        // Support SPA hash-fragment routing (e.g., NetEase music.163.com/#/song?id=186016).
-        let hashRoute: (path: String, query: String?)? = (path.isEmpty || path == "/")
-            ? extractHashRoute(from: urlComponents)
-            : nil
-        let effectivePath = hashRoute?.path ?? path
-        let effectiveQuery: String? = hashRoute != nil ? hashRoute?.query : urlComponents?.percentEncodedQuery
-        let usedHashRoute = hashRoute != nil
-        let matchTarget = (effectiveQuery?.isEmpty == false) ? "\(effectivePath)?\(effectiveQuery!)" : effectivePath
-
-        let parsedQueryItems: [URLQueryItem] = {
-            guard let effectiveQuery, !effectiveQuery.isEmpty else { return [] }
-            var qComps = URLComponents()
-            qComps.percentEncodedQuery = effectiveQuery
-            return qComps.queryItems ?? []
-        }()
-        func queryParam(_ key: String) -> String? {
-            let lowerKey = key.lowercased()
-            return parsedQueryItems.first(where: { $0.name.lowercased() == lowerKey })?.value
-        }
-
-        let isKindle = lowerID == "com.scenaplayer.plugin.kindle" || host.contains("read.amazon.")
-        let kindleASIN: String? = {
-            guard isKindle,
-                  let rawASIN = queryParam("asin")?
-                      .trimmingCharacters(in: .whitespacesAndNewlines)
-                      .uppercased(),
-                  rawASIN.count == 10,
-                  rawASIN.allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber) }) else {
-                return nil
-            }
-            return rawASIN
-        }()
-
-        guard pathMatchesAnyPattern(path: effectivePath, patterns: descriptor.historyPatterns)
-                || pathMatchesAnyPattern(path: matchTarget, patterns: descriptor.historyPatterns, regexOnly: true) else {
+        var payload: [String: Any] = [
+            "url": url.absoluteString,
+            "pageTitle": pageTitle,
+            "descriptor": descObj
+        ]
+        if let ogImageURL { payload["ogImageURL"] = ogImageURL }
+        if let subtitle { payload["subtitle"] = subtitle }
+        if let artworkStrategy { payload["artworkStrategy"] = artworkStrategy }
+        guard let res = try? bridge.dispatch(op: "webchannel.parse_watch_url", payload: payload),
+              let item = res["item"] as? [String: Any],
+              let pluginID = item["pluginID"] as? String,
+              let contentID = item["contentID"] as? String,
+              let canonicalStr = item["canonicalURL"] as? String,
+              let canonicalURL = URL(string: canonicalStr),
+              let title = item["title"] as? String,
+              let channelName = item["channelName"] as? String else {
             return nil
         }
-
-        let decodedPath = effectivePath.removingPercentEncoding ?? effectivePath
-        let trimmedPath = decodedPath.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard !trimmedPath.isEmpty || kindleASIN != nil else { return nil }
-        if isNonContentRoute(host: host, lowerID: lowerID, trimmedPath: trimmedPath) {
-            return nil
-        }
-
-        let trimmedCanonicalPath: String = {
-            if effectivePath.isEmpty || effectivePath == "/" {
-                return "/"
-            }
-            var stripped = effectivePath
-            while stripped.hasSuffix("/") {
-                stripped.removeLast()
-            }
-            return stripped.isEmpty ? "/" : stripped
-        }()
-
-        var components = URLComponents()
-        components.scheme = "https"
-        components.host = host
-        if usedHashRoute {
-            components.path = "/"
-            components.fragment = trimmedCanonicalPath
-        } else {
-            components.path = trimmedCanonicalPath
-        }
-
-        var rawContentID = trimmedPath.replacingOccurrences(of: "/", with: "_")
-        let isAudible = lowerID == "com.scenaplayer.plugin.audible"
-            || host.split(separator: ".").contains("audible")
-        let isNetease = lowerID == "com.scenaplayer.plugin.neteasemusic"
-            || lowerID == "com.scenaplayer.plugin.netease-music"
-            || WebChannelNavigationPolicy.hostMatches(host: host, pattern: "music.163.com")
-        let isAppleMusicOrPodcasts = lowerID == "com.scenaplayer.plugin.applemusic"
-            || lowerID == "com.scenaplayer.plugin.apple-music"
-            || lowerID == "com.scenaplayer.plugin.applepodcasts"
-            || lowerID == "com.scenaplayer.plugin.apple-podcasts"
-            || WebChannelNavigationPolicy.hostMatches(host: host, pattern: "music.apple.com")
-            || WebChannelNavigationPolicy.hostMatches(host: host, pattern: "podcasts.apple.com")
-
-        func isSafeIDToken(_ value: String, maxLength: Int = Int.max) -> Bool {
-            !value.isEmpty
-                && value.count <= maxLength
-                && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
-        }
-
-        if trimmedPath.lowercased() == "watch",
-           WebChannelNavigationPolicy.hostMatches(host: host, pattern: "youtube.com"),
-           let videoID = queryParam("v"),
-           isSafeIDToken(videoID) {
-            components.queryItems = [URLQueryItem(name: "v", value: videoID)]
-            rawContentID = "watch_\(videoID)"
-        } else if trimmedPath.lowercased() == "playlist",
-                  WebChannelNavigationPolicy.hostMatches(host: host, pattern: "youtube.com"),
-                  let listID = queryParam("list"),
-                  isSafeIDToken(listID) {
-            components.queryItems = [URLQueryItem(name: "list", value: listID)]
-            rawContentID = "playlist_\(listID)"
-        } else if isAudible,
-                  (trimmedPath.lowercased() == "webplayer" || trimmedPath.lowercased().hasSuffix("/webplayer")),
-                  let asin = queryParam("asin")?
-                      .trimmingCharacters(in: .whitespacesAndNewlines)
-                      .uppercased(),
-                  !asin.isEmpty,
-                  asin.count <= 32,
-                  asin.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) {
-            components.queryItems = [URLQueryItem(name: "asin", value: asin)]
-            rawContentID = "\(rawContentID)_\(asin)"
-        } else if isNetease,
-                  let itemID = queryParam("id"),
-                  isSafeIDToken(itemID, maxLength: 64) {
-            if usedHashRoute {
-                components.fragment = "\(trimmedCanonicalPath)?id=\(itemID)"
-            } else {
-                components.queryItems = [URLQueryItem(name: "id", value: itemID)]
-            }
-            rawContentID = "\(rawContentID)_\(itemID)"
-        } else if isAppleMusicOrPodcasts,
-                  let itemID = queryParam("i"),
-                  isSafeIDToken(itemID, maxLength: 64) {
-            components.queryItems = [URLQueryItem(name: "i", value: itemID)]
-            rawContentID = "\(rawContentID)_\(itemID)"
-        } else if let kindleASIN {
-            components.queryItems = [URLQueryItem(name: "asin", value: kindleASIN)]
-            rawContentID = trimmedPath.isEmpty ? "asin_\(kindleASIN)" : "\(rawContentID)_\(kindleASIN)"
-        }
-
-        guard let canonical = components.url else { return nil }
-        let contentID = rawContentID.prefix(128)
-        let cleanedTitle = cleanTitle(pageTitle, channelName: descriptor.name, extraSuffixes: commonSiteSuffixes)
         return ParsedWebChannelWatchItem(
-            pluginID: descriptor.id,
-            contentID: String(contentID),
-            canonicalURL: canonical,
-            title: cleanedTitle,
-            subtitle: cleanSubtitle(subtitle, channelName: descriptor.name, title: cleanedTitle),
-            channelName: descriptor.name,
-            artworkURL: validatedHTTPSImageURL(ogImageURL),
-            artworkStrategy: artworkStrategy
+            pluginID: pluginID,
+            contentID: contentID,
+            canonicalURL: canonicalURL,
+            title: title,
+            subtitle: item["subtitle"] as? String,
+            channelName: channelName,
+            artworkURL: item["artworkURL"] as? String,
+            artworkStrategy: item["artworkStrategy"] as? String
         )
-    }
-
-    private static func extractHashRoute(from components: URLComponents?) -> (path: String, query: String?)? {
-        guard let rawFrag = components?.percentEncodedFragment?.trimmingCharacters(in: .whitespacesAndNewlines),
-              rawFrag.hasPrefix("/"),
-              !rawFrag.contains("..") else {
-            return nil
-        }
-        let decodedFrag = rawFrag.removingPercentEncoding ?? rawFrag
-        if decodedFrag.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) {
-            return nil
-        }
-        let fragPathRaw: String
-        let fragQuery: String?
-        if let qIdx = rawFrag.firstIndex(of: "?") {
-            fragPathRaw = String(rawFrag[..<qIdx])
-            let rest = String(rawFrag[rawFrag.index(after: qIdx)...])
-            fragQuery = rest.isEmpty ? nil : rest
-        } else {
-            fragPathRaw = rawFrag
-            fragQuery = nil
-        }
-        let fragPath = fragPathRaw.removingPercentEncoding ?? fragPathRaw
-        guard fragPath.hasPrefix("/"),
-              !fragPath.contains(".."),
-              fragPath.count <= maxPathLength else {
-            return nil
-        }
-        return (fragPath, fragQuery)
     }
 
     private static func segmentPatternMatches(lowerPath: String, lowerPattern: String) -> Bool {

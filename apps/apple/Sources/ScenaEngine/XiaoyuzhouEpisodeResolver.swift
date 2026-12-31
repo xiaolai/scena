@@ -43,17 +43,6 @@ public enum XiaoyuzhouEpisodeResolver {
 
     private static let allowedHosts: Set<String> = ["xiaoyuzhoufm.com", "www.xiaoyuzhoufm.com"]
     private static let episodeIDPattern = try! NSRegularExpression(pattern: #"^/episode/([A-Za-z0-9_-]+)/?$"#)
-    private static let metaTagPattern = try! NSRegularExpression(
-        pattern: #"<meta\b((?:"[^"]*"|'[^']*'|[^'">])*)>"#,
-        options: [.caseInsensitive]
-    )
-    private static let attrPattern = try! NSRegularExpression(
-        pattern: #"\b(property|content)\s*=\s*(?:"([^"]*)"|'([^']*)')"#,
-        options: [.caseInsensitive]
-    )
-    private static let entityPattern = try! NSRegularExpression(
-        pattern: #"&(#x[0-9A-Fa-f]+|#[0-9]+|amp|lt|gt|quot|apos|nbsp);"#
-    )
 
     public static func episodeID(from url: URL) -> String? {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
@@ -87,33 +76,31 @@ public enum XiaoyuzhouEpisodeResolver {
         if html.utf8.count > maxHTMLBytes {
             throw XiaoyuzhouResolverError.payloadTooLarge(html.utf8.count)
         }
-        if let bridge = ScenaCoreBridge.shared {
-            let data: [String: Any]
-            do {
-                data = try bridge.dispatch(op: "podcast.parse_xiaoyuzhou_html", payload: ["html": html])
-            } catch let err as ScenaCoreError {
-                switch err.code {
-                case "missingAudioURL":
-                    throw XiaoyuzhouResolverError.missingAudioURL
-                case "insecureAudioURL":
-                    throw XiaoyuzhouResolverError.insecureAudioURL(extractQuotedURL(from: err.message) ?? err.message)
-                case "payloadTooLarge":
-                    throw XiaoyuzhouResolverError.payloadTooLarge(html.utf8.count)
-                default:
-                    throw XiaoyuzhouResolverError.invalidResponse
-                }
-            }
-            guard let rawAudio = data["audioUrl"] as? String, !rawAudio.isEmpty else {
+        let bridge = try ScenaCoreBridge.requireShared()
+        let data: [String: Any]
+        do {
+            data = try bridge.dispatch(op: "podcast.parse_xiaoyuzhou_html", payload: ["html": html])
+        } catch let err as ScenaCoreError {
+            switch err.code {
+            case "missingAudioURL":
                 throw XiaoyuzhouResolverError.missingAudioURL
+            case "insecureAudioURL":
+                throw XiaoyuzhouResolverError.insecureAudioURL(extractQuotedURL(from: err.message) ?? err.message)
+            case "payloadTooLarge":
+                throw XiaoyuzhouResolverError.payloadTooLarge(html.utf8.count)
+            default:
+                throw XiaoyuzhouResolverError.invalidResponse
             }
-            guard let audioURL = validatedHTTPSURL(rawAudio) else {
-                throw XiaoyuzhouResolverError.insecureAudioURL(rawAudio)
-            }
-            let title = (data["title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-            let artworkURL = (data["imageUrl"] as? String).flatMap { validatedHTTPSURL($0) }
-            return XiaoyuzhouEpisode(episodeID: episodeID, pageURL: pageURL, audioURL: audioURL, title: title, artworkURL: artworkURL)
         }
-        return try parseEpisodeFallback(html: html, pageURL: pageURL, episodeID: episodeID)
+        guard let rawAudio = data["audioUrl"] as? String, !rawAudio.isEmpty else {
+            throw XiaoyuzhouResolverError.missingAudioURL
+        }
+        guard let audioURL = validatedHTTPSURL(rawAudio) else {
+            throw XiaoyuzhouResolverError.insecureAudioURL(rawAudio)
+        }
+        let title = (data["title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        let artworkURL = (data["imageUrl"] as? String).flatMap { validatedHTTPSURL($0) }
+        return XiaoyuzhouEpisode(episodeID: episodeID, pageURL: pageURL, audioURL: audioURL, title: title, artworkURL: artworkURL)
     }
 
     private static func extractQuotedURL(from message: String) -> String? {
@@ -124,36 +111,6 @@ public enum XiaoyuzhouEpisodeResolver {
         return String(message[start.upperBound..<end.lowerBound])
     }
 
-    private static func parseEpisodeFallback(html: String, pageURL: URL, episodeID: String) throws -> XiaoyuzhouEpisode {
-        var meta: [String: String] = [:]
-        let nsHTML = html as NSString
-        for tagMatch in metaTagPattern.matches(in: html, range: NSRange(location: 0, length: nsHTML.length)) {
-            let attrs = nsHTML.substring(with: tagMatch.range(at: 1))
-            let nsAttrs = attrs as NSString
-            var prop: String?
-            var content: String?
-            for attrMatch in attrPattern.matches(in: attrs, range: NSRange(location: 0, length: nsAttrs.length)) {
-                let key = nsAttrs.substring(with: attrMatch.range(at: 1)).lowercased()
-                let valueRange = attrMatch.range(at: 2).location != NSNotFound ? attrMatch.range(at: 2) : attrMatch.range(at: 3)
-                let val = nsAttrs.substring(with: valueRange)
-                if key == "property" { prop = val.lowercased() } else { content = val }
-            }
-            if let prop, let content, meta[prop] == nil {
-                meta[prop] = decodeEntities(content).trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-        }
-
-        guard let rawAudio = meta["og:audio"], !rawAudio.isEmpty else {
-            throw XiaoyuzhouResolverError.missingAudioURL
-        }
-        guard let audioURL = validatedHTTPSURL(rawAudio) else {
-            throw XiaoyuzhouResolverError.insecureAudioURL(rawAudio)
-        }
-        let title = meta["og:title"].flatMap { $0.isEmpty ? nil : $0 }
-        let artworkURL = meta["og:image"].flatMap { validatedHTTPSURL($0) }
-        return XiaoyuzhouEpisode(episodeID: episodeID, pageURL: pageURL, audioURL: audioURL, title: title, artworkURL: artworkURL)
-    }
-
     private static func validatedHTTPSURL(_ raw: String) -> URL? {
         guard let components = URLComponents(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
               components.scheme?.lowercased() == "https",
@@ -161,41 +118,6 @@ public enum XiaoyuzhouEpisodeResolver {
             return nil
         }
         return components.url
-    }
-
-    static func decodeEntities(_ input: String) -> String {
-        guard input.contains("&") else { return input }
-        let ns = input as NSString
-        var output = ""
-        var cursor = 0
-        for match in entityPattern.matches(in: input, range: NSRange(location: 0, length: ns.length)) {
-            if match.range.location > cursor {
-                output += ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
-            }
-            let token = ns.substring(with: match.range(at: 1))
-            let replacement: String?
-            if token.hasPrefix("#x") || token.hasPrefix("#X"), let code = UInt32(token.dropFirst(2), radix: 16) {
-                replacement = UnicodeScalar(code).map(String.init)
-            } else if token.hasPrefix("#"), let code = UInt32(token.dropFirst(1), radix: 10) {
-                replacement = UnicodeScalar(code).map(String.init)
-            } else {
-                switch token {
-                case "amp": replacement = "&"
-                case "lt": replacement = "<"
-                case "gt": replacement = ">"
-                case "quot": replacement = "\""
-                case "apos": replacement = "'"
-                case "nbsp": replacement = "\u{00A0}"
-                default: replacement = nil
-                }
-            }
-            output += replacement ?? ns.substring(with: match.range)
-            cursor = match.range.location + match.range.length
-        }
-        if cursor < ns.length {
-            output += ns.substring(from: cursor)
-        }
-        return output
     }
 }
 

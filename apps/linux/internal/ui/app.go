@@ -170,6 +170,7 @@ func NewAppController(opts LaunchOptions) *AppController {
 		kErr = err.Error()
 	} else {
 		k = opened
+		coreabi.SetShared(opened)
 	}
 
 	catalog := state.LoadChannelCatalog(k, "")

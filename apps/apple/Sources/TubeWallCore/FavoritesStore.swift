@@ -1,6 +1,7 @@
 import Foundation
+import RatingsCore
 
-private struct FavoritesMetaDocument: Codable {
+struct FavoritesMetaDocument: Codable {
     var version: Int = 1
     var records: [String: FavoriteRecord] = [:]
 }
@@ -16,7 +17,7 @@ public final class FavoritesStore {
     var canonicalFavoritesDirURL: URL
     var cloneNameToKey: [String: String] = [:]
     static let maxCanonicalCacheEntries = 512
-    private var didFailCorruptLoadWithoutBackup: Bool = false
+    var didFailCorruptLoadWithoutBackup: Bool = false
 
     public static let preferredDefaultFavoritesDirectoryPath = "~/Movies/Scena/Favorites"
 
@@ -438,55 +439,5 @@ public final class FavoritesStore {
             recordsByFilename[restoreKey] = updatedRecord
             try save()
         }
-    }
-
-    public struct ReloadSnapshot: Sendable {
-        fileprivate let recordsByFilename: [String: FavoriteRecord]
-        fileprivate let didFailCorruptLoadWithoutBackup: Bool
-
-        public var allRecords: [FavoriteRecord] {
-            recordsByFilename.values.sorted { $0.addedAt > $1.addedAt }
-        }
-    }
-
-    public static func loadReloadSnapshot(metadataFileURL: URL) -> ReloadSnapshot {
-        guard FileManager.default.fileExists(atPath: metadataFileURL.path) else {
-            return ReloadSnapshot(recordsByFilename: [:], didFailCorruptLoadWithoutBackup: false)
-        }
-        guard let data = try? Data(contentsOf: metadataFileURL) else {
-            let backedUp = TubeWallCorruptFileBackup.preserve(at: metadataFileURL) != nil
-            return ReloadSnapshot(recordsByFilename: [:], didFailCorruptLoadWithoutBackup: !backedUp)
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        if let doc = try? decoder.decode(FavoritesMetaDocument.self, from: data) {
-            return ReloadSnapshot(recordsByFilename: doc.records, didFailCorruptLoadWithoutBackup: false)
-        }
-        let backedUp = TubeWallCorruptFileBackup.preserve(at: metadataFileURL) != nil
-        return ReloadSnapshot(recordsByFilename: [:], didFailCorruptLoadWithoutBackup: !backedUp)
-    }
-
-    public func applyReloadSnapshot(_ snapshot: ReloadSnapshot) {
-        canonicalKeyByRawPath.removeAll(keepingCapacity: true)
-        recordsByFilename = snapshot.recordsByFilename
-        didFailCorruptLoadWithoutBackup = snapshot.didFailCorruptLoadWithoutBackup
-        rebuildRecordIndexes()
-    }
-
-    private func load() {
-        applyReloadSnapshot(Self.loadReloadSnapshot(metadataFileURL: metadataFileURL))
-    }
-
-    private func save() throws {
-        rebuildRecordIndexes()
-        guard !didFailCorruptLoadWithoutBackup else {
-            throw CocoaError(.fileWriteUnknown)
-        }
-        try FileManager.default.createDirectory(at: rootDirectory, withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        let data = try encoder.encode(FavoritesMetaDocument(records: recordsByFilename))
-        try data.write(to: metadataFileURL, options: .atomic)
     }
 }

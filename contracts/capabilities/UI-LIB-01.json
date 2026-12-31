@@ -31,7 +31,6 @@
       "apps/apple/Sources/LibraryPlugin/LibraryStoreScanner.swift",
       "apps/apple/Sources/LibraryPlugin/LibraryTVShowViews.swift",
       "apps/apple/Sources/LibraryPlugin/LibraryViews.swift",
-      "apps/apple/Sources/LibraryPlugin/MediaFilenameCleanup.swift",
       "apps/apple/Sources/LibraryPlugin/MediaFilenameParser.swift",
       "apps/apple/Sources/LibraryPlugin/NFOMetadataParser.swift",
       "apps/apple/Sources/LibraryPlugin/SidecarArtworkResolver.swift"

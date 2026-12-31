@@ -1,4 +1,5 @@
 import Foundation
+import RatingsCore
 
 /// Delivery strategy for a scheduled TubeWall feed bucket.
 public enum FeedDeliveryMode: String, Codable, Sendable, CaseIterable, Identifiable {
@@ -125,23 +126,28 @@ public final class FeedConfigStore {
     }
 
     public func load() -> TubeWallFeedsDocument {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else {
-            return TubeWallFeedsDocument()
-        }
-        guard let data = try? Data(contentsOf: fileURL),
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(op: "wall.feeds_load", payload: ["filePath": fileURL.path]),
+              (res["exists"] as? Bool) == true,
+              (res["corrupt"] as? Bool) != true,
+              let docDict = res["document"] as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: docDict, options: []),
               let doc = try? JSONDecoder().decode(TubeWallFeedsDocument.self, from: data) else {
-            TubeWallCorruptFileBackup.preserve(at: fileURL)
             return TubeWallFeedsDocument()
         }
         return doc
     }
 
     public func save(_ document: TubeWallFeedsDocument) throws {
-        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(document)
-        try data.write(to: fileURL, options: .atomic)
+        let bridge = try ScenaCoreBridge.requireShared()
+        let data = try JSONEncoder().encode(document)
+        guard let docDict = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        _ = try bridge.dispatch(
+            op: "wall.feeds_save",
+            payload: ["filePath": fileURL.path, "document": docDict, "dialect": "macos"]
+        )
     }
 
     public func discoverExternalProviders() -> [ExternalFeedProviderSpec] {

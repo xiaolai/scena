@@ -1,4 +1,5 @@
 import Foundation
+import RatingsCore
 
 /// Pure cross-platform rectangle value type (zero UI framework imports).
 public struct WallRect: Codable, Sendable, Equatable {
@@ -159,54 +160,76 @@ public enum WallGeometry {
         heroWidthRatio: Double = defaultHeroWidthRatio
     ) -> [WallTileFrame] {
         guard count > 0, canvasWidth > 0, canvasHeight > 0 else { return [] }
-        let safeHero = max(0, min(count - 1, heroIndex))
-        let safeGutter = max(0, min(gutter, min(canvasWidth, canvasHeight) * 0.08))
-
-        switch style {
-        case .grid, .dualHero:
-            return computeGridFrames(
-                count: count,
-                canvasWidth: canvasWidth,
-                canvasHeight: canvasHeight,
-                heroIndex: safeHero,
-                fixedGrid: fixedGrid,
-                gutter: safeGutter,
-                tileRadius: tileRadius
-            )
-        case .stageRail:
-            if count == 2 && canvasWidth >= canvasHeight {
-                return computeGridFrames(
-                    count: count,
-                    canvasWidth: canvasWidth,
-                    canvasHeight: canvasHeight,
-                    heroIndex: safeHero,
-                    fixedGrid: nil,
-                    gutter: safeGutter,
-                    tileRadius: heroRadius
-                )
-            }
-            return computeStageRailFrames(
-                count: count,
-                canvasWidth: canvasWidth,
-                canvasHeight: canvasHeight,
-                heroIndex: safeHero,
-                gutter: safeGutter,
-                tileRadius: tileRadius,
-                heroRadius: heroRadius,
-                heroWidthRatio: heroWidthRatio
-            )
-        case .spotlight:
-            return (0..<count).map { idx in
-                let isHero = (idx == safeHero)
+        let bridge = try! ScenaCoreBridge.requireShared()
+        var payload: [String: Any] = [
+            "count": count,
+            "style": style.rawValue,
+            "canvasWidth": canvasWidth,
+            "canvasHeight": canvasHeight,
+            "heroIndex": heroIndex,
+            "gutter": gutter,
+            "tileRadius": tileRadius,
+            "heroRadius": heroRadius,
+            "heroWidthRatio": heroWidthRatio,
+            "fullBleedSpotlight": true
+        ]
+        if let fixedGrid { payload["fixedGrid"] = fixedGrid }
+        if let res = try? bridge.dispatch(op: "wall.compute_frames", payload: payload),
+           let rawFrames = res["frames"] as? [[String: Any]] {
+            return rawFrames.compactMap { item in
+                guard let idx = (item["index"] as? NSNumber)?.intValue,
+                      let rect = item["rect"] as? [String: Any],
+                      let x = (rect["x"] as? NSNumber)?.doubleValue,
+                      let y = (rect["y"] as? NSNumber)?.doubleValue,
+                      let w = (rect["width"] as? NSNumber)?.doubleValue,
+                      let h = (rect["height"] as? NSNumber)?.doubleValue,
+                      let z = (item["zIndex"] as? NSNumber)?.doubleValue,
+                      let r = (item["cornerRadius"] as? NSNumber)?.doubleValue,
+                      let isHero = item["isHero"] as? Bool else { return nil }
                 return WallTileFrame(
                     index: idx,
-                    rect: WallRect(x: 0, y: 0, width: canvasWidth, height: canvasHeight),
-                    zIndex: isHero ? 10 : 0,
-                    cornerRadius: 0,
+                    rect: WallRect(x: x, y: y, width: w, height: h),
+                    zIndex: z,
+                    cornerRadius: r,
                     isHero: isHero
                 )
             }
         }
+        fatalError("wall.compute_frames failed in Rust core")
+    }
+
+    public static func computeCrossfade(t: Double, targetVolumePercent: Double = 100.0) -> (fadeOut: Double, fadeIn: Double) {
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(
+            op: "wall.compute_crossfade",
+            payload: ["t": t, "targetVolumePercent": targetVolumePercent]
+        ),
+        let fadeOut = (res["fadeOutVolume"] as? NSNumber)?.doubleValue,
+        let fadeIn = (res["fadeInVolume"] as? NSNumber)?.doubleValue else {
+            fatalError("wall.compute_crossfade failed in Rust core")
+        }
+        return (fadeOut, fadeIn)
+    }
+
+    public static func computeTrimWindow(
+        currentSeconds: Double,
+        totalDurationSeconds: Double,
+        halfWindowSeconds: Double = 30.0
+    ) -> (startSeconds: Double, durationSeconds: Double) {
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(
+            op: "wall.compute_trim_window",
+            payload: [
+                "currentSeconds": currentSeconds,
+                "totalDurationSeconds": totalDurationSeconds,
+                "halfWindowSeconds": halfWindowSeconds
+            ]
+        ),
+        let start = (res["startSeconds"] as? NSNumber)?.doubleValue,
+        let duration = (res["durationSeconds"] as? NSNumber)?.doubleValue else {
+            fatalError("wall.compute_trim_window failed in Rust core")
+        }
+        return (start, duration)
     }
 
     /// Full-bleed 100% Hero frame used by Display 2 in Dual-Display Hero mode.
@@ -218,118 +241,5 @@ public enum WallGeometry {
             cornerRadius: 0,
             isHero: true
         )
-    }
-
-    private static func computeGridFrames(
-        count: Int,
-        canvasWidth: Double,
-        canvasHeight: Double,
-        heroIndex: Int,
-        fixedGrid: Int?,
-        gutter: Double,
-        tileRadius: Double
-    ) -> [WallTileFrame] {
-        let dims = gridDimensions(
-            count: count,
-            canvasWidth: canvasWidth,
-            canvasHeight: canvasHeight,
-            fixedGrid: fixedGrid
-        )
-        let cols = dims.columns
-        let rows = dims.rows
-        let totalGapW = gutter * Double(cols + 1)
-        let totalGapH = gutter * Double(rows + 1)
-        let cellW = max(1, (canvasWidth - totalGapW) / Double(cols))
-        let cellH = max(1, (canvasHeight - totalGapH) / Double(rows))
-
-        return (0..<count).map { idx in
-            let col = idx % cols
-            let row = idx / cols
-            let rawX = gutter + Double(col) * (cellW + gutter)
-            let rawY = gutter + Double(row) * (cellH + gutter)
-            let isHero = (idx == heroIndex)
-
-            let rect: WallRect
-            if count == 2 && cols == 2 && rows == 1 {
-                let targetH = min(cellH, cellW / targetTileAspect)
-                let targetW = targetH * targetTileAspect
-                let centeredX = rawX + (cellW - targetW) * 0.5
-                let centeredY = rawY + (cellH - targetH) * 0.5
-                rect = WallRect(x: centeredX, y: centeredY, width: targetW, height: targetH)
-            } else {
-                rect = WallRect(x: rawX, y: rawY, width: cellW, height: cellH)
-            }
-
-            return WallTileFrame(
-                index: idx,
-                rect: rect,
-                zIndex: isHero ? 2 : 1,
-                cornerRadius: tileRadius,
-                isHero: isHero
-            )
-        }
-    }
-
-    private static func computeStageRailFrames(
-        count: Int,
-        canvasWidth: Double,
-        canvasHeight: Double,
-        heroIndex: Int,
-        gutter: Double,
-        tileRadius: Double,
-        heroRadius: Double,
-        heroWidthRatio: Double
-    ) -> [WallTileFrame] {
-        let innerW = max(1, canvasWidth - gutter * 2)
-        let innerH = max(1, canvasHeight - gutter * 2)
-
-        if count == 1 {
-            return [
-                WallTileFrame(
-                    index: 0,
-                    rect: WallRect(x: gutter, y: gutter, width: innerW, height: innerH),
-                    zIndex: 5,
-                    cornerRadius: heroRadius,
-                    isHero: true
-                )
-            ]
-        }
-
-        let clampedRatio = max(0.5, min(0.85, heroWidthRatio))
-        let usableW = max(2, canvasWidth - gutter * 3)
-        let heroW = usableW * clampedRatio
-        let railW = max(1, usableW - heroW)
-        let railX = gutter * 2 + heroW
-
-        let railIndices = (0..<count).filter { $0 != heroIndex }
-        let railCount = railIndices.count
-        let totalRailGap = gutter * Double(max(0, railCount - 1))
-        let railTileH = max(1, (innerH - totalRailGap) / Double(max(1, railCount)))
-
-        var railPositions: [Int: Int] = [:]
-        for (pos, idx) in railIndices.enumerated() {
-            railPositions[idx] = pos
-        }
-
-        return (0..<count).map { idx in
-            if idx == heroIndex {
-                return WallTileFrame(
-                    index: idx,
-                    rect: WallRect(x: gutter, y: gutter, width: heroW, height: innerH),
-                    zIndex: 5,
-                    cornerRadius: heroRadius,
-                    isHero: true
-                )
-            }
-            let pos = railPositions[idx] ?? 0
-            let y = gutter + Double(pos) * (railTileH + gutter)
-            return WallTileFrame(
-                index: idx,
-                rect: WallRect(x: railX, y: y, width: railW, height: railTileH),
-                zIndex: 1,
-                cornerRadius: tileRadius,
-                isHero: false
-            )
-        }
     }
 }

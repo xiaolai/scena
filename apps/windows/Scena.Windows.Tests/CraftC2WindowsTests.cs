@@ -161,13 +161,13 @@ public sealed class CraftC2WindowsTests
 
         double[] custom = [18.0, 0, 0, 0, 3.5, 0, 0, 0, 0, -20.0];
         string af = AudioDspPresets.BuildCustomBandsFilterString(custom, enabled: true);
-        Assert.Contains("equalizer=f=31:t=q:w=1.4:g=12.0", af);
-        Assert.Contains("equalizer=f=500:t=q:w=1.4:g=3.5", af);
-        Assert.Contains("equalizer=f=16000:t=q:w=1.4:g=-12.0", af);
-        Assert.DoesNotContain("f=62:", af);
+        Assert.Contains("equalizer=f=31.25:t=q:w=1.414:g=12.0", af);
+        Assert.Contains("equalizer=f=500:t=q:w=1.414:g=3.5", af);
+        Assert.Contains("equalizer=f=16000:t=q:w=1.414:g=-12.0", af);
+        Assert.DoesNotContain("f=62.5:", af);
 
         string presetAf = AudioDspPresets.BuildFilterString("cinema", enabled: true);
-        Assert.Contains("equalizer=f=31:", presetAf);
+        Assert.Contains("equalizer=f=31.25:", presetAf);
         Assert.Contains("equalizer=f=16000:", presetAf);
     }
 

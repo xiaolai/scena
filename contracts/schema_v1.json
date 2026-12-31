@@ -7,7 +7,7 @@
     "autoNextEpisode": { "type": "bool", "default": true, "owner": "core" },
     "secondarySubtitleTopAnchored": { "type": "bool", "default": false, "owner": "shell" },
     "screenshotIncludeSubtitles": { "type": "bool", "default": false, "owner": "shell" },
-    "audioDelayMs": { "type": "int", "default": 0, "minimum": 0, "maximum": 5000, "owner": "core" },
+    "audioDelayMs": { "type": "int", "default": 0, "minimum": -5000, "maximum": 5000, "owner": "core" },
     "audioEQEnabled": { "type": "bool", "default": false, "owner": "core" },
     "audioEQPreset": { "type": "string", "default": "flat", "owner": "core" },
     "autoPauseAudioFocus": { "type": "bool", "default": true, "owner": "shell" },

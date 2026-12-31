@@ -79,6 +79,7 @@ let package = Package(
         ),
         .target(
             name: "TubeWallCore",
+            dependencies: ["RatingsCore"],
             path: "Sources/TubeWallCore"
         ),
         .target(

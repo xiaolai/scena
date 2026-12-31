@@ -135,19 +135,12 @@ struct CoreParityVectorTests {
         let atom = try #require(json["atomFeed"] as? [String: Any])
         let atomXML = try #require(atom["xml"] as? String)
         let atomURL = try #require(atom["feedURL"] as? String)
-        if ScenaCoreBridge.shared != nil {
-            let atomShow = try PodcastFeedParser.parse(data: Data(atomXML.utf8), feedURL: atomURL)
-            #expect(atomShow.id == (atom["expectedShowID"] as? String))
-            #expect(atomShow.title == (atom["expectedTitle"] as? String))
-            #expect(atomShow.author == (atom["expectedAuthor"] as? String))
-            #expect(atomShow.episodes.count == (atom["expectedEpisodeCount"] as? Int))
-            #expect(atomShow.episodes.first?.audioURL == (atom["expectedFirstAudioURL"] as? String))
-        } else {
-            #expect((atom["swiftExpected"] as? String) == "error:missingChannel")
-            #expect(throws: PodcastFeedError.missingChannel) {
-                try PodcastFeedParser.parse(data: Data(atomXML.utf8), feedURL: atomURL)
-            }
-        }
+        let atomShow = try PodcastFeedParser.parse(data: Data(atomXML.utf8), feedURL: atomURL)
+        #expect(atomShow.id == (atom["expectedShowID"] as? String))
+        #expect(atomShow.title == (atom["expectedTitle"] as? String))
+        #expect(atomShow.author == (atom["expectedAuthor"] as? String))
+        #expect(atomShow.episodes.count == (atom["expectedEpisodeCount"] as? Int))
+        #expect(atomShow.episodes.first?.audioURL == (atom["expectedFirstAudioURL"] as? String))
 
         let opml = try #require(json["opml"] as? [String: Any])
         let opmlXML = try #require(opml["xml"] as? String)

@@ -225,6 +225,22 @@ func ShouldWeeklyRefreshIMDb(autoRefresh bool, lastSyncUnix int64, now time.Time
 	if !autoRefresh {
 		return false
 	}
+	if k := coreabi.Shared(); k != nil {
+		payload := map[string]any{
+			"action":   "weekly_refresh_due",
+			"exists":   lastSyncUnix > 0,
+			"nowEpoch": now.Unix(),
+		}
+		if lastSyncUnix > 0 {
+			payload["lastCheckedIso"] = time.Unix(lastSyncUnix, 0).UTC().Format(time.RFC3339)
+		}
+		var resp struct {
+			Due bool `json:"due"`
+		}
+		if err := k.Dispatch("ratings_match.score_candidates", payload, &resp); err == nil {
+			return resp.Due
+		}
+	}
 	if lastSyncUnix <= 0 {
 		return true
 	}

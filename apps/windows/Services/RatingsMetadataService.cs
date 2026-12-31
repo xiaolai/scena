@@ -145,6 +145,12 @@ public sealed record ContextualRatingState(
 
     public static string FormatVoteCount(long votes)
     {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("ratings_match.score_candidates", new { action = "format_votes", votes });
+            return data.GetProperty("formatted").GetString() ?? "0";
+        }
         if (votes >= 1_000_000) return $"{votes / 1_000_000.0:0.0}M";
         if (votes >= 1_000) return $"{votes / 1_000.0:0.#}K";
         return votes.ToString("N0", CultureInfo.InvariantCulture);
@@ -173,6 +179,14 @@ public static class RatingsUrlHelper
     public static string? ExtractImdbId(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("ratings_match.normalize_identity", new { rawId = raw, url = raw });
+            return data.TryGetProperty("imdbId", out var id) && id.ValueKind == JsonValueKind.String
+                ? id.GetString()
+                : null;
+        }
         var match = ImdbIdRegex.Match(raw);
         return match.Success ? match.Groups[1].Value.ToLowerInvariant() : null;
     }
@@ -1283,6 +1297,18 @@ public static class IMDbDatasetDownloader
 
     public static bool IsWeeklyRefreshDue(string? lastCheckedIso, bool exists, DateTimeOffset? now = null)
     {
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            var data = kernel.DispatchData("ratings_match.score_candidates", new
+            {
+                action = "weekly_refresh_due",
+                exists,
+                lastCheckedIso,
+                nowEpoch = (now ?? DateTimeOffset.UtcNow).ToUnixTimeSeconds(),
+            });
+            return data.GetProperty("due").GetBoolean();
+        }
         if (!exists) return true;
         if (string.IsNullOrWhiteSpace(lastCheckedIso)) return true;
         if (!DateTimeOffset.TryParse(lastCheckedIso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var last))

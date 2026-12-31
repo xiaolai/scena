@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 )
 
 // WallFavoritesDocument stores Video Wall regular and super favorites atomically.
@@ -43,6 +45,38 @@ func NewWallFavoritesStore(filePath string) *WallFavoritesStore {
 func (s *WallFavoritesStore) Reload() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if k := coreabi.Shared(); k != nil {
+		var resp struct {
+			Exists     bool                  `json:"exists"`
+			Corrupt    bool                  `json:"corrupt"`
+			BackupPath string                `json:"backupPath"`
+			Error      string                `json:"error"`
+			Document   WallFavoritesDocument `json:"document"`
+		}
+		if err := k.Dispatch("wall.favorites_load", map[string]any{"filePath": s.path, "dialect": "linux"}, &resp); err == nil {
+			if resp.Corrupt {
+				s.paused = true
+				s.corruptError = resp.Error
+				return
+			}
+			if !resp.Exists {
+				return
+			}
+			if resp.Document.SchemaVersion <= 0 {
+				resp.Document.SchemaVersion = 1
+			}
+			if resp.Document.Favorites == nil {
+				resp.Document.Favorites = []string{}
+			}
+			if resp.Document.SuperFavorites == nil {
+				resp.Document.SuperFavorites = []string{}
+			}
+			s.doc = resp.Document
+			s.corruptError = ""
+			s.paused = false
+			return
+		}
+	}
 	raw, err := os.ReadFile(s.path)
 	if err != nil {
 		if !os.IsNotExist(err) {
@@ -123,11 +157,24 @@ func (s *WallFavoritesStore) SetFavorite(src string, on bool) error {
 	} else {
 		next.SuperFavorites = slices.DeleteFunc(next.SuperFavorites, func(v string) bool { return v == clean })
 	}
-	if err := writeJSONAtomic(s.path, next); err != nil {
+	if err := saveWallFavoritesAtomic(s.path, next); err != nil {
 		return err
 	}
 	s.doc = next
 	return nil
+}
+
+func saveWallFavoritesAtomic(path string, doc WallFavoritesDocument) error {
+	if k := coreabi.Shared(); k != nil {
+		if err := k.Dispatch("wall.favorites_save", map[string]any{
+			"filePath": path,
+			"dialect":  "linux",
+			"document": doc,
+		}, nil); err == nil {
+			return nil
+		}
+	}
+	return writeJSONAtomic(path, doc)
 }
 
 func (s *WallFavoritesStore) SetSuperFavorite(src string, on bool) error {
@@ -149,7 +196,7 @@ func (s *WallFavoritesStore) SetSuperFavorite(src string, on bool) error {
 			next.Favorites = append(next.Favorites, clean)
 		}
 	}
-	if err := writeJSONAtomic(s.path, next); err != nil {
+	if err := saveWallFavoritesAtomic(s.path, next); err != nil {
 		return err
 	}
 	s.doc = next
@@ -191,6 +238,49 @@ func NewWallTasteProfileStore(filePath string) *WallTasteProfileStore {
 func (s *WallTasteProfileStore) Reload() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if k := coreabi.Shared(); k != nil {
+		var resp struct {
+			Exists   bool   `json:"exists"`
+			Corrupt  bool   `json:"corrupt"`
+			Error    string `json:"error"`
+			Document struct {
+				Version       int                `json:"version"`
+				TagScores     map[string]float64 `json:"tagScores"`
+				ChannelScores map[string]float64 `json:"channelScores"`
+				KeepCount     int                `json:"keepCount"`
+				SkipCount     int                `json:"skipCount"`
+				UpdatedAt     string             `json:"updatedAt"`
+			} `json:"document"`
+		}
+		if err := k.Dispatch("wall.taste_load", map[string]any{"filePath": s.path}, &resp); err == nil {
+			if resp.Corrupt {
+				s.paused = true
+				s.corruptError = resp.Error
+				return
+			}
+			if !resp.Exists {
+				return
+			}
+			doc := WallTasteProfileDocument{
+				SchemaVersion: max(1, resp.Document.Version),
+				TagWeights:    resp.Document.TagScores,
+				ChannelBoosts: resp.Document.ChannelScores,
+				KeepCount:     resp.Document.KeepCount,
+				SkipCount:     resp.Document.SkipCount,
+				UpdatedAt:     resp.Document.UpdatedAt,
+			}
+			if doc.TagWeights == nil {
+				doc.TagWeights = map[string]float64{}
+			}
+			if doc.ChannelBoosts == nil {
+				doc.ChannelBoosts = map[string]float64{}
+			}
+			s.doc = doc
+			s.corruptError = ""
+			s.paused = false
+			return
+		}
+	}
 	raw, err := os.ReadFile(s.path)
 	if err != nil {
 		if !os.IsNotExist(err) {
@@ -251,6 +341,39 @@ func (s *WallTasteProfileStore) RecordSignal(tags []string, channel string, delt
 	for k, v := range s.doc.ChannelBoosts {
 		next.ChannelBoosts[k] = v
 	}
+	if k := coreabi.Shared(); k != nil {
+		var resp struct {
+			Document struct {
+				Version       int                `json:"version"`
+				TagScores     map[string]float64 `json:"tagScores"`
+				ChannelScores map[string]float64 `json:"channelScores"`
+				KeepCount     int                `json:"keepCount"`
+				SkipCount     int                `json:"skipCount"`
+				UpdatedAt     string             `json:"updatedAt"`
+			} `json:"document"`
+		}
+		if err := k.Dispatch("wall.taste_record_signal", map[string]any{
+			"document": s.doc,
+			"tags":     tags,
+			"channel":  channel,
+			"delta":    delta,
+			"isKeep":   isKeep,
+			"clampMin": -10.0,
+			"clampMax": 10.0,
+		}, &resp); err == nil {
+			next.SchemaVersion = max(1, resp.Document.Version)
+			next.TagWeights = resp.Document.TagScores
+			next.ChannelBoosts = resp.Document.ChannelScores
+			next.KeepCount = resp.Document.KeepCount
+			next.SkipCount = resp.Document.SkipCount
+			next.UpdatedAt = resp.Document.UpdatedAt
+			if err := saveWallTasteAtomic(s.path, next); err != nil {
+				return err
+			}
+			s.doc = next
+			return nil
+		}
+	}
 	for _, rawTag := range tags {
 		tag := strings.ToLower(strings.TrimSpace(rawTag))
 		if tag == "" {
@@ -267,11 +390,24 @@ func (s *WallTasteProfileStore) RecordSignal(tags []string, channel string, delt
 		next.SkipCount++
 	}
 	next.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
-	if err := writeJSONAtomic(s.path, next); err != nil {
+	if err := saveWallTasteAtomic(s.path, next); err != nil {
 		return err
 	}
 	s.doc = next
 	return nil
+}
+
+func saveWallTasteAtomic(path string, doc WallTasteProfileDocument) error {
+	if k := coreabi.Shared(); k != nil {
+		if err := k.Dispatch("wall.taste_save", map[string]any{
+			"filePath": path,
+			"dialect":  "linux",
+			"document": doc,
+		}, nil); err == nil {
+			return nil
+		}
+	}
+	return writeJSONAtomic(path, doc)
 }
 
 func (s *WallTasteProfileStore) Score(tags []string, channel string) float64 {
@@ -357,6 +493,53 @@ func NewWallFeedConfigStore(filePath string) *WallFeedConfigStore {
 func (s *WallFeedConfigStore) Reload() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if k := coreabi.Shared(); k != nil {
+		var resp struct {
+			Exists   bool   `json:"exists"`
+			Corrupt  bool   `json:"corrupt"`
+			Error    string `json:"error"`
+			Document struct {
+				Version int `json:"version"`
+				Feeds   []struct {
+					ID            string `json:"id"`
+					Name          string `json:"name"`
+					QueryOrURL    string `json:"queryOrURL"`
+					DeliveryMode  string `json:"deliveryMode"`
+					ScheduleTime  string `json:"scheduleTime"`
+					Enabled       bool   `json:"enabled"`
+					LastFetchedAt string `json:"lastFetchedAt"`
+					LastStatus    string `json:"lastStatus"`
+				} `json:"feeds"`
+			} `json:"document"`
+		}
+		if err := k.Dispatch("wall.feeds_load", map[string]any{"filePath": s.path}, &resp); err == nil {
+			if resp.Corrupt {
+				s.paused = true
+				s.corruptError = resp.Error
+				return
+			}
+			if !resp.Exists {
+				return
+			}
+			feeds := make([]WallFeedConfig, 0, len(resp.Document.Feeds))
+			for _, f := range resp.Document.Feeds {
+				feeds = append(feeds, WallFeedConfig{
+					ID:            f.ID,
+					Name:          f.Name,
+					QueryOrURL:    f.QueryOrURL,
+					Mode:          f.DeliveryMode,
+					ScheduleTime:  f.ScheduleTime,
+					Enabled:       f.Enabled,
+					LastFetchedAt: f.LastFetchedAt,
+					LastStatus:    f.LastStatus,
+				})
+			}
+			s.doc = WallFeedsDocument{SchemaVersion: max(1, resp.Document.Version), Feeds: feeds}
+			s.corruptError = ""
+			s.paused = false
+			return
+		}
+	}
 	raw, err := os.ReadFile(s.path)
 	if err != nil {
 		if !os.IsNotExist(err) {
@@ -417,11 +600,24 @@ func (s *WallFeedConfigStore) Upsert(feed WallFeedConfig) error {
 		nextFeeds = append(nextFeeds, feed)
 	}
 	next := WallFeedsDocument{SchemaVersion: s.doc.SchemaVersion, Feeds: nextFeeds}
-	if err := writeJSONAtomic(s.path, next); err != nil {
+	if err := saveWallFeedsAtomic(s.path, next); err != nil {
 		return err
 	}
 	s.doc = next
 	return nil
+}
+
+func saveWallFeedsAtomic(path string, doc WallFeedsDocument) error {
+	if k := coreabi.Shared(); k != nil {
+		if err := k.Dispatch("wall.feeds_save", map[string]any{
+			"filePath": path,
+			"dialect":  "linux",
+			"document": doc,
+		}, nil); err == nil {
+			return nil
+		}
+	}
+	return writeJSONAtomic(path, doc)
 }
 
 func (s *WallFeedConfigStore) Remove(id string) error {
@@ -432,7 +628,7 @@ func (s *WallFeedConfigStore) Remove(id string) error {
 	}
 	nextFeeds := slices.DeleteFunc(slices.Clone(s.doc.Feeds), func(cur WallFeedConfig) bool { return cur.ID == id })
 	next := WallFeedsDocument{SchemaVersion: s.doc.SchemaVersion, Feeds: nextFeeds}
-	if err := writeJSONAtomic(s.path, next); err != nil {
+	if err := saveWallFeedsAtomic(s.path, next); err != nil {
 		return err
 	}
 	s.doc = next

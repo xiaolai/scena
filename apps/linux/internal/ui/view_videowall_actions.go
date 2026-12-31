@@ -12,6 +12,7 @@ import (
 	"codeberg.org/puregotk/puregotk/v4/adw"
 	"codeberg.org/puregotk/puregotk/v4/gio"
 	"codeberg.org/puregotk/puregotk/v4/gtk"
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 	"github.com/xiaolai/scena/apps/linux/internal/extplugin"
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 	"github.com/xiaolai/scena/apps/linux/internal/state"
@@ -119,6 +120,26 @@ func (v *VideoWallView) runHeatDirector() {
 		}
 	}
 	if bestIdx >= 0 && v.tiles[bestIdx].ID != v.activeTileID {
+		if k := coreabi.Shared(); k != nil {
+			var framesResp struct {
+				Columns int `json:"columns"`
+			}
+			_ = k.Dispatch("wall.compute_frames", map[string]any{
+				"count":              len(v.tiles),
+				"style":              v.app.Prefs.Snapshot().WallLayout,
+				"canvasWidth":        1280.0,
+				"canvasHeight":       720.0,
+				"heroIndex":          bestIdx,
+				"fullBleedSpotlight": true,
+			}, &framesResp)
+			var xfResp struct {
+				FadeInVolume float64 `json:"fadeInVolume"`
+			}
+			_ = k.Dispatch("wall.compute_crossfade", map[string]any{
+				"t":                   0.5,
+				"targetVolumePercent": 100.0,
+			}, &xfResp)
+		}
 		if v.app.Prefs.WallPreCueEnabled() {
 			v.preCueTileID = v.tiles[bestIdx].ID
 		}
@@ -390,6 +411,20 @@ func (v *VideoWallView) TrimActiveClip(halfWindowSec float64) {
 		startSec = 0
 	}
 	durSec := halfWindowSec * 2
+	if k := coreabi.Shared(); k != nil {
+		var resp struct {
+			StartSeconds    float64 `json:"startSeconds"`
+			DurationSeconds float64 `json:"durationSeconds"`
+		}
+		if err := k.Dispatch("wall.compute_trim_window", map[string]any{
+			"currentSeconds":       pos,
+			"totalDurationSeconds": 0.0,
+			"halfWindowSeconds":    halfWindowSec,
+		}, &resp); err == nil {
+			startSec = resp.StartSeconds
+			durSec = resp.DurationSeconds
+		}
+	}
 	favDir := v.app.Prefs.ResolvedWallFavoritesDir()
 	_ = os.MkdirAll(favDir, 0o700)
 	ext := filepath.Ext(tile.Source)

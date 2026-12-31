@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import RatingsCore
 
 public enum PlaybackRepeatMode: String, CaseIterable, Codable, Identifiable, Sendable {
     case off
@@ -312,15 +313,15 @@ public final class PlaybackQueue {
     nonisolated public static func matchesHiddenFolder(_ rawPath: String, canonicalHiddenFolders: [String]) -> Bool {
         let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !canonicalHiddenFolders.isEmpty else { return false }
-        let candidate = URL(fileURLWithPath: trimmed).resolvingSymlinksInPath().standardizedFileURL.path
-        return canonicalHiddenFolders.contains { folder in
-            if folder == "/" {
-                return candidate.hasPrefix("/")
-            }
-            let normalizedFolder = folder.hasSuffix("/") ? String(folder.dropLast()) : folder
-            guard !normalizedFolder.isEmpty else { return false }
-            return candidate == normalizedFolder || candidate.hasPrefix(normalizedFolder + "/")
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(
+            op: "watch_history.is_path_hidden",
+            payload: ["path": trimmed, "hiddenFolders": canonicalHiddenFolders]
+        ),
+        let hidden = res["hidden"] as? Bool else {
+            return false
         }
+        return hidden
     }
 
     public func rebuild(for url: URL, hiddenFolderPaths: [String]) {

@@ -1,4 +1,5 @@
 import Foundation
+import RatingsCore
 
 private struct TasteProfileDocument: Codable {
     var version: Int = 1
@@ -67,14 +68,22 @@ public final class TasteProfileStore {
     }
 
     private func apply(delta: Double, tags: [String], channel: String?) {
-        if let ch = Self.normalize(channel) {
-            channelScores[ch, default: 0] += delta
-        }
-        var seen = Set<String>()
-        for raw in tags {
-            if let key = Self.normalize(raw), seen.insert(key).inserted {
-                tagScores[key, default: 0] += delta
-            }
+        let bridge = try! ScenaCoreBridge.requireShared()
+        let currentDoc: [String: Any] = [
+            "version": 1,
+            "tagScores": tagScores,
+            "channelScores": channelScores
+        ]
+        var payload: [String: Any] = [
+            "document": currentDoc,
+            "tags": tags,
+            "delta": delta
+        ]
+        if let channel { payload["channel"] = channel }
+        if let res = try? bridge.dispatch(op: "wall.taste_record_signal", payload: payload),
+           let doc = res["document"] as? [String: Any] {
+            tagScores = (doc["tagScores"] as? [String: Double]) ?? (doc["tagScores"] as? [String: NSNumber])?.mapValues(\.doubleValue) ?? tagScores
+            channelScores = (doc["channelScores"] as? [String: Double]) ?? (doc["channelScores"] as? [String: NSNumber])?.mapValues(\.doubleValue) ?? channelScores
         }
         try? save()
     }
@@ -86,25 +95,29 @@ public final class TasteProfileStore {
     }
 
     private func load() {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(op: "wall.taste_load", payload: ["filePath": fileURL.path]) else {
             return
         }
-        guard let data = try? Data(contentsOf: fileURL),
-              let doc = try? JSONDecoder().decode(TasteProfileDocument.self, from: data) else {
-            TubeWallCorruptFileBackup.preserve(at: fileURL)
+        if (res["corrupt"] as? Bool) == true || (res["exists"] as? Bool) != true {
             return
         }
-        tagScores = doc.tagScores
-        channelScores = doc.channelScores
+        if let doc = res["document"] as? [String: Any] {
+            tagScores = (doc["tagScores"] as? [String: NSNumber])?.mapValues(\.doubleValue) ?? [:]
+            channelScores = (doc["channelScores"] as? [String: NSNumber])?.mapValues(\.doubleValue) ?? [:]
+        }
     }
 
     private func save() throws {
-        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(
-            TasteProfileDocument(tagScores: tagScores, channelScores: channelScores)
+        let bridge = try ScenaCoreBridge.requireShared()
+        let doc: [String: Any] = [
+            "version": 1,
+            "tagScores": tagScores,
+            "channelScores": channelScores
+        ]
+        _ = try bridge.dispatch(
+            op: "wall.taste_save",
+            payload: ["filePath": fileURL.path, "document": doc, "dialect": "macos"]
         )
-        try data.write(to: fileURL, options: .atomic)
     }
 }

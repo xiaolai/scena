@@ -357,7 +357,13 @@ public final class WatchHistoryStore {
                 return
             }
         }
-        loadFallback()
+        didFailToLoadExistingFile = true
+        didBackupCorruptFile = false
+        isHistoryPaused = true
+        hiddenFolderPaths = []
+        rebuildCanonicalHiddenFolders()
+        entries = []
+        lastLoadError = "Failed to load watch history: native Rust core bridge unavailable or returned invalid state."
     }
 
     func save(async: Bool = false) {

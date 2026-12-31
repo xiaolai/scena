@@ -1,4 +1,5 @@
 import Foundation
+import RatingsCore
 
 extension FavoritesStore {
     func resolveKey(forURL url: URL) -> String? {
@@ -108,6 +109,70 @@ extension FavoritesStore {
         return FavoritesFileHelpers.videoAndSidecarMatch(
             sourceURL: sourceURL,
             destURL: favoritesDirectory.appendingPathComponent(candidateName)
+        )
+    }
+
+    public struct ReloadSnapshot: Sendable {
+        fileprivate let recordsByFilename: [String: FavoriteRecord]
+        fileprivate let didFailCorruptLoadWithoutBackup: Bool
+
+        public var allRecords: [FavoriteRecord] {
+            recordsByFilename.values.sorted { $0.addedAt > $1.addedAt }
+        }
+    }
+
+    public static func loadReloadSnapshot(metadataFileURL: URL) -> ReloadSnapshot {
+        let bridge = try! ScenaCoreBridge.requireShared()
+        guard let res = try? bridge.dispatch(
+            op: "wall.favorites_load",
+            payload: ["filePath": metadataFileURL.path, "dialect": "macos"]
+        ) else {
+            return ReloadSnapshot(recordsByFilename: [:], didFailCorruptLoadWithoutBackup: true)
+        }
+        if (res["corrupt"] as? Bool) == true {
+            let backedUp = res["backupPath"] is String
+            return ReloadSnapshot(recordsByFilename: [:], didFailCorruptLoadWithoutBackup: !backedUp)
+        }
+        guard (res["exists"] as? Bool) == true,
+              let docDict = res["document"] as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: docDict, options: []) else {
+            return ReloadSnapshot(recordsByFilename: [:], didFailCorruptLoadWithoutBackup: false)
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        if let doc = try? decoder.decode(FavoritesMetaDocument.self, from: data) {
+            return ReloadSnapshot(recordsByFilename: doc.records, didFailCorruptLoadWithoutBackup: false)
+        }
+        let backedUp = TubeWallCorruptFileBackup.preserve(at: metadataFileURL) != nil
+        return ReloadSnapshot(recordsByFilename: [:], didFailCorruptLoadWithoutBackup: !backedUp)
+    }
+
+    public func applyReloadSnapshot(_ snapshot: ReloadSnapshot) {
+        canonicalKeyByRawPath.removeAll(keepingCapacity: true)
+        recordsByFilename = snapshot.recordsByFilename
+        didFailCorruptLoadWithoutBackup = snapshot.didFailCorruptLoadWithoutBackup
+        rebuildRecordIndexes()
+    }
+
+    func load() {
+        applyReloadSnapshot(Self.loadReloadSnapshot(metadataFileURL: metadataFileURL))
+    }
+
+    func save() throws {
+        rebuildRecordIndexes()
+        guard !didFailCorruptLoadWithoutBackup else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        let bridge = try ScenaCoreBridge.requireShared()
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(FavoritesMetaDocument(records: recordsByFilename))
+        guard let docDict = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        _ = try bridge.dispatch(
+            op: "wall.favorites_save",
+            payload: ["filePath": metadataFileURL.path, "document": docDict, "dialect": "macos"]
         )
     }
 }

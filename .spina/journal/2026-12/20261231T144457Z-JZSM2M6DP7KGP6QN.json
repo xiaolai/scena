@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "event_id": "20261231T144457Z-JZSM2M6DP7KGP6QN",
+  "idempotency_key": "sha256:3b7042f36db4938230995dcce619033f3f920414126cdbbda0c7aa43b687bcdd",
+  "kind": "ui_change",
+  "created_at": "2026-12-31T14:44:57.027Z",
+  "origin_tree_sha": "053d215f922a4e0b8621456499183a1d0a28e313",
+  "origin_platforms": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "capability_ids": [
+    "DESIGN_SYSTEM",
+    "UI-SYS-01"
+  ],
+  "summary": "Bump Scena to v0.2.1 (build 8)",
+  "taxonomy": [
+    "flow_interaction",
+    "structure_layout"
+  ],
+  "spec_refs": [],
+  "required_platforms": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "required_by_capability": {
+    "DESIGN_SYSTEM": [
+      "linux",
+      "macos",
+      "windows"
+    ],
+    "UI-SYS-01": []
+  },
+  "auto_exempt_platforms": {},
+  "input_blobs": {
+    "apps/apple/Sources/ScenaApp/CLIRunner.swift": "e76866d1efd613e010efaff7f22c51c394a66960606845f831e99a60290733d6",
+    "apps/linux/internal/ui/cli.go": "f89f64594b6d4d80b159e26467bbd4f835f9ad794be2966fc7a46a9d122410ca",
+    "apps/windows/Services/CliRunner.cs": "48795a51810f4095c4e6d94713bcaf2795de76e36b80a7fa91044e845de14fba",
+    "apps/windows/Services/UpdateCheckerService.cs": "62597cb1d0e6bf4fe4f109c8e7ce6d201813c33e39f6f416c1f605cbc38be68d",
+    "contracts/abi-index.json": "818019c90132930d59d94d0efb43a8bfc2a350ffcc37e7fa39fbd685f893367e"
+  },
+  "sla_tier": "P0-MVP",
+  "due_at": "2027-01-07T14:44:57.027Z"
+}

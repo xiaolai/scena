@@ -506,6 +506,11 @@
   color: @scena_dark_on_background;
 }
 
+.scena-inspector-tabs button {
+  min-width: {{spina:space.none}};
+  padding: {{spina:space.xs}} {{spina:space.rowPadV}};
+}
+
 .scena-inspector-card {
   background-color: alpha(@scena_dark_on_background, 0.05);
   border: 1px solid alpha(@scena_dark_on_background, 0.10);

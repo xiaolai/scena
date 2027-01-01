@@ -123,8 +123,9 @@ func NewCinemaInspector(c *CinemaView) *CinemaInspector {
 	hdr.Append(&closeBtn.Widget)
 	root.Append(&hdr.Widget)
 
-	// Segmented tabs.
+	// Segmented tabs (compact padding + non-propagating horizontal scroll keeps Inspector <= 330px).
 	tabRow := gtk.NewBox(gtk.OrientationHorizontalValue, SpinaSpacePx("strokeCurve", 2))
+	tabRow.AddCssClass("scena-inspector-tabs")
 	tabLabels := []string{
 		state.Tr("inspector.tabAudio", "Audio"),
 		state.Tr("inspector.tabVideo", "Video"),
@@ -153,7 +154,11 @@ func NewCinemaInspector(c *CinemaView) *CinemaInspector {
 	ins.tabBtns[2].ConnectToggled(&ins.onTabSubs)
 	ins.tabBtns[3].ConnectToggled(&ins.onTabQueue)
 	ins.tabBtns[4].ConnectToggled(&ins.onTabInfo)
-	root.Append(&tabRow.Widget)
+	tabScroll := gtk.NewScrolledWindow()
+	tabScroll.SetPolicy(gtk.PolicyAutomaticValue, gtk.PolicyNeverValue)
+	tabScroll.SetPropagateNaturalWidth(false)
+	tabScroll.SetChild(&tabRow.Widget)
+	root.Append(&tabScroll.Widget)
 
 	stack := gtk.NewStack()
 	stack.SetVexpand(true)

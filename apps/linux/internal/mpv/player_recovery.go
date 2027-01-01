@@ -87,7 +87,7 @@ func shouldSuppressReparentVOError(reparentActive bool, withinWindow bool, errCo
 		return true
 	}
 	lower := strings.ToLower(msg)
-	return strings.Contains(lower, "video output") || strings.Contains(lower, "vo")
+	return strings.Contains(lower, "video output") || strings.Contains(lower, "vo init") || strings.Contains(lower, "vo=libmpv")
 }
 
 // PollEvents drains non-blocking libmpv events so failed opens clear Loaded/MediaURI and EOF is surfaced.

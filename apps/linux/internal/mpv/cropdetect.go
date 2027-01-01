@@ -241,6 +241,15 @@ func BuildVideoFilterChain(baseFilter string, autoCrop bool) string {
 	return base + "," + CropDetectLabeledFilter
 }
 
+// BuildVideoFilterChainWithCrop composes user filters, optional cropdetect, and optional active crop filter.
+func BuildVideoFilterChainWithCrop(baseFilter string, autoCrop bool, appliedCrop *CropRect) string {
+	chain := BuildVideoFilterChain(baseFilter, autoCrop)
+	if !autoCrop || appliedCrop == nil {
+		return chain
+	}
+	return chain + "," + appliedCrop.LavfiCropFilterSpec()
+}
+
 // VideoDisplayDims holds true post-rotation/PAR/crop display dimensions reported by libmpv.
 type VideoDisplayDims struct {
 	DW           float64
@@ -289,9 +298,13 @@ func (p *Player) applyVideoFilterLocked() {
 	if p.ctx == 0 || p.closed {
 		return
 	}
-	p.applyCropAttached = false
+	var applied *CropRect
+	if p.autoCropEnabled && p.cropFilter != nil {
+		applied = p.cropFilter.Applied()
+	}
+	p.applyCropAttached = applied != nil
 	p.setStringLocked("hwdec", EffectiveLinuxHWDec(p.autoCropEnabled))
-	p.setStringLocked("vf", BuildVideoFilterChain(p.baseVideoFilter, p.autoCropEnabled))
+	p.setStringLocked("vf", BuildVideoFilterChainWithCrop(p.baseVideoFilter, p.autoCropEnabled, applied))
 }
 
 // AutoCropBlackBars reports whether opt-in cropdetect is active.

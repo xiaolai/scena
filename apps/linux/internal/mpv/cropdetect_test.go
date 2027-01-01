@@ -113,6 +113,14 @@ func TestBuildVideoFilterChainPreservesFlipAndCropDetect(t *testing.T) {
 	if got := BuildVideoFilterChain("hflip,vflip", true); got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
+	crop := &CropRect{X: 0, Y: 92, W: 1280, H: 536}
+	wantWithCrop := "hflip," + CropDetectLabeledFilter + "," + crop.LavfiCropFilterSpec()
+	if got := BuildVideoFilterChainWithCrop("hflip", true, crop); got != wantWithCrop {
+		t.Fatalf("got %q, want %q", got, wantWithCrop)
+	}
+	if got := BuildVideoFilterChainWithCrop("hflip", false, crop); got != "hflip" {
+		t.Fatalf("autoCrop=false must drop applied crop, got %q", got)
+	}
 }
 
 func TestEffectiveLinuxHWDecAndReparentVOErrorGuard(t *testing.T) {
@@ -124,6 +132,9 @@ func TestEffectiveLinuxHWDecAndReparentVOErrorGuard(t *testing.T) {
 	}
 	if !shouldSuppressReparentVOError(true, true, -15, "video output initialization failed") {
 		t.Fatal("expected VO init error suppressed during reparent window")
+	}
+	if shouldSuppressReparentVOError(true, true, -1, "volume device disconnected") {
+		t.Fatal("must not suppress unrelated error containing substring 'vo'")
 	}
 	if shouldSuppressReparentVOError(false, true, -15, "video output initialization failed") {
 		t.Fatal("must not suppress VO init error when not reparenting")

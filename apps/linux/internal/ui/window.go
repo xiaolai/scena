@@ -140,7 +140,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 	cond := adw.BreakpointConditionParse("max-width: 760sp")
 	bp := adw.NewBreakpoint(cond)
 	mw.onBreakpointRefit = func(_ uintptr) bool {
-		mw.fitCinemaWindow(coreabi.SizingPolicyPreserveArea, true, false)
+		mw.fitCinemaWindow(coreabi.SizingPolicyPreserveArea, false, false)
 		return false
 	}
 	mw.onRestoreResizable = func(_ uintptr) bool {

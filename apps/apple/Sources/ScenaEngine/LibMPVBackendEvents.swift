@@ -771,6 +771,7 @@ extension LibMPVBackend {
             guard let self,
                   self.loadGeneration == expectedGen,
                   self.hasFileLoaded,
+                  self.autoCropBlackBarsEnabled,
                   let liveLoader = self.loader,
                   let liveHandle = self.mpvHandle else { return }
             if self.isApplyCropFilterAttached {

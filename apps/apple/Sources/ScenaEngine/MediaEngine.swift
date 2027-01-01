@@ -14,6 +14,7 @@ public protocol MediaEngineDelegate: AnyObject {
     func engineDidUpdateChapters(_ chapters: [MediaChapter])
     func engineDidUpdateAudioDSPAvailability(available: Bool, reason: String?)
     func engineDidUpdateExternalPlayback(_ isActive: Bool)
+    func engineDidUpdateVideoDisplayDimensions(width: Int, height: Int)
     func engineDidUpdateBuffering(isBuffering: Bool, progress: Double?)
     func engineDidRenderFirstFrame()
     func engineDidObserveThroughput(bitsPerSecond: Double, host: String?)
@@ -31,6 +32,7 @@ public extension MediaEngineDelegate {
     func engineDidUpdateChapters(_ chapters: [MediaChapter]) {}
     func engineDidUpdateAudioDSPAvailability(available: Bool, reason: String?) {}
     func engineDidUpdateExternalPlayback(_ isActive: Bool) {}
+    func engineDidUpdateVideoDisplayDimensions(width: Int, height: Int) {}
     func engineDidUpdateBuffering(isBuffering: Bool, progress: Double?) {}
     func engineDidRenderFirstFrame() {}
     func engineDidObserveThroughput(bitsPerSecond: Double, host: String?) {}

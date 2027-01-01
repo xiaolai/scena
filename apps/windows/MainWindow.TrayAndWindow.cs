@@ -223,16 +223,21 @@ public sealed partial class MainWindow
         }
         var size = AppWindow.Size;
         var pos = AppWindow.Position;
-        if (size.Width < 640 || size.Height < 480)
+        var rect = _windowGeometryTracker.GetPersistableRect(new WindowFitRect(pos.X, pos.Y, size.Width, size.Height));
+        int width = (int)Math.Round(rect.Width);
+        int height = (int)Math.Round(rect.Height);
+        int x = (int)Math.Round(rect.X);
+        int y = (int)Math.Round(rect.Y);
+        if (width < 640 || height < 480)
         {
             return;
         }
         _services.Preferences.Update(p =>
         {
-            p.WindowWidth = size.Width;
-            p.WindowHeight = size.Height;
-            p.WindowX = pos.X;
-            p.WindowY = pos.Y;
+            p.WindowWidth = width;
+            p.WindowHeight = height;
+            p.WindowX = x;
+            p.WindowY = y;
         });
     }
 

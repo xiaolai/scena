@@ -303,6 +303,7 @@ public sealed partial class CinemaStagePage
             case VirtualKey.I when ctrl:
                 ViewModel.IsInspectorVisible = !ViewModel.IsInspectorVisible;
                 if (ViewModel.IsInspectorVisible) InspectorView.RefreshAll();
+                WindowHelper.MainWindow?.NotifyCinemaInspectorChanged(ViewModel.IsInspectorVisible);
                 ShowOsd(ViewModel.IsInspectorVisible ? "Inspector" : "Inspector Off");
                 WakeHud();
                 e.Handled = true;
@@ -395,7 +396,7 @@ public sealed partial class CinemaStagePage
                 ShowOsd("A–B Loop Cleared");
                 e.Handled = true;
                 break;
-            case VirtualKey.F:
+            case VirtualKey.F when !shift:
             case VirtualKey.F11:
                 SetFullscreen(!ViewModel.IsFullscreen);
                 e.Handled = true;

@@ -10,6 +10,8 @@ public final class PlaybackSession {
     var explicitDisplayTitle: String?
     public internal(set) var isPlaying: Bool = false
     public internal(set) var isExternalPlaybackActive: Bool = false
+    public internal(set) var videoDisplayDimensionsRevision: Int = 0
+    public internal(set) var autoCropBlackBarsEnabled: Bool = false
     public internal(set) var isSwitchingMedia: Bool = false
     public internal(set) var isBuffering: Bool = false
     public internal(set) var bufferingProgress: Double?
@@ -109,6 +111,7 @@ public final class PlaybackSession {
     public var onQueueJump: ((PlaybackQueueItem) -> Void)?
     public var onPreconnectNextRemoteURL: ((URL) -> Void)?
     public var onNowPlayingStateChanged: (() -> Void)?
+    public var onVideoDisplayDimensionsChanged: (() -> Void)?
     public var onAudioDSPSettingsChanged: ((AudioDSPSettings) -> Void)?
     public var onUserVolumeChanged: (() -> Void)?
     public var onShouldStopAtEnd: (() -> Bool)?
@@ -169,6 +172,19 @@ public final class PlaybackSession {
 
     public var naturalVideoAspectRatio: Double? {
         (backendKind == .libmpv) ? mpvBackend.naturalVideoAspectRatio : avBackend.naturalVideoAspectRatio
+    }
+
+    public var effectiveDisplayDimensions: (width: Int, height: Int)? {
+        (backendKind == .libmpv) ? mpvBackend.effectiveDisplayDimensions : avBackend.effectiveDisplayDimensions
+    }
+
+    public var autoCropActiveRect: VideoCropRect? {
+        (backendKind == .libmpv) ? mpvBackend.autoCropActiveRect : nil
+    }
+
+    public func setAutoCropBlackBars(_ enabled: Bool) {
+        autoCropBlackBarsEnabled = enabled
+        mpvBackend.setAutoCropBlackBars(enabled)
     }
 
     public var isAudioOnly: Bool {
@@ -299,6 +315,7 @@ public final class PlaybackSession {
             mpvBackend.setSubtitleDelay(subtitleOffset)
             mpvBackend.setAudioOutputDevice(uid: selectedAudioOutputDeviceUID)
             mpvBackend.setFadeGain(fadeGain)
+            mpvBackend.setAutoCropBlackBars(autoCropBlackBarsEnabled)
         }
         activeBackend.load(
             url: url,
@@ -613,6 +630,12 @@ extension PlaybackSession: MediaEngineDelegate {
         self.isExternalPlaybackActive = isActive
     }
 
+    public func engineDidUpdateVideoDisplayDimensions(width: Int, height: Int) {
+        guard width > 0, height > 0 else { return }
+        videoDisplayDimensionsRevision &+= 1
+        onVideoDisplayDimensionsChanged?()
+    }
+
     public func engineDidUpdateBuffering(isBuffering: Bool, progress: Double?) {
         let clampedProgress = progress.flatMap { $0.isFinite ? max(0.0, min(1.0, $0)) : nil }
         if isBuffering {
@@ -715,6 +738,7 @@ extension PlaybackSession: MediaEngineDelegate {
         mpvBackend.setSubtitleDelay(subtitleOffset)
         mpvBackend.setAudioOutputDevice(uid: selectedAudioOutputDeviceUID)
         mpvBackend.setFadeGain(fadeGain)
+        mpvBackend.setAutoCropBlackBars(autoCropBlackBarsEnabled)
         mpvBackend.load(
             url: url,
             autoPlay: shouldAutoPlay,

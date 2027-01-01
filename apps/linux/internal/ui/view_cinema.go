@@ -94,6 +94,9 @@ type CinemaView struct {
 	lastHistorySec  float64
 	abLoopA         float64
 	abLoopB         float64
+	aspectOverride  string
+	lastCropPollAt  time.Time
+	lastFitDims     [2]float64
 	sleepDeadline   time.Time
 	sleepEndOfTrack bool
 	miniWin         *adw.Window
@@ -771,6 +774,9 @@ func (v *CinemaView) clearABLoop() {
 }
 
 func (v *CinemaView) HandleKey(keyval uint32, mods gdk.ModifierType) bool {
+	if v.handleWindowFitKey(keyval, mods) {
+		return true
+	}
 	shift := (mods & gdk.ShiftMaskValue) != 0
 	ctrl := (mods & gdk.ControlMaskValue) != 0
 	if ctrl && (keyval == 'i' || keyval == 'I') {

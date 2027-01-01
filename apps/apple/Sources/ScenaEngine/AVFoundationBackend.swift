@@ -10,6 +10,7 @@ public final class AVFoundationBackend: MediaEngine {
     public let audioDSPProcessor = AudioDSPProcessor()
     public var estimatedBitrateProvider: ((URL) -> Double?)?
     public internal(set) var naturalVideoAspectRatio: Double?
+    public internal(set) var effectiveDisplayDimensions: (width: Int, height: Int)?
     public internal(set) var artworkData: Data?
     var primaryAudioTrack: AVAssetTrack?
     var audioDSPAvailable: Bool = false
@@ -178,6 +179,7 @@ public final class AVFoundationBackend: MediaEngine {
         primaryAudioTrack = nil
         audioDSPAvailable = false
         naturalVideoAspectRatio = nil
+        effectiveDisplayDimensions = nil
         artworkData = nil
         clearSelectionCaches()
 
@@ -571,6 +573,7 @@ public final class AVFoundationBackend: MediaEngine {
         primaryAudioTrack = nil
         audioDSPAvailable = false
         naturalVideoAspectRatio = nil
+        effectiveDisplayDimensions = nil
         artworkData = nil
         player.pause()
         player.replaceCurrentItem(with: nil)

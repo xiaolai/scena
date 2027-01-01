@@ -414,7 +414,11 @@ func (ins *CinemaInspector) buildVideoTab() *gtk.Box {
 		if ins.suppress || int(sel) >= len(aspects) || ins.cinema.player == nil {
 			return
 		}
+		ins.cinema.aspectOverride = aspects[sel]
 		ins.cinema.player.SetAspectRatio(aspects[sel])
+		if ins.cinema.mw != nil {
+			ins.cinema.mw.fitCinemaWindow("preserve_area", false, false)
+		}
 		ins.cinema.ShowOSD(state.Tr("transform.aspect", "Aspect") + " " + aspectLabels[sel])
 	})
 	card.Append(&aLbl.Widget)
@@ -487,6 +491,7 @@ func (ins *CinemaInspector) buildVideoTab() *gtk.Box {
 		ins.flipVBtn.SetActive(false)
 		ins.suppress = false
 		if ins.cinema.player != nil {
+			ins.cinema.aspectOverride = "auto"
 			ins.cinema.player.SetAspectRatio("auto")
 			ins.cinema.player.SetVideoZoom(0)
 			ins.cinema.player.SetVideoRotate(0)

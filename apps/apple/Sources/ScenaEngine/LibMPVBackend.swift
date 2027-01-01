@@ -100,6 +100,9 @@ public final class LibMPVBackend: MediaEngine {
     var lastVideoAspectFitMode: Bool = true
 
     public internal(set) var naturalVideoAspectRatio: Double?
+    public internal(set) var effectiveDisplayDimensions: (width: Int, height: Int)?
+    public internal(set) var autoCropActiveRect: VideoCropRect?
+    public internal(set) var autoCropBlackBarsEnabled: Bool = false
     public internal(set) var artworkData: Data?
     public internal(set) var lastKnownTime: Double = 0
     public internal(set) var lastKnownDuration: Double = 0
@@ -132,6 +135,12 @@ public final class LibMPVBackend: MediaEngine {
     var currentAudioCodec: String?
     var currentVideoWidth: Int?
     var currentVideoHeight: Int?
+    var sourceDemuxWidth: Int?
+    var sourceDemuxHeight: Int?
+    var cropDetectFilter = CropDetectStabilityFilter()
+    var isCropDetectFilterAttached: Bool = false
+    var lastCropPollUptime: TimeInterval = 0
+    var lastEmittedDisplayDimensions: (width: Int, height: Int)?
     var isRestoringVideoOutput: Bool = false
     var videoRestoreAttempts: Int = 0
     var didCreateRenderContextAfterLoad: Bool = false
@@ -318,9 +327,17 @@ public final class LibMPVBackend: MediaEngine {
         lastKnownTime = max(0, startAt ?? 0)
         lastKnownDuration = 0
         naturalVideoAspectRatio = nil
+        effectiveDisplayDimensions = nil
+        autoCropActiveRect = nil
         artworkData = nil
         currentVideoWidth = nil
         currentVideoHeight = nil
+        sourceDemuxWidth = nil
+        sourceDemuxHeight = nil
+        cropDetectFilter.reset()
+        isCropDetectFilterAttached = false
+        lastCropPollUptime = 0
+        lastEmittedDisplayDimensions = nil
         currentAudioSampleRate = nil
         currentAudioChannels = nil
         currentAudioCodec = nil
@@ -358,6 +375,8 @@ public final class LibMPVBackend: MediaEngine {
         loader.observeProperty(handle, name: "track-list", format: MPVFormat.none)
         loader.observeProperty(handle, name: "chapter-list", format: MPVFormat.none)
         loader.observeProperty(handle, name: "audio-params", format: MPVFormat.none)
+        loader.observeProperty(handle, name: "video-out-params/dw", format: MPVFormat.int64)
+        loader.observeProperty(handle, name: "video-out-params/dh", format: MPVFormat.int64)
         loader.observeProperty(handle, name: "paused-for-cache", format: MPVFormat.flag)
         loader.observeProperty(handle, name: "cache-buffering-state", format: MPVFormat.int64)
         loader.observeProperty(handle, name: "cache-speed", format: MPVFormat.int64)
@@ -667,6 +686,7 @@ public final class LibMPVBackend: MediaEngine {
             wakeupBox = nil
         }
         if let loader, let handle = mpvHandle {
+            detachCropDetectFilterAndClearCrop(loader: loader, handle: handle)
             loader.setWakeupCallbackFn(handle, nil, nil)
             loader.terminateDestroyFn(handle)
             mpvHandle = nil
@@ -694,6 +714,16 @@ public final class LibMPVBackend: MediaEngine {
         lastKnownTime = 0
         lastKnownDuration = 0
         naturalVideoAspectRatio = nil
+        effectiveDisplayDimensions = nil
+        autoCropActiveRect = nil
+        currentVideoWidth = nil
+        currentVideoHeight = nil
+        sourceDemuxWidth = nil
+        sourceDemuxHeight = nil
+        cropDetectFilter.reset()
+        isCropDetectFilterAttached = false
+        lastCropPollUptime = 0
+        lastEmittedDisplayDimensions = nil
         artworkData = nil
         currentTracks = []
         audioTrackOptions = []

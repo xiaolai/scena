@@ -7,6 +7,7 @@ import SwiftUI
 public struct TransportHUDView: View {
     @Bindable var app: AppModel
     let isVisible: Bool
+    let stageWidth: CGFloat?
     let onToggleMiniPlayer: () -> Void
 
     @State private var isScrubbing = false
@@ -14,14 +15,21 @@ public struct TransportHUDView: View {
     @State private var frozenTime: Double = 0
     @State private var isFullScreen = false
 
-    public init(app: AppModel, isVisible: Bool = true, onToggleMiniPlayer: @escaping () -> Void) {
+    public init(
+        app: AppModel,
+        isVisible: Bool = true,
+        stageWidth: CGFloat? = nil,
+        onToggleMiniPlayer: @escaping () -> Void
+    ) {
         self.app = app
         self.isVisible = isVisible
+        self.stageWidth = stageWidth
         self.onToggleMiniPlayer = onToggleMiniPlayer
     }
 
     public var body: some View {
         let session = app.session
+        let isCompact = (stageWidth ?? ScenaTokens.Space.windowDefaultWidth) < ScenaTokens.Space.cinemaCompactHudBreakpoint
         let overlays = app.activeOverlayPlugins.compactMap { $0.makePlayerOverlayView() }
 
         VStack(spacing: ScenaTokens.Space.xs) {
@@ -31,36 +39,42 @@ public struct TransportHUDView: View {
                         overlay
                     }
                 }
-                .padding(.horizontal, ScenaTokens.Space.md)
+                .padding(.horizontal, isCompact ? ScenaTokens.Space.xs : ScenaTokens.Space.md)
             }
 
             if isVisible {
                 CinemaScrubberRow(
                     session: session,
+                    isCompact: isCompact,
                     isScrubbing: $isScrubbing,
                     scrubValue: $scrubValue
                 )
             } else {
                 CinemaFrozenScrubberRow(
                     frozenTime: frozenTime,
-                    duration: session.duration
+                    duration: session.duration,
+                    isCompact: isCompact
                 )
             }
 
-            // Balanced 3-slot row keeps hero Play/Pause dead-center down to 880pt window width.
-            HStack(spacing: ScenaTokens.Space.sm) {
-                leadingMetadataSlot(session: session)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if isCompact {
+                compactTransportRow(session: session)
+            } else {
+                // Balanced 3-slot row keeps hero Play/Pause dead-center down to 880pt window width.
+                HStack(spacing: ScenaTokens.Space.sm) {
+                    leadingMetadataSlot(session: session)
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                centerTransportCluster(session: session)
-                    .layoutPriority(1)
+                    centerTransportCluster(session: session)
+                        .layoutPriority(1)
 
-                trailingControlsCluster(session: session)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    trailingControlsCluster(session: session)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
         }
-        .padding(.horizontal, ScenaTokens.Space.base)
-        .padding(.vertical, ScenaTokens.Space.md)
+        .padding(.horizontal, isCompact ? ScenaTokens.Space.md : ScenaTokens.Space.base)
+        .padding(.vertical, isCompact ? ScenaTokens.Space.sm : ScenaTokens.Space.md)
         .adaptiveGlass(in: RoundedRectangle(cornerRadius: ScenaTokens.Radius.hud))
         .frame(maxWidth: ScenaTokens.Space.hudMaxWidth)
         .onAppear {
@@ -265,6 +279,104 @@ public struct TransportHUDView: View {
             .accessibilityLabel(isFullScreen ? ScenaLocalized.actionExitFullScreen : ScenaLocalized.actionEnterFullScreen)
         }
     }
+    private func compactTransportRow(session: PlaybackSession) -> some View {
+        HStack(spacing: ScenaTokens.Space.xs) {
+            SubtitleMenuButton(app: app, controlSize: ScenaTokens.Space.miniControlSize)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            centerTransportCluster(session: session)
+                .layoutPriority(1)
+
+            HStack(spacing: ScenaTokens.Space.badgePadV) {
+                Button {
+                    app.toggleMuteWithOSD()
+                } label: {
+                    Image(systemName: session.isMuted || session.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .frame(width: ScenaTokens.Space.miniControlSize, height: ScenaTokens.Space.miniControlSize)
+                }
+                .buttonStyle(.borderless)
+                .contentShape(Rectangle())
+                .help(session.isMuted ? ScenaLocalized.actionUnmute : ScenaLocalized.actionMute)
+                .accessibilityLabel(session.isMuted ? ScenaLocalized.actionUnmute : ScenaLocalized.actionMute)
+
+                Menu {
+                    Menu(ScenaLocalized.playbackSpeed) {
+                        ForEach(PlaybackRatePreset.all, id: \.self) { preset in
+                            Button {
+                                session.setRate(preset)
+                                app.showOSD(systemImage: "speedometer", text: PlaybackRatePreset.label(for: preset))
+                            } label: {
+                                if abs(session.rate - preset) < 0.01 {
+                                    Label(PlaybackRatePreset.label(for: preset), systemImage: "checkmark")
+                                } else {
+                                    Text(PlaybackRatePreset.label(for: preset))
+                                }
+                            }
+                        }
+                    }
+
+                    if session.audioTracks.count > 1 {
+                        Menu(ScenaLocalized.audioMenuTitle) {
+                            ForEach(session.audioTracks) { track in
+                                Button {
+                                    session.selectAudioTrack(track.id)
+                                } label: {
+                                    if track.isSelected {
+                                        Label(track.displayName, systemImage: "checkmark")
+                                    } else {
+                                        Text(track.displayName)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Button {
+                        _ = session.cycleRepeatMode()
+                    } label: {
+                        Text(repeatModeAccessibilityLabel(session.repeatMode))
+                    }
+
+                    Divider() // faber-allow: semantic-separator separate playback and window actions in compact overflow menu
+
+                    Button(ScenaLocalized.menuFitWindowToVideo) {
+                        app.fitWindowToVideoWithOSD(policy: .preserveArea)
+                    }
+                    .disabled(session.isAudioOnly)
+
+                    Toggle(
+                        ScenaLocalized.menuAutoCropBlackBars,
+                        isOn: Binding(
+                            get: { app.autoCropBlackBars },
+                            set: { app.setAutoCropBlackBarsWithOSD($0) }
+                        )
+                    )
+
+                    Button(ScenaLocalized.navMiniPlayer, action: onToggleMiniPlayer)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .frame(width: ScenaTokens.Space.miniControlSize, height: ScenaTokens.Space.miniControlSize)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel(ScenaLocalized.menuPlayback)
+
+                Button {
+                    app.toggleFullScreen()
+                } label: {
+                    Image(systemName: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        .frame(width: ScenaTokens.Space.miniControlSize, height: ScenaTokens.Space.miniControlSize)
+                }
+                .buttonStyle(.borderless)
+                .contentShape(Rectangle())
+                .help(isFullScreen ? ScenaLocalized.actionExitFullScreen : ScenaLocalized.actionEnterFullScreen)
+                .accessibilityLabel(isFullScreen ? ScenaLocalized.actionExitFullScreen : ScenaLocalized.actionEnterFullScreen)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
     private func repeatModeAccessibilityLabel(_ mode: PlaybackRepeatMode) -> String {
         switch mode {
         case .off: return ScenaLocalized.queueRepeatOff
@@ -279,6 +391,7 @@ public struct TransportHUDView: View {
 /// Only mounted while `isVisible == true` — zero idle CPU cost when HUD is hidden.
 private struct CinemaScrubberRow: View {
     @Bindable var session: PlaybackSession
+    let isCompact: Bool
     @Binding var isScrubbing: Bool
     @Binding var scrubValue: Double
 
@@ -290,12 +403,13 @@ private struct CinemaScrubberRow: View {
     var body: some View {
         let isLive = session.duration <= 0
         let safeDuration = max(session.duration, 1)
+        let labelWidth = isCompact ? ScenaTokens.Space.miniTimeLabelWidth : ScenaTokens.Space.timeLabelWidth
 
-        HStack(spacing: ScenaTokens.Space.sm) {
+        HStack(spacing: isCompact ? ScenaTokens.Space.xs : ScenaTokens.Space.sm) {
             Text(isLive ? "LIVE" : TimeFormatter.clockString(isScrubbing ? scrubValue : session.currentTime))
-                .font(.system(size: ScenaTokens.FontSize.footnote).monospacedDigit())
+                .font(.system(size: isCompact ? ScenaTokens.FontSize.wallMicro : ScenaTokens.FontSize.footnote).monospacedDigit())
                 .foregroundStyle(isLive ? Color.red : .secondary)
-                .frame(width: ScenaTokens.Space.timeLabelWidth, alignment: .trailing)
+                .frame(width: labelWidth, alignment: .trailing)
 
             GeometryReader { proxy in
                 let trackWidth = max(1, proxy.size.width)
@@ -412,9 +526,9 @@ private struct CinemaScrubberRow: View {
             .frame(height: ScenaTokens.Space.scrubberHeight)
 
             Text(isLive ? "--:--" : TimeFormatter.clockString(session.duration))
-                .font(.system(size: ScenaTokens.FontSize.footnote).monospacedDigit())
+                .font(.system(size: isCompact ? ScenaTokens.FontSize.wallMicro : ScenaTokens.FontSize.footnote).monospacedDigit())
                 .foregroundStyle(.secondary)
-                .frame(width: ScenaTokens.Space.timeLabelWidth, alignment: .leading)
+                .frame(width: labelWidth, alignment: .leading)
         }
         .onDisappear {
             clearHover()
@@ -495,22 +609,24 @@ private struct ScrubPreviewBubble: View {
 private struct CinemaFrozenScrubberRow: View {
     let frozenTime: Double
     let duration: Double
+    let isCompact: Bool
 
     var body: some View {
-        HStack(spacing: ScenaTokens.Space.sm) {
+        let labelWidth = isCompact ? ScenaTokens.Space.miniTimeLabelWidth : ScenaTokens.Space.timeLabelWidth
+        HStack(spacing: isCompact ? ScenaTokens.Space.xs : ScenaTokens.Space.sm) {
             Text(TimeFormatter.clockString(frozenTime))
-                .font(.system(size: ScenaTokens.FontSize.footnote).monospacedDigit())
+                .font(.system(size: isCompact ? ScenaTokens.FontSize.wallMicro : ScenaTokens.FontSize.footnote).monospacedDigit())
                 .foregroundStyle(.secondary)
-                .frame(width: ScenaTokens.Space.timeLabelWidth, alignment: .trailing)
+                .frame(width: labelWidth, alignment: .trailing)
 
             Color.clear
                 .frame(height: ScenaTokens.Space.scrubberHeight)
                 .accessibilityHidden(true)
 
             Text(TimeFormatter.clockString(duration))
-                .font(.system(size: ScenaTokens.FontSize.footnote).monospacedDigit())
+                .font(.system(size: isCompact ? ScenaTokens.FontSize.wallMicro : ScenaTokens.FontSize.footnote).monospacedDigit())
                 .foregroundStyle(.secondary)
-                .frame(width: ScenaTokens.Space.timeLabelWidth, alignment: .leading)
+                .frame(width: labelWidth, alignment: .leading)
         }
     }
 }

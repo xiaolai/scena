@@ -48,6 +48,13 @@ func (a *AppController) saveWindowGeometry() {
 	}
 	w := int(a.Window.Win.GetWidth())
 	h := int(a.Window.Win.GetHeight())
+	if a.Window.windowFit != nil {
+		pw, ph, ok := a.Window.windowFit.PersistableWindowSize(w, h)
+		if !ok {
+			return
+		}
+		w, h = pw, ph
+	}
 	if w >= WindowMinWidth && h >= WindowMinHeight {
 		_ = a.Prefs.Update(func(p *models.Preferences) {
 			p.WindowWidth = w

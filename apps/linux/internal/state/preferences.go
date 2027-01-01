@@ -31,6 +31,7 @@ func DefaultPreferences(dataDir string) models.Preferences {
 	defaultDockAnim := generated.DefaultDockAnimationEnabled
 	defaultPreCue := generated.DefaultTubeWallPreCueEnabled
 	defaultCrossfade := generated.DefaultTubeWallAudioCrossfade
+	defaultRestoreWin := generated.DefaultRestoreWindowOnLeaveVideo
 	defaultStyle := "build_echo"
 	if !defaultDockAnim {
 		defaultStyle = "off"
@@ -65,6 +66,9 @@ func DefaultPreferences(dataDir string) models.Preferences {
 		WallFavoritesDir:             generated.DefaultTubeWallFavoritesDir,
 		AudioEQPreset:                generated.DefaultAudioEQPreset,
 		AudioEQEnabled:               generated.DefaultAudioEQEnabled,
+		WindowAspectFitMode:          generated.DefaultWindowAspectFitMode,
+		RestoreWindowOnLeaveVideo:    &defaultRestoreWin,
+		AutoCropBlackBars:            generated.DefaultAutoCropBlackBars,
 	}
 }
 
@@ -184,6 +188,7 @@ func (s *PreferencesStore) load() {
 	if loaded.ImdbDatabasePath == "" {
 		loaded.ImdbDatabasePath = filepath.Join(s.dataDir, "imdb-ratings.sqlite")
 	}
+	loaded.WindowAspectFitMode = normalizeWindowAspectFitMode(loaded.WindowAspectFitMode)
 	s.current = loaded
 }
 
@@ -257,6 +262,32 @@ func (s *PreferencesStore) WallAudioCrossfadeEnabled() bool {
 		return generated.DefaultTubeWallAudioCrossfade
 	}
 	return *s.current.WallAudioCrossfade
+}
+
+func normalizeWindowAspectFitMode(mode string) string {
+	switch strings.TrimSpace(mode) {
+	case "off", "onVideoStart", "fitAndLock":
+		return strings.TrimSpace(mode)
+	default:
+		return generated.DefaultWindowAspectFitMode
+	}
+}
+
+// WindowAspectFitMode returns the normalized window-fit policy ("off", "onVideoStart", or "fitAndLock").
+func (s *PreferencesStore) WindowAspectFitMode() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return normalizeWindowAspectFitMode(s.current.WindowAspectFitMode)
+}
+
+// RestoreWindowOnLeaveVideo reports whether leaving Cinema restores the saved browse window size.
+func (s *PreferencesStore) RestoreWindowOnLeaveVideo() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.current.RestoreWindowOnLeaveVideo == nil {
+		return generated.DefaultRestoreWindowOnLeaveVideo
+	}
+	return *s.current.RestoreWindowOnLeaveVideo
 }
 
 func (s *PreferencesStore) CorruptError() string {
@@ -410,6 +441,10 @@ func clonePrefs(src models.Preferences) models.Preferences {
 	if src.WallAudioCrossfade != nil {
 		b := *src.WallAudioCrossfade
 		cp.WallAudioCrossfade = &b
+	}
+	if src.RestoreWindowOnLeaveVideo != nil {
+		b := *src.RestoreWindowOnLeaveVideo
+		cp.RestoreWindowOnLeaveVideo = &b
 	}
 	return cp
 }

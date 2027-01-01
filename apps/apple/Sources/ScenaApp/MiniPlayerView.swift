@@ -1,4 +1,5 @@
 import AppKit
+import RatingsCore
 import ScenaDesignSystem
 import ScenaEngine
 import SwiftUI
@@ -15,6 +16,7 @@ public struct MiniPlayerView: View {
     @State private var scrubValue: Double = 0
     @State private var controlBarHeight: CGFloat = ScenaTokens.Space.none
     @State private var titlebarTopInset: CGFloat = ScenaTokens.Space.controlMd
+    @State private var miniWindow: NSWindow?
 
     public init(app: AppModel) {
         self.app = app
@@ -40,36 +42,40 @@ public struct MiniPlayerView: View {
                 .ignoresSafeArea()
 
             if session.currentURL != nil {
-                PlayerSurfaceView(
-                    player: session.avPlayer,
-                    activeBackendKind: session.activeBackendKind,
-                    mpvBackend: session.mpvBackend,
-                    singleClickPauseEnabled: app.singleClickPause,
-                    videoTransform: session.videoTransform,
-                    naturalAspectRatio: session.naturalVideoAspectRatio,
-                    onSingleClick: {
-                        app.togglePlayPauseWithOSD()
-                    },
-                    onDoubleClick: { _ in
-                        expandToCinema()
-                    },
-                    onPlayPause: {
-                        app.togglePlayPauseWithOSD()
-                    },
-                    onSkip: { delta in
-                        app.skipWithOSD(by: delta)
-                    }
-                )
-                .ignoresSafeArea()
+                if session.isAudioOnly {
+                    audioOnlyMiniContent(session: session)
+                } else {
+                    PlayerSurfaceView(
+                        player: session.avPlayer,
+                        activeBackendKind: session.activeBackendKind,
+                        mpvBackend: session.mpvBackend,
+                        singleClickPauseEnabled: app.singleClickPause,
+                        videoTransform: session.videoTransform,
+                        naturalAspectRatio: session.naturalVideoAspectRatio,
+                        onSingleClick: {
+                            app.togglePlayPauseWithOSD()
+                        },
+                        onDoubleClick: { _ in
+                            expandToCinema()
+                        },
+                        onPlayPause: {
+                            app.togglePlayPauseWithOSD()
+                        },
+                        onSkip: { delta in
+                            app.skipWithOSD(by: delta)
+                        }
+                    )
+                    .ignoresSafeArea()
 
-                SubtitleOverlayView(
-                    text: session.activeSubtitleText,
-                    secondaryText: session.activeSecondaryCueText,
-                    secondaryTopAnchored: app.secondarySubtitleTopAnchored,
-                    compact: true,
-                    bottomLift: subtitleLift,
-                    appearance: app.subtitleAppearance
-                )
+                    SubtitleOverlayView(
+                        text: session.activeSubtitleText,
+                        secondaryText: session.activeSecondaryCueText,
+                        secondaryTopAnchored: app.secondarySubtitleTopAnchored,
+                        compact: true,
+                        bottomLift: subtitleLift,
+                        appearance: app.subtitleAppearance
+                    )
+                }
             } else {
                 Text(ScenaLocalized.emptyPlayerTitle)
                     .font(.system(size: ScenaTokens.FontSize.footnote))
@@ -138,7 +144,11 @@ public struct MiniPlayerView: View {
                         width: ScenaTokens.Space.miniMinWidth,
                         height: ScenaTokens.Space.miniMinHeight
                     )
-                )
+                ),
+                onWindowAttached: { window in
+                    miniWindow = window
+                    fitMiniPlayerWindow(policy: .preserveArea, force: false)
+                }
             )
         )
         .animation(reduceMotion ? nil : ScenaTokens.Motion.subtleSnap, value: showControls)
@@ -156,6 +166,23 @@ public struct MiniPlayerView: View {
         }
         .onChange(of: session.currentURL) { _, url in
             session.setTimeDisplayVisible(showControls && url != nil, for: "mini-player")
+            fitMiniPlayerWindow(policy: .preserveArea, force: false)
+        }
+        .onChange(of: session.isAudioOnly) { _, _ in
+            fitMiniPlayerWindow(policy: .preserveArea, force: false)
+        }
+        .onChange(of: session.videoDisplayDimensionsRevision) { _, _ in
+            fitMiniPlayerWindow(policy: .preserveArea, force: false)
+        }
+        .onChange(of: session.videoTransform) { _, _ in
+            fitMiniPlayerWindow(policy: .preserveArea, force: false)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AppModel.miniPlayerFitRequestNotification)) { note in
+            guard let raw = note.userInfo?["policy"] as? String,
+                  let policy = ScenaSizingPolicy(rawValue: raw) else {
+                return
+            }
+            fitMiniPlayerWindow(policy: policy, force: true)
         }
         .onDisappear {
             session.setTimeDisplayVisible(false, for: "mini-player")
@@ -245,6 +272,116 @@ public struct MiniPlayerView: View {
         .padding(.horizontal, ScenaTokens.Space.miniControlBarPadH)
         .padding(.vertical, ScenaTokens.Space.miniControlBarPadV)
         .adaptiveGlass(in: RoundedRectangle(cornerRadius: ScenaTokens.Radius.md))
+    }
+
+    private func audioOnlyMiniContent(session: PlaybackSession) -> some View {
+        HStack(spacing: ScenaTokens.Space.md) {
+            if let data = session.artworkData, let image = NSImage(data: data) {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: ScenaTokens.Space.miniArt, height: ScenaTokens.Space.miniArt)
+                    .clipShape(RoundedRectangle(cornerRadius: ScenaTokens.Radius.sm, style: .continuous))
+            } else {
+                Image(systemName: "waveform")
+                    .font(.system(size: ScenaTokens.FontSize.title, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: ScenaTokens.Space.miniArt, height: ScenaTokens.Space.miniArt)
+                    .background(
+                        Color.primary.opacity(ScenaTokens.Opacity.subtleFill),
+                        in: RoundedRectangle(cornerRadius: ScenaTokens.Radius.sm, style: .continuous)
+                    )
+            }
+            VStack(alignment: .leading, spacing: ScenaTokens.Space.badgePadV) {
+                Text(session.title)
+                    .font(.system(size: ScenaTokens.FontSize.footnote, weight: .semibold))
+                    .lineLimit(1)
+                if let subtitle = session.mediaInfo?.artist ?? session.mediaInfo?.album {
+                    Text(subtitle)
+                        .font(.system(size: ScenaTokens.FontSize.caption))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: ScenaTokens.Space.none)
+        }
+        .padding(.horizontal, ScenaTokens.Space.base)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.top, ScenaTokens.Space.xl)
+    }
+
+    private func fitMiniPlayerWindow(policy: ScenaSizingPolicy, force: Bool) {
+        let session = app.session
+        guard let window = miniWindow,
+              !window.styleMask.contains(.fullScreen),
+              session.currentURL != nil,
+              let workArea = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else {
+            return
+        }
+        let targetFrame: NSRect?
+        if session.isAudioOnly {
+            targetFrame = CinemaWindowAspectController.miniPlayerAudioFrame(
+                currentFrame: window.frame,
+                workArea: workArea
+            )
+        } else {
+            guard force || session.videoTransform.aspect != .fill,
+                  let dims = session.effectiveDisplayDimensions else {
+                return
+            }
+            let currentFrame = window.frame
+            let contentRect = window.contentRect(forFrameRect: currentFrame)
+            let osBorder = CinemaWindowAspectController.computeOSBorderInsets(
+                frameRect: currentFrame,
+                contentRect: contentRect
+            )
+            if policy == .preserveArea && !force {
+                targetFrame = CinemaWindowAspectController.miniPlayerFittedFrame(
+                    displayWidth: dims.width,
+                    displayHeight: dims.height,
+                    currentFrame: currentFrame,
+                    osBorderInsets: osBorder,
+                    workArea: workArea
+                )
+            } else if let bridge = ScenaCoreBridge.shared {
+                let req = ScenaFitVideoAspectRequest(
+                    videoDw: Double(dims.width),
+                    videoDh: Double(dims.height),
+                    rotationDeg: session.videoTransform.quarterTurns * 90,
+                    aspectOverride: force && session.videoTransform.aspect == .fill
+                        ? nil
+                        : CinemaWindowAspectController.aspectOverrideString(for: session.videoTransform.aspect),
+                    currentWindowRect: CinemaWindowAspectController.toWindowRect(currentFrame),
+                    chromeInsets: .zero,
+                    osBorderInsets: osBorder,
+                    workAreaRect: CinemaWindowAspectController.toWindowRect(workArea),
+                    minStageSize: ScenaWindowSize(
+                        width: Double(ScenaTokens.Space.miniMinWidth),
+                        height: Double(ScenaTokens.Space.miniMinHeight)
+                    ),
+                    maxStageSize: ScenaWindowSize(
+                        width: Double(ScenaTokens.Space.hudMaxWidth),
+                        height: Double(ScenaTokens.Space.settingsMinHeight)
+                    ),
+                    maxFillFraction: 1.0,
+                    sizingPolicy: policy,
+                    force: force
+                )
+                targetFrame = (try? bridge.fitVideoAspect(req)).flatMap { $0.shouldResize ? CinemaWindowAspectController.toNSRect($0.targetWindowRect) : nil }
+            } else {
+                targetFrame = nil
+            }
+        }
+        guard let targetFrame else { return }
+        if reduceMotion {
+            window.setFrame(targetFrame, display: true)
+        } else {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = CinemaWindowAspectController.animationDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                window.animator().setFrame(targetFrame, display: true)
+            }
+        }
     }
 
     private func expandToCinema() {

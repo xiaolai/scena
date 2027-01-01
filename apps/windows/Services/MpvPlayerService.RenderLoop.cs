@@ -408,6 +408,22 @@ public sealed unsafe partial class MpvPlayerService
                         if (ev.Data != IntPtr.Zero)
                         {
                             var end = Marshal.PtrToStructure<MpvNative.MpvEventEndFileData>(ev.Data);
+                            bool resetForEnd = end.Reason == MpvNative.MpvEndFileReasonError
+                                || (end.Reason == MpvNative.MpvEndFileReasonEof && !_suppressEofAutoNext);
+                            if (resetForEnd)
+                            {
+                                lock (_handleLock)
+                                {
+                                    _rawVideoWidth = 0;
+                                    _rawVideoHeight = 0;
+                                    _outDisplayWidth = 0;
+                                    _outDisplayHeight = 0;
+                                    _lastEmittedDisplayWidth = 0;
+                                    _lastEmittedDisplayHeight = 0;
+                                    _lastCropSampleTimePos = -1;
+                                    ResetAutoCropLocked(includeCropDetect: false);
+                                }
+                            }
                             if (end.Reason == MpvNative.MpvEndFileReasonError)
                             {
                                 string errMsg = MpvNative.GetErrorString(end.Error);
@@ -450,6 +466,105 @@ public sealed unsafe partial class MpvPlayerService
             videoCodec: vcodec ?? s.VideoCodec,
             audioCodec: acodec ?? s.AudioCodec,
             hwdec: string.IsNullOrWhiteSpace(hwdec) ? "sw" : hwdec));
+        int dw = 0;
+        int dh = 0;
+        lock (_handleLock)
+        {
+            if (_mpv != IntPtr.Zero && !_disposed)
+            {
+                TryReadDisplayDimensionsLocked(_mpv, out dw, out dh);
+            }
+        }
+        if (dw > 0 && dh > 0)
+        {
+            ApplyDisplayDimensions(dw, dh);
+        }
+    }
+
+    private static void TryReadDisplayDimensionsLocked(IntPtr mpv, out int dw, out int dh)
+    {
+        dw = 0;
+        dh = 0;
+        if (MpvNative.TryGetPropertyInt64(mpv, "video-out-params/dw", out long rawDw) && rawDw > 0)
+        {
+            dw = (int)rawDw;
+        }
+        if (MpvNative.TryGetPropertyInt64(mpv, "video-out-params/dh", out long rawDh) && rawDh > 0)
+        {
+            dh = (int)rawDh;
+        }
+    }
+
+    private void ApplyDisplayDimensions(int dw, int dh)
+    {
+        if (dw <= 0 || dh <= 0)
+        {
+            return;
+        }
+        _outDisplayWidth = dw;
+        _outDisplayHeight = dh;
+        UpdateState(s => s.VideoWidth == dw && s.VideoHeight == dh
+            ? s
+            : CloneWith(s, videoWidth: dw, videoHeight: dh));
+        if (dw != _lastEmittedDisplayWidth || dh != _lastEmittedDisplayHeight)
+        {
+            _lastEmittedDisplayWidth = dw;
+            _lastEmittedDisplayHeight = dh;
+            VideoDisplaySizeChanged?.Invoke(this, new VideoDisplaySizeEventArgs(dw, dh));
+        }
+    }
+
+    private void TrySampleAutoCrop(double timePos)
+    {
+        if (!_autoCropEnabled || _mode != MpvRenderMode.Video || _disposed || !State.IsPlaying)
+        {
+            return;
+        }
+        if (_lastCropSampleTimePos >= 0 && Math.Abs(timePos - _lastCropSampleTimePos) < 0.04)
+        {
+            return;
+        }
+        _lastCropSampleTimePos = timePos;
+
+        CropRectPx? changedCrop = null;
+        bool shouldEmit = false;
+        lock (_handleLock)
+        {
+            if (_mpv == IntPtr.Zero || _disposed || !_autoCropEnabled)
+            {
+                return;
+            }
+            string? metaJson = MpvNative.GetPropertyString(_mpv, $"vf-metadata/{CropDetectStabilityFilter.FilterLabel}");
+            if (!CropDetectStabilityFilter.TryParseCropDetectMetadata(metaJson, out var candidate))
+            {
+                return;
+            }
+            int fw = _rawVideoWidth;
+            int fh = _rawVideoHeight;
+            if ((fw <= 0 || fh <= 0)
+                && MpvNative.TryGetPropertyInt64(_mpv, "width", out long w)
+                && MpvNative.TryGetPropertyInt64(_mpv, "height", out long h)
+                && w > 0 && h > 0)
+            {
+                fw = (int)w;
+                fh = (int)h;
+                _rawVideoWidth = fw;
+                _rawVideoHeight = fh;
+            }
+            if (!_cropFilter.Feed(candidate, fw, fh, out var stableCrop))
+            {
+                return;
+            }
+            string cropExpr = CropDetectStabilityFilter.FormatMpvVideoCrop(stableCrop, fw, fh);
+            _ = MpvNative.SetPropertyString(_mpv, "video-crop", cropExpr);
+            changedCrop = string.IsNullOrEmpty(cropExpr) ? null : stableCrop;
+            _activeCropRect = changedCrop;
+            shouldEmit = true;
+        }
+        if (shouldEmit)
+        {
+            AutoCropRectChanged?.Invoke(this, changedCrop);
+        }
     }
 
     private void HandlePropertyChange(MpvNative.MpvEvent ev)
@@ -480,6 +595,7 @@ public sealed unsafe partial class MpvPlayerService
                 if (double.IsFinite(pos))
                 {
                     UpdateState(s => CloneWith(s, position: Math.Max(0, pos)));
+                    TrySampleAutoCrop(pos);
                 }
                 break;
             case ObsDuration when prop.Format == MpvNative.MpvFormatDouble:
@@ -491,11 +607,35 @@ public sealed unsafe partial class MpvPlayerService
                 break;
             case ObsWidth when prop.Format == MpvNative.MpvFormatInt64:
                 int width = (int)Math.Max(0, *(long*)prop.Data);
-                UpdateState(s => CloneWith(s, videoWidth: width));
+                _rawVideoWidth = width;
+                if (_outDisplayWidth <= 0)
+                {
+                    UpdateState(s => CloneWith(s, videoWidth: width));
+                }
                 break;
             case ObsHeight when prop.Format == MpvNative.MpvFormatInt64:
                 int height = (int)Math.Max(0, *(long*)prop.Data);
-                UpdateState(s => CloneWith(s, videoHeight: height));
+                _rawVideoHeight = height;
+                if (_outDisplayHeight <= 0)
+                {
+                    UpdateState(s => CloneWith(s, videoHeight: height));
+                }
+                break;
+            case ObsDisplayWidth when prop.Format == MpvNative.MpvFormatInt64:
+            case ObsDisplayHeight when prop.Format == MpvNative.MpvFormatInt64:
+                int dispW = 0;
+                int dispH = 0;
+                lock (_handleLock)
+                {
+                    if (_mpv != IntPtr.Zero && !_disposed)
+                    {
+                        TryReadDisplayDimensionsLocked(_mpv, out dispW, out dispH);
+                    }
+                }
+                if (dispW > 0 && dispH > 0)
+                {
+                    ApplyDisplayDimensions(dispW, dispH);
+                }
                 break;
             case ObsHwdec when prop.Format == MpvNative.MpvFormatString:
                 IntPtr strPtr = Marshal.ReadIntPtr(prop.Data);

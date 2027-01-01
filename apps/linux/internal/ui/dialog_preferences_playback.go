@@ -194,6 +194,72 @@ func (h *PreferencesDialogHolder) buildPlaybackPage(dlg *adw.PreferencesDialog) 
 	playGrp.Add(&speedRow.Widget)
 	page.Add(playGrp)
 
+	fitGrp := adw.NewPreferencesGroup()
+	fitGrp.SetTitle(state.Tr("settings.windowAspectFit", "Fit Window to Video Aspect"))
+	fitGrp.SetDescription(state.Tr("settings.windowAspectLockWaylandNote", "Aspect lock applies best-effort on Wayland compositors that restrict client window sizing."))
+
+	windowFitRow := adw.NewComboRow()
+	windowFitRow.SetTitle(state.Tr("settings.windowAspectFit", "Fit Window to Video Aspect"))
+	windowFitRow.SetSubtitle(state.Tr("settings.windowAspectFitDesc", "Automatically adapt the player window to match the active video aspect ratio."))
+	windowFitRow.SetModel(gtk.NewStringList([]string{
+		formatFitModeLabel(windowFitModeOff),
+		formatFitModeLabel(windowFitModeOnVideoStart),
+		formatFitModeLabel(windowFitModeFitAndLock),
+	}))
+	setA11yLabel(windowFitRow, state.Tr("settings.windowAspectFit", "Fit Window to Video Aspect"))
+	h.windowFitRow = windowFitRow
+	h.windowFitNotify.watchUint(&windowFitRow.Object, windowFitRow.GetSelected, func(sel uint32) {
+		if h.suppressEvents || int(sel) >= len(windowFitModeIDs) {
+			return
+		}
+		mode := windowFitModeIDs[sel]
+		if err := h.app.Prefs.Update(func(p *models.Preferences) { p.WindowAspectFitMode = mode }); err != nil {
+			h.mw.ShowToast(state.Tr("settings.saveFailed", "Failed to save setting: ") + err.Error())
+			return
+		}
+		if mode != windowFitModeOff && h.mw != nil {
+			h.mw.fitCinemaWindow("preserve_area", false, false)
+		}
+	})
+	fitGrp.Add(&windowFitRow.Widget)
+
+	restoreWinRow := adw.NewSwitchRow()
+	restoreWinRow.SetTitle(state.Tr("settings.restoreWindowOnLeaveVideo", "Restore window size when leaving video"))
+	setA11yLabel(restoreWinRow, state.Tr("settings.restoreWindowOnLeaveVideo", "Restore window size when leaving video"))
+	h.restoreWindowRow = restoreWinRow
+	h.restoreWindowNotify.watchBool(&restoreWinRow.Object, restoreWinRow.GetActive, func(on bool) {
+		if h.suppressEvents {
+			return
+		}
+		if err := h.app.Prefs.Update(func(p *models.Preferences) {
+			v := on
+			p.RestoreWindowOnLeaveVideo = &v
+		}); err != nil {
+			h.mw.ShowToast(state.Tr("settings.saveFailed", "Failed to save setting: ") + err.Error())
+		}
+	})
+	fitGrp.Add(&restoreWinRow.Widget)
+
+	autoCropRow := adw.NewSwitchRow()
+	autoCropRow.SetTitle(state.Tr("settings.autoCropBlackBars", "Auto-crop black bars"))
+	autoCropRow.SetSubtitle(state.Tr("settings.autoCropBlackBarsDesc", "Detect baked-in black bars and fit the window to the active picture area."))
+	setA11yLabel(autoCropRow, state.Tr("settings.autoCropBlackBars", "Auto-crop black bars"))
+	h.autoCropRow = autoCropRow
+	h.autoCropNotify.watchBool(&autoCropRow.Object, autoCropRow.GetActive, func(on bool) {
+		if h.suppressEvents {
+			return
+		}
+		if err := h.app.Prefs.Update(func(p *models.Preferences) { p.AutoCropBlackBars = on }); err != nil {
+			h.mw.ShowToast(state.Tr("settings.saveFailed", "Failed to save setting: ") + err.Error())
+			return
+		}
+		if h.mw != nil && h.mw.Cinema != nil {
+			h.mw.Cinema.SetAutoCropBlackBars(on)
+		}
+	})
+	fitGrp.Add(&autoCropRow.Widget)
+	page.Add(fitGrp)
+
 	dspGrp := adw.NewPreferencesGroup()
 	dspGrp.SetTitle(escMarkup(state.Tr("audio.dspSection", "Audio DSP & 10-Band EQ")))
 

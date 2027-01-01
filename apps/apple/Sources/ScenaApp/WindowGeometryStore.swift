@@ -20,6 +20,32 @@ public struct PersistedWindowRect: Codable, Equatable, Sendable {
     }
 }
 
+/// RAII token suppressing `WindowGeometryStore` writes while programmatic video aspect-fits run.
+public final class WindowGeometrySuppressionToken: @unchecked Sendable {
+    private let onRelease: () -> Void
+    private let lock = NSLock()
+    private var released = false
+
+    init(onRelease: @escaping () -> Void) {
+        self.onRelease = onRelease
+    }
+
+    public func release() {
+        lock.lock()
+        guard !released else {
+            lock.unlock()
+            return
+        }
+        released = true
+        lock.unlock()
+        onRelease()
+    }
+
+    deinit {
+        release()
+    }
+}
+
 /// Persists main window frame and Mini-Player origin with strict multi-display visibility clamping.
 /// Guarantees windows never restore off-screen after monitor disconnects.
 public final class WindowGeometryStore: @unchecked Sendable {
@@ -29,9 +55,35 @@ public final class WindowGeometryStore: @unchecked Sendable {
     public static let minVisibleHeight: CGFloat = 80
 
     private let defaults: UserDefaults
+    private let suppressionLock = NSLock()
+    private var suppressionDepth: Int = 0
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+    }
+
+    public var isPersistenceSuppressed: Bool {
+        suppressionLock.lock()
+        defer { suppressionLock.unlock() }
+        return suppressionDepth > 0
+    }
+
+    public func beginPersistenceSuppression() -> WindowGeometrySuppressionToken {
+        suppressionLock.lock()
+        suppressionDepth += 1
+        suppressionLock.unlock()
+        return WindowGeometrySuppressionToken { [weak self] in
+            guard let self else { return }
+            self.suppressionLock.lock()
+            self.suppressionDepth = max(0, self.suppressionDepth - 1)
+            self.suppressionLock.unlock()
+        }
+    }
+
+    public func withPersistenceSuppressed<T>(_ body: () throws -> T) rethrows -> T {
+        let token = beginPersistenceSuppression()
+        defer { token.release() }
+        return try body()
     }
 
     public static func clampedFrame(
@@ -75,6 +127,7 @@ public final class WindowGeometryStore: @unchecked Sendable {
     }
 
     public func saveMainFrame(_ frame: NSRect) {
+        guard !isPersistenceSuppressed else { return }
         guard let data = try? JSONEncoder().encode(PersistedWindowRect(frame)) else { return }
         defaults.set(data, forKey: Self.mainWindowKey)
     }
@@ -139,19 +192,39 @@ struct WindowGeometryBridge: NSViewRepresentable {
 
     let store: WindowGeometryStore
     let kind: Kind
+    var onWindowAttached: ((NSWindow) -> Void)?
+    var shouldPersistFrame: ((NSWindow) -> Bool)?
+
+    init(
+        store: WindowGeometryStore,
+        kind: Kind,
+        onWindowAttached: ((NSWindow) -> Void)? = nil,
+        shouldPersistFrame: ((NSWindow) -> Bool)? = nil
+    ) {
+        self.store = store
+        self.kind = kind
+        self.onWindowAttached = onWindowAttached
+        self.shouldPersistFrame = shouldPersistFrame
+    }
 
     func makeNSView(context: Context) -> BridgeView {
         let view = BridgeView(store: store, kind: kind)
+        view.onWindowAttached = onWindowAttached
+        view.shouldPersistFrame = shouldPersistFrame
         return view
     }
 
     func updateNSView(_ nsView: BridgeView, context: Context) {
         nsView.kind = kind
+        nsView.onWindowAttached = onWindowAttached
+        nsView.shouldPersistFrame = shouldPersistFrame
     }
 
     final class BridgeView: NSView {
         let store: WindowGeometryStore
         var kind: Kind
+        var onWindowAttached: ((NSWindow) -> Void)?
+        var shouldPersistFrame: ((NSWindow) -> Bool)?
         private var restored = false
         private weak var observedWindow: NSWindow?
         private var pendingSaveTask: Task<Void, Never>?
@@ -191,6 +264,7 @@ struct WindowGeometryBridge: NSViewRepresentable {
                 restored = true
                 restore(window)
             }
+            onWindowAttached?(window)
         }
 
         private func restore(_ window: NSWindow) {
@@ -238,6 +312,8 @@ struct WindowGeometryBridge: NSViewRepresentable {
 
         private func flushFrame(for window: NSWindow) {
             guard !window.styleMask.contains(.fullScreen) else { return }
+            guard !store.isPersistenceSuppressed else { return }
+            if let shouldPersistFrame, !shouldPersistFrame(window) { return }
             switch kind {
             case .main:
                 store.saveMainFrame(window.frame)

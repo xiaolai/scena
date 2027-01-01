@@ -25,11 +25,14 @@ var (
 	SpaceLG = int32(generated.SpacePx["lg"])
 	SpaceXL = int32(generated.SpacePx["xl"])
 
-	WindowDefaultWidth  = int(generated.SpacePx["windowDefaultWidth"])
-	WindowDefaultHeight = int(generated.SpacePx["windowDefaultHeight"])
-	WindowMinWidth      = int(generated.SpacePx["windowMinWidthCompact"])
-	WindowMinHeight     = int(generated.SpacePx["windowMinHeightCompact"])
-	BreakpointWidthSP   = int(generated.BreakpointsPx["compact"])
+	WindowDefaultWidth         = int(generated.SpacePx["windowDefaultWidth"])
+	WindowDefaultHeight        = int(generated.SpacePx["windowDefaultHeight"])
+	WindowMinWidth             = int(generated.SpacePx["windowMinWidthCompact"])
+	WindowMinHeight            = int(generated.SpacePx["windowMinHeightCompact"])
+	CinemaStageMinWidth        = int(generated.SpacePx["cinemaStageMinWidth"])
+	CinemaStageMinHeight       = int(generated.SpacePx["cinemaStageMinHeight"])
+	CinemaCompactHudBreakpoint = int(generated.SpacePx["cinemaCompactHudBreakpoint"])
+	BreakpointWidthSP          = int(generated.BreakpointsPx["compact"])
 )
 
 // Local GTK layout constants for widget dimensions and HUD clearances without Spina equivalents.

@@ -378,11 +378,12 @@ struct ScenaSwiftUIApp: App {
 
     var body: some Scene {
         Window(ScenaLocalized.appName, id: "main") {
+            let minSize = appModel.effectiveMainWindowMinSize
             MainShellView(app: appModel)
                 .environment(\.locale, appModel.uiLanguage.locale)
                 .frame(
-                    minWidth: ScenaTokens.Space.windowMinWidth,
-                    minHeight: ScenaTokens.Space.windowMinHeight
+                    minWidth: minSize.width,
+                    minHeight: minSize.height
                 )
         }
         .defaultLaunchBehavior(.presented)

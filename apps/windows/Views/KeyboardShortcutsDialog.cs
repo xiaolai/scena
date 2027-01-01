@@ -28,6 +28,10 @@ public static class KeyboardShortcutsDialog
                 new("Ctrl+I", LocalizedStrings.Get("shortcuts_winKeyboardshortcutsdialogToggleInspector10Band", "Toggle Inspector (10-Band EQ & Video)")),
                 new("Ctrl+U", LocalizedStrings.Get("openURL_streamTitle", "Open Stream URL")),
                 new("F / F11", LocalizedStrings.Get("a11y_toggleFullscreen", "Toggle fullscreen")),
+                new("Shift+F", LocalizedStrings.Get("shortcuts_fitWindowToVideo", "Fit Window to Video")),
+                new("Ctrl+Alt+1", LocalizedStrings.Get("shortcuts_actualVideoSize", "Actual Video Size (1×)")),
+                new("Ctrl+Alt+2", LocalizedStrings.Get("shortcuts_doubleVideoSize", "Double Video Size (2×)")),
+                new("Shift+C", LocalizedStrings.Get("shortcuts_autoCropBlackBars", "Toggle Auto-Crop Black Bars")),
                 new("Ctrl+Shift+M / P", LocalizedStrings.Get("shortcuts_winKeyboardshortcutsdialogToggleCompactMiniPlayer", "Toggle compact Mini-Player")),
                 new("Ctrl+/ · ?", LocalizedStrings.Get("shortcuts_winKeyboardshortcutsdialogShowKeyboardShortcuts", "Show keyboard shortcuts")),
             ]);

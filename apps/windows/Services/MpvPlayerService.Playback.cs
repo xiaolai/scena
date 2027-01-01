@@ -55,6 +55,14 @@ public sealed unsafe partial class MpvPlayerService
                 _startupWaitReleased = false;
                 Volatile.Write(ref _hasRenderedFrameForLoad, 0);
                 _videoRestoreAttempts = 0;
+                _rawVideoWidth = 0;
+                _rawVideoHeight = 0;
+                _outDisplayWidth = 0;
+                _outDisplayHeight = 0;
+                _lastEmittedDisplayWidth = 0;
+                _lastEmittedDisplayHeight = 0;
+                _lastCropSampleTimePos = -1;
+                ResetAutoCropLocked(includeCropDetect: _autoCropEnabled);
                 CancelStartupDeadline();
                 long gen = Interlocked.Increment(ref _loadGeneration);
                 double? estBps = isRemote
@@ -190,6 +198,14 @@ public sealed unsafe partial class MpvPlayerService
             CancelStartupDeadline();
             _hasObservedBufferState = false;
             _suppressEofAutoNext = true;
+            _rawVideoWidth = 0;
+            _rawVideoHeight = 0;
+            _outDisplayWidth = 0;
+            _outDisplayHeight = 0;
+            _lastEmittedDisplayWidth = 0;
+            _lastEmittedDisplayHeight = 0;
+            _lastCropSampleTimePos = -1;
+            ResetAutoCropLocked(includeCropDetect: false);
             MpvNative.Command(_mpv, "stop");
         }
         BandwidthMemory.Flush();
@@ -603,14 +619,72 @@ public sealed unsafe partial class MpvPlayerService
     public void SetVideoTransform(int rotateDegrees, bool flipH, bool flipV)
     {
         int rot = ((rotateDegrees % 360) + 360) % 360;
+        _videoFlipH = flipH;
+        _videoFlipV = flipV;
         lock (_handleLock)
         {
             if (_mpv == IntPtr.Zero || _disposed) return;
             MpvNative.SetPropertyString(_mpv, "video-rotate", rot.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            var vf = new List<string>();
-            if (flipH) vf.Add("hflip");
-            if (flipV) vf.Add("vflip");
-            MpvNative.SetPropertyString(_mpv, "vf", string.Join(",", vf));
+            SyncVideoFilterLocked(_autoCropEnabled && State.IsLoaded);
+        }
+    }
+
+    public void SetAutoCropBlackBars(bool enabled)
+    {
+        bool hadCrop = false;
+        _autoCropEnabled = enabled;
+        lock (_handleLock)
+        {
+            if (_mpv == IntPtr.Zero || _disposed)
+            {
+                if (!enabled)
+                {
+                    _cropFilter.Reset();
+                    hadCrop = _activeCropRect is not null;
+                    _activeCropRect = null;
+                }
+            }
+            else if (_mode == MpvRenderMode.Video)
+            {
+                _lastCropSampleTimePos = -1;
+                if (enabled)
+                {
+                    _cropFilter.Reset();
+                    SyncVideoFilterLocked(includeCropDetect: State.IsLoaded);
+                }
+                else
+                {
+                    hadCrop = _activeCropRect is not null;
+                    ResetAutoCropLocked(includeCropDetect: false);
+                }
+            }
+        }
+        if (hadCrop)
+        {
+            AutoCropRectChanged?.Invoke(this, null);
+        }
+    }
+
+    private void SyncVideoFilterLocked(bool includeCropDetect)
+    {
+        var vf = new List<string>(3);
+        if (_videoFlipH) vf.Add("hflip");
+        if (_videoFlipV) vf.Add("vflip");
+        if (includeCropDetect && _mode == MpvRenderMode.Video)
+        {
+            vf.Add(CropDetectStabilityFilter.FilterSpec);
+        }
+        _ = MpvNative.SetPropertyString(_mpv, "vf", string.Join(",", vf));
+    }
+
+    private void ResetAutoCropLocked(bool includeCropDetect)
+    {
+        _cropFilter.Reset();
+        _activeCropRect = null;
+        if (_mode == MpvRenderMode.Video && _mpv != IntPtr.Zero)
+        {
+            _ = MpvNative.SetPropertyString(_mpv, "video-crop", string.Empty);
+            SyncVideoFilterLocked(includeCropDetect);
         }
     }
 

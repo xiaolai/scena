@@ -82,7 +82,66 @@ public sealed partial class MainWindow
             args.Handled = true;
         };
         RootGrid.KeyboardAccelerators.Add(miniPlayerAccel);
+
+        // Fit Window to Video (Shift+F)
+        var fitWindowAccel = new KeyboardAccelerator
+        {
+            Key = VirtualKey.F,
+            Modifiers = VirtualKeyModifiers.Shift,
+        };
+        fitWindowAccel.Invoked += (_, args) =>
+        {
+            if (IsTextInputFocused() || !IsActiveCinemaStage()) return;
+            TryFitWindowToVideo(WindowFitSizingPolicy.PreserveArea, force: true, showOsd: true);
+            args.Handled = true;
+        };
+        RootGrid.KeyboardAccelerators.Add(fitWindowAccel);
+
+        // Actual Video Size 100% (Ctrl+Alt+1)
+        var actualSizeAccel = new KeyboardAccelerator
+        {
+            Key = VirtualKey.Number1,
+            Modifiers = VirtualKeyModifiers.Control | VirtualKeyModifiers.Menu,
+        };
+        actualSizeAccel.Invoked += (_, args) =>
+        {
+            if (!IsActiveCinemaStage()) return;
+            TryFitWindowToVideo(WindowFitSizingPolicy.Scale1x, force: true, showOsd: true);
+            args.Handled = true;
+        };
+        RootGrid.KeyboardAccelerators.Add(actualSizeAccel);
+
+        // Double Video Size 200% (Ctrl+Alt+2)
+        var doubleSizeAccel = new KeyboardAccelerator
+        {
+            Key = VirtualKey.Number2,
+            Modifiers = VirtualKeyModifiers.Control | VirtualKeyModifiers.Menu,
+        };
+        doubleSizeAccel.Invoked += (_, args) =>
+        {
+            if (!IsActiveCinemaStage()) return;
+            TryFitWindowToVideo(WindowFitSizingPolicy.Scale2x, force: true, showOsd: true);
+            args.Handled = true;
+        };
+        RootGrid.KeyboardAccelerators.Add(doubleSizeAccel);
+
+        // Toggle Auto-Crop Black Bars (Shift+C)
+        var autoCropAccel = new KeyboardAccelerator
+        {
+            Key = VirtualKey.C,
+            Modifiers = VirtualKeyModifiers.Shift,
+        };
+        autoCropAccel.Invoked += (_, args) =>
+        {
+            if (IsTextInputFocused() || !IsActiveCinemaStage()) return;
+            ToggleAutoCropBlackBarsFromShortcut();
+            args.Handled = true;
+        };
+        RootGrid.KeyboardAccelerators.Add(autoCropAccel);
     }
+
+    private bool IsTextInputFocused() =>
+        FocusManager.GetFocusedElement(RootGrid.XamlRoot) is TextBox or AutoSuggestBox or ComboBox or PasswordBox;
 
     private void SearchAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {

@@ -68,6 +68,9 @@ public sealed class AppPreferences
     public string SubtitleBackdropStyle { get; set; } = Spina.Generated.SpinaDefaults.SubtitleBackdropStyle;
     public bool SecondarySubtitleTopAnchored { get; set; } = Spina.Generated.SpinaDefaults.SecondarySubtitleTopAnchored;
     public bool ScreenshotIncludeSubtitles { get; set; } = Spina.Generated.SpinaDefaults.ScreenshotIncludeSubtitles;
+    public string WindowAspectFitMode { get; set; } = Spina.Generated.SpinaDefaults.WindowAspectFitMode;
+    public bool RestoreWindowOnLeaveVideo { get; set; } = Spina.Generated.SpinaDefaults.RestoreWindowOnLeaveVideo;
+    public bool AutoCropBlackBars { get; set; } = Spina.Generated.SpinaDefaults.AutoCropBlackBars;
     public string TubeWallLayoutStyle { get; set; } = Spina.Generated.SpinaDefaults.TubeWallLayoutStyle;
     public string TubeWallDirectorMode { get; set; } = Spina.Generated.SpinaDefaults.TubeWallDirectorMode;
     public double TubeWallMinHoldSec { get; set; } = Spina.Generated.SpinaDefaults.TubeWallMinHoldSec;

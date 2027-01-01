@@ -130,6 +130,15 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         AutoPauseAudioFocusCard.Description = LocalizedStrings.Get("settings_autoPauseAudioFocusDesc", "Automatically pause other Scena playback sources when starting a new one.");
         SingleClickPauseCard.Header = LocalizedStrings.Get("settings_singleClickPause", "Single-click video to play or pause");
         SingleClickPauseCard.Description = LocalizedStrings.Get("settings_singleClickPauseDesc", "Toggle play/pause on single click; double-click toggles fullscreen.");
+        WindowAspectFitCard.Header = LocalizedStrings.Get("settings_windowAspectFit", "Fit Window to Video Aspect");
+        WindowAspectFitCard.Description = LocalizedStrings.Get("settings_windowAspectFitDesc", "Automatically adapt the player window to match the active video aspect ratio.");
+        WindowFitOffItem.Content = LocalizedStrings.Get("settings_windowAspectFitOff", "Off");
+        WindowFitOnStartItem.Content = LocalizedStrings.Get("settings_windowAspectFitOnVideoStart", "On Video Start");
+        WindowFitAndLockItem.Content = LocalizedStrings.Get("settings_windowAspectFitAndLock", "Fit and Lock");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(WindowAspectFitCombo, LocalizedStrings.Get("settings_windowAspectFit", "Fit Window to Video Aspect"));
+        RestoreWindowOnLeaveVideoCard.Header = LocalizedStrings.Get("settings_restoreWindowOnLeaveVideo", "Restore window size when leaving video");
+        AutoCropBlackBarsCard.Header = LocalizedStrings.Get("settings_autoCropBlackBars", "Auto-crop black bars");
+        AutoCropBlackBarsCard.Description = LocalizedStrings.Get("settings_autoCropBlackBarsDesc", "Detect baked-in black bars and fit the window to the active picture area.");
         AudioDspExpander.Header = LocalizedStrings.Get("audio_dspSection", "Audio DSP");
         AudioDspExpander.Description = LocalizedStrings.Get("settings_winSettingspageRealTimeMpv10", "Real-time mpv 10-band EQ preset and audio delay.");
         AudioEqEnableCard.Header = LocalizedStrings.Get("audio_eqEnable", "10-Band EQ");
@@ -266,6 +275,7 @@ public sealed partial class SettingsPage : Page, IStagePageActions
         {
             SelectComboTag(TrayAnimationStyleCombo, ViewModel.TrayAnimationStyle);
             SelectComboTag(UiLanguageCombo, ViewModel.UiLanguage);
+            SelectComboTag(WindowAspectFitCombo, ViewModel.WindowAspectFitMode);
             SelectComboTag(AudioEqPresetCombo, ViewModel.AudioEQPreset);
             SelectComboTag(SubFontFamilyCombo, ViewModel.SubtitleFontFamily);
             SelectComboTag(SubFontWeightCombo, ViewModel.SubtitleFontWeight);
@@ -372,6 +382,12 @@ public sealed partial class SettingsPage : Page, IStagePageActions
     {
         if (!_suppressComboEvents && UiLanguageCombo.SelectedItem is ComboBoxItem item && item.Tag is string tag)
             ViewModel.UiLanguage = tag;
+    }
+
+    private void WindowAspectFitCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_suppressComboEvents && WindowAspectFitCombo.SelectedItem is ComboBoxItem item && item.Tag is string tag)
+            ViewModel.WindowAspectFitMode = tag;
     }
 
     private void AudioEqPresetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)

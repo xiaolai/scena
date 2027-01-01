@@ -363,6 +363,48 @@ public struct SettingsView: View {
                     )
                 )
             }
+            Section(ScenaLocalized.settingsWindowAspectFit) {
+                VStack(alignment: .leading, spacing: ScenaTokens.Space.xs) {
+                    Picker(
+                        ScenaLocalized.settingsWindowAspectFit,
+                        selection: Binding(
+                            get: { app.windowAspectFitMode },
+                            set: { app.windowAspectFitMode = $0 }
+                        )
+                    ) {
+                        ForEach(WindowAspectFitMode.allCases) { mode in
+                            Text(mode.displayName).tag(mode)
+                        }
+                    }
+                    Text(ScenaLocalized.settingsWindowAspectFitDesc)
+                        .font(.system(size: ScenaTokens.FontSize.caption))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Toggle(
+                    ScenaLocalized.settingsRestoreWindowOnLeaveVideo,
+                    isOn: Binding(
+                        get: { app.restoreWindowOnLeaveVideo },
+                        set: { app.restoreWindowOnLeaveVideo = $0 }
+                    )
+                )
+
+                Toggle(
+                    isOn: Binding(
+                        get: { app.autoCropBlackBars },
+                        set: { app.autoCropBlackBars = $0 }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: ScenaTokens.Space.badgePadV) {
+                        Text(ScenaLocalized.settingsAutoCropBlackBars)
+                        Text(ScenaLocalized.settingsAutoCropBlackBarsDesc)
+                            .font(.system(size: ScenaTokens.FontSize.caption))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
             Section(ScenaLocalized.audioDSPSection) {
                 AudioDSPControlsView(
                     session: app.session,

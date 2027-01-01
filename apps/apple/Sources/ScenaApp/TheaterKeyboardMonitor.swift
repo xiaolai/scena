@@ -36,6 +36,10 @@ final class TheaterKeyboardMonitor {
         case setLoopA
         case setLoopB
         case clearABLoop
+        case fitWindowToVideo
+        case actualVideoSize
+        case doubleVideoSize
+        case toggleAutoCropBlackBars
         case wallNextCut
         case wallToggleFavorite
         case wallBookmarkMoment
@@ -163,27 +167,41 @@ final class TheaterKeyboardMonitor {
             return nil
         }
 
-        if mods == [.command, .option] && scope == .tubeWall {
-            if event.keyCode == 51 || event.keyCode == 117 { // Cmd+Opt+Delete
-                return .wallRequestTrashHero
+        if mods == [.command, .option] {
+            if scope == .tubeWall {
+                if event.keyCode == 51 || event.keyCode == 117 { // Cmd+Opt+Delete
+                    return .wallRequestTrashHero
+                }
+                return nil
+            }
+            if scope == .cinema || scope == .miniPlayer {
+                let char = event.charactersIgnoringModifiers
+                if event.keyCode == 18 || char == "1" { return .actualVideoSize } // Cmd+Opt+1
+                if event.keyCode == 19 || char == "2" { return .doubleVideoSize } // Cmd+Opt+2
             }
             return nil
         }
 
         if mods == .shift {
+            guard scope == .cinema || scope == .miniPlayer else { return nil }
+            let lowerChar = event.charactersIgnoringModifiers?.lowercased()
+            if event.keyCode == 3 || lowerChar == "f" {
+                return .fitWindowToVideo // Shift+F
+            }
             guard scope == .cinema else { return nil }
             switch event.keyCode {
             case 33: return .previousChapter // Shift+[
             case 30: return .nextChapter     // Shift+]
             default: break
             }
-            guard let chars = event.charactersIgnoringModifiers?.lowercased(), chars.count == 1 else {
+            guard let chars = lowerChar, chars.count == 1 else {
                 return nil
             }
             switch chars {
             case "a": return .setLoopA
             case "b": return .setLoopB
-            case "c": return .clearABLoop
+            case "c": return .toggleAutoCropBlackBars
+            case "x": return .clearABLoop
             case "[", "{": return .previousChapter
             case "]", "}": return .nextChapter
             default: return nil

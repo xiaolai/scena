@@ -107,6 +107,9 @@ type Preferences struct {
 	CloseToTray                     bool                `json:"closeToTray,omitempty"`
 	WindowWidth                     int                 `json:"windowWidth,omitempty"`
 	WindowHeight                    int                 `json:"windowHeight,omitempty"`
+	WindowAspectFitMode             string              `json:"windowAspectFitMode,omitempty"`
+	RestoreWindowOnLeaveVideo       *bool               `json:"restoreWindowOnLeaveVideo,omitempty"`
+	AutoCropBlackBars               bool                `json:"autoCropBlackBars,omitempty"`
 	CustomUserAgentByChannel        map[string]string   `json:"customUserAgentByChannel,omitempty"`
 	WatchedLocalPaths               []string            `json:"watchedLocalPaths,omitempty"`
 	UpdateCheckETag                 string              `json:"updateCheckETag,omitempty"`

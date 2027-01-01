@@ -77,14 +77,18 @@ public sealed partial class CinemaStagePage
     private void InspectorToggleButton_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel.IsInspectorVisible) InspectorView.RefreshAll();
+        WindowHelper.MainWindow?.NotifyCinemaInspectorChanged(ViewModel.IsInspectorVisible);
         WakeHud();
     }
 
     private void InspectorView_CloseRequested(object sender, EventArgs e)
     {
         ViewModel.IsInspectorVisible = false;
+        WindowHelper.MainWindow?.NotifyCinemaInspectorChanged(false);
         WakeHud();
     }
+
+    internal void ShowWindowFitOsd(string message) => ShowOsd(message);
 
     private async void CinemaShortcutsButton_Click(object sender, RoutedEventArgs e)
     {

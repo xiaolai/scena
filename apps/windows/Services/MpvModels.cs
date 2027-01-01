@@ -22,6 +22,18 @@ public sealed class MpvFrameEventArgs : EventArgs
     }
 }
 
+public sealed class VideoDisplaySizeEventArgs : EventArgs
+{
+    public int Width { get; }
+    public int Height { get; }
+
+    public VideoDisplaySizeEventArgs(int width, int height)
+    {
+        Width = width;
+        Height = height;
+    }
+}
+
 public sealed class MpvStateSnapshot
 {
     public bool IsLoaded { get; init; }

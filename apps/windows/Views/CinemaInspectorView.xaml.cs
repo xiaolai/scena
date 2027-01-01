@@ -390,6 +390,7 @@ public sealed partial class CinemaInspectorView : UserControl
         if (!_suppressUi && _vm is not null && AspectCombo.SelectedItem is ComboBoxItem item && item.Tag is string aspect)
         {
             _vm.SetVideoAspect(aspect);
+            WindowHelper.MainWindow?.OnCinemaVideoAspectChanged();
         }
     }
 

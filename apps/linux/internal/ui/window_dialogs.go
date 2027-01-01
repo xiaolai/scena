@@ -8,6 +8,7 @@ import (
 	"codeberg.org/puregotk/puregotk/v4/adw"
 	"codeberg.org/puregotk/puregotk/v4/gdk"
 	"codeberg.org/puregotk/puregotk/v4/gtk"
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 	"github.com/xiaolai/scena/apps/linux/internal/extplugin"
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 	"github.com/xiaolai/scena/apps/linux/internal/state"
@@ -19,6 +20,23 @@ func (mw *MainWindow) attachKeyControllers(win *adw.ApplicationWindow) {
 	mw.onKeyPressed = func(_ gtk.EventControllerKey, keyval uint32, _ uint32, mods gdk.ModifierType) bool {
 		ctrl := (mods & gdk.ControlMaskValue) != 0
 		alt := (mods & gdk.AltMaskValue) != 0
+		switch resolveWindowFitShortcut(keyval, mods, mw.activeRoute.Kind) {
+		case shortcutToggleMiniWin:
+			if mw.Cinema != nil {
+				mw.Cinema.ToggleMiniPlayer()
+				return true
+			}
+		case shortcutActualSize1x:
+			if mw.Cinema != nil {
+				mw.fitCinemaWindow(coreabi.SizingPolicyScale1x, true, true)
+				return true
+			}
+		case shortcutDoubleSize2x:
+			if mw.Cinema != nil {
+				mw.fitCinemaWindow(coreabi.SizingPolicyScale2x, true, true)
+				return true
+			}
+		}
 		if alt && !ctrl {
 			if keyval == uint32(gdk.KEY_Left) {
 				return mw.NavigateBack()
@@ -27,7 +45,7 @@ func (mw *MainWindow) attachKeyControllers(win *adw.ApplicationWindow) {
 				return mw.NavigateForward()
 			}
 		}
-		if ctrl {
+		if ctrl && !alt {
 			switch keyval {
 			case 'f', 'F':
 				if mw.activeRoute.Kind == "recently-enjoyed" && mw.RecentlyEnjoyed != nil {

@@ -715,9 +715,8 @@ func (p *Player) SetVideoRotate(deg int) {
 func (p *Player) SetVideoFilter(vf string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if !p.closed {
-		p.setStringLocked("vf", vf)
-	}
+	p.baseVideoFilter = vf
+	p.applyVideoFilterLocked()
 }
 
 func (p *Player) ScreenshotToFile(destPath string) error {

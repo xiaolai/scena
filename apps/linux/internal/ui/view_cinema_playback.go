@@ -61,6 +61,11 @@ func (v *CinemaView) OpenMediaWithMeta(uriOrPath, title, subtitle, subtitlePath,
 	v.resetBufferingIndicator()
 	v.lastPreconnectKey = ""
 	v.hasShownFirstFrame = false
+	v.SetAutoCropBlackBars(v.app.Prefs.Snapshot().AutoCropBlackBars)
+	if v.mw != nil && v.mw.windowFit != nil {
+		v.mw.windowFit.ResetForNewMedia()
+		v.mw.updateCinemaMinSize()
+	}
 	if v.posterRev != nil && v.posterPic != nil {
 		if !audioOnly && artworkPath != "" && !mpv.IsRemoteHTTPURI(artworkPath) {
 			localArt := artworkPath
@@ -123,6 +128,9 @@ func (v *CinemaView) OpenMediaWithMeta(uriOrPath, title, subtitle, subtitlePath,
 	}
 	v.syncMiniPlayer()
 	v.updateQueueNavState()
+	if v.mw != nil {
+		v.mw.updateCinemaMinSize()
+	}
 
 	if subtitlePath != "" {
 		v.LoadSubtitleFile(subtitlePath, false, false)
@@ -436,6 +444,8 @@ func (v *CinemaView) Stop() {
 	v.activeEntryID = ""
 	v.lastPreconnectKey = ""
 	v.hasShownFirstFrame = false
+	v.lastFitDims = [2]float64{}
+	v.lastCropPollAt = time.Time{}
 	if v.posterRev != nil {
 		v.posterRev.SetRevealChild(false)
 	}
@@ -456,6 +466,7 @@ func (v *CinemaView) Stop() {
 	v.app.SyncSNIPlayback()
 	v.syncMiniPlayer()
 	if v.mw != nil {
+		v.mw.onLeaveCinemaForWindowFit()
 		v.mw.UpdateSidebarStatus()
 	}
 }
@@ -690,6 +701,7 @@ func (v *CinemaView) tick() {
 		}
 	}
 	v.refreshTracksIfChanged()
+	v.pollWindowFitAndCrop()
 	v.renderOnce(false)
 	if v.audioStage != nil && isAudioOnlyURI(v.activeURI) {
 		v.audioStage.UpdateMetadata(v.player.AudioMetadata())

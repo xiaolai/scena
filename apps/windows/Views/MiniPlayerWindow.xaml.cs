@@ -29,9 +29,29 @@ public sealed partial class MiniPlayerWindow : Window
     private bool _eventsSubscribed;
     private bool _isClosed;
     private bool _isAlwaysOnTop;
+    private bool _isAudioOnlyCollapsed;
+    private double? _lastFittedVideoRatio;
+    private double _lastVideoStageDipHeight;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Win32Rect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
 
     [DllImport("User32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr hWnd, out Win32Rect lpRect);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetClientRect(IntPtr hWnd, out Win32Rect lpRect);
 
     public MiniPlayerWindow(AppServices services, string activeTheme, Action onExpandRequested)
     {
@@ -76,7 +96,11 @@ public sealed partial class MiniPlayerWindow : Window
 
     private void UpdatePinLabel()
     {
-        string pinLabel = LocalizedStrings.Get("settings_presenceAndMiniPlayer", "Mini-Player");
+        string baseLabel = LocalizedStrings.Get("settings_keepMiniOnTop", "Keep Mini-Player always on top");
+        string stateLabel = _isAlwaysOnTop
+            ? LocalizedStrings.Get("a11y_on", "On")
+            : LocalizedStrings.Get("a11y_off", "Off");
+        string pinLabel = $"{baseLabel}: {stateLabel}";
         ToolTipService.SetToolTip(MiniPinButton, pinLabel);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(MiniPinButton, pinLabel);
         MiniPinIcon.Glyph = _isAlwaysOnTop ? "\uE718" : "\uE77A";
@@ -173,6 +197,7 @@ public sealed partial class MiniPlayerWindow : Window
         var player = _services.CinemaPlayer;
         player.FrameAvailable += Player_FrameAvailable;
         player.StateChanged += Player_StateChanged;
+        player.VideoDisplaySizeChanged += Player_VideoDisplaySizeChanged;
         _eventsSubscribed = true;
     }
 
@@ -185,7 +210,23 @@ public sealed partial class MiniPlayerWindow : Window
         var player = _services.CinemaPlayer;
         player.FrameAvailable -= Player_FrameAvailable;
         player.StateChanged -= Player_StateChanged;
+        player.VideoDisplaySizeChanged -= Player_VideoDisplaySizeChanged;
         _eventsSubscribed = false;
+    }
+
+    private void Player_VideoDisplaySizeChanged(object? sender, VideoDisplaySizeEventArgs e)
+    {
+        if (_isClosed || e.Width <= 0 || e.Height <= 0)
+        {
+            return;
+        }
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (!_isClosed)
+            {
+                FitMiniPlayerForVideo(e.Width, e.Height);
+            }
+        });
     }
 
     private void MiniRootGrid_Loaded(object sender, RoutedEventArgs e)
@@ -341,6 +382,159 @@ public sealed partial class MiniPlayerWindow : Window
         MiniTimeText.Text = snapshot.DurationSeconds > 0
             ? $"{pos} / {FormatTime(snapshot.DurationSeconds)}"
             : pos;
+
+        bool isAudioOnly = snapshot.IsLoaded
+            && snapshot.VideoWidth <= 0
+            && snapshot.VideoHeight <= 0
+            && string.IsNullOrWhiteSpace(snapshot.VideoCodec);
+        if (isAudioOnly)
+        {
+            SetAudioOnlyCollapsed(true);
+        }
+        else if (snapshot.VideoWidth > 0 && snapshot.VideoHeight > 0)
+        {
+            SetAudioOnlyCollapsed(false);
+            FitMiniPlayerForVideo(snapshot.VideoWidth, snapshot.VideoHeight);
+        }
+    }
+
+    private double GetWindowDpiScale()
+    {
+        IntPtr hwnd = WindowNative.GetWindowHandle(this);
+        double scale = hwnd != IntPtr.Zero ? GetDpiForWindow(hwnd) / 96.0 : 1.0;
+        return double.IsFinite(scale) && scale > 0 ? scale : 1.0;
+    }
+
+    private WindowFitSize MeasureOsBorderInsetsPx()
+    {
+        IntPtr hwnd = WindowNative.GetWindowHandle(this);
+        if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var wr) || !GetClientRect(hwnd, out var cr))
+        {
+            return new WindowFitSize(0, 0);
+        }
+        return WindowFitGeometryHelper.ComputeOsBorderInsets(
+            wr.Right - wr.Left,
+            wr.Bottom - wr.Top,
+            cr.Right - cr.Left,
+            cr.Bottom - cr.Top);
+    }
+
+    private void SetAudioOnlyCollapsed(bool collapsed)
+    {
+        if (_isAudioOnlyCollapsed == collapsed)
+        {
+            return;
+        }
+        _isAudioOnlyCollapsed = collapsed;
+        double scale = GetWindowDpiScale();
+        var border = MeasureOsBorderInsetsPx();
+
+        if (collapsed)
+        {
+            _lastVideoStageDipHeight = Math.Max(
+                SpinaResources.Double("ScenaSpaceMiniDefaultHeight", 236),
+                MiniRootGrid.ActualHeight);
+            MiniVideoSwapChainPanel.Visibility = Visibility.Collapsed;
+            MiniVideoImage.Visibility = Visibility.Collapsed;
+            double barDipH = SpinaResources.Double("ScenaMiniPlayerTitleBarHeight", 32)
+                + SpinaResources.Double("ScenaSpaceMiniPlaySize", 28)
+                + SpinaResources.Double("ScenaSpaceControlMd", 32);
+            int targetH = (int)Math.Round(barDipH * scale + border.Height);
+            if (AppWindow.Presenter is OverlappedPresenter op)
+            {
+                op.PreferredMinimumHeight = Math.Max(1, targetH);
+                op.PreferredMaximumHeight = Math.Max(targetH, (int)Math.Round(barDipH * scale + border.Height));
+            }
+            AppWindow.Resize(new SizeInt32(AppWindow.Size.Width, targetH));
+            _lastFittedVideoRatio = null;
+        }
+        else
+        {
+            SyncVideoSurfaceMode();
+            double minH = SpinaResources.Double("ScenaSpaceMiniMinHeight", 158);
+            if (AppWindow.Presenter is OverlappedPresenter op)
+            {
+                op.PreferredMinimumHeight = (int)Math.Round(minH * scale + border.Height);
+                op.PreferredMaximumHeight = (int)Math.Round(MaxMiniDipHeight * scale + border.Height);
+            }
+            if (_lastVideoStageDipHeight > 0)
+            {
+                AppWindow.Resize(new SizeInt32(
+                    AppWindow.Size.Width,
+                    (int)Math.Round(_lastVideoStageDipHeight * scale + border.Height)));
+            }
+        }
+    }
+
+    private void FitMiniPlayerForVideo(int videoDw, int videoDh)
+    {
+        if (_isClosed || _isAudioOnlyCollapsed || videoDw <= 0 || videoDh <= 0 || !_services.Kernel.IsAvailable)
+        {
+            return;
+        }
+        if (AppWindow.Presenter is not OverlappedPresenter op || op.State != OverlappedPresenterState.Restored)
+        {
+            return;
+        }
+
+        double scale = GetWindowDpiScale();
+        var border = MeasureOsBorderInsetsPx();
+        var pos = AppWindow.Position;
+        var size = AppWindow.Size;
+        if (size.Width <= 0 || size.Height <= 0)
+        {
+            return;
+        }
+
+        WindowFitRect workArea;
+        try
+        {
+            var wa = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+            workArea = new WindowFitRect(wa.X, wa.Y, wa.Width, wa.Height);
+        }
+        catch
+        {
+            workArea = new WindowFitRect(0, 0, 1920, 1080);
+        }
+
+        double minW = SpinaResources.Double("ScenaSpaceMiniMinWidth", 280) * scale;
+        double minH = SpinaResources.Double("ScenaSpaceMiniMinHeight", 158) * scale;
+        var req = new FitVideoAspectRequest(
+            VideoDw: videoDw,
+            VideoDh: videoDh,
+            RotationDeg: 0,
+            AspectOverride: null,
+            CropRect: null,
+            CurrentWindowRect: new WindowFitRect(pos.X, pos.Y, size.Width, size.Height),
+            ChromeInsets: new WindowFitInsets(0, 0, 0, 0),
+            OsBorderInsets: border,
+            WorkAreaRect: workArea,
+            MinStageSize: new WindowFitSize(Math.Round(minW), Math.Round(minH)),
+            MaxStageSize: new WindowFitSize(Math.Round(MaxMiniDipWidth * scale), Math.Round(MaxMiniDipHeight * scale)),
+            MaxFillFraction: 0.88,
+            SizingPolicy: WindowFitSizingPolicy.PreserveArea.ToWireString(),
+            PreferredStageArea: null,
+            LastFittedRatio: _lastFittedVideoRatio,
+            Epsilon: 0.01,
+            Force: false);
+
+        try
+        {
+            var resp = _services.Kernel.FitVideoAspect(req);
+            _lastFittedVideoRatio = resp.EffectiveRatio;
+            if (resp.ShouldResize)
+            {
+                AppWindow.MoveAndResize(new RectInt32(
+                    (int)Math.Round(resp.TargetWindowRect.X),
+                    (int)Math.Round(resp.TargetWindowRect.Y),
+                    Math.Max(1, (int)Math.Round(resp.TargetWindowRect.Width)),
+                    Math.Max(1, (int)Math.Round(resp.TargetWindowRect.Height))));
+            }
+        }
+        catch
+        {
+            // Leave current Mini-Player size unchanged if kernel call fails.
+        }
     }
 
     private static string FormatTime(double seconds)

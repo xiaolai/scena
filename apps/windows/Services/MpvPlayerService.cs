@@ -27,6 +27,8 @@ public sealed unsafe partial class MpvPlayerService : IDisposable
     private const ulong ObsPausedForCache = 8;
     private const ulong ObsCacheBufferingState = 9;
     private const ulong ObsCacheSpeed = 10;
+    private const ulong ObsDisplayWidth = 11;
+    private const ulong ObsDisplayHeight = 12;
 
     private readonly object _handleLock = new();
     private readonly object _deadlineLock = new();
@@ -72,6 +74,18 @@ public sealed unsafe partial class MpvPlayerService : IDisposable
     private long _loadGeneration;
     private CancellationTokenSource? _startupDeadlineCts;
     private string _activeAudioDevice = "auto";
+    private readonly CropDetectStabilityFilter _cropFilter = new();
+    private volatile bool _autoCropEnabled;
+    private int _rawVideoWidth;
+    private int _rawVideoHeight;
+    private int _outDisplayWidth;
+    private int _outDisplayHeight;
+    private int _lastEmittedDisplayWidth;
+    private int _lastEmittedDisplayHeight;
+    private double _lastCropSampleTimePos = -1;
+    private bool _videoFlipH;
+    private bool _videoFlipV;
+    private CropRectPx? _activeCropRect;
 
     public const double MinSpeed = 0.25;
     public const double MaxSpeed = 4.0;
@@ -145,6 +159,11 @@ public sealed unsafe partial class MpvPlayerService : IDisposable
     public event EventHandler<string>? FileLoaded;
     public event EventHandler<string>? EndOfFileReached;
     public event EventHandler<string>? PlaybackError;
+    public event EventHandler<VideoDisplaySizeEventArgs>? VideoDisplaySizeChanged;
+    public event EventHandler<CropRectPx?>? AutoCropRectChanged;
+
+    public bool IsAutoCropBlackBarsEnabled => _autoCropEnabled;
+    public CropRectPx? ActiveCropRect => _activeCropRect;
 
     public MpvPlayerService(MpvRenderMode mode = MpvRenderMode.Video, int initialWidth = 1280, int initialHeight = 720)
     {
@@ -235,6 +254,8 @@ public sealed unsafe partial class MpvPlayerService : IDisposable
         MpvNative.ObserveProperty(_mpv, ObsHwdec, "hwdec-current", MpvNative.MpvFormatString);
         MpvNative.ObserveProperty(_mpv, ObsWidth, "width", MpvNative.MpvFormatInt64);
         MpvNative.ObserveProperty(_mpv, ObsHeight, "height", MpvNative.MpvFormatInt64);
+        MpvNative.ObserveProperty(_mpv, ObsDisplayWidth, "video-out-params/dw", MpvNative.MpvFormatInt64);
+        MpvNative.ObserveProperty(_mpv, ObsDisplayHeight, "video-out-params/dh", MpvNative.MpvFormatInt64);
         MpvNative.ObserveProperty(_mpv, ObsTitle, "media-title", MpvNative.MpvFormatString);
         MpvNative.ObserveProperty(_mpv, ObsPausedForCache, "paused-for-cache", MpvNative.MpvFormatFlag);
         MpvNative.ObserveProperty(_mpv, ObsCacheBufferingState, "cache-buffering-state", MpvNative.MpvFormatInt64);

@@ -16,6 +16,8 @@ type miniVideoPreview struct {
 	picture      *gtk.Picture
 	subtitleLbl  *gtk.Label
 	showingVideo bool
+	lastWidth    int32
+	lastHeight   int32
 	onHide       func(gtk.Widget)
 }
 
@@ -124,16 +126,28 @@ func (v *CinemaView) ApplySubtitleStyle() {
 	}
 }
 
+// ToggleMiniPlayer shows or hides the detached Mini-Player window (Ctrl+Shift+M).
+func (v *CinemaView) ToggleMiniPlayer() {
+	if v == nil {
+		return
+	}
+	if v.miniWin != nil && v.miniWin.GetVisible() {
+		if v.surface != nil {
+			v.surface.SetPreviewActive(false)
+		}
+		v.miniWin.SetVisible(false)
+		return
+	}
+	v.ShowMiniPlayer()
+}
+
 func (v *CinemaView) ShowMiniPlayer() {
 	if v.miniWin == nil {
 		win := adw.NewWindow()
 		win.SetTitle(state.Tr("nav.miniPlayer", "Mini-Player"))
 		showVideo := miniPlayerShowsVideo(v.activeURI)
-		if showVideo {
-			win.SetDefaultSize(420, 350)
-		} else {
-			win.SetDefaultSize(420, 170)
-		}
+		initW, initH := miniPlayerWindowSize(showVideo, v.miniVideoAspectRatio())
+		win.SetDefaultSize(initW, initH)
 		win.SetTransientFor(&v.mw.Win.Window)
 		win.SetHideOnClose(true)
 		tv := adw.NewToolbarView()
@@ -144,7 +158,7 @@ func (v *CinemaView) ShowMiniPlayer() {
 
 		videoBox := gtk.NewBox(gtk.OrientationVerticalValue, 0)
 		videoBox.AddCssClass("scena-cinema-root")
-		videoBox.SetSizeRequest(-1, sizeMiniVideoHeight)
+		videoBox.SetSizeRequest(-1, -1)
 		videoBox.SetHexpand(true)
 		videoBox.SetVexpand(true)
 		videoBox.SetVisible(showVideo)
@@ -179,6 +193,8 @@ func (v *CinemaView) ShowMiniPlayer() {
 			picture:      miniPic,
 			subtitleLbl:  subLbl,
 			showingVideo: showVideo,
+			lastWidth:    initW,
+			lastHeight:   initH,
 		}
 		pv.onHide = func(_ gtk.Widget) {
 			if v.surface != nil {
@@ -345,14 +361,14 @@ func (v *CinemaView) syncMiniPlayer() {
 		v.miniPreview.subtitleLbl.SetText(sub)
 		v.miniPreview.subtitleLbl.SetVisible(sub != "")
 		v.miniPreview.videoBox.SetVisible(showVideo)
-		if showVideo != v.miniPreview.showingVideo {
+		v.miniPreview.videoBox.SetSizeRequest(-1, -1)
+		targetW, targetH := miniPlayerWindowSize(showVideo, v.miniVideoAspectRatio())
+		if showVideo != v.miniPreview.showingVideo || targetW != v.miniPreview.lastWidth || targetH != v.miniPreview.lastHeight {
 			v.miniPreview.showingVideo = showVideo
+			v.miniPreview.lastWidth = targetW
+			v.miniPreview.lastHeight = targetH
 			if v.miniWin != nil {
-				if showVideo {
-					v.miniWin.SetDefaultSize(420, 350)
-				} else {
-					v.miniWin.SetDefaultSize(420, 170)
-				}
+				v.miniWin.SetDefaultSize(targetW, targetH)
 			}
 		}
 		if !showVideo {

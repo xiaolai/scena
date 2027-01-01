@@ -26,6 +26,7 @@ public struct MainShellView: View {
     @State private var syncFallbackTask: Task<Void, Never>?
     @State private var hudHeight: CGFloat = ScenaTokens.Space.none
     @State private var stageHeight: CGFloat = ScenaTokens.Space.windowDefaultHeight
+    @State private var stageWidth: CGFloat = ScenaTokens.Space.windowDefaultWidth
     @Environment(\.dismissWindow) private var dismissWindow
 
     public init(app: AppModel) {
@@ -67,11 +68,17 @@ public struct MainShellView: View {
             WindowGeometryBridge(
                 store: app.windowGeometryStore,
                 kind: .main(
-                    minSize: NSSize(
-                        width: ScenaTokens.Space.windowMinWidth,
-                        height: ScenaTokens.Space.windowMinHeight
-                    )
-                )
+                    minSize: app.effectiveMainWindowMinSize
+                ),
+                onWindowAttached: { window in
+                    app.windowAspectController.attach(window: window) {
+                        reduceMotion
+                    }
+                    app.syncWindowAspectState()
+                },
+                shouldPersistFrame: { _ in
+                    app.windowAspectController.shouldPersistCurrentMainFrame
+                }
             )
         )
         .inspector(isPresented: $app.inspectorVisible) {
@@ -100,6 +107,25 @@ public struct MainShellView: View {
         }
         .onChange(of: chrome.effectiveSidebarVisible) { _, shouldShow in
             applySidebarVisibility(shouldShow)
+            app.syncWindowAspectState()
+        }
+        .onChange(of: app.inspectorVisible) { _, _ in
+            app.syncWindowAspectState()
+        }
+        .onChange(of: app.workspaceMode) { _, _ in
+            app.syncWindowAspectState()
+        }
+        .onChange(of: app.session.currentURL) { _, _ in
+            app.syncWindowAspectState()
+        }
+        .onChange(of: app.session.isAudioOnly) { _, _ in
+            app.syncWindowAspectState()
+        }
+        .onChange(of: app.session.videoTransform) { _, _ in
+            app.syncWindowAspectState()
+        }
+        .onChange(of: app.session.videoDisplayDimensionsRevision) { _, _ in
+            app.syncWindowAspectState()
         }
         .onChange(of: columnVisibility) { _, newValue in
             if isSyncingVisibility || newValue == pendingProgrammaticVisibility {
@@ -520,7 +546,8 @@ public struct MainShellView: View {
             }
 
             if isHUDShown {
-                TransportHUDView(app: app, isVisible: isHUDShown) {
+                let isCompactHUD = stageWidth < ScenaTokens.Space.cinemaCompactHudBreakpoint
+                TransportHUDView(app: app, isVisible: isHUDShown, stageWidth: stageWidth) {
                     openWindow(id: "mini-player")
                 }
                 .onGeometryChange(for: CGFloat.self) { proxy in
@@ -528,16 +555,19 @@ public struct MainShellView: View {
                 } action: { newHeight in
                     hudHeight = newHeight
                 }
-                .padding(.horizontal, ScenaTokens.Space.lg)
+                .padding(.horizontal, isCompactHUD ? ScenaTokens.Space.sm : ScenaTokens.Space.lg)
                 .padding(.bottom, ScenaTokens.Space.hudBottomOffset)
                 .transition(.opacity)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.height
-        } action: { newHeight in
-            if newHeight > 0 {
-                stageHeight = newHeight
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { newSize in
+            if newSize.height > 0 {
+                stageHeight = newSize.height
+            }
+            if newSize.width > 0 {
+                stageWidth = newSize.width
             }
         }
         .animation(fadeAnim, value: isHUDShown)
@@ -749,6 +779,18 @@ public struct MainShellView: View {
             return true
         case .clearABLoop:
             app.clearABLoopWithOSD()
+            return true
+        case .fitWindowToVideo:
+            app.fitWindowToVideoWithOSD(policy: .preserveArea, targetWindow: window)
+            return true
+        case .actualVideoSize:
+            app.fitWindowToVideoWithOSD(policy: .scale1x, targetWindow: window)
+            return true
+        case .doubleVideoSize:
+            app.fitWindowToVideoWithOSD(policy: .scale2x, targetWindow: window)
+            return true
+        case .toggleAutoCropBlackBars:
+            app.toggleAutoCropBlackBarsWithOSD()
             return true
         case .wallNextCut:
             app.tubeWallPlugin.controller.triggerNextCut()

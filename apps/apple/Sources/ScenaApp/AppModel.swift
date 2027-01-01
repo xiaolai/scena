@@ -37,6 +37,9 @@ public final class AppModel {
     public static let lastUsedWebChannelDefaultsKey = "lastUsedWebChannelID"
     public static let defaultPlaybackRateDefaultsKey = "defaultPlaybackRate"
     public static let defaultLoopEnabledDefaultsKey = "defaultLoopEnabled"
+    public static let windowAspectFitModeDefaultsKey = "windowAspectFitMode"
+    public static let restoreWindowOnLeaveVideoDefaultsKey = "restoreWindowOnLeaveVideo"
+    public static let autoCropBlackBarsDefaultsKey = "autoCropBlackBars"
 
     struct ActivePlaybackMeta {
         let entryID: String
@@ -63,6 +66,7 @@ public final class AppModel {
     public let audioOutputDeviceManager: AudioOutputDeviceManager
     public let sleepTimer: SleepTimerController
     public let windowGeometryStore: WindowGeometryStore
+    public let windowAspectController: CinemaWindowAspectController
     public let ratingsService: RatingsService
     public let doubanSecretStore: any SecretStore
     var prePodcastPlaybackRate: Double?
@@ -213,6 +217,24 @@ public final class AppModel {
     public var screenshotIncludeSubtitles: Bool = ScenaTokens.Defaults.screenshotIncludeSubtitles {
         didSet {
             userDefaults.set(screenshotIncludeSubtitles, forKey: Self.screenshotIncludeSubtitlesDefaultsKey)
+        }
+    }
+    public var windowAspectFitMode: WindowAspectFitMode = WindowAspectFitMode.parse(ScenaTokens.Defaults.windowAspectFitMode) {
+        didSet {
+            userDefaults.set(windowAspectFitMode.rawValue, forKey: Self.windowAspectFitModeDefaultsKey)
+            if hasFinishedInit { syncWindowAspectState() }
+        }
+    }
+    public var restoreWindowOnLeaveVideo: Bool = ScenaTokens.Defaults.restoreWindowOnLeaveVideo {
+        didSet {
+            userDefaults.set(restoreWindowOnLeaveVideo, forKey: Self.restoreWindowOnLeaveVideoDefaultsKey)
+            if hasFinishedInit { syncWindowAspectState() }
+        }
+    }
+    public var autoCropBlackBars: Bool = ScenaTokens.Defaults.autoCropBlackBars {
+        didSet {
+            userDefaults.set(autoCropBlackBars, forKey: Self.autoCropBlackBarsDefaultsKey)
+            session.setAutoCropBlackBars(autoCropBlackBars)
         }
     }
     public var osdMessage: PlaybackOSDMessage?
@@ -367,6 +389,20 @@ public final class AppModel {
         } else {
             self.screenshotIncludeSubtitles = ScenaTokens.Defaults.screenshotIncludeSubtitles
         }
+        let savedFitMode = userDefaults.string(forKey: Self.windowAspectFitModeDefaultsKey)
+        self.windowAspectFitMode = WindowAspectFitMode.parse(savedFitMode ?? ScenaTokens.Defaults.windowAspectFitMode)
+        if userDefaults.object(forKey: Self.restoreWindowOnLeaveVideoDefaultsKey) != nil {
+            self.restoreWindowOnLeaveVideo = userDefaults.bool(forKey: Self.restoreWindowOnLeaveVideoDefaultsKey)
+        } else {
+            self.restoreWindowOnLeaveVideo = ScenaTokens.Defaults.restoreWindowOnLeaveVideo
+        }
+        let savedAutoCrop: Bool
+        if userDefaults.object(forKey: Self.autoCropBlackBarsDefaultsKey) != nil {
+            savedAutoCrop = userDefaults.bool(forKey: Self.autoCropBlackBarsDefaultsKey)
+        } else {
+            savedAutoCrop = ScenaTokens.Defaults.autoCropBlackBars
+        }
+        self.autoCropBlackBars = savedAutoCrop
         let savedAutoNext: Bool = userDefaults.object(forKey: Self.autoNextEpisodeDefaultsKey) != nil
             ? userDefaults.bool(forKey: Self.autoNextEpisodeDefaultsKey)
             : ScenaTokens.Defaults.autoNextEpisode
@@ -383,6 +419,7 @@ public final class AppModel {
         self.audioOutputDeviceManager = AudioOutputDeviceManager()
         self.sleepTimer = SleepTimerController()
         self.windowGeometryStore = WindowGeometryStore(defaults: userDefaults)
+        self.windowAspectController = CinemaWindowAspectController(geometryStore: self.windowGeometryStore)
 
         let savedDefaultRate: Double = userDefaults.object(forKey: Self.defaultPlaybackRateDefaultsKey) != nil
             ? PlaybackRatePreset.clamp(userDefaults.double(forKey: Self.defaultPlaybackRateDefaultsKey))
@@ -403,6 +440,7 @@ public final class AppModel {
             loadedSubtitleAppearance,
             secondaryTopAnchored: loadedSecondaryTopAnchored
         )
+        playback.setAutoCropBlackBars(savedAutoCrop)
         self.session = playback
         let supportDir = appSupportDir
         let historyStore = WatchHistoryStore(appSupportDir: supportDir)
@@ -597,6 +635,9 @@ public final class AppModel {
         }
         playback.onNowPlayingStateChanged = { [weak self] in
             self?.syncNowPlaying()
+        }
+        playback.onVideoDisplayDimensionsChanged = { [weak self] in
+            self?.syncWindowAspectState()
         }
         playback.onMediaChanged = { [weak manager, weak self] url in
             manager?.notifyMediaChanged(url: url)

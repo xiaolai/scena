@@ -7,6 +7,62 @@ namespace Scena.Windows.ViewModels;
 
 public sealed partial class SettingsViewModel
 {
+    public string WindowAspectFitMode
+    {
+        get => _windowAspectFitMode;
+        set
+        {
+            string normalized = WindowAspectFitModes.Normalize(value);
+            if (string.Equals(_windowAspectFitMode, normalized, StringComparison.OrdinalIgnoreCase)) return;
+            if (!_services.Preferences.Update(p => p.WindowAspectFitMode = normalized))
+            {
+                ReportError("Failed to save window aspect fit preference.");
+                OnPropertyChanged();
+                return;
+            }
+            _windowAspectFitMode = normalized;
+            OnPropertyChanged();
+            _services.NotifyPreferencesChanged();
+        }
+    }
+
+    public bool RestoreWindowOnLeaveVideo
+    {
+        get => _restoreWindowOnLeaveVideo;
+        set
+        {
+            if (_restoreWindowOnLeaveVideo == value) return;
+            if (!_services.Preferences.Update(p => p.RestoreWindowOnLeaveVideo = value))
+            {
+                ReportError("Failed to save restore window preference.");
+                OnPropertyChanged();
+                return;
+            }
+            _restoreWindowOnLeaveVideo = value;
+            OnPropertyChanged();
+            _services.NotifyPreferencesChanged();
+        }
+    }
+
+    public bool AutoCropBlackBars
+    {
+        get => _autoCropBlackBars;
+        set
+        {
+            if (_autoCropBlackBars == value) return;
+            if (!_services.Preferences.Update(p => p.AutoCropBlackBars = value))
+            {
+                ReportError("Failed to save auto-crop black bars preference.");
+                OnPropertyChanged();
+                return;
+            }
+            _autoCropBlackBars = value;
+            _services.CinemaPlayer.SetAutoCropBlackBars(value);
+            OnPropertyChanged();
+            _services.NotifyPreferencesChanged();
+        }
+    }
+
     public bool AudioEQEnabled
     {
         get => _audioEQEnabled;

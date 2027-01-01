@@ -171,6 +171,7 @@ func (p *Player) Stop() {
 	p.mediaURI = ""
 	p.eof.reset(false)
 	p.videoRestoreGuard.reset()
+	p.clearCropDetectStateLocked()
 	p.audioDisconnectFired = false
 	p.lastResolvedAudioDevice = ""
 	p.lastAudioDevices = nil

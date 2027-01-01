@@ -220,6 +220,7 @@ public sealed partial class MainWindow
         }
         ContentFrame.Visibility = Visibility.Collapsed;
         PersistentWebStage.ActivateChannel(channel, targetUrl);
+        HandleWindowFitRouteChanged(isCinema: false);
     }
 
     private sealed class ChannelNavIndicator
@@ -753,6 +754,7 @@ public sealed partial class MainWindow
     {
         SyncChromeFromActivePage(e.Content, e.Parameter);
         UpdateBackButtonState();
+        HandleWindowFitRouteChanged(isCinema: !IsWebStageVisible && e.Content is CinemaStagePage);
     }
 
     private void SyncChromeFromActivePage(object? content, object? parameter)

@@ -150,6 +150,8 @@ extension AVFoundationBackend {
 
             if let w = width, let h = height, w > 0, h > 0 {
                 naturalVideoAspectRatio = Double(w) / Double(h)
+                effectiveDisplayDimensions = (width: w, height: h)
+                delegate?.engineDidUpdateVideoDisplayDimensions(width: w, height: h)
             }
             artworkData = metaArtwork
             primaryAudioTrack = firstAudioTrack

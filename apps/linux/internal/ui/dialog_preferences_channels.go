@@ -553,6 +553,20 @@ func (h *PreferencesDialogHolder) Refresh() {
 	}
 	h.autoNextRow.SetActive(snap.AutoNextEpisode)
 	h.loopRow.SetActive(snap.LoopEnabled)
+	if h.windowFitRow != nil {
+		mode := h.app.Prefs.WindowAspectFitMode()
+		if idx := slices.Index(windowFitModeIDs, mode); idx >= 0 {
+			h.windowFitRow.SetSelected(uint32(idx))
+		} else {
+			h.windowFitRow.SetSelected(1)
+		}
+	}
+	if h.restoreWindowRow != nil {
+		h.restoreWindowRow.SetActive(h.app.Prefs.RestoreWindowOnLeaveVideo())
+	}
+	if h.autoCropRow != nil {
+		h.autoCropRow.SetActive(snap.AutoCropBlackBars)
+	}
 	if h.trayAnimRow != nil {
 		switch h.app.Prefs.TrayAnimationStyle() {
 		case "depth_shimmer":

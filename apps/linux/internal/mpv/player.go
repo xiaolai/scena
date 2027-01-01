@@ -80,6 +80,9 @@ type Player struct {
 	lastAudioDevices        []AudioDevice
 	audioDisconnectFired    bool
 	lastAudioDevCheck       time.Time
+	baseVideoFilter         string
+	autoCropEnabled         bool
+	cropFilter              *CropDetectStabilityFilter
 }
 
 type eofEdgeTracker struct {
@@ -172,6 +175,7 @@ func NewCore(width, height int) (*Player, error) {
 		frameBuf:          make([]byte, width*height*4),
 		bandwidth:         NewBandwidthMemoryStore(""),
 		videoRestoreGuard: newVideoTrackRecoveryGuard(maxVideoTrackRestoreRetries),
+		cropFilter:        NewCropDetectStabilityFilter(),
 	}, nil
 }
 
@@ -532,6 +536,7 @@ func (p *Player) LoadAt(uriOrPath string, startSec float64) error {
 	gen := p.loadGen
 	p.startupWaitReleased = false
 	p.videoRestoreGuard.reset()
+	p.clearCropDetectStateLocked()
 	p.audioDisconnectFired = false
 	p.lastResolvedAudioDevice = ""
 	p.lastAudioDevices = nil

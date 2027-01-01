@@ -104,6 +104,7 @@ public sealed partial class MainWindow : Window
 
         IntPtr hwnd = WindowNative.GetWindowHandle(this);
         InitializeTrayAndSmtc(hwnd);
+        InitializeWindowFit(hwnd);
         AppWindow.Changed += (_, args) =>
         {
             if (args.DidPresenterChange)
@@ -112,6 +113,7 @@ public sealed partial class MainWindow : Window
                 _trayIcon?.SetFullscreenSuspended(isFullscreen);
                 ApplyWebChannelFullscreenTransition(_webChannelFullscreen.OnWindowPresenterChanged(isFullscreen));
             }
+            HandleWindowFitAppWindowChanged(args);
         };
         AppWindow.Closing += (_, args) =>
         {
@@ -138,6 +140,7 @@ public sealed partial class MainWindow : Window
             UpdateKeepAwake(false);
             CancelQuitArm(hideBanner: false);
             PersistentWebStage.DisposeAllSessions();
+            TeardownWindowFit();
             _smtc?.Dispose();
             _smtc = null;
             _trayIcon?.Dispose();

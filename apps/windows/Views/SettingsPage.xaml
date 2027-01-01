@@ -247,6 +247,26 @@
                         </ctk:SettingsExpander.Items>
                     </ctk:SettingsExpander>
 
+                    <ctk:SettingsCard x:Name="WindowAspectFitCard" Header="" Description="">
+                        <ctk:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE740;" />
+                        </ctk:SettingsCard.HeaderIcon>
+                        <ComboBox x:Name="WindowAspectFitCombo"
+                                  MinWidth="{StaticResource ScenaSpaceRegionMinWidth}"
+                                  SelectionChanged="WindowAspectFitCombo_SelectionChanged"
+                                  AutomationProperties.AutomationId="SettingsWindowAspectFitCombo">
+                            <ComboBoxItem x:Name="WindowFitOffItem" Content="" Tag="off" />
+                            <ComboBoxItem x:Name="WindowFitOnStartItem" Content="" Tag="onVideoStart" />
+                            <ComboBoxItem x:Name="WindowFitAndLockItem" Content="" Tag="fitAndLock" />
+                        </ComboBox>
+                    </ctk:SettingsCard>
+                    <ctk:SettingsCard x:Name="RestoreWindowOnLeaveVideoCard" Header="">
+                        <ToggleSwitch x:Name="RestoreWindowOnLeaveVideoToggle" IsOn="{x:Bind ViewModel.RestoreWindowOnLeaveVideo, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SettingsRestoreWindowOnLeaveVideoToggle" />
+                    </ctk:SettingsCard>
+                    <ctk:SettingsCard x:Name="AutoCropBlackBarsCard" Header="" Description="">
+                        <ToggleSwitch x:Name="AutoCropBlackBarsToggle" IsOn="{x:Bind ViewModel.AutoCropBlackBars, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SettingsAutoCropBlackBarsToggle" />
+                    </ctk:SettingsCard>
+
                     <ctk:SettingsExpander x:Name="AudioDspExpander" Header="" Description="" IsExpanded="True">
                         <ctk:SettingsExpander.HeaderIcon>
                             <FontIcon Glyph="&#xE9E9;" />

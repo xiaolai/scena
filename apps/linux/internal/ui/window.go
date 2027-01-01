@@ -67,6 +67,7 @@ type MainWindow struct {
 	hiddenMutedWeb    bool
 	forceQuitting     bool
 	webFS             WebChannelFullscreenState
+	windowFit         *windowFitController
 
 	// Keep signal callbacks alive for the window lifetime (purego maxCB safety).
 	fullscreenNotify    notifySlot
@@ -100,6 +101,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 	win.SetDefaultSize(defW, defH)
 	win.SetSizeRequest(int32(WindowMinWidth), int32(WindowMinHeight))
 	mw.Win = win
+	mw.windowFit = newWindowFitController(int(defW), int(defH))
 	mw.fullscreenNotify.watchBool(&win.Object, win.IsFullscreen, func(fs bool) {
 		if mw.App != nil && mw.App.SNI != nil {
 			mw.App.SNI.SetSuspended(fs)
@@ -132,6 +134,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 		mw.narrowMode = true
 		mw.SplitView.SetCollapsed(true)
 		mw.SplitView.SetShowContent(true)
+		mw.updateCinemaMinSize()
 	}
 	mw.onBreakpointUnapply = func(_ adw.Breakpoint) {
 		mw.narrowMode = false
@@ -139,6 +142,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 			mw.SplitView.SetCollapsed(mw.sidebarHiddenWide)
 		}
 		mw.SplitView.SetShowContent(true)
+		mw.updateCinemaMinSize()
 	}
 	bp.ConnectApply(&mw.onBreakpointApply)
 	bp.ConnectUnapply(&mw.onBreakpointUnapply)
@@ -203,6 +207,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 		}
 		mw.SplitView.SetCollapsed(nextCollapsed)
 		mw.SplitView.SetShowContent(nextShow)
+		mw.updateCinemaMinSize()
 	}
 	sidebarToggle.ConnectClicked(&mw.onSidebarToggle)
 	contentHeader.PackStart(&sidebarToggle.Widget)
@@ -507,6 +512,10 @@ func (mw *MainWindow) Navigate(route models.Route) {
 	if route.Kind != "channel" && route.Kind != "settings" {
 		mw.exitWebChannelFullscreen(true)
 	}
+	prevKind := mw.activeRoute.Kind
+	if prevKind == "cinema" && route.Kind != "cinema" && route.Kind != "settings" {
+		mw.onLeaveCinemaForWindowFit()
+	}
 	mw.activeRoute = route
 	switch route.Kind {
 	case "recently-enjoyed":
@@ -573,6 +582,7 @@ func (mw *MainWindow) Navigate(route models.Route) {
 	}
 	mw.syncNavButtons()
 	mw.Sidebar.SelectRoute(route)
+	mw.updateCinemaMinSize()
 }
 
 func (mw *MainWindow) OpenChannelAtURL(slugOrID, targetURL string) {
@@ -589,6 +599,9 @@ func (mw *MainWindow) OpenChannelAtURL(slugOrID, targetURL string) {
 		return
 	}
 	mw.applyAudioExclusionForChannel("channel", ch.PluginID())
+	if mw.activeRoute.Kind == "cinema" {
+		mw.onLeaveCinemaForWindowFit()
+	}
 	mw.activeRoute = models.Route{Kind: "channel", ChannelID: ch.Slug}
 	mw.ContentTitle.SetTitle(ch.Name())
 	mw.ContentTitle.SetSubtitle(primaryChannelHost(*ch))

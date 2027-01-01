@@ -245,6 +245,10 @@ extension LibMPVBackend {
             refreshTrackList(loader: loader, handle: handle)
             refreshChapterList(loader: loader, handle: handle)
             refreshAudioParams(loader: loader, handle: handle)
+            refreshVideoOutDimensions(loader: loader, handle: handle)
+            if autoCropBlackBarsEnabled {
+                attachCropDetectFilterIfNeeded(loader: loader, handle: handle)
+            }
             syncPlayingState()
             if isSWFallbackActive && attachedSWLayer != nil {
                 scheduleSoftwareFrameRender()
@@ -284,6 +288,7 @@ extension LibMPVBackend {
             if let paused = loader.getPropertyFlag(handle, name: "pause") {
                 isPausedFlag = paused
             }
+            refreshVideoOutDimensions(loader: loader, handle: handle)
             syncPlayingState()
 
         default:
@@ -304,6 +309,9 @@ extension LibMPVBackend {
             if val.isFinite, val >= 0 {
                 lastKnownTime = val
                 delegate?.engineDidUpdateTime(val)
+                if autoCropBlackBarsEnabled {
+                    pollCropDetectMetadata(loader: loader, handle: handle)
+                }
             }
 
         case "duration":
@@ -347,6 +355,9 @@ extension LibMPVBackend {
 
         case "audio-params":
             refreshAudioParams(loader: loader, handle: handle)
+
+        case "video-out-params/dw", "video-out-params/dh":
+            refreshVideoOutDimensions(loader: loader, handle: handle)
 
         case "paused-for-cache":
             guard prop.format == MPVFormat.flag, let ptr = prop.data,
@@ -530,11 +541,15 @@ extension LibMPVBackend {
             }
         }
 
-        currentVideoWidth = width
-        currentVideoHeight = height
-        if let w = width, let h = height, w > 0, h > 0 {
-            let safePAR = (par.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }) ?? 1.0
-            naturalVideoAspectRatio = (Double(w) * safePAR) / Double(h)
+        sourceDemuxWidth = width
+        sourceDemuxHeight = height
+        if effectiveDisplayDimensions == nil {
+            currentVideoWidth = width
+            currentVideoHeight = height
+            if let w = width, let h = height, w > 0, h > 0 {
+                let safePAR = (par.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }) ?? 1.0
+                naturalVideoAspectRatio = (Double(w) * safePAR) / Double(h)
+            }
         }
         if let firstAudioCodec {
             currentAudioCodec = firstAudioCodec
@@ -597,6 +612,99 @@ extension LibMPVBackend {
             currentAudioChannels = ch
         }
         emitCurrentMetadata()
+    }
+
+    // MARK: - Display Dimensions & Auto-Crop
+
+    public func setAutoCropBlackBars(_ enabled: Bool) {
+        guard autoCropBlackBarsEnabled != enabled || (!enabled && isCropDetectFilterAttached) else {
+            return
+        }
+        autoCropBlackBarsEnabled = enabled
+        guard let loader, let handle = mpvHandle else {
+            if !enabled {
+                cropDetectFilter.reset()
+                autoCropActiveRect = nil
+                isCropDetectFilterAttached = false
+            }
+            return
+        }
+        if enabled {
+            if hasFileLoaded {
+                attachCropDetectFilterIfNeeded(loader: loader, handle: handle)
+            }
+        } else {
+            detachCropDetectFilterAndClearCrop(loader: loader, handle: handle)
+            refreshVideoOutDimensions(loader: loader, handle: handle)
+        }
+    }
+
+    func attachCropDetectFilterIfNeeded(loader: LibMPVLoader, handle: OpaquePointer) {
+        guard autoCropBlackBarsEnabled, !isCropDetectFilterAttached else { return }
+        cropDetectFilter.reset()
+        lastCropPollUptime = 0
+        let rc = loader.command(handle, ["vf", "add", CropDetectStabilityFilter.labeledFilterSpec])
+        if rc >= 0 {
+            isCropDetectFilterAttached = true
+        }
+    }
+
+    func detachCropDetectFilterAndClearCrop(loader: LibMPVLoader, handle: OpaquePointer) {
+        if isCropDetectFilterAttached {
+            _ = loader.command(handle, ["vf", "remove", "@\(CropDetectStabilityFilter.filterLabel)"])
+            isCropDetectFilterAttached = false
+        }
+        _ = loader.setPropertyString(handle, name: "video-crop", value: "")
+        cropDetectFilter.reset()
+        autoCropActiveRect = nil
+        lastCropPollUptime = 0
+    }
+
+    func pollCropDetectMetadata(loader: LibMPVLoader, handle: OpaquePointer) {
+        guard autoCropBlackBarsEnabled, isCropDetectFilterAttached else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard (now - lastCropPollUptime) >= 0.08 else { return }
+        lastCropPollUptime = now
+
+        guard let rawJSON = loader.getPropertyString(handle, name: "vf-metadata/\(CropDetectStabilityFilter.filterLabel)"),
+              let detected = CropDetectStabilityFilter.parseMetadataJSON(rawJSON) else {
+            return
+        }
+        let frameW = Int(loader.getPropertyInt64(handle, name: "video-params/w") ?? Int64(sourceDemuxWidth ?? 0))
+        let frameH = Int(loader.getPropertyInt64(handle, name: "video-params/h") ?? Int64(sourceDemuxHeight ?? 0))
+        guard let stabilized = cropDetectFilter.ingest(rect: detected, frameWidth: frameW, frameHeight: frameH) else {
+            return
+        }
+        if stabilized.isFullFrame(frameWidth: frameW, frameHeight: frameH) {
+            _ = loader.setPropertyString(handle, name: "video-crop", value: "")
+            autoCropActiveRect = nil
+        } else {
+            _ = loader.setPropertyString(handle, name: "video-crop", value: stabilized.mpvCropString)
+            autoCropActiveRect = stabilized
+        }
+        refreshVideoOutDimensions(loader: loader, handle: handle)
+    }
+
+    func refreshVideoOutDimensions(loader: LibMPVLoader, handle: OpaquePointer) {
+        let rawW = loader.getPropertyInt64(handle, name: "video-out-params/dw")
+            ?? loader.getPropertyDouble(handle, name: "video-out-params/dw").map { Int64($0.rounded()) }
+        let rawH = loader.getPropertyInt64(handle, name: "video-out-params/dh")
+            ?? loader.getPropertyDouble(handle, name: "video-out-params/dh").map { Int64($0.rounded()) }
+        guard let w64 = rawW, let h64 = rawH, w64 > 0, h64 > 0 else {
+            return
+        }
+        let dw = Int(w64)
+        let dh = Int(h64)
+        effectiveDisplayDimensions = (width: dw, height: dh)
+        currentVideoWidth = dw
+        currentVideoHeight = dh
+        naturalVideoAspectRatio = Double(dw) / Double(dh)
+        if let prev = lastEmittedDisplayDimensions, prev.width == dw, prev.height == dh {
+            return
+        }
+        lastEmittedDisplayDimensions = (width: dw, height: dh)
+        emitCurrentMetadata()
+        delegate?.engineDidUpdateVideoDisplayDimensions(width: dw, height: dh)
     }
 
     func emitCurrentMetadata() {

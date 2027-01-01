@@ -38,6 +38,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _keepMiniOnTop = Spina.Generated.SpinaDefaults.MiniPlayerAlwaysOnTop;
     private bool _autoPauseAudioFocus = Spina.Generated.SpinaDefaults.AutoPauseAudioFocus;
     private bool _singleClickPause = Spina.Generated.SpinaDefaults.SingleClickPause;
+    private string _windowAspectFitMode = Spina.Generated.SpinaDefaults.WindowAspectFitMode;
+    private bool _restoreWindowOnLeaveVideo = Spina.Generated.SpinaDefaults.RestoreWindowOnLeaveVideo;
+    private bool _autoCropBlackBars = Spina.Generated.SpinaDefaults.AutoCropBlackBars;
     private bool _dockAnimationEnabled = Spina.Generated.SpinaDefaults.DockAnimationEnabled;
     private string _trayAnimationStyle = Spina.Generated.SpinaDefaults.DockAnimationEnabled ? "build_echo" : "off";
     private bool _masterChannelsEnabled;
@@ -498,6 +501,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         _keepMiniOnTop = services.Preferences.Current.MiniPlayerAlwaysOnTop;
         _autoPauseAudioFocus = services.Preferences.Current.AutoPauseAudioFocus;
         _singleClickPause = services.Preferences.Current.SingleClickPause;
+        _windowAspectFitMode = WindowAspectFitModes.Normalize(services.Preferences.Current.WindowAspectFitMode);
+        _restoreWindowOnLeaveVideo = services.Preferences.Current.RestoreWindowOnLeaveVideo;
+        _autoCropBlackBars = services.Preferences.Current.AutoCropBlackBars;
         _trayAnimationStyle = services.Preferences.Current.ResolveTrayAnimationStyle();
         _dockAnimationEnabled = _trayAnimationStyle != "off";
         _masterChannelsEnabled = services.ChannelsState.MasterEnabled;

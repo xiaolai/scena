@@ -72,6 +72,9 @@ type PreferencesDialogHolder struct {
 	autoNextRow         *adw.SwitchRow
 	loopRow             *adw.SwitchRow
 	speedRow            *adw.ComboRow
+	windowFitRow        *adw.ComboRow
+	restoreWindowRow    *adw.SwitchRow
+	autoCropRow         *adw.SwitchRow
 	eqEnableRow         *adw.SwitchRow
 	eqPresetRow         *adw.ComboRow
 	eqBands             [10]prefEQBandSlot
@@ -158,6 +161,9 @@ type PreferencesDialogHolder struct {
 	autoNextNotify      notifySlot
 	loopNotify          notifySlot
 	speedNotify         notifySlot
+	windowFitNotify     notifySlot
+	restoreWindowNotify notifySlot
+	autoCropNotify      notifySlot
 	eqEnableNotify      notifySlot
 	eqPresetNotify      notifySlot
 	audioDevNotify      notifySlot

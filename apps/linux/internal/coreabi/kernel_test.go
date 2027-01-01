@@ -380,3 +380,56 @@ func TestWave2BufFreePartsNewOpsAndConcurrentDispatch(t *testing.T) {
 		t.Fatalf("concurrent Dispatch failed: %v", e)
 	}
 }
+
+func TestWindowFitABIRoundTrip(t *testing.T) {
+	libPath := ResolveLibraryPath()
+	if libPath == "" {
+		t.Skip("libscena_core.so not built yet")
+	}
+	k, err := Open(libPath, `{"platform":"linux"}`)
+	if err != nil {
+		t.Fatalf("Open(%s): %v", libPath, err)
+	}
+	defer k.Close()
+
+	fitResp, err := k.FitVideoAspect(FitVideoAspectRequest{
+		VideoDW:           1920,
+		VideoDH:           1080,
+		CurrentWindowRect: WindowRect{X: 0, Y: 0, Width: 900, Height: 900},
+		ChromeInsets:      WindowInsets{Left: 220, Top: 44},
+		OSBorderInsets:    WindowSize{Width: 0, Height: 0},
+		WorkAreaRect:      WindowRect{X: 0, Y: 0, Width: 1920, Height: 1080},
+		MinStageSize:      WindowSize{Width: 380, Height: 240},
+		SizingPolicy:      SizingPolicyPreserveArea,
+	})
+	if err != nil {
+		t.Fatalf("FitVideoAspect: %v", err)
+	}
+	if !fitResp.ShouldResize || fitResp.Reason != "fitted" {
+		t.Fatalf("unexpected FitVideoAspect response: %+v", fitResp)
+	}
+	gotRatio := fitResp.TargetStageSize.Width / fitResp.TargetStageSize.Height
+	if math.Abs(gotRatio-(16.0/9.0)) > 0.02 {
+		t.Fatalf("expected ~16:9 stage ratio, got %.4f (%+v)", gotRatio, fitResp.TargetStageSize)
+	}
+
+	conResp, err := k.ConstrainResize(ConstrainResizeRequest{
+		ProposedWindowRect: WindowRect{X: 200, Y: 100, Width: 1200, Height: 500},
+		DraggedEdge:        DraggedEdgeRight,
+		EffectiveRatio:     16.0 / 9.0,
+		ChromeInsets:       WindowInsets{Left: 220, Top: 44},
+		OSBorderInsets:     WindowSize{Width: 0, Height: 0},
+		WorkAreaRect:       WindowRect{X: 0, Y: 0, Width: 1920, Height: 1080},
+		MinStageSize:       WindowSize{Width: 380, Height: 240},
+	})
+	if err != nil {
+		t.Fatalf("ConstrainResize: %v", err)
+	}
+	cRatio := conResp.StageSize.Width / conResp.StageSize.Height
+	if math.Abs(cRatio-(16.0/9.0)) > 0.02 {
+		t.Fatalf("expected constrained ~16:9 stage ratio, got %.4f (%+v)", cRatio, conResp.StageSize)
+	}
+	if math.Abs(conResp.ConstrainedWindowRect.Width-(conResp.StageSize.Width+220)) > 0.5 {
+		t.Fatalf("expected chrome inset preserved in width, got %+v", conResp)
+	}
+}

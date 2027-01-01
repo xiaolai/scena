@@ -53,6 +53,35 @@ struct TheaterCommands: Commands {
             .keyboardShortcut("u", modifiers: .command)
         }
 
+        CommandGroup(after: .toolbar) {
+            Section {
+                Button(ScenaLocalized.menuFitWindowToVideo) {
+                    appModel.fitWindowToVideoWithOSD(policy: .preserveArea)
+                }
+                .disabled(appModel.session.currentURL == nil || appModel.session.isAudioOnly)
+
+                Button(ScenaLocalized.menuActualVideoSize) {
+                    appModel.fitWindowToVideoWithOSD(policy: .scale1x)
+                }
+                .keyboardShortcut("1", modifiers: [.command, .option])
+                .disabled(appModel.session.currentURL == nil || appModel.session.isAudioOnly)
+
+                Button(ScenaLocalized.menuDoubleVideoSize) {
+                    appModel.fitWindowToVideoWithOSD(policy: .scale2x)
+                }
+                .keyboardShortcut("2", modifiers: [.command, .option])
+                .disabled(appModel.session.currentURL == nil || appModel.session.isAudioOnly)
+
+                Toggle(
+                    ScenaLocalized.menuAutoCropBlackBars,
+                    isOn: Binding(
+                        get: { appModel.autoCropBlackBars },
+                        set: { appModel.setAutoCropBlackBarsWithOSD($0) }
+                    )
+                )
+            }
+        }
+
         CommandMenu(ScenaLocalized.menuNavigate) {
             Section {
                 Button(ScenaLocalized.trayShowWindow) {

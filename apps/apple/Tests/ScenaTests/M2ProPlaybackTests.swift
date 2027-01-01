@@ -359,7 +359,8 @@ struct M2ProPlaybackTests {
         #expect(TheaterKeyboardMonitor.mapEvent(makeKeyEvent(keyCode: 30, chars: "}", modifiers: .shift), scope: .cinema) == .nextChapter)
         #expect(TheaterKeyboardMonitor.mapEvent(makeKeyEvent(keyCode: 0, chars: "A", modifiers: .shift), scope: .cinema) == .setLoopA)
         #expect(TheaterKeyboardMonitor.mapEvent(makeKeyEvent(keyCode: 11, chars: "B", modifiers: .shift), scope: .cinema) == .setLoopB)
-        #expect(TheaterKeyboardMonitor.mapEvent(makeKeyEvent(keyCode: 8, chars: "C", modifiers: .shift), scope: .cinema) == .clearABLoop)
+        #expect(TheaterKeyboardMonitor.mapEvent(makeKeyEvent(keyCode: 8, chars: "C", modifiers: .shift), scope: .cinema) == .toggleAutoCropBlackBars)
+        #expect(TheaterKeyboardMonitor.mapEvent(makeKeyEvent(keyCode: 7, chars: "X", modifiers: .shift), scope: .cinema) == .clearABLoop)
     }
 
     @Test("N-18 secondary subtitle offset adjusts and clamps independently from primary")

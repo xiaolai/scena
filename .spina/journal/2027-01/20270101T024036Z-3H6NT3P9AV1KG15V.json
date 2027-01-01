@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "event_id": "20270101T024036Z-3H6NT3P9AV1KG15V",
+  "idempotency_key": "sha256:45248d906c41f28196bbf17896de4382aa7fc29aa411fbb908ec6d32e967944a",
+  "kind": "ui_change",
+  "created_at": "2027-01-01T02:40:36.625Z",
+  "origin_tree_sha": "5763805e87598834e08ac759f10423a2951a769d",
+  "origin_platforms": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "capability_ids": [
+    "DESIGN_SYSTEM",
+    "UI-CIN-01",
+    "UI-LIB-01",
+    "UI-POD-01",
+    "UI-RAT-01",
+    "UI-REC-01",
+    "UI-SET-01",
+    "UI-SYS-01",
+    "UI-WAL-01",
+    "UI-WCH-01"
+  ],
+  "summary": "Wave 5: HDR/EDR swapchains, Linux live multi-browser CEF pool, detached video Mini-Players, 37 Linux Go layout tokens, Windows MiniPlayerWindow Mica tokens, and 90/90 ops",
+  "taxonomy": [
+    "flow_interaction",
+    "structure_layout",
+    "visual_tokens"
+  ],
+  "spec_refs": [],
+  "required_platforms": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "required_by_capability": {
+    "DESIGN_SYSTEM": [
+      "macos",
+      "windows"
+    ],
+    "UI-CIN-01": [],
+    "UI-LIB-01": [
+      "macos",
+      "windows"
+    ],
+    "UI-POD-01": [
+      "macos",
+      "windows"
+    ],
+    "UI-RAT-01": [
+      "linux",
+      "windows"
+    ],
+    "UI-REC-01": [
+      "macos",
+      "windows"
+    ],
+    "UI-SET-01": [
+      "macos",
+      "windows"
+    ],
+    "UI-SYS-01": [
+      "macos"
+    ],
+    "UI-WAL-01": [
+      "macos",
+      "windows"
+    ],
+    "UI-WCH-01": [
+      "macos",
+      "windows"
+    ]
+  },
+  "auto_exempt_platforms": {},
+  "input_blobs": {
+    "apps/apple/Sources/RatingsCore/ScenaCoreBridge+Wave2.swift": "a076315951fe6300e740f72d774808407547caba3db6dde9c679bbf079d779b0",
+    "apps/apple/Sources/ScenaEngine/LibMPVBackend.swift": "adc3426f8021e19ea44d62142e5a040addfd0bb8af2724cf1846cda994e6f255",
+    "apps/apple/Sources/ScenaEngine/LibMPVRenderBridge.swift": "bda01d7e99b8ef91ff06afee86b7a7598d981b3856efebe9776b43840762ca5e",
+    "apps/apple/Sources/ScenaEngine/MediaModels.swift": "9e27d64bc18326003cbf6b5d0902b8690d39960a5b720b2233d0ed417fe1a1dc",
+    "apps/linux/cef-helper/src/browser_pool.cpp": "4a9c822865ca5d91d37817e9befc0702143e1532cad81d5f89420c5b1a47531d",
+    "apps/linux/cef-helper/src/browser_pool.hpp": "6fc294a6dadc257d6e32e77d5700a96077306be3e8edf4e287985904a25cbaf8",
+    "apps/linux/cef-helper/src/main.cpp": "8a2d7eda3e868e607ac31da6e4ddf69968e0e696a9d48848b9769e3b80405612",
+    "apps/linux/cef-helper/src/scena_client.cpp": "e863513c2cd09a5ae9d24b7cdd2438b804b0035dc91f0bfd52d86e63e5174ab6",
+    "apps/linux/cef-helper/src/scena_client.hpp": "a10ca24fa03b8b7dee35a6a37aae4435a41f4dec7e815146012b2410d8879ca5",
+    "apps/linux/internal/cefclient/ipc.go": "24a36f18bd04e55371405bbe1db2e5c4e4697bc1d9071b0e9a719859e1e58f0c",
+    "apps/linux/internal/models/models.go": "1f386896a7c9095220f6696585b3cde3224701f1e67d55b9557ca13d81ec91b4",
+    "apps/linux/internal/mpv/mpv.go": "fca7fc136d2accf51de0b468aba22c255504a4d1db920c7b947406c17d047cce",
+    "apps/linux/internal/mpv/player.go": "0824ff49ff55e7b3ea209a7b8f8feb4cd09e27bafe7b2d188678b4772d914a85",
+    "apps/linux/internal/mpv/player_controls.go": "de66b6dddb43d2cf0e2ee6bc791d9e143740006798dfdd98cc7aedb125186973",
+    "apps/linux/internal/ui/dialog_preferences_playback.go": "0c54aafdc474af2b232e322b76f432afe8a1f5c8131c4b8149fc93779ec6b7a9",
+    "apps/linux/internal/ui/dialog_preferences_videowall.go": "58c9770934260d1491e69b604b1cebc73e8950991d649b3eeb66ab541a6bf751",
+    "apps/linux/internal/ui/tokens.go": "df85434f092a97b6f3a07afecba620450bb7a4e8dc56dc22690fd37fada22160",
+    "apps/linux/internal/ui/video_surface.go": "bd0340e45a1e82d693fe7aea7379b52fdb2dd145039ede54a3c59e172270d66e",
+    "apps/linux/internal/ui/view_cinema.go": "b2efcfe3071dc7e4ab4aba8ab1530a51b7385261df53743497112b94796ccd94",
+    "apps/linux/internal/ui/view_cinema_inspector.go": "dd742fc23dc5d848cb5c9a2ad39c09af88ca89ba0dc254b00dc299dda2171ef3",
+    "apps/linux/internal/ui/view_cinema_mini.go": "2559557c93eb681f2fbf6d18395de7c171b4037bf1af15ba7af56eccc499d8b1",
+    "apps/linux/internal/ui/view_local_media_detail.go": "e4a580eb74a37470401d0a03fc413d5880a1fce67f5d038e76c715ec1967f8cc",
+    "apps/linux/internal/ui/view_podcasts.go": "8b479ff8efe9b42388ef20e252aa094c24c7e59d68a78b7ca34fa7a40ab79520",
+    "apps/linux/internal/ui/view_recently_enjoyed.go": "b893233616cfe5e9ee4dacd6a8dbeb5eedd450cbc2ca7cc34cfd5b88d0a88937",
+    "apps/linux/internal/ui/view_videowall.go": "a86e5290c33bc07c914a38695baff5a7d12a5a18734d26faab8a879918e34ce9",
+    "apps/linux/internal/ui/view_videowall_slots.go": "4a566ddf157f41e043d4a654f14b1e138eec9edad52f7996a6ba3849986b08f1",
+    "apps/linux/internal/ui/view_webchannel_pool.go": "27d7d4aee3774e4a236364db0d45e603b21a8633bc968730645d8ebec87eaa8d",
+    "apps/linux/internal/ui/view_webchannel_session.go": "9a48fe210ae23310f5d065da9d420fd6134bc7e81f2fc921dc32ef82d46cb899",
+    "apps/linux/internal/ui/window.go": "3082ec214bfc4b5428f2760e8c90ba5d5c4d2dc6fdea2cac23b1cda60407703d",
+    "apps/windows/App.xaml": "480b645255806118c0c3ef799d9cfa3f2aea5eaf3860466f94e6aaf519fbef42",
+    "apps/windows/App.xaml.cs": "540d48caa2a6ee9c6e1a77ce6486d153693ef85d5467712eaf6b0fe22001ff15",
+    "apps/windows/MainWindow.Navigation.cs": "02f953fdf5e7890f62dbd91dad58d38cd9a0edc398a9453936f326e5ef968d25",
+    "apps/windows/MainWindow.Shortcuts.cs": "456fd7e498b5bedab683c188a6468307694147531f5a68c5f34ed06396d3b4f8",
+    "apps/windows/MainWindow.TrayAndWindow.cs": "6bd3c1c06b883a33f8afab5d5d87379bff6ccd757244ac15e4d2d34059a90da9",
+    "apps/windows/MainWindow.xaml.cs": "0d90a6a75feee16e66906357afdcde06d090ac136e2ae14b5693b5df52bd16e8",
+    "apps/windows/Services/BandwidthMemoryStore.cs": "c93d54fa18bcf01a1babb6d5f227be46c0c26b4385e9137110be089fdef440fd",
+    "apps/windows/Services/CliRunner.cs": "1ff2b0198a214e5d5873a25fbfce948fb3abb68026251c0b89ec8b2549dbca84",
+    "apps/windows/Services/CoreKernelService.Wave5.cs": "e9420cf55c868aef2d59f07eabc989982eb2c7f919ccb680e0768e520a88f74a",
+    "apps/windows/Services/CoreKernelService.cs": "610bb6fa034f48b9462cc9ef4dd3f3bc653516eaf72e753cdcafec98cf025e36",
+    "apps/windows/Services/D3D11GpuRenderer.Interop.cs": "72b7be0e4cf12753e3006757ecd02cdd1a7392c6d790caefa3327e4861def07d",
+    "apps/windows/Services/D3D11GpuRenderer.cs": "e1ac8ac39129c22855cc86fc45a0d62f6f4b37be520724a958d570dc593c10cc",
+    "apps/windows/Services/MpvPlayerService.cs": "5d5b4ea7ebd196ce52749630a3290451e53db367fe469482eac010e47b100750",
+    "apps/windows/Views/CinemaStagePage.GpuSurface.cs": "003ae5de67b2e24b437214efdfa811f6bb93cf904c25de5d091af928acc66819",
+    "apps/windows/Views/CinemaStagePage.PlayerEvents.cs": "62a0bda731830746fa65edb771a5efdf01f26c6b47f65cbc234dc3ab20ac7c91",
+    "apps/windows/Views/CinemaStagePage.xaml.cs": "739be9b31a2a8f47cddec9bcc49a536fba281bbcf94529e2697bdb3c95603452",
+    "apps/windows/Views/KeyboardShortcutsDialog.cs": "390a822530fe8fa7b1e194d201c5118c4f6bb3a352207c119a9b7cf06cc33eaf",
+    "apps/windows/Views/MiniPlayerWindow.xaml": "eae063236f43df62eb5e85c12f43dd5896defb767a5c77d7ed47ea8e679c8945",
+    "apps/windows/Views/MiniPlayerWindow.xaml.cs": "1fc8d49f1197b39564930e1fbc8b79ef920a7abe0c668b980d14a34930fafe45",
+    "contracts/abi-index.json": "89830f8c3661eaf4afde79c23d837a6479d73b32a34ae9117bf6c3df24a8eba6",
+    "contracts/capabilities/UI-CIN-01.json": "67c819e4a889c3512e9f7bef44b4b3cfa1e3120616f9662c7b93404e20e0d1ab",
+    "contracts/capabilities/UI-SYS-01.json": "24c12aa4b6ea9b94a6a2c50b86d3378d41ac73b305ec607ed757672eff5780ca",
+    "contracts/capabilities/UI-WCH-01.json": "d180f63ef57fb90524efc8b92aa987b4367ca025c151a0e1efc89f9f1269ffe9",
+    "contracts/dispatch_ops.json": "b69956b30de5c342658310d703249de9594cafbf8c59d5c6d1f637ec5070d1f4"
+  },
+  "sla_tier": "P0-MVP",
+  "due_at": "2027-01-08T02:40:36.625Z"
+}

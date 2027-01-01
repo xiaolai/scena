@@ -54,15 +54,35 @@ if ($signModes -ne 1) {
 function Find-SignTool {
     $cmd = Get-Command signtool.exe -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
-    $kitsRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
-    if (Test-Path $kitsRoot) {
-        $found = Get-ChildItem -Path $kitsRoot -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
-            Sort-Object FullName -Descending |
-            Select-Object -First 1
-        if ($found) { return $found.FullName }
+
+    $preferArm64 = $env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64"
+    $archOrder = if ($preferArm64) { @("arm64", "x64") } else { @("x64", "arm64") }
+
+    $searchRoots = New-Object System.Collections.Generic.List[string]
+    foreach ($pf in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+        if (-not [string]::IsNullOrWhiteSpace($pf)) {
+            $searchRoots.Add((Join-Path $pf "Windows Kits\10\bin"))
+        }
     }
-    throw "signtool.exe not found (install Windows SDK Signing Tools)."
+    if (-not [string]::IsNullOrWhiteSpace($env:NUGET_PACKAGES)) {
+        $searchRoots.Add((Join-Path $env:NUGET_PACKAGES "microsoft.windows.sdk.buildtools"))
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) {
+        $searchRoots.Add((Join-Path $env:USERPROFILE ".nuget\packages\microsoft.windows.sdk.buildtools"))
+    }
+
+    foreach ($root in $searchRoots) {
+        if (-not (Test-Path $root)) { continue }
+        foreach ($arch in $archOrder) {
+            $found = Get-ChildItem -Path $root -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -match "\\$arch\\signtool\.exe$" } |
+                Sort-Object FullName -Descending |
+                Select-Object -First 1
+            if ($found) { return $found.FullName }
+        }
+    }
+
+    throw "signtool.exe not found (install Windows SDK Signing Tools or restore Microsoft.Windows.SDK.BuildTools)."
 }
 
 function Get-PeImportedDlls([string]$DllPath) {

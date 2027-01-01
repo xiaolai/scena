@@ -30,6 +30,7 @@ if(CEF_ROOT AND EXISTS "${CEF_ROOT}/Release/libcef.so")
     else()
         add_executable(scena-cef-helper
             src/main.cpp
+            src/browser_pool.cpp
             src/scena_app.cpp
             src/scena_client.cpp
             src/widevine_discovery.cpp

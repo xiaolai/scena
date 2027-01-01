@@ -39,7 +39,6 @@ public sealed partial class CinemaStagePage : Page, IStagePageActions
     private DispatcherTimer? _hudIdleTimer;
     private DispatcherTimer? _osdTimer;
     private DispatcherTimer? _singleTapTimer;
-    private global::Windows.Graphics.SizeInt32? _preMiniWindowSize;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _bufferingDelayTimer;
     private bool _hudVisible = true;
     private bool _pointerOverHud;
@@ -72,7 +71,7 @@ public sealed partial class CinemaStagePage : Page, IStagePageActions
         ToolTipService.SetToolTip(ScreenshotButton, LocalizedStrings.Get("cinema_captureScreenshot", "Capture Frame Screenshot"));
         ToolTipService.SetToolTip(BackToLibraryButton, LocalizedStrings.Get("library_backToLocalMedia", "Back to Local Media"));
         ToolTipService.SetToolTip(ProControlsButton, LocalizedStrings.Get("audio_dspSection", "Audio, Subtitle Offset, A–B Loop & Sleep Timer"));
-        ToolTipService.SetToolTip(MiniPlayerButton, $"{LocalizedStrings.Get("nav_miniPlayer", "Mini-Player")} (P)");
+        ToolTipService.SetToolTip(MiniPlayerButton, $"{LocalizedStrings.Get("nav_miniPlayer", "Mini-Player")} (Ctrl+Shift+M)");
         ToolTipService.SetToolTip(InspectorToggleButton, $"{LocalizedStrings.Get("nav_inspector", "Inspector")} (Ctrl+I)");
         ToolTipService.SetToolTip(CinemaShortcutsButton, $"{LocalizedStrings.Get("shortcuts_title", "Keyboard Shortcuts")} (?)");
         ToolTipService.SetToolTip(PreviousButton, LocalizedStrings.Get("tray_previousTrack", "Previous"));
@@ -162,6 +161,7 @@ public sealed partial class CinemaStagePage : Page, IStagePageActions
         App.Services.CinemaCanNext = () => ViewModel.CanPlayNext;
         App.Services.CinemaCanPrevious = () => ViewModel.CanPlayPrevious;
 
+        ViewModel.IsMiniPlayer = WindowHelper.MainWindow?.IsMiniPlayerOpen == true;
         ViewModel.SyncFromPreferences();
         ApplySubtitleStyle();
         SyncSpeedSelector(ViewModel.PlaybackSpeed);
@@ -260,10 +260,6 @@ public sealed partial class CinemaStagePage : Page, IStagePageActions
         {
             SetFullscreen(false);
         }
-        if (ViewModel.IsMiniPlayer)
-        {
-            SetMiniPlayer(false);
-        }
     }
 
     private async void OpenStreamButton_Click(object sender, RoutedEventArgs e)
@@ -340,43 +336,27 @@ public sealed partial class CinemaStagePage : Page, IStagePageActions
         {
             return;
         }
-        bool alwaysOnTop = App.Services.Preferences.Current.MiniPlayerAlwaysOnTop;
-        if (enabled)
+        if (enabled && ViewModel.IsFullscreen)
         {
-            _preMiniWindowSize ??= win.AppWindow.Size;
-            if (alwaysOnTop)
-            {
-                win.AppWindow.SetPresenter(AppWindowPresenterKind.CompactOverlay);
-            }
-            else
-            {
-                win.AppWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
-                if (win.AppWindow.Presenter is OverlappedPresenter op)
-                {
-                    op.IsAlwaysOnTop = false;
-                }
-                double scale = XamlRoot?.RasterizationScale ?? 1.0;
-                if (!double.IsFinite(scale) || scale <= 0) scale = 1.0;
-                int miniW = (int)Math.Round(SpinaResources.Double("ScenaSpaceMiniDefaultWidth", 420) * scale);
-                int miniH = (int)Math.Round(SpinaResources.Double("ScenaSpaceMiniDefaultHeight", 236) * scale);
-                win.AppWindow.Resize(new global::Windows.Graphics.SizeInt32(miniW, miniH));
-            }
-            ViewModel.IsMiniPlayer = true;
-            ViewModel.IsFullscreen = false;
+            SetFullscreen(false);
         }
-        else
+        win.SetMiniPlayerOpen(enabled);
+        ViewModel.IsMiniPlayer = win.IsMiniPlayerOpen;
+    }
+
+    internal void NotifyMiniPlayerOpened()
+    {
+        DetachGpuSurface();
+        ViewModel.IsMiniPlayer = true;
+    }
+
+    internal void NotifyMiniPlayerClosed()
+    {
+        ViewModel.IsMiniPlayer = false;
+        if (_isActive)
         {
-            win.AppWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
-            if (win.AppWindow.Presenter is OverlappedPresenter op)
-            {
-                op.IsAlwaysOnTop = false;
-            }
-            if (_preMiniWindowSize is { } prev)
-            {
-                win.AppWindow.Resize(prev);
-                _preMiniWindowSize = null;
-            }
-            ViewModel.IsMiniPlayer = false;
+            SyncVideoSurfaceMode();
+            UpdateRenderViewportSize();
         }
     }
 

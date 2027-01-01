@@ -8,6 +8,10 @@ using Xunit;
 
 namespace Scena.Windows.Tests;
 
+[CollectionDefinition("MpvProcessEnv", DisableParallelization = true)]
+public sealed class MpvProcessEnvCollection;
+
+[Collection("MpvProcessEnv")]
 public sealed class Wave2WindowsTests : IDisposable
 {
     private readonly string _tempDir = Path.Combine(Path.GetTempPath(), $"scena-w2-win-{Guid.NewGuid():N}");
@@ -105,6 +109,22 @@ public sealed class Wave2WindowsTests : IDisposable
         Assert.InRange(est.SampleBps, 2_999_999, 3_000_001);
         Assert.InRange(est.Alpha, 0.499, 0.501);
         Assert.InRange(est.EstimatedBps, 1_999_999, 2_000_001);
+
+        var rec1 = kernel.RecordBandwidthSample(
+            samples: [],
+            newSample: new BandwidthSampleInput(1_250_000, 1.0, 100.0),
+            maxSamples: 32,
+            halfLifeSeconds: 10.0);
+        Assert.Equal(1, rec1.SampleCount);
+        Assert.InRange(rec1.EwmaBps, 9_999_999, 10_000_001);
+
+        var rec2 = kernel.RecordBandwidthSample(
+            samples: rec1.Samples,
+            newSample: new BandwidthSampleInput(2_500_000, 1.0, 110.0),
+            maxSamples: 32,
+            halfLifeSeconds: 10.0);
+        Assert.Equal(2, rec2.SampleCount);
+        Assert.InRange(rec2.EwmaBps, 14_999_999, 15_000_001);
 
         // Verify higher-level service wrappers call cleanly with core loaded.
         Assert.Equal(-1, UpdateCheckerService.CompareSemver("0.2.1-linux", "v0.2.1"));
@@ -216,35 +236,45 @@ public sealed class Wave2WindowsTests : IDisposable
     [Fact]
     public void Libmpv_SyntheticMp4_SoftwareRender_WhenEnvConfigured()
     {
-        string? dllPath = Environment.GetEnvironmentVariable("SCENA_LIBMPV_DLL");
-        if (string.IsNullOrWhiteSpace(dllPath) || !File.Exists(dllPath))
+        string localDll = Path.Combine(AppContext.BaseDirectory, "libmpv-2.dll");
+        string? envDll = Environment.GetEnvironmentVariable("SCENA_LIBMPV_DLL");
+        if (!File.Exists(localDll) && (string.IsNullOrWhiteSpace(envDll) || !File.Exists(envDll)))
         {
             return;
         }
 
-        string? ffmpeg = ExternalStdioPluginService.LocateBinary("ffmpeg");
-        if (ffmpeg is null)
+        string? mp4Path = null;
+        string? envMp4 = Environment.GetEnvironmentVariable("SCENA_TEST_MP4");
+        if (!string.IsNullOrWhiteSpace(envMp4) && File.Exists(envMp4))
         {
-            return;
+            mp4Path = envMp4.Trim();
         }
+        else
+        {
+            string? ffmpeg = ExternalStdioPluginService.LocateBinary("ffmpeg");
+            if (ffmpeg is null)
+            {
+                return;
+            }
 
-        string mp4Path = Path.Combine(_tempDir, "synthetic-test.mp4");
-        var psi = new ProcessStartInfo
-        {
-            FileName = ffmpeg,
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (string arg in new[] { "-y", "-f", "lavfi", "-i", "color=c=blue:s=320x180:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", mp4Path })
-        {
-            psi.ArgumentList.Add(arg);
-        }
-        using (var gen = Process.Start(psi)!)
-        {
-            gen.WaitForExit(10_000);
-            Assert.Equal(0, gen.ExitCode);
+            mp4Path = Path.Combine(_tempDir, "synthetic-test.mp4");
+            var psi = new ProcessStartInfo
+            {
+                FileName = ffmpeg,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            foreach (string arg in new[] { "-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=10:duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", mp4Path })
+            {
+                psi.ArgumentList.Add(arg);
+            }
+            using (var gen = Process.Start(psi)!)
+            {
+                gen.WaitForExit(10_000);
+                Assert.Equal(0, gen.ExitCode);
+            }
         }
 
         string? prevForceSw = Environment.GetEnvironmentVariable("SCENA_FORCE_SW_RENDER");
@@ -254,13 +284,64 @@ public sealed class Wave2WindowsTests : IDisposable
             using var player = new MpvPlayerService(MpvRenderMode.Video, 320, 180);
             Assert.True(player.IsAvailable, player.UnavailableReason);
             Assert.Equal(D3D11GpuRenderer.BackendSwDynamic, player.ActiveRenderBackend);
-            Assert.True(player.Load(mp4Path, autoPlay: true));
-            var deadline = DateTime.UtcNow.AddSeconds(5);
-            while (DateTime.UtcNow < deadline && player.RenderedFrameCount < 1)
+
+            using var frameReady = new ManualResetEventSlim(false);
+            byte[] captured = [];
+            int capW = 0;
+            int capH = 0;
+            int capStride = 0;
+            object capLock = new();
+            player.FrameAvailable += (_, _) =>
             {
-                Thread.Sleep(50);
+                lock (capLock)
+                {
+                    if (capW > 0) return;
+                    byte[] tmp = [];
+                    if (player.TryCopyLatestFrame(ref tmp, out int w, out int h, out int stride) && w > 0 && h > 0)
+                    {
+                        captured = tmp;
+                        capW = w;
+                        capH = h;
+                        capStride = stride;
+                        frameReady.Set();
+                    }
+                }
+            };
+
+            Assert.True(player.Load(mp4Path, autoPlay: true));
+            Assert.True(frameReady.Wait(TimeSpan.FromSeconds(10)), $"Expected at least 1 SW-rendered frame from '{mp4Path}' (frames={player.RenderedFrameCount}).");
+            Assert.True(player.RenderedFrameCount >= 1);
+            Assert.True(capW > 0 && capH > 0, $"Invalid frame dimensions: {capW}x{capH}");
+            Assert.True(capStride >= capW * 4, $"Invalid stride: {capStride} for width {capW}");
+            Assert.True(captured.Length >= capStride * capH, $"Frame buffer too small: {captured.Length}");
+
+            int nonBlackPixels = 0;
+            long sumLum = 0;
+            long sumLumSq = 0;
+            int sampled = 0;
+            for (int y = 0; y < capH; y++)
+            {
+                int rowStart = y * capStride;
+                for (int x = 0; x < capW; x++)
+                {
+                    int i = rowStart + (x * 4);
+                    byte b = captured[i];
+                    byte g = captured[i + 1];
+                    byte r = captured[i + 2];
+                    if (b > 8 || g > 8 || r > 8)
+                    {
+                        nonBlackPixels++;
+                    }
+                    long lum = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+                    sumLum += lum;
+                    sumLumSq += lum * lum;
+                    sampled++;
+                }
             }
-            Assert.True(player.RenderedFrameCount >= 1, "Expected at least 1 SW-rendered frame from synthetic MP4.");
+            double meanLum = (double)sumLum / sampled;
+            double variance = ((double)sumLumSq / sampled) - (meanLum * meanLum);
+            Assert.True(nonBlackPixels > sampled / 4, $"Expected substantial non-black decoded pixels, got {nonBlackPixels}/{sampled}.");
+            Assert.True(variance > 1.0, $"Expected non-uniform pixels (variance > 1.0), got {variance:F2} (meanLum={meanLum:F2}).");
         }
         finally
         {

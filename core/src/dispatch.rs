@@ -587,5 +587,24 @@ mod tests {
             .as_f64()
             .unwrap();
         assert!((est - 2_000_000.0).abs() < 1e-6);
+
+        let rec_cmd = serde_json::to_vec(&json!({
+            "op": "bandwidth.record_sample",
+            "payload": {
+                "samples": [
+                    { "bytes": 100_000, "durationSeconds": 1.0, "timestampEpochSeconds": 1000.0 }
+                ],
+                "newSample": { "bytes": 375_000, "durationSeconds": 1.0, "timestampEpochSeconds": 1010.0 },
+                "maxSamples": 32,
+                "halfLifeSeconds": 10.0
+            }
+        }))
+        .unwrap();
+        let (rc6, _, out6) = dispatch_bytes_with_resources(&rec_cmd, &resources);
+        assert_eq!(rc6, STATUS_OK);
+        let parsed6 = serde_json::from_slice::<Value>(&out6).unwrap();
+        assert_eq!(parsed6["data"]["sampleCount"], 2);
+        assert_eq!(parsed6["data"]["sampleBps"], 3_000_000.0);
+        assert!((parsed6["data"]["ewmaBps"].as_f64().unwrap() - 1_900_000.0).abs() < 1e-6);
     }
 }

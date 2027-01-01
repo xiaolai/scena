@@ -96,7 +96,7 @@ func newLibraryDetailDialog(v *LocalMediaView) *libraryDetailDialog {
 	// Theatrical dark hero header built once (zero callback churn across re-opens).
 	hero := gtk.NewOverlay()
 	hero.AddCssClass("scena-detail-hero")
-	hero.SetSizeRequest(-1, 270)
+	hero.SetSizeRequest(-1, sizeDetailHeroHeight)
 	hero.SetOverflow(gtk.OverflowHiddenValue)
 
 	heroBg := gtk.NewBox(gtk.OrientationVerticalValue, 0)
@@ -131,7 +131,7 @@ func newLibraryDetailDialog(v *LocalMediaView) *libraryDetailDialog {
 	posterOverlay.AddCssClass("scena-art-frame")
 	posterOverlay.SetOverflow(gtk.OverflowHiddenValue)
 	posterFrame := gtk.NewAspectFrame(0.5, 0.5, 2.0/3.0, false)
-	posterFrame.SetSizeRequest(132, 198)
+	posterFrame.SetSizeRequest(sizeDetailPosterWidth, sizeDetailPosterHeight)
 	posterFrame.SetObeyChild(false)
 
 	posterBg := gtk.NewBox(gtk.OrientationVerticalValue, 0)

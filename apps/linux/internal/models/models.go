@@ -58,6 +58,7 @@ type Preferences struct {
 	IsolatedChannelIDs              []string            `json:"isolatedChannelIDs,omitempty"`
 	SecretChannelIDs                []string            `json:"secretChannelIDs,omitempty"`
 	MutedChannelIDs                 []string            `json:"mutedChannelIDs,omitempty"`
+	AllowBackgroundVideoAudio       bool                `json:"allowBackgroundVideoAudio,omitempty"`
 	ClearSecretOnExit               bool                `json:"clearSecretOnExit,omitempty"`
 	ProfileMigrationNoticeDismissed bool                `json:"profileMigrationNoticeDismissed,omitempty"`
 	SelectedRegionByID              map[string]string   `json:"selectedRegionByID"`

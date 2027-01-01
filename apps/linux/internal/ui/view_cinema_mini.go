@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	"codeberg.org/puregotk/puregotk/v4/adw"
 	"codeberg.org/puregotk/puregotk/v4/gdk"
 	"codeberg.org/puregotk/puregotk/v4/gtk"
@@ -8,6 +10,18 @@ import (
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 	"github.com/xiaolai/scena/apps/linux/internal/state"
 )
+
+type miniVideoPreview struct {
+	videoBox     *gtk.Box
+	picture      *gtk.Picture
+	subtitleLbl  *gtk.Label
+	showingVideo bool
+	onHide       func(gtk.Widget)
+}
+
+func miniPlayerShowsVideo(mediaURI string) bool {
+	return strings.TrimSpace(mediaURI) != "" && !isAudioOnlyURI(mediaURI)
+}
 
 func applySubtitleClasses(lbl *gtk.Label, snap models.Preferences) {
 	if lbl == nil {
@@ -85,7 +99,7 @@ func (v *CinemaView) ApplySubtitleStyle() {
 		if snap.SecondarySubtitleTopAnchored {
 			v.sub2Label.SetValign(gtk.AlignStartValue)
 			v.sub2Label.SetMarginBottom(0)
-			v.sub2Label.SetMarginTop(72)
+			v.sub2Label.SetMarginTop(marginStageTop)
 		} else {
 			margin := snap.SubtitleMarginPx
 			if margin <= 0 {
@@ -114,12 +128,33 @@ func (v *CinemaView) ShowMiniPlayer() {
 	if v.miniWin == nil {
 		win := adw.NewWindow()
 		win.SetTitle(state.Tr("nav.miniPlayer", "Mini-Player"))
-		win.SetDefaultSize(420, 170)
+		showVideo := miniPlayerShowsVideo(v.activeURI)
+		if showVideo {
+			win.SetDefaultSize(420, 350)
+		} else {
+			win.SetDefaultSize(420, 170)
+		}
 		win.SetTransientFor(&v.mw.Win.Window)
 		win.SetHideOnClose(true)
 		tv := adw.NewToolbarView()
 		hb := adw.NewHeaderBar()
 		tv.AddTopBar(&hb.Widget)
+
+		outer := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+
+		videoBox := gtk.NewBox(gtk.OrientationVerticalValue, 0)
+		videoBox.AddCssClass("scena-cinema-root")
+		videoBox.SetSizeRequest(-1, sizeMiniVideoHeight)
+		videoBox.SetHexpand(true)
+		videoBox.SetVexpand(true)
+		videoBox.SetVisible(showVideo)
+
+		miniPic := gtk.NewPicture()
+		miniPic.SetCanShrink(true)
+		miniPic.SetHexpand(true)
+		miniPic.SetVexpand(true)
+		miniPic.SetContentFit(gtk.ContentFitContainValue)
+		videoBox.Append(&miniPic.Widget)
 
 		box := gtk.NewBox(gtk.OrientationVerticalValue, SpaceXS)
 		box.AddCssClass("scena-mini-player")
@@ -132,6 +167,40 @@ func (v *CinemaView) ShowMiniPlayer() {
 		tLbl.SetEllipsize(pango.EllipsizeEndValue)
 		tLbl.AddCssClass("heading")
 		v.miniTitleLbl = tLbl
+
+		subLbl := gtk.NewLabel(v.activeSubtitle)
+		subLbl.SetEllipsize(pango.EllipsizeEndValue)
+		subLbl.AddCssClass("caption")
+		subLbl.AddCssClass("dim-label")
+		subLbl.SetVisible(strings.TrimSpace(v.activeSubtitle) != "")
+
+		pv := &miniVideoPreview{
+			videoBox:     videoBox,
+			picture:      miniPic,
+			subtitleLbl:  subLbl,
+			showingVideo: showVideo,
+		}
+		pv.onHide = func(_ gtk.Widget) {
+			if v.surface != nil {
+				v.surface.SetPreviewActive(false)
+			}
+			var empty *gdk.MemoryTexture
+			pv.picture.SetPaintable(empty)
+		}
+		win.ConnectHide(&pv.onHide)
+		v.miniPreview = pv
+
+		if v.surface != nil {
+			v.surface.OnPreviewFrame = func(tex *gdk.MemoryTexture) {
+				if v.miniWin == nil || !v.miniWin.GetVisible() || v.miniPreview == nil {
+					return
+				}
+				if !miniPlayerShowsVideo(v.activeURI) {
+					return
+				}
+				v.miniPreview.picture.SetPaintable(tex)
+			}
+		}
 
 		mSeek := gtk.NewScaleWithRange(gtk.OrientationHorizontalValue, 0, 100, 0.5)
 		mSeek.SetDrawValue(false)
@@ -168,7 +237,7 @@ func (v *CinemaView) ShowMiniPlayer() {
 
 		mVol := gtk.NewScaleWithRange(gtk.OrientationHorizontalValue, 0, 200, 2)
 		mVol.SetDrawValue(false)
-		mVol.SetSizeRequest(84, -1)
+		mVol.SetSizeRequest(SpinaSpacePx("trayVolumeWidth", 84), -1)
 		mVol.SetValue(v.app.Prefs.Snapshot().Volume * 100.0)
 		v.miniVol = mVol
 		v.onMiniVol = func(r gtk.Range) {
@@ -183,6 +252,9 @@ func (v *CinemaView) ShowMiniPlayer() {
 		expBtn.SetTooltipText(state.Tr("action.expandToCinema", "Open in Main Window"))
 		setA11yLabel(expBtn, state.Tr("action.expandToCinema", "Open in Main Window"))
 		v.onMiniExpand = func(_ gtk.Button) {
+			if v.surface != nil {
+				v.surface.SetPreviewActive(false)
+			}
 			win.SetVisible(false)
 			v.mw.Win.Present()
 			v.mw.Navigate(models.Route{Kind: "cinema"})
@@ -204,10 +276,13 @@ func (v *CinemaView) ShowMiniPlayer() {
 		hint.SetXalign(0)
 
 		box.Append(&tLbl.Widget)
+		box.Append(&subLbl.Widget)
 		box.Append(&mSeek.Widget)
 		box.Append(&row.Widget)
 		box.Append(&hint.Widget)
-		tv.SetContent(&box.Widget)
+		outer.Append(&videoBox.Widget)
+		outer.Append(&box.Widget)
+		tv.SetContent(&outer.Widget)
 		win.SetContent(&tv.Widget)
 		quitKeyCtrl := gtk.NewEventControllerKey()
 		quitKeyCtrl.SetPropagationPhase(gtk.PhaseCaptureValue)
@@ -249,8 +324,11 @@ func (v *CinemaView) ShowMiniPlayer() {
 		win.AddController(&quitFocusCtrl.EventController)
 		v.miniWin = win
 	}
-	v.syncMiniPlayer()
 	v.miniWin.Present()
+	v.syncMiniPlayer()
+	if v.surface != nil && miniPlayerShowsVideo(v.activeURI) {
+		v.renderOnce(true)
+	}
 }
 
 func (v *CinemaView) syncMiniPlayer() {
@@ -260,6 +338,31 @@ func (v *CinemaView) syncMiniPlayer() {
 			title = state.Tr("cinema.stageReady", "No active media")
 		}
 		v.miniTitleLbl.SetText(title)
+	}
+	if v.miniPreview != nil {
+		showVideo := miniPlayerShowsVideo(v.activeURI)
+		sub := strings.TrimSpace(v.activeSubtitle)
+		v.miniPreview.subtitleLbl.SetText(sub)
+		v.miniPreview.subtitleLbl.SetVisible(sub != "")
+		v.miniPreview.videoBox.SetVisible(showVideo)
+		if showVideo != v.miniPreview.showingVideo {
+			v.miniPreview.showingVideo = showVideo
+			if v.miniWin != nil {
+				if showVideo {
+					v.miniWin.SetDefaultSize(420, 350)
+				} else {
+					v.miniWin.SetDefaultSize(420, 170)
+				}
+			}
+		}
+		if !showVideo {
+			var empty *gdk.MemoryTexture
+			v.miniPreview.picture.SetPaintable(empty)
+		}
+		if v.surface != nil {
+			visible := v.miniWin != nil && v.miniWin.GetVisible()
+			v.surface.SetPreviewActive(showVideo && visible)
+		}
 	}
 	if v.miniPlayBtn != nil {
 		if v.isPlaying {

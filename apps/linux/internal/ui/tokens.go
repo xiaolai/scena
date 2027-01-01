@@ -32,6 +32,30 @@ var (
 	BreakpointWidthSP   = int(generated.BreakpointsPx["compact"])
 )
 
+// Local GTK layout constants for widget dimensions and HUD clearances without Spina equivalents.
+const (
+	spacingTight uint32 = 2 // 10-band EQ column gap
+
+	marginStageTop          int32 = 72  // top clearance below floating cinema HUD capsule
+	marginSubtitleBottom    int32 = 112 // primary subtitle clearance above bottom HUD
+	marginBufferPillBottom  int32 = 118 // buffering pill clearance above bottom HUD
+	marginStageBottom       int32 = 120 // audio stage card clearance above bottom HUD
+	marginWallDockClearance int32 = 80  // video wall clearance above floating bottom dock
+
+	sizePrefScaleWidth      int32 = 160 // preferences slider width (boost, subtitle position/margin)
+	sizeScrubOverlayHeight  int32 = 16  // cinema seek scrubber overlay track height
+	sizeVolumeSliderCompact int32 = 72  // cinema HUD volume slider width
+	sizeAlbumArtLarge       int32 = 240 // audio Now-Playing hero artwork square
+	sizeInspectorPaneWidth  int32 = 330 // cinema inspector panel width
+	sizeMiniVideoHeight     int32 = 180 // mini-player video preview height
+	sizeDetailHeroHeight    int32 = 270 // local media detail hero banner height
+	sizeDetailPosterWidth   int32 = 132 // local media detail 2:3 poster width
+	sizeDetailPosterHeight  int32 = 198 // local media detail 2:3 poster height
+	sizeHistoryPlate        int32 = 60  // recently enjoyed fallback emblem plate
+	sizeWallRailMinWidth    int32 = 210 // video wall Stage+Rail vertical rail min width
+	sizeWallHeatmapHeight   int32 = 24  // video wall tile heatmap strip height
+)
+
 // SpinaSpacePx returns a Spina-generated spacing token in pixels, falling back when absent.
 func SpinaSpacePx(key string, fallback int32) int32 {
 	if v, ok := generated.SpacePx[key]; ok && v >= 0 {

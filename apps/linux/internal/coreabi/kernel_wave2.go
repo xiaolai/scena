@@ -23,6 +23,29 @@ type BandwidthEstimateResult struct {
 	Alpha        float64 `json:"alpha"`
 }
 
+// BandwidthSample mirrors a single sample passed to bandwidth.record_sample.
+type BandwidthSample struct {
+	Bytes                 uint64  `json:"bytes"`
+	DurationSeconds       float64 `json:"durationSeconds"`
+	TimestampEpochSeconds float64 `json:"timestampEpochSeconds"`
+}
+
+// BandwidthRecordSampleRequest mirrors bandwidth.record_sample request.
+type BandwidthRecordSampleRequest struct {
+	Samples         []BandwidthSample `json:"samples"`
+	NewSample       BandwidthSample   `json:"newSample"`
+	MaxSamples      int               `json:"maxSamples,omitempty"`
+	HalfLifeSeconds float64           `json:"halfLifeSeconds,omitempty"`
+}
+
+// BandwidthRecordSampleResult mirrors bandwidth.record_sample response.
+type BandwidthRecordSampleResult struct {
+	Samples     []BandwidthSample `json:"samples"`
+	SampleBps   float64           `json:"sampleBps"`
+	EWMABps     float64           `json:"ewmaBps"`
+	SampleCount int               `json:"sampleCount"`
+}
+
 // CompareSemver delegates SemVer 2.0.0 comparison to Rust op update.compare_semver.
 func (k *Kernel) CompareSemver(lhs, rhs string) (int, error) {
 	var resp struct {
@@ -48,5 +71,16 @@ func (k *Kernel) ValidateReleaseURL(rawURL string) (ReleaseURLValidationResult, 
 func (k *Kernel) EstimateBandwidthBps(req BandwidthEstimateRequest) (BandwidthEstimateResult, error) {
 	var resp BandwidthEstimateResult
 	err := k.Dispatch("bandwidth.estimate_bps", req, &resp)
+	return resp, err
+}
+
+// RecordBandwidthSample delegates bounded-window bandwidth sample recording to Rust op bandwidth.record_sample.
+func (k *Kernel) RecordBandwidthSample(req BandwidthRecordSampleRequest) (BandwidthRecordSampleResult, error) {
+	if req.Samples == nil {
+		// Rust serde #[serde(default)] rejects JSON null for Vec<BandwidthSample>.
+		req.Samples = []BandwidthSample{}
+	}
+	var resp BandwidthRecordSampleResult
+	err := k.Dispatch("bandwidth.record_sample", req, &resp)
 	return resp, err
 }

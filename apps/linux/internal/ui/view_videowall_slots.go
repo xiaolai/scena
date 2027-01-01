@@ -151,7 +151,7 @@ func (v *VideoWallView) createFixedSlot(idx int) *wallSlot {
 	heatPic := gtk.NewPicture()
 	heatPic.SetCanShrink(true)
 	heatPic.SetHexpand(true)
-	heatPic.SetSizeRequest(-1, 24)
+	heatPic.SetSizeRequest(-1, sizeWallHeatmapHeight)
 	s.heatmapPic = heatPic
 	hClick := gtk.NewGestureClick()
 	hClick.SetButton(1)

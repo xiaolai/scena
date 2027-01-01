@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+
+PackageIdentifier: xiaolai.Scena
+PackageVersion: 0.2.1
+PackageLocale: en-US
+Publisher: Xiaolai Li
+PublisherUrl: https://github.com/xiaolai/scena
+PublisherSupportUrl: https://github.com/xiaolai/scena/issues
+Author: Xiaolai Li
+PackageName: Scena
+PackageUrl: https://github.com/xiaolai/scena
+License: MIT
+LicenseUrl: https://github.com/xiaolai/scena/blob/v0.2.1/LICENSE
+ShortDescription: Cinema-first modular media theater with isolated streaming channels
+Description: >-
+  Scena is a native Fluent 2 WinUI 3 media theater built around a shared Rust
+  core. It unifies local video playback via libmpv, podcast subscriptions, a
+  multi-stream Wall with director pacing, and isolated per-channel WebView2
+  streaming profiles.
+Moniker: scena
+Tags:
+  - media-player
+  - video-player
+  - mpv
+  - webview2
+  - podcasts
+  - winui3
+ReleaseNotesUrl: https://github.com/xiaolai/scena/releases/tag/v0.2.1
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

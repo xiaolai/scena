@@ -12,6 +12,10 @@ public sealed class BandwidthMemoryStore
 
         [JsonPropertyName("updatedAtEpochSec")]
         public double UpdatedAtEpochSec { get; init; }
+
+        [JsonPropertyName("samples")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<BandwidthSampleInput>? Samples { get; init; }
     }
 
     private readonly object _lock = new();
@@ -125,12 +129,16 @@ public sealed class BandwidthMemoryStore
     private void UpdateLocked(string key, double sampleBps, double now)
     {
         double next = sampleBps;
-        if (_samples.TryGetValue(key, out Sample? existing) && IsFresh(existing, now))
+        IReadOnlyList<BandwidthSampleInput>? updatedSamples = null;
+        ulong sampleBytes = (ulong)Math.Round(sampleBps);
+
+        var kernel = CoreKernelService.Shared;
+        bool hasFresh = _samples.TryGetValue(key, out Sample? existing) && IsFresh(existing, now);
+        if (kernel.IsAvailable)
         {
-            var kernel = CoreKernelService.Shared;
-            if (kernel.IsAvailable)
+            if (hasFresh && (existing!.Samples is null || existing.Samples.Count == 0))
             {
-                ulong sampleBytes = (ulong)Math.Round(sampleBps);
+                // Migrate legacy persisted EWMA caches that predate rolling sample history.
                 var est = kernel.EstimateBandwidthBps(
                     previousBps: existing.EwmaBps,
                     elapsedSeconds: 1.0,
@@ -138,16 +146,40 @@ public sealed class BandwidthMemoryStore
                     sampleBytes: sampleBytes,
                     sampleDurationSeconds: 8.0);
                 next = est.EstimatedBps;
+                var seeded = kernel.RecordBandwidthSample(
+                    samples: [],
+                    newSample: new BandwidthSampleInput((ulong)Math.Round(next), 8.0, 0.0),
+                    maxSamples: 32,
+                    halfLifeSeconds: FixedAlphaHalfLifeSeconds);
+                updatedSamples = seeded.Samples;
             }
             else
             {
-                next = (StreamStartupPolicy.EwmaAlpha * sampleBps) + ((1.0 - StreamStartupPolicy.EwmaAlpha) * existing.EwmaBps);
+                IReadOnlyList<BandwidthSampleInput> prior = hasFresh && existing!.Samples is not null
+                    ? existing.Samples
+                    : [];
+                // Advance per-sample index by 1.0s so record_sample applies exact fixed-alpha (0.30) EWMA
+                // while UpdatedAtEpochSec tracks wall-clock TTL expiry.
+                double stepTs = prior.Count > 0 ? prior[^1].TimestampEpochSeconds + 1.0 : 0.0;
+                var recorded = kernel.RecordBandwidthSample(
+                    samples: prior,
+                    newSample: new BandwidthSampleInput(sampleBytes, 8.0, stepTs),
+                    maxSamples: 32,
+                    halfLifeSeconds: FixedAlphaHalfLifeSeconds);
+                next = recorded.EwmaBps;
+                updatedSamples = recorded.Samples;
             }
         }
+        else if (hasFresh)
+        {
+            next = (StreamStartupPolicy.EwmaAlpha * sampleBps) + ((1.0 - StreamStartupPolicy.EwmaAlpha) * existing!.EwmaBps);
+        }
+
         _samples[key] = new Sample
         {
             EwmaBps = next,
             UpdatedAtEpochSec = now,
+            Samples = updatedSamples,
         };
     }
 

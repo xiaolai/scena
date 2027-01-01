@@ -49,7 +49,7 @@ public sealed partial class CinemaStagePage
     private void AttachOrResizeGpuSurface(double width, double height, double scale)
     {
         var player = App.Services.CinemaPlayer;
-        if (!player.IsGpuRenderActive)
+        if (!player.IsGpuRenderActive || WindowHelper.MainWindow?.IsMiniPlayerOpen == true)
         {
             return;
         }
@@ -86,6 +86,10 @@ public sealed partial class CinemaStagePage
 
     private void UpdateRenderViewportSize(double width = 0, double height = 0)
     {
+        if (WindowHelper.MainWindow?.IsMiniPlayerOpen == true)
+        {
+            return;
+        }
         double w = width > 0 ? width : CinemaVideoSurface.ActualWidth;
         double h = height > 0 ? height : CinemaVideoSurface.ActualHeight;
         if (w <= 0 || h <= 0)

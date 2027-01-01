@@ -105,7 +105,7 @@ func NewCinemaInspector(c *CinemaView) *CinemaInspector {
 	ins := &CinemaInspector{cinema: c}
 	root := gtk.NewBox(gtk.OrientationVerticalValue, SpaceSM)
 	root.AddCssClass("scena-inspector-panel")
-	root.SetSizeRequest(330, -1)
+	root.SetSizeRequest(sizeInspectorPaneWidth, -1)
 	ins.Root = root
 
 	hdr := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceXS)
@@ -283,7 +283,7 @@ func (ins *CinemaInspector) buildAudioTab() *gtk.Box {
 
 	grid := gtk.NewGrid()
 	grid.SetColumnHomogeneous(true)
-	grid.SetColumnSpacing(2)
+	grid.SetColumnSpacing(spacingTight)
 	ins.buildEQColumn(0, grid)
 	ins.buildEQColumn(1, grid)
 	ins.buildEQColumn(2, grid)
@@ -776,7 +776,8 @@ func (ins *CinemaInspector) Refresh() {
 				backend = ins.cinema.surface.RenderBackend()
 			}
 			hwdec := ins.cinema.player.HwdecCurrent()
-			ins.infoMeta.SetText(fmt.Sprintf("%dx%d · %s · %s · %s", w, h, codec, formatClock(pSnap.Duration), cinemaStageSubtitle(backend, hwdec)))
+			colorParams := ins.cinema.player.VideoColorParams()
+			ins.infoMeta.SetText(fmt.Sprintf("%dx%d · %s · %s · %s", w, h, codec, formatClock(pSnap.Duration), cinemaStageSubtitleWithColor(backend, hwdec, colorParams)))
 		}
 	}
 	if ins.abLbl != nil {

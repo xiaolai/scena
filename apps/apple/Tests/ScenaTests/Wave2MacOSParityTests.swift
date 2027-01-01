@@ -114,6 +114,64 @@ struct Wave2MacOSParityTests {
         #expect(abs(est.estimatedBps - 13_000_000) < 1.0)
     }
 
+    @Test("T05: bandwidth.record_sample round-trip, rolling cap, and BandwidthMemoryStore integration")
+    @MainActor
+    func bandwidthRecordSampleParity() throws {
+        let bridge = try ScenaCoreBridge.requireShared()
+
+        let emptyRes = try bridge.recordBandwidthSample(
+            samples: [],
+            newSample: ScenaBandwidthSample(bytes: 125_000, durationSeconds: 1.0, timestampEpochSeconds: 1000.0)
+        )
+        #expect(emptyRes.sampleCount == 1)
+        #expect(abs(emptyRes.sampleBps - 1_000_000.0) < 1e-6)
+        #expect(abs(emptyRes.ewmaBps - 1_000_000.0) < 1e-6)
+        #expect(emptyRes.samples.count == 1)
+
+        let decayed = try bridge.recordBandwidthSample(
+            samples: [ScenaBandwidthSample(bytes: 100_000, durationSeconds: 1.0, timestampEpochSeconds: 1000.0)],
+            newSample: ScenaBandwidthSample(bytes: 375_000, durationSeconds: 1.0, timestampEpochSeconds: 1010.0),
+            maxSamples: 32,
+            halfLifeSeconds: 10.0
+        )
+        #expect(decayed.sampleCount == 2)
+        #expect(abs(decayed.sampleBps - 3_000_000.0) < 1e-6)
+        #expect(abs(decayed.ewmaBps - 1_900_000.0) < 1e-6)
+
+        let capped = try bridge.recordBandwidthSample(
+            samples: [
+                ScenaBandwidthSample(bytes: 100_000, durationSeconds: 1.0, timestampEpochSeconds: 100.0),
+                ScenaBandwidthSample(bytes: 200_000, durationSeconds: 1.0, timestampEpochSeconds: 110.0)
+            ],
+            newSample: ScenaBandwidthSample(bytes: 300_000, durationSeconds: 1.0, timestampEpochSeconds: 120.0),
+            maxSamples: 2,
+            halfLifeSeconds: 10.0
+        )
+        #expect(capped.sampleCount == 2)
+        #expect(capped.samples[0].bytes == 200_000)
+        #expect(capped.samples[1].bytes == 300_000)
+
+        #expect(throws: ScenaCoreError.self) {
+            try bridge.recordBandwidthSample(
+                samples: [],
+                newSample: ScenaBandwidthSample(bytes: 100_000, durationSeconds: 1.0, timestampEpochSeconds: 100.0),
+                halfLifeSeconds: 0.0
+            )
+        }
+
+        let suiteName = "scena.tests.bw.record.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = BandwidthMemoryStore(userDefaults: defaults, storageKey: "bw.record.test")
+        let t0: TimeInterval = 1_700_000_000
+        store.recordSample(host: "cdn.example.com", bitsPerSecond: 10_000_000, now: t0)
+        store.recordSample(host: "cdn.example.com", bitsPerSecond: 20_000_000, now: t0 + 1)
+        #expect(abs((store.estimatedBitrateBps(for: "cdn.example.com", now: t0 + 2) ?? 0) - 13_000_000.0) < 1.0)
+        store.flush(now: t0 + 2)
+        let reloaded = BandwidthMemoryStore(userDefaults: defaults, storageKey: "bw.record.test")
+        #expect(abs((reloaded.estimatedBitrateBps(for: "cdn.example.com", now: t0 + 3) ?? 0) - 13_000_000.0) < 1.0)
+    }
+
     @Test("T14: FeedConfigStore Sendable, path redaction, and duration cache persistence")
     func concurrencyRedactionAndDurationCache() throws {
         func requireSendable<T: Sendable>(_ value: T) -> T { value }

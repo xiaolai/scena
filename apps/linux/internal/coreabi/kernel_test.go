@@ -332,6 +332,32 @@ func TestWave2BufFreePartsNewOpsAndConcurrentDispatch(t *testing.T) {
 		t.Fatalf("EstimateBandwidthBps = (%+v, %v), want alpha=0.5 est=2000000", bw, err)
 	}
 
+	rec1, err := k.RecordBandwidthSample(BandwidthRecordSampleRequest{
+		NewSample: BandwidthSample{
+			Bytes:                 125_000,
+			DurationSeconds:       1.0,
+			TimestampEpochSeconds: 100.0,
+		},
+		MaxSamples:      2,
+		HalfLifeSeconds: 10.0,
+	})
+	if err != nil || rec1.SampleCount != 1 || math.Abs(rec1.EWMABps-1_000_000) > 1.0 {
+		t.Fatalf("RecordBandwidthSample(1) = (%+v, %v), want count=1 ewma=1000000", rec1, err)
+	}
+	rec2, err := k.RecordBandwidthSample(BandwidthRecordSampleRequest{
+		Samples: rec1.Samples,
+		NewSample: BandwidthSample{
+			Bytes:                 375_000,
+			DurationSeconds:       1.0,
+			TimestampEpochSeconds: 110.0,
+		},
+		MaxSamples:      2,
+		HalfLifeSeconds: 10.0,
+	})
+	if err != nil || rec2.SampleCount != 2 || math.Abs(rec2.EWMABps-2_000_000) > 1.0 {
+		t.Fatalf("RecordBandwidthSample(2) = (%+v, %v), want count=2 ewma=2000000", rec2, err)
+	}
+
 	// Verify concurrent Dispatch calls succeed safely under sync.RWMutex RLock.
 	var wg sync.WaitGroup
 	errCh := make(chan error, 8)

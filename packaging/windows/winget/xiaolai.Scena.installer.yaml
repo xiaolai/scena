@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+
+PackageIdentifier: xiaolai.Scena
+PackageVersion: 0.2.1
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: Scena.Windows.exe
+    PortableCommandAlias: scena
+UpgradeBehavior: install
+Protocols:
+  - scena
+ReleaseDate: 2026-12-31
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/xiaolai/scena/releases/download/v0.2.1/Scena-0.2.1-windows-x64.zip
+    InstallerSha256: B57EEC37EA2E7B2FF93CD26CB4458E8174D65E4A578D91179E06E61FF1AEF9D1
+  - Architecture: arm64
+    InstallerUrl: https://github.com/xiaolai/scena/releases/download/v0.2.1/Scena-0.2.1-windows-arm64.zip
+    InstallerSha256: 6B7A823C87D054D1C675F26974950EC283B29029AE589EE1B3D61A6DA213BAC9
+ManifestType: installer
+ManifestVersion: 1.9.0

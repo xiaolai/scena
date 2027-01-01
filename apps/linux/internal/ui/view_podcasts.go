@@ -181,7 +181,7 @@ func NewPodcastsView(app *AppController, mw *MainWindow) *PodcastsView {
 
 	showScroll := gtk.NewScrolledWindow()
 	showScroll.SetPolicy(gtk.PolicyNeverValue, gtk.PolicyAutomaticValue)
-	showScroll.SetSizeRequest(220, -1)
+	showScroll.SetSizeRequest(SpinaSpacePx("sidebarMinWidth", 220), -1)
 	showList := gtk.NewListBox()
 	showList.AddCssClass("navigation-sidebar")
 	showList.SetSelectionMode(gtk.SelectionSingleValue)

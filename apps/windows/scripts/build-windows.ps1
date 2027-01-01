@@ -154,8 +154,14 @@ if (-not $SkipTests -and (Test-Path $testProj)) {
     if ($resolvedCoreDll) {
         $coreDirForTests = Split-Path -Parent $resolvedCoreDll
         $testArgs = @("test", $testProj, "-c", $Configuration, "-r", $Runtime, "-p:ScenaKernelDir=$coreDirForTests")
+        if ($LibmpvDir -ne "") {
+            $testArgs += "-p:ScenaLibmpvDir=$LibmpvDir"
+        }
         if ($Configuration -eq "Debug") {
             $env:SCENA_CORE_DLL = $resolvedCoreDll
+            if ($resolvedLibmpvDll) {
+                $env:SCENA_LIBMPV_DLL = $resolvedLibmpvDll
+            }
         }
         Write-Host "==> Testing Scena.Windows.Tests ($Configuration, $Runtime) with core from $coreDirForTests"
         & dotnet @testArgs

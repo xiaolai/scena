@@ -1,3 +1,4 @@
+#include "browser_pool.hpp"
 #include "ipc_protocol.hpp"
 #include "policy.hpp"
 #include "scena_app.hpp"
@@ -35,6 +36,7 @@ int g_client_fd = -1;
 bool g_initial_dark_mode = true;
 std::string g_active_store_uuid;
 std::string g_active_widevine_arg;
+CefRefPtr<CefRequestContext> g_active_req_ctx;
 
 scena::cef::ChannelPolicy parse_channel_policy(const std::string& cmd) {
     scena::cef::ChannelPolicy policy;
@@ -85,24 +87,26 @@ void request_graceful_shutdown_on_ui(CefRefPtr<scena::cef::ScenaClient> client) 
     if (g_shutdown_requested.exchange(true)) {
         return;
     }
-    client->BeginShutdown();
-    if (auto browser = client->GetBrowser()) {
-        // Defer CefQuitMessageLoop() until OnBeforeClose so CefShutdown never tears down a live browser.
-        browser->GetHost()->CloseBrowser(true);
-    } else {
+    g_active_req_ctx = nullptr;
+    if (!client->BeginShutdown()) {
+        // Defer CefQuitMessageLoop() until OnBeforeClose whenever any pooled or popup browser is closing.
         CefQuitMessageLoop();
     }
 }
 
 void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::string& cmd) {
-    std::string type = scena::ipc::extract_json_string(cmd, "type");
+    std::string type = scena::pool::extract_command_type(cmd);
     if (type == "open") {
         // Fail closed BEFORE mutating policy or dimensions of a live channel context.
-        if (client->GetBrowser()) {
-            emit_event("{\"type\":\"error\",\"error\":\"Helper already bound to a channel context; restart helper to switch channels\"}");
+        if (client->GetBrowser() || client->PoolSize() > 0) {
+            emit_event("{\"type\":\"error\",\"error\":\"Helper already bound to a channel context; use switch_channel or restart helper\"}");
             return;
         }
         scena::cef::ChannelPolicy policy = parse_channel_policy(cmd);
+        if (!g_active_store_uuid.empty() && g_active_store_uuid != policy.store_uuid) {
+            emit_event("{\"type\":\"error\",\"error\":\"Helper already bound to a different profile store UUID\"}");
+            return;
+        }
         int w = scena::ipc::extract_json_int(cmd, "width", 1024);
         int h = scena::ipc::extract_json_int(cmd, "height", 640);
         float scale = scena::policy::clamp_scale_factor(scena::ipc::extract_json_double(cmd, "scaleFactor", 1.0));
@@ -112,7 +116,7 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
         (void)scena::ipc::has_json_bool(cmd, "darkMode", dark);
 
         g_active_store_uuid = policy.store_uuid;
-        client->SetPolicy(std::move(policy));
+        client->PreparePendingChannel(policy, true);
         client->SetColorScheme(dark);
         client->Resize(w, h, scale);
 
@@ -120,12 +124,14 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
             std::error_code ec;
             fs::create_directories(cache_path, ec);
         }
-        CefRequestContextSettings ctx_settings;
-        if (!cache_path.empty()) {
-            CefString(&ctx_settings.cache_path) = cache_path;
+        if (!g_active_req_ctx) {
+            CefRequestContextSettings ctx_settings;
+            if (!cache_path.empty()) {
+                CefString(&ctx_settings.cache_path) = cache_path;
+            }
+            ctx_settings.persist_session_cookies = 1;
+            g_active_req_ctx = CefRequestContext::CreateContext(ctx_settings, nullptr);
         }
-        ctx_settings.persist_session_cookies = 1;
-        CefRefPtr<CefRequestContext> req_ctx = CefRequestContext::CreateContext(ctx_settings, nullptr);
 
         CefWindowInfo win_info;
         win_info.SetAsWindowless(0);
@@ -133,16 +139,11 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
 
         CefBrowserSettings browser_settings;
         browser_settings.windowless_frame_rate = 30;
-        CefBrowserHost::CreateBrowser(win_info, client, url, browser_settings, nullptr, req_ctx);
+        CefBrowserHost::CreateBrowser(win_info, client, url, browser_settings, nullptr, g_active_req_ctx);
         return;
     }
 
     if (type == "switch_channel") {
-        auto browser = client->GetBrowser();
-        if (!browser || !browser->GetMainFrame()) {
-            emit_event("{\"type\":\"error\",\"error\":\"No live browser to switch channel\"}");
-            return;
-        }
         scena::cef::ChannelPolicy policy = parse_channel_policy(cmd);
         std::string req_wv = scena::ipc::extract_json_string(cmd, "widevinePath");
         std::string url = scena::ipc::extract_json_string(cmd, "url");
@@ -165,16 +166,62 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
         bool dark = g_initial_dark_mode;
         (void)scena::ipc::has_json_bool(cmd, "darkMode", dark);
         std::string ch_id = policy.channel_id;
-        exit_fullscreen_on_main_frame(browser);
-        client->SetPolicy(std::move(policy));
-        client->SetColorScheme(dark);
+        std::string prev_active_id = client->ActiveChannelID();
+        if (!prev_active_id.empty() && prev_active_id != ch_id) {
+            exit_fullscreen_on_main_frame(client->GetBrowser());
+        }
+
+        // Pool hit: activate existing live browser (preserving audio & SPA DOM state unless navigate/reload requested).
+        std::string live_url;
+        if (auto reused = client->SwitchToPooledChannel(ch_id, &policy, dark, w, h, scale, &live_url)) {
+            if (scena::pool::should_navigate_on_switch(cmd, true) && !url.empty() && reused->GetMainFrame()) {
+                reused->GetMainFrame()->LoadURL(url);
+                live_url = url;
+            }
+            emit_event("{\"type\":\"channel_switched\",\"channelID\":\"" +
+                       scena::ipc::json_escape(ch_id) + "\",\"url\":\"" +
+                       scena::ipc::json_escape(live_url) + "\",\"reused\":true}");
+            return;
+        }
+
+        // Pool miss: spawn a new live browser in the same RequestContext; LRU non-active entry evicts at cap 4.
+        client->HideInactiveBrowsersExcept(ch_id);
+        client->PreparePendingChannel(policy, true);
         if (w >= 128 && h >= 128) {
             client->Resize(w, h, scale);
         }
-        browser->GetMainFrame()->LoadURL(url);
+        if (!g_active_req_ctx) {
+            std::string cache_path = scena::ipc::extract_json_string(cmd, "cachePath");
+            if (!cache_path.empty()) {
+                std::error_code ec;
+                fs::create_directories(cache_path, ec);
+            }
+            CefRequestContextSettings ctx_settings;
+            if (!cache_path.empty()) {
+                CefString(&ctx_settings.cache_path) = cache_path;
+            }
+            ctx_settings.persist_session_cookies = 1;
+            g_active_req_ctx = CefRequestContext::CreateContext(ctx_settings, nullptr);
+        }
+        CefWindowInfo win_info;
+        win_info.SetAsWindowless(0);
+        win_info.shared_texture_enabled = false;
+        CefBrowserSettings browser_settings;
+        browser_settings.windowless_frame_rate = 30;
+        CefBrowserHost::CreateBrowser(win_info, client, url, browser_settings, nullptr, g_active_req_ctx);
         emit_event("{\"type\":\"channel_switched\",\"channelID\":\"" +
                    scena::ipc::json_escape(ch_id) + "\",\"url\":\"" +
-                   scena::ipc::json_escape(url) + "\"}");
+                   scena::ipc::json_escape(url) + "\",\"reused\":false}");
+        return;
+    }
+
+    if (type == "close_channel") {
+        std::string ch_id = scena::ipc::extract_json_string(cmd, "channelID");
+        if (ch_id.empty()) {
+            emit_event("{\"type\":\"error\",\"error\":\"close_channel requires non-empty channelID\"}");
+            return;
+        }
+        (void)client->CloseChannel(ch_id);
         return;
     }
 
@@ -212,17 +259,42 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
             emit_event("{\"type\":\"error\",\"error\":\"mute requires explicit boolean muted\"}");
             return;
         }
-        auto b = client->GetBrowser();
-        if (!b) return;
-        auto tgt = client->GetActiveInputBrowser();
+        std::string target_ch = scena::ipc::extract_json_string(cmd, "channelID");
+        auto b = target_ch.empty() ? client->GetBrowser() : client->GetChannelBrowser(target_ch);
+        if (!b || !b->GetHost()) return;
         b->GetHost()->SetAudioMuted(muted);
-        if (tgt && !tgt->IsSame(b)) {
-            tgt->GetHost()->SetAudioMuted(muted);
+        if (target_ch.empty()) {
+            auto tgt = client->GetActiveInputBrowser();
+            if (tgt && tgt->GetHost() && !tgt->IsSame(b)) {
+                tgt->GetHost()->SetAudioMuted(muted);
+            }
         }
         return;
     }
     if (type == "clear_host_data") {
         client->ClearHostData(scena::ipc::extract_json_string_array(cmd, "hosts"));
+        return;
+    }
+
+    std::string target_ch = scena::ipc::extract_json_string(cmd, "channelID");
+    if (type == "pause_media" || type == "resume_media" || type == "exit_fullscreen") {
+        auto scoped = target_ch.empty() ? client->GetBrowser() : client->GetChannelBrowser(target_ch);
+        if (!scoped) return;
+        if (type == "pause_media") {
+            if (auto f = scoped->GetMainFrame()) {
+                f->ExecuteJavaScript(
+                    "(() => { document.querySelectorAll('video,audio').forEach(el => { if (!el.paused) { el.dataset.scenaPaused='1'; el.pause(); } }); })();",
+                    f->GetURL(), 0);
+            }
+        } else if (type == "resume_media") {
+            if (auto f = scoped->GetMainFrame()) {
+                f->ExecuteJavaScript(
+                    "(() => { document.querySelectorAll('video,audio').forEach(el => { if (el.dataset.scenaPaused==='1') { delete el.dataset.scenaPaused; el.play().catch(()=>{}); } }); })();",
+                    f->GetURL(), 0);
+            }
+        } else {
+            exit_fullscreen_on_main_frame(scoped);
+        }
         return;
     }
 
@@ -238,26 +310,12 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
         }
     } else if (type == "reload") {
         browser->Reload();
-    } else if (type == "pause_media") {
-        if (auto f = browser->GetMainFrame()) {
-            f->ExecuteJavaScript(
-                "(() => { document.querySelectorAll('video,audio').forEach(el => { if (!el.paused) { el.dataset.scenaPaused='1'; el.pause(); } }); })();",
-                f->GetURL(), 0);
-        }
-    } else if (type == "resume_media") {
-        if (auto f = browser->GetMainFrame()) {
-            f->ExecuteJavaScript(
-                "(() => { document.querySelectorAll('video,audio').forEach(el => { if (el.dataset.scenaPaused==='1') { delete el.dataset.scenaPaused; el.play().catch(()=>{}); } }); })();",
-                f->GetURL(), 0);
-        }
     } else if (type == "toggle_play_pause") {
         if (auto f = browser->GetMainFrame()) {
             f->ExecuteJavaScript(
                 "(() => { const el = document.querySelector('video,audio'); if (el) { if (el.paused) el.play().catch(()=>{}); else el.pause(); } })();",
                 f->GetURL(), 0);
         }
-    } else if (type == "exit_fullscreen") {
-        exit_fullscreen_on_main_frame(browser);
     } else if (type == "back" && target->CanGoBack()) {
         target->GoBack();
     } else if (type == "forward" && target->CanGoForward()) {

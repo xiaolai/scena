@@ -265,3 +265,59 @@ func TestWidevineFlatpakSnapAndEdgeCandidatePaths(t *testing.T) {
 		}
 	}
 }
+
+func TestCloseChannelCommandAndPoolEventRoundTrip(t *testing.T) {
+	var nilClient *Client
+	if err := nilClient.CloseChannel("com.scenaplayer.plugin.youtube"); err == nil {
+		t.Fatal("expected nil client CloseChannel error")
+	}
+
+	server, clientConn := net.Pipe()
+	defer server.Close()
+	defer clientConn.Close()
+
+	cli := &Client{conn: clientConn}
+	if err := cli.CloseChannel(""); err == nil {
+		t.Fatal("expected empty channelID CloseChannel error")
+	}
+
+	cmdCh := make(chan Command, 1)
+	go func() {
+		var cmd Command
+		if err := ReadMessage(server, &cmd); err == nil {
+			cmdCh <- cmd
+		}
+	}()
+	const chID = "com.scenaplayer.plugin.bilibili"
+	if err := cli.CloseChannel(chID); err != nil {
+		t.Fatalf("CloseChannel: %v", err)
+	}
+	cmd := <-cmdCh
+	if cmd.Type != "close_channel" || cmd.ChannelID != chID {
+		t.Fatalf("unexpected close_channel command: %+v", cmd)
+	}
+
+	var buf bytes.Buffer
+	if err := WriteMessage(&buf, Event{Type: "channel_switched", ChannelID: chID, Reused: true}); err != nil {
+		t.Fatalf("WriteMessage event: %v", err)
+	}
+	var ev Event
+	if err := ReadMessage(&buf, &ev); err != nil {
+		t.Fatalf("ReadMessage event: %v", err)
+	}
+	if ev.Type != "channel_switched" || ev.ChannelID != chID || !ev.Reused {
+		t.Fatalf("unexpected channel_switched event: %+v", ev)
+	}
+
+	var swBuf bytes.Buffer
+	if err := WriteMessage(&swBuf, Command{Type: "switch_channel", ChannelID: chID, Navigate: true}); err != nil {
+		t.Fatalf("WriteMessage switch_channel: %v", err)
+	}
+	var swCmd Command
+	if err := ReadMessage(&swBuf, &swCmd); err != nil {
+		t.Fatalf("ReadMessage switch_channel: %v", err)
+	}
+	if !swCmd.Navigate {
+		t.Fatalf("expected Navigate=true round-trip, got %+v", swCmd)
+	}
+}

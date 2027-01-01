@@ -25,7 +25,7 @@ public sealed class CoreKernelException : Exception
 /// Thread-safe IDisposable wrapper over Spina's generated <see cref="SpinaKernelBridge"/>.
 /// Loads <c>spina_kernel.dll</c> / <c>scena_core.dll</c> via <see cref="NativeLibrary.SetDllImportResolver"/>.
 /// </summary>
-public sealed class CoreKernelService : IDisposable
+public sealed partial class CoreKernelService : IDisposable
 {
     private static readonly object ResolverLock = new();
     private static bool s_resolverInstalled;

@@ -268,5 +268,70 @@ public sealed partial class MainWindow
         }
     }
 
+    private MiniPlayerWindow? _miniPlayerWindow;
+
+    public bool IsMiniPlayerOpen => _miniPlayerWindow is not null;
+
+    public void ToggleMiniPlayer() => SetMiniPlayerOpen(_miniPlayerWindow is null);
+
+    public void SetMiniPlayerOpen(bool open)
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+        if (open)
+        {
+            if (_miniPlayerWindow is not null)
+            {
+                try { _miniPlayerWindow.Activate(); } catch { }
+                return;
+            }
+            if (ContentFrame.Content is CinemaStagePage cinema)
+            {
+                cinema.NotifyMiniPlayerOpened();
+            }
+            var win = new MiniPlayerWindow(_services, ActiveTheme, OnMiniPlayerExpandRequested);
+            win.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_miniPlayerWindow, win))
+                {
+                    _miniPlayerWindow = null;
+                }
+                if (!_isClosed && ContentFrame.Content is CinemaStagePage activeCinema)
+                {
+                    activeCinema.NotifyMiniPlayerClosed();
+                }
+            };
+            _miniPlayerWindow = win;
+            win.Activate();
+        }
+        else
+        {
+            CloseMiniPlayer();
+        }
+    }
+
+    private void OnMiniPlayerExpandRequested()
+    {
+        RestoreWindowFromTray();
+        ShowFrameStage();
+        if (ContentFrame.Content is not CinemaStagePage)
+        {
+            SelectNavTag("library");
+            ContentFrame.Navigate(typeof(CinemaStagePage));
+        }
+    }
+
+    private void CloseMiniPlayer()
+    {
+        var win = _miniPlayerWindow;
+        _miniPlayerWindow = null;
+        if (win is not null)
+        {
+            try { win.Close(); } catch { }
+        }
+    }
+
     private bool IsWebStageVisible => PersistentWebStage.Visibility == Visibility.Visible;
 }

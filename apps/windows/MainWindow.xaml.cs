@@ -134,6 +134,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _isClosed = true;
+            CloseMiniPlayer();
             UpdateKeepAwake(false);
             CancelQuitArm(hideBanner: false);
             PersistentWebStage.DisposeAllSessions();
@@ -354,6 +355,7 @@ public sealed partial class MainWindow : Window
         _trayIcon?.UpdateThemeIcon(effectiveDark);
         RefreshChannelNavIcons(effectiveDark);
         PersistentWebStage.ApplyTheme(normalized);
+        _miniPlayerWindow?.ApplyTheme(normalized);
     }
 }
 

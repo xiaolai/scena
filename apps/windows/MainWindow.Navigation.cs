@@ -205,10 +205,10 @@ public sealed partial class MainWindow
 
     private void ShowWebStage(ChannelInfo channel, string? targetUrl)
     {
-        // Pause hidden video stages so they never fight the active WebChannel while leaving audio podcasts alive.
+        // Pause hidden video stages so they never fight the active WebChannel while leaving audio podcasts and detached Mini-Player alive.
         if (ContentFrame.Content is Views.CinemaStagePage)
         {
-            if (_services.CinemaPlayer.State.IsPlaying)
+            if (_services.CinemaPlayer.State.IsPlaying && !IsMiniPlayerOpen)
             {
                 _services.CinemaPlayer.Pause();
                 _services.Playback.ReportPaused(PlaybackSourceKind.Cinema);

@@ -214,7 +214,7 @@ func NewScrubPreview(cinema *CinemaView, seek *gtk.Scale) *ScrubPreview {
 	pic := gtk.NewPicture()
 	pic.SetCanShrink(true)
 	pic.SetContentFit(gtk.ContentFitContainValue)
-	pic.SetSizeRequest(160, 90)
+	pic.SetSizeRequest(SpinaSpacePx("scrubPreviewWidth", 160), SpinaSpacePx("scrubPreviewHeight", 90))
 	pic.SetVisible(false)
 	sp.pic = pic
 

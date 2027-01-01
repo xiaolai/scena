@@ -69,6 +69,19 @@ public sealed partial class MainWindow
             await ShowOpenStreamDialogAsync();
         };
         RootGrid.KeyboardAccelerators.Add(openStreamAccel);
+
+        // Detached Mini-Player toggle (Ctrl+Shift+M, matching macOS)
+        var miniPlayerAccel = new KeyboardAccelerator
+        {
+            Key = VirtualKey.M,
+            Modifiers = VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift,
+        };
+        miniPlayerAccel.Invoked += (_, args) =>
+        {
+            ToggleMiniPlayer();
+            args.Handled = true;
+        };
+        RootGrid.KeyboardAccelerators.Add(miniPlayerAccel);
     }
 
     private void SearchAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)

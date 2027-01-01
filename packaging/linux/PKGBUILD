@@ -1,0 +1,69 @@
+# Maintainer: Scena Contributors <https://github.com/xiaolai/scena>
+# Zero proprietary CEF or Widevine CDM binaries are bundled.
+# Run `scena-install-cef` (supports --arch x86_64|arm64) after install to fetch an official CEF runtime.
+# Releases are signed with OpenSSL RSA-4096 (.sig + .pub alongside the tarball); verify offline with:
+#   openssl dgst -sha256 -verify scena-${pkgver}-linux-selfsigned.pub \
+#     -signature scena-${pkgver}-linux-x86_64.tar.gz.sig \
+#     scena-${pkgver}-linux-x86_64.tar.gz
+
+pkgname=scena-bin
+pkgver=0.2.1
+pkgrel=1
+pkgdesc='Cinema-first modular media theater with isolated streaming channels'
+arch=('x86_64')
+url='https://github.com/xiaolai/scena'
+license=('MIT')
+depends=(
+  'gtk4'
+  'libadwaita'
+  'mpv'
+  'ca-certificates'
+  'curl'
+  'xz'
+)
+optdepends=(
+  'ffmpeg: seek-bar thumbnail previews and Wall clip trimming'
+  'yt-dlp: optional online media URL resolution plugin'
+)
+provides=('scena')
+conflicts=('scena')
+
+source=(
+  "com.scenaplayer.app-${pkgver}.desktop::https://raw.githubusercontent.com/xiaolai/scena/v${pkgver}/apps/linux/packaging/com.scenaplayer.app.desktop"
+  "com.scenaplayer.app-${pkgver}.metainfo.xml::https://raw.githubusercontent.com/xiaolai/scena/v${pkgver}/apps/linux/packaging/com.scenaplayer.app.metainfo.xml"
+  "scena-${pkgver}.svg::https://raw.githubusercontent.com/xiaolai/scena/v${pkgver}/apps/linux/assets/icons/hicolor/scalable/apps/scena.svg"
+  "LICENSE-${pkgver}::https://raw.githubusercontent.com/xiaolai/scena/v${pkgver}/LICENSE"
+)
+source_x86_64=(
+  "scena-${pkgver}-linux-x86_64.tar.gz::https://github.com/xiaolai/scena/releases/download/v${pkgver}/scena-${pkgver}-linux-x86_64.tar.gz"
+)
+sha256sums=(
+  '83d35d5e65a7015a7ee23ca0c1694d9df9a9fb1841ea90e430dfc38f62df33b1'
+  '144bee360b58e0aca06389de0a203f169f12cda281d970c655888ff8095118a6'
+  '7c5aa0c98692d7194b54cfcc274b822d344472c7d0e484130ff14e749e35b3c6'
+  '30897f1e51da5519494f7a8aa09d8dd4a293ea243f83d76ba5c500a354c2443c'
+)
+sha256sums_x86_64=(
+  'e5252ede4cd1507ad5384eb499940535591d28a1e6a7b89757d1beb8d4b95b49'
+)
+
+package() {
+  local bundle_dir="${srcdir}/scena-${pkgver}-linux-${CARCH}"
+
+  install -d "${pkgdir}/usr/lib/scena/plugins/streaming" "${pkgdir}/usr/bin"
+  install -m 0755 "${bundle_dir}/scena-gtk" "${pkgdir}/usr/lib/scena/scena-gtk"
+  install -m 0755 "${bundle_dir}/libscena_core.so" "${pkgdir}/usr/lib/scena/libscena_core.so"
+  install -m 0755 "${bundle_dir}/scena-install-cef" "${pkgdir}/usr/lib/scena/scena-install-cef"
+  if [[ -f "${bundle_dir}/scena-cef-helper" ]]; then
+    install -m 0755 "${bundle_dir}/scena-cef-helper" "${pkgdir}/usr/lib/scena/scena-cef-helper"
+  fi
+  cp -a "${bundle_dir}/plugins/streaming/channels" "${pkgdir}/usr/lib/scena/plugins/streaming/channels"
+
+  ln -s /usr/lib/scena/scena-gtk "${pkgdir}/usr/bin/scena-linux"
+  ln -s /usr/lib/scena/scena-install-cef "${pkgdir}/usr/bin/scena-install-cef"
+
+  install -Dm 0644 "${srcdir}/com.scenaplayer.app-${pkgver}.desktop" "${pkgdir}/usr/share/applications/com.scenaplayer.app.desktop"
+  install -Dm 0644 "${srcdir}/com.scenaplayer.app-${pkgver}.metainfo.xml" "${pkgdir}/usr/share/metainfo/com.scenaplayer.app.metainfo.xml"
+  install -Dm 0644 "${srcdir}/scena-${pkgver}.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/scena.svg"
+  install -Dm 0644 "${srcdir}/LICENSE-${pkgver}" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

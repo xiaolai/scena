@@ -4,6 +4,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/xiaolai/scena/apps/linux/internal/models"
+	"github.com/xiaolai/scena/apps/linux/internal/mpv"
 )
 
 func TestVideoSurfaceSMPendingNeverFallsBackEarly(t *testing.T) {
@@ -181,4 +184,49 @@ func TestVideoSurfaceScheduleGLRenderAtomicRaceFree(t *testing.T) {
 		vs.closed.Store(true)
 	}()
 	wg.Wait()
+}
+
+func TestCinemaSubtitleHDRAndMiniPlayerVideoMode(t *testing.T) {
+	if got := cinemaStageSubtitleWithColor("opengl", "vaapi", mpv.VideoColorParams{Primaries: "bt.2020", Gamma: "pq", IsHDR: true}); got != "libmpv · opengl · hwdec=vaapi · HDR (pq/bt.2020)" {
+		t.Fatalf("unexpected HDR PQ subtitle: %q", got)
+	}
+	if got := cinemaStageSubtitleWithColor("opengl", "nvdec", mpv.VideoColorParams{Gamma: "hlg", IsHDR: true}); got != "libmpv · opengl · hwdec=nvdec · HDR (hlg)" {
+		t.Fatalf("unexpected HDR HLG subtitle: %q", got)
+	}
+	if got := cinemaStageSubtitleWithColor("sw", "none", mpv.VideoColorParams{Primaries: "bt.2020", IsHDR: true}); got != "libmpv · sw · hwdec=none · HDR (bt.2020)" {
+		t.Fatalf("unexpected HDR bt.2020 subtitle: %q", got)
+	}
+	if got := cinemaStageSubtitleWithColor("opengl", "vaapi", mpv.VideoColorParams{Primaries: "bt.709", Gamma: "bt.1886", IsHDR: false}); got != "libmpv · opengl · hwdec=vaapi" {
+		t.Fatalf("unexpected SDR subtitle: %q", got)
+	}
+
+	if !miniPlayerShowsVideo("/movies/demo.mp4") {
+		t.Fatal("expected mp4 to show video preview")
+	}
+	if !miniPlayerShowsVideo("https://example.com/live.m3u8") {
+		t.Fatal("expected m3u8 stream to show video preview")
+	}
+	if miniPlayerShowsVideo("/music/track.mp3") || miniPlayerShowsVideo("/music/album.flac") || miniPlayerShowsVideo("") {
+		t.Fatal("expected audio-only/empty URIs to fall back to compact audio mini-player layout")
+	}
+}
+
+func TestWebChannelBackgroundAudioAndPoolCap(t *testing.T) {
+	if defaultWebChannelPoolCap != 4 {
+		t.Fatalf("expected defaultWebChannelPoolCap=4 matching CEF pool, got %d", defaultWebChannelPoolCap)
+	}
+	audioCh := &models.ChannelInfo{Section: models.SectionListening, MediaKind: "audio"}
+	videoCh := &models.ChannelInfo{Section: models.SectionWatching, MediaKind: "video"}
+	if !IsAudioChannel(audioCh) || IsAudioChannel(videoCh) {
+		t.Fatalf("unexpected IsAudioChannel classification")
+	}
+	if !ShouldAllowBackgroundPlayback(audioCh, false) {
+		t.Fatal("audio channel must continue playing in background even when allowBackgroundVideoAudio=false")
+	}
+	if ShouldAllowBackgroundPlayback(videoCh, false) {
+		t.Fatal("video channel must pause in background when allowBackgroundVideoAudio=false")
+	}
+	if !ShouldAllowBackgroundPlayback(videoCh, true) {
+		t.Fatal("video channel must continue playing in background when allowBackgroundVideoAudio=true")
+	}
 }

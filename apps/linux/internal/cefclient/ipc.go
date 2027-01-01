@@ -63,6 +63,7 @@ type Command struct {
 	MatchCase          bool     `json:"matchCase,omitempty"`
 	FindNext           bool     `json:"findNext,omitempty"`
 	ZoomLevel          *float64 `json:"zoomLevel,omitempty"`
+	Navigate           bool     `json:"navigate,omitempty"`
 }
 
 // Event is emitted from scena-cef-helper back to the Go GTK shell.
@@ -79,6 +80,7 @@ type Event struct {
 	CanGoBack    bool    `json:"canGoBack,omitempty"`
 	CanGoForward bool    `json:"canGoForward,omitempty"`
 	Fullscreen   bool    `json:"fullscreen,omitempty"`
+	Reused       bool    `json:"reused,omitempty"`
 	Width        int     `json:"width,omitempty"`
 	Height       int     `json:"height,omitempty"`
 	Stride       int     `json:"stride,omitempty"`
@@ -299,6 +301,17 @@ func (c *Client) Send(cmd Command) error {
 // `if (document.fullscreenElement) document.exitFullscreen();`.
 func (c *Client) ExitFullscreen() error {
 	return c.Send(Command{Type: "exit_fullscreen"})
+}
+
+// CloseChannel closes and evicts the pooled live CEF browser for channelID.
+func (c *Client) CloseChannel(channelID string) error {
+	if c == nil {
+		return errors.New("cef helper closed")
+	}
+	if channelID == "" {
+		return errors.New("empty channelID")
+	}
+	return c.Send(Command{Type: "close_channel", ChannelID: channelID})
 }
 
 func (c *Client) ShmPath() string { return c.shmPath }

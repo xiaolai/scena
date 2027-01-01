@@ -1,5 +1,6 @@
 #pragma once
 
+#include "browser_pool.hpp"
 #include "policy.hpp"
 
 #include "include/cef_client.h"
@@ -13,9 +14,11 @@
 
 #include <atomic>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace scena::cef {
@@ -126,13 +129,27 @@ public:
 
     void SetPolicy(ChannelPolicy policy);
     void AddExtraAllowedHost(const std::string& host);
+    void PreparePendingChannel(ChannelPolicy policy, bool make_active = true);
+    CefRefPtr<CefBrowser> SwitchToPooledChannel(const std::string& channel_id,
+                                                const ChannelPolicy* updated_policy,
+                                                bool dark_mode,
+                                                int width,
+                                                int height,
+                                                float scale_factor,
+                                                std::string* out_url = nullptr);
+    bool CloseChannel(const std::string& channel_id);
+    CefRefPtr<CefBrowser> GetChannelBrowser(const std::string& channel_id);
+    std::string ActiveChannelID();
+    size_t PoolSize();
+    void HideInactiveBrowsersExcept(const std::string& active_channel_id);
     void Resize(int width, int height, float scale_factor = 0.0f);
-    void BeginShutdown();
+    bool BeginShutdown();
     void ClosePopup();
     CefRefPtr<CefBrowser> GetBrowser();
     CefRefPtr<CefBrowser> GetActiveInputBrowser();
     void ClearHostData(const std::vector<std::string>& hosts);
     void SetColorScheme(bool dark_mode);
+    void ApplyColorSchemeAll(bool dark_mode);
     void InstallDocumentStartDarkTheme(CefRefPtr<CefBrowser> browser, bool dark_mode);
     void OnDevToolsResult(CefRefPtr<CefBrowser> browser,
                           int message_id,
@@ -142,13 +159,36 @@ public:
     std::string BuildMediaIdentityJS() const;
 
 private:
-    bool IsHostAllowed(const std::string& url, bool is_main_frame) const;
+    struct CefBrowserEq {
+        bool operator()(const CefRefPtr<CefBrowser>& a, const CefRefPtr<CefBrowser>& b) const {
+            return a && b && a->IsSame(b);
+        }
+    };
+    struct ChannelSlot {
+        ChannelPolicy policy;
+        CefRefPtr<CefRegistration> devtools_reg;
+        scena::policy::DocStartScriptTracker docstart_tracker;
+    };
+    struct PendingCreate {
+        std::string channel_id;
+        ChannelPolicy policy;
+        bool make_active = true;
+        bool cancelled = false;
+    };
+
+    bool IsHostAllowedForPolicy(const ChannelPolicy& pol, const std::string& url, bool is_main_frame) const;
     bool EnsureShmMapped(size_t bytes);
-    std::string BuildBridgeJS() const;
+    std::string BuildBridgeJS(const ChannelPolicy& pol) const;
     void EmitNavState(CefRefPtr<CefBrowser> browser);
     void ApplyColorScheme(CefRefPtr<CefBrowser> browser, bool dark_mode);
-    void ApplyChannelHints(CefRefPtr<CefBrowser> browser, bool dark_mode);
+    void ApplyChannelHints(CefRefPtr<CefBrowser> browser, bool dark_mode, const ChannelPolicy& pol);
     int NextDevToolsIdLocked();
+    std::string LookupChannelForBrowserLocked(const CefRefPtr<CefBrowser>& browser) const;
+    void SyncActiveSlotLocked();
+    void CancelPendingChannelLocked(const std::string& channel_id);
+    void OnPooledBrowserCreated(CefRefPtr<CefBrowser> browser);
+    void OnPooledBrowserBeforeClose(CefRefPtr<CefBrowser> browser, bool* out_should_quit);
+    void DrainPoolForShutdown();
 
     std::mutex mu_;
     std::string shm_path_;
@@ -164,17 +204,14 @@ private:
     int next_devtools_id_ = 10;
     std::atomic<uint64_t> frame_seq_{0};
     ChannelPolicy policy_;
-    scena::policy::DocStartScriptTracker docstart_tracker_;
-    struct CefBrowserEq {
-        bool operator()(const CefRefPtr<CefBrowser>& a, const CefRefPtr<CefBrowser>& b) const {
-            return a && b && a->IsSame(b);
-        }
-    };
+    std::string desired_active_channel_id_;
+    std::unordered_map<std::string, ChannelSlot> slots_;
+    std::deque<PendingCreate> pending_creates_;
+    scena::pool::BrowserPool<CefRefPtr<CefBrowser>, CefBrowserEq> pool_{scena::pool::kDefaultMaxLiveBrowsers};
 
     CefRefPtr<CefBrowser> browser_;
-    CefRefPtr<CefRegistration> devtools_reg_;
     scena::policy::PopupStack<CefRefPtr<CefBrowser>, CefBrowserEq> popup_stack_;
-    std::vector<CefRefPtr<CefBrowser>> closing_popups_;
+    std::vector<CefRefPtr<CefBrowser>> closing_browsers_;
     EventCallback emit_;
 
     IMPLEMENT_REFCOUNTING(ScenaClient);

@@ -46,11 +46,126 @@ class InstallLinuxCEFTests(unittest.TestCase):
         )
         doc = json.loads(proc.stdout)
         self.assertEqual(doc["platform"], "linux64")
+        self.assertEqual(doc["arch"], "x86_64")
         self.assertEqual(doc["distribution"], "minimal")
         self.assertTrue(doc["url"].startswith("https://cef-builds.spotifycdn.com/"))
         self.assertRegex(doc["sha256"], r"^[0-9a-f]{64}$")
         self.assertEqual(doc["widevine_policy"], "optional-local-symlink-only-never-bundled")
         self.assertIn("libcef.so", doc["runtime_files"])
+
+    def test_print_manifest_arch_x86_64_and_arm64(self) -> None:
+        cases = [
+            ("x86_64", "x86_64", "linux64", "_linux64_minimal.tar.xz"),
+            ("amd64", "x86_64", "linux64", "_linux64_minimal.tar.xz"),
+            ("arm64", "arm64", "linuxarm64", "_linuxarm64_minimal.tar.xz"),
+            ("aarch64", "arm64", "linuxarm64", "_linuxarm64_minimal.tar.xz"),
+        ]
+        for flag_val, exp_arch, exp_platform, exp_suffix in cases:
+            with self.subTest(arch=flag_val):
+                proc = subprocess.run(
+                    ["bash", str(INSTALL_CEF), "--print-manifest", "--arch", flag_val],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                doc = json.loads(proc.stdout)
+                self.assertEqual(doc["arch"], exp_arch)
+                self.assertEqual(doc["platform"], exp_platform)
+                self.assertTrue(doc["archive"].endswith(exp_suffix))
+                self.assertTrue(doc["url"].endswith(exp_suffix))
+                self.assertRegex(doc["sha256"], r"^[0-9a-f]{64}$")
+                self.assertRegex(doc["sha1"], r"^[0-9a-f]{40}$")
+                self.assertGreater(doc["size_bytes"], 0)
+
+    def test_print_manifest_custom_version_arm64_has_no_pinned_hash(self) -> None:
+        proc = subprocess.run(
+            [
+                "bash",
+                str(INSTALL_CEF),
+                "--print-manifest",
+                "--arch",
+                "arm64",
+                "--version",
+                "150.0.99+chromium-150.0.0.0",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        doc = json.loads(proc.stdout)
+        self.assertEqual(doc["platform"], "linuxarm64")
+        self.assertEqual(doc["arch"], "arm64")
+        self.assertEqual(doc["archive"], "cef_binary_150.0.99+chromium-150.0.0.0_linuxarm64_minimal.tar.xz")
+        self.assertIsNone(doc["sha256"])
+        self.assertIsNone(doc["sha1"])
+        self.assertIsNone(doc["size_bytes"])
+
+    def test_dry_run_arm64(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "cef-arm64"
+            proc = subprocess.run(
+                ["bash", str(INSTALL_CEF), "--dry-run", "--arch", "arm64", "--dest", str(dest), "--no-widevine"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertIn("DRY RUN: CEF Linux arm64 installer", proc.stdout)
+            self.assertIn("platform:     linuxarm64", proc.stdout)
+            self.assertIn("linuxarm64_minimal.tar.xz", proc.stdout)
+
+    def test_rejects_unsupported_arch(self) -> None:
+        for bad_arch in ("riscv64", "i686", "armv7l", "ppc64le", "unknown"):
+            with self.subTest(arch=bad_arch):
+                proc = subprocess.run(
+                    ["bash", str(INSTALL_CEF), "--arch", bad_arch, "--print-manifest"],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(proc.returncode, 2)
+                self.assertIn("Unsupported --arch", proc.stderr)
+
+    def test_auto_detects_linux_uname_arch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp)
+            fake_uname = bin_dir / "uname"
+            env_base = os.environ.copy()
+            env_base["PATH"] = f"{bin_dir}:{env_base.get('PATH', '')}"
+
+            for machine, exp_platform, exp_arch in (
+                ("x86_64", "linux64", "x86_64"),
+                ("aarch64", "linuxarm64", "arm64"),
+                ("arm64", "linuxarm64", "arm64"),
+            ):
+                with self.subTest(machine=machine):
+                    fake_uname.write_text(
+                        f'#!/bin/sh\nif [ "$1" = "-s" ]; then echo Linux; else echo {machine}; fi\n',
+                        encoding="utf-8",
+                    )
+                    fake_uname.chmod(0o755)
+                    proc = subprocess.run(
+                        ["bash", str(INSTALL_CEF), "--print-manifest"],
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                        env=env_base,
+                    )
+                    doc = json.loads(proc.stdout)
+                    self.assertEqual(doc["platform"], exp_platform)
+                    self.assertEqual(doc["arch"], exp_arch)
+
+            fake_uname.write_text(
+                '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Linux; else echo riscv64; fi\n',
+                encoding="utf-8",
+            )
+            fake_uname.chmod(0o755)
+            bad = subprocess.run(
+                ["bash", str(INSTALL_CEF), "--print-manifest"],
+                capture_output=True,
+                text=True,
+                env=env_base,
+            )
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn("Unsupported Linux architecture", bad.stderr)
 
     def test_dry_run_honors_dest_and_no_widevine(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -651,6 +766,127 @@ class CoverCheckTests(unittest.TestCase):
             final_url="https://example.com/",
         )
         self.assertEqual(cls, "error")
+
+
+class PackagingManifestsTests(unittest.TestCase):
+    PACKAGING_DIR = REPO_ROOT / "packaging"
+
+    @staticmethod
+    def _load_yaml(path: Path) -> dict:
+        try:
+            import yaml  # type: ignore
+        except ModuleNotFoundError:
+            ruby_script = (
+                "require 'yaml'; require 'json'; require 'date'; "
+                "data = YAML.safe_load(File.read(ARGV[0]), [Date], [], true); "
+                "def norm(x); case x; when Date; x.strftime('%Y-%m-%d'); "
+                "when Hash; x.transform_values { |v| norm(v) }; "
+                "when Array; x.map { |v| norm(v) }; else; x; end; end; "
+                "puts JSON.generate(norm(data))"
+            )
+            proc = subprocess.run(
+                ["ruby", "-e", ruby_script, str(path)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            return json.loads(proc.stdout)
+        with path.open("r", encoding="utf-8") as fh:
+            return yaml.safe_load(fh)
+
+    def _cargo_version(self) -> str:
+        import re
+
+        text = (REPO_ROOT / "core/Cargo.toml").read_text(encoding="utf-8")
+        m = re.search(r'(?ms)^\[package\]\s*.*?^version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"', text)
+        self.assertIsNotNone(m)
+        return m.group(1)  # type: ignore[union-attr]
+
+    def test_linux_yaml_manifests_valid_and_assets_exist(self) -> None:
+        version = self._cargo_version()
+        nfpm_path = self.PACKAGING_DIR / "linux/nfpm.yaml"
+        flatpak_path = self.PACKAGING_DIR / "linux/com.scenaplayer.app.yml"
+        appimage_path = self.PACKAGING_DIR / "linux/AppImageBuilder.yml"
+
+        nfpm = self._load_yaml(nfpm_path)
+        self.assertEqual(nfpm["name"], "scena")
+        self.assertEqual(nfpm["platform"], "linux")
+        self.assertEqual(nfpm["version"], version)
+        self.assertIn("deb", nfpm["overrides"])
+        self.assertIn("rpm", nfpm["overrides"])
+        for entry in nfpm["contents"]:
+            if entry.get("type") == "symlink":
+                continue
+            src = entry["src"]
+            if src.startswith("apps/linux/build/"):
+                continue
+            self.assertTrue((REPO_ROOT / src).exists(), f"nfpm missing repo asset: {src}")
+
+        flatpak = self._load_yaml(flatpak_path)
+        self.assertEqual(flatpak["id"], "com.scenaplayer.app")
+        self.assertEqual(flatpak["command"], "scena-linux")
+        scena_mod = flatpak["modules"][0]
+        archive_src = scena_mod["sources"][0]
+        self.assertEqual(archive_src["type"], "archive")
+        self.assertIn(f"v{version}/scena-{version}-linux-x86_64.tar.gz", archive_src["url"])
+        self.assertRegex(archive_src["sha256"], r"^[0-9a-f]{64}$")
+        for src_entry in scena_mod["sources"][1:]:
+            resolved = (flatpak_path.parent / src_entry["path"]).resolve()
+            self.assertTrue(resolved.exists(), f"flatpak missing asset: {src_entry['path']}")
+
+        appimage = self._load_yaml(appimage_path)
+        self.assertEqual(appimage["version"], 1)
+        self.assertEqual(appimage["AppDir"]["app_info"]["id"], "com.scenaplayer.app")
+        self.assertEqual(appimage["AppDir"]["app_info"]["version"], version)
+        self.assertEqual(appimage["AppImage"]["arch"], "x86_64")
+
+    def test_pkgbuild_syntax_and_checksums(self) -> None:
+        import re
+
+        version = self._cargo_version()
+        pkgbuild = self.PACKAGING_DIR / "linux/PKGBUILD"
+        subprocess.run(["bash", "-n", str(pkgbuild)], check=True, capture_output=True, text=True)
+        text = pkgbuild.read_text(encoding="utf-8")
+        self.assertIn("pkgname=scena-bin", text)
+        self.assertIn(f"pkgver={version}", text)
+        self.assertIn("package()", text)
+        sums = re.findall(r"'([0-9a-f]{64})'", text)
+        self.assertGreaterEqual(len(sums), 5)
+        flatpak = self._load_yaml(self.PACKAGING_DIR / "linux/com.scenaplayer.app.yml")
+        self.assertIn(flatpak["modules"][0]["sources"][0]["sha256"], sums)
+
+    def test_windows_winget_and_scoop_manifests_match(self) -> None:
+        version = self._cargo_version()
+        wg_dir = self.PACKAGING_DIR / "windows/winget"
+        wg_ver = self._load_yaml(wg_dir / "xiaolai.Scena.yaml")
+        wg_inst = self._load_yaml(wg_dir / "xiaolai.Scena.installer.yaml")
+        wg_loc = self._load_yaml(wg_dir / "xiaolai.Scena.locale.en-US.yaml")
+        scoop = json.loads((self.PACKAGING_DIR / "windows/scoop/scena.json").read_text(encoding="utf-8"))
+
+        for doc, mtype in (
+            (wg_ver, "version"),
+            (wg_inst, "installer"),
+            (wg_loc, "defaultLocale"),
+        ):
+            self.assertEqual(doc["PackageIdentifier"], "xiaolai.Scena")
+            self.assertEqual(doc["PackageVersion"], version)
+            self.assertEqual(doc["ManifestType"], mtype)
+            self.assertEqual(doc["ManifestVersion"], "1.9.0")
+
+        self.assertEqual(scoop["version"], version)
+        self.assertEqual(scoop["license"], "MIT")
+        by_arch = {item["Architecture"]: item for item in wg_inst["Installers"]}
+        self.assertEqual(set(by_arch.keys()), {"x64", "arm64"})
+        for wg_arch, scoop_arch in (("x64", "64bit"), ("arm64", "arm64")):
+            wg_url = by_arch[wg_arch]["InstallerUrl"]
+            wg_sha = by_arch[wg_arch]["InstallerSha256"]
+            self.assertRegex(wg_sha, r"^[0-9A-F]{64}$")
+            self.assertEqual(scoop["architecture"][scoop_arch]["url"], wg_url)
+            self.assertEqual(scoop["architecture"][scoop_arch]["hash"], wg_sha.lower())
+
+        self.assertEqual(wg_inst["NestedInstallerFiles"][0]["RelativeFilePath"], "Scena.Windows.exe")
+        self.assertEqual(scoop["bin"][0][0], "Scena.Windows.exe")
+        self.assertTrue((self.PACKAGING_DIR / "README.md").is_file())
 
 
 if __name__ == "__main__":

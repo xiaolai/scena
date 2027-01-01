@@ -1,3 +1,4 @@
+#include "../src/browser_pool.hpp"
 #include "../src/ipc_protocol.hpp"
 #include "../src/policy.hpp"
 #include "../src/widevine_discovery.hpp"
@@ -319,6 +320,57 @@ int main() {
         CHECK(scena::ipc::extract_json_string(exit_cmd, "type") == "exit_fullscreen");
     }
 
-    std::cout << "OK: scena_cef_helper_tests passed (20/20 CHECK groups, NDEBUG-safe)." << std::endl;
+    // 21. Wave 5.2 D05-A: Multi-browser live CEF pool (LRU cap 4, active protection, close_channel JSON).
+    {
+        scena::pool::BrowserPool<int, std::equal_to<int>> pool(4);
+        CHECK(pool.max_capacity() == 4);
+        CHECK(pool.empty());
+
+        CHECK(pool.insert_or_activate("ch-a", 101).empty());
+        CHECK(pool.insert_or_activate("ch-b", 102).empty());
+        CHECK(pool.insert_or_activate("ch-c", 103).empty());
+        CHECK(pool.insert_or_activate("ch-d", 104).empty());
+        CHECK(pool.size() == 4 && pool.active_channel_id() == "ch-d" && pool.active_handle() == 104);
+
+        // Re-activating ch-a refreshes its recency so ch-b becomes LRU.
+        CHECK(pool.activate("ch-a") == 101);
+        CHECK(pool.active_channel_id() == "ch-a");
+        auto ev1 = pool.insert_or_activate("ch-e", 105);
+        CHECK(ev1.size() == 1 && ev1[0].channel_id == "ch-b" && ev1[0].browser == 102);
+        CHECK(pool.size() == 4 && pool.find("ch-b") == 0 && pool.find("ch-a") == 101);
+        CHECK(pool.find_channel_by_browser(105, std::equal_to<int>{}) == "ch-e");
+
+        // Active protection: even when inserting a non-active entry at cap 4, active is never evicted.
+        auto ev2 = pool.insert_or_activate("ch-f", 106, false);
+        CHECK(ev2.size() == 1 && ev2[0].channel_id == "ch-c");
+        CHECK(pool.active_channel_id() == "ch-e" && pool.find("ch-e") == 105);
+
+        // close_channel removes background browser cleanly without disturbing active.
+        CHECK(pool.remove_channel("ch-a") == 101);
+        CHECK(pool.size() == 3 && pool.active_channel_id() == "ch-e");
+        // close_channel on active clears active_channel_id_ (never guesses a background channel).
+        CHECK(pool.remove_channel("ch-e") == 105);
+        CHECK(pool.size() == 2 && pool.active_channel_id().empty() && pool.active_handle() == 0);
+
+        auto drained = pool.drain();
+        CHECK(drained.size() == 2 && pool.empty());
+
+        // close_channel JSON parsing supports both "cmd" and "type", plus switch navigate flag.
+        std::string cc_cmd = R"({"cmd":"close_channel","channelID":"com.scenaplayer.plugin.youtube"})";
+        CHECK(scena::pool::extract_command_type(cc_cmd) == "close_channel");
+        CHECK(scena::ipc::extract_json_string(cc_cmd, "channelID") == "com.scenaplayer.plugin.youtube");
+
+        std::string cc_type = R"({"type":"close_channel","channelID":"com.scenaplayer.plugin.bilibili"})";
+        CHECK(scena::pool::extract_command_type(cc_type) == "close_channel");
+        CHECK(scena::ipc::extract_json_string(cc_type, "channelID") == "com.scenaplayer.plugin.bilibili");
+
+        std::string sw_keep = R"({"type":"switch_channel","channelID":"ch-a","navigate":false})";
+        CHECK(!scena::pool::should_navigate_on_switch(sw_keep, true));
+        CHECK(scena::pool::should_navigate_on_switch(sw_keep, false));
+        std::string sw_nav = R"({"type":"switch_channel","channelID":"ch-a","navigate":true})";
+        CHECK(scena::pool::should_navigate_on_switch(sw_nav, true));
+    }
+
+    std::cout << "OK: scena_cef_helper_tests passed (21/21 CHECK groups, NDEBUG-safe)." << std::endl;
     return 0;
 }

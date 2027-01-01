@@ -117,6 +117,7 @@ public final class MPVRenderBridge: @unchecked Sendable {
         var renderContext: OpaquePointer?
         var backendKind: MPVRenderBackendKind = .none
         var cglContext: CGLContextObj?
+        var isHDRFloatContext: Bool = false
         var callbackBox: MPVRenderCallbackBox?
         var callbackOpaque: UnsafeMutableRawPointer?
         var forceSW: Bool = false
@@ -143,10 +144,42 @@ public final class MPVRenderBridge: @unchecked Sendable {
         return state.backendKind
     }
 
+    public static let glRGBA8InternalFormat: Int32 = 0x8058
+    public static let glRGBA16FInternalFormat: Int32 = 0x881A
+
+    public static func fboInternalFormat(isHDRFloatContext: Bool) -> Int32 {
+        isHDRFloatContext ? glRGBA16FInternalFormat : glRGBA8InternalFormat
+    }
+
+    static func pixelFormatUsesColorFloat(_ pf: CGLPixelFormatObj, virtualScreenCount: GLint = 1) -> Bool {
+        let count = max(1, Int(virtualScreenCount))
+        for vs in 0..<count {
+            var isFloat: GLint = 0
+            if CGLDescribePixelFormat(pf, GLint(vs), kCGLPFAColorFloat, &isFloat) == kCGLNoError, isFloat != 0 {
+                return true
+            }
+        }
+        return false
+    }
+
+    static func contextSupportsColorFloat(_ ctx: CGLContextObj) -> Bool {
+        guard let pf = CGLGetPixelFormat(ctx) else { return false }
+        var vs: GLint = 0
+        let screen = (CGLGetVirtualScreen(ctx, &vs) == kCGLNoError) ? vs : 0
+        var isFloat: GLint = 0
+        return CGLDescribePixelFormat(pf, screen, kCGLPFAColorFloat, &isFloat) == kCGLNoError && isFloat != 0
+    }
+
     public var isRenderReady: Bool {
         lock.lock()
         defer { lock.unlock() }
         return state.renderContext != nil
+    }
+
+    public var isHDRFloatContext: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return state.isHDRFloatContext
     }
 
     public static func shouldForceSoftwareRender(
@@ -230,7 +263,8 @@ public final class MPVRenderBridge: @unchecked Sendable {
         cglContext: CGLContextObj,
         fallbackWidth: Int32,
         fallbackHeight: Int32,
-        reportSwap: Bool = true
+        reportSwap: Bool = true,
+        isHDRFloat: Bool? = nil
     ) -> Bool {
         lock.lock()
         defer { lock.unlock() }
@@ -239,8 +273,15 @@ public final class MPVRenderBridge: @unchecked Sendable {
             return false
         }
 
+        let resolvedHDRFloat = isHDRFloat ?? Self.contextSupportsColorFloat(cglContext)
+
         if state.renderContext == nil {
-            if !createOpenGLContextLocked(loader: loader, mpv: mpv, cglContext: cglContext) {
+            if !createOpenGLContextLocked(
+                loader: loader,
+                mpv: mpv,
+                cglContext: cglContext,
+                isHDRFloat: resolvedHDRFloat
+            ) {
                 return false
             }
         }
@@ -251,6 +292,7 @@ public final class MPVRenderBridge: @unchecked Sendable {
             return false
         }
 
+        state.isHDRFloatContext = resolvedHDRFloat
         let updateFlags = loader.renderContextUpdateFn(renderCtx)
         let latchedFrame = state.pendingOpenGLFrame
         state.pendingOpenGLFrame = false
@@ -260,8 +302,9 @@ public final class MPVRenderBridge: @unchecked Sendable {
         let vp = MPVGLProcLoader.currentViewportSize()
         let width = vp.width > 0 ? vp.width : max(1, fallbackWidth)
         let height = vp.height > 0 ? vp.height : max(1, fallbackHeight)
+        let internalFormat = Self.fboInternalFormat(isHDRFloatContext: resolvedHDRFloat)
 
-        var fbo = MPVOpenGLFBO(fbo: currentFBO, w: width, h: height, internalFormat: 0)
+        var fbo = MPVOpenGLFBO(fbo: currentFBO, w: width, h: height, internalFormat: internalFormat)
         var flipY: Int32 = 1
         var blockForTarget: Int32 = 0
 
@@ -303,7 +346,12 @@ public final class MPVRenderBridge: @unchecked Sendable {
         loader.renderContextReportSwapFn(renderCtx)
     }
 
-    private func createOpenGLContextLocked(loader: LibMPVLoader, mpv: OpaquePointer, cglContext: CGLContextObj) -> Bool {
+    private func createOpenGLContextLocked(
+        loader: LibMPVLoader,
+        mpv: OpaquePointer,
+        cglContext: CGLContextObj,
+        isHDRFloat: Bool
+    ) -> Bool {
         var created: OpaquePointer?
         var initParams = MPVOpenGLInitParams(
             getProcAddress: MPVGLProcLoader.getProcAddress,
@@ -334,6 +382,7 @@ public final class MPVRenderBridge: @unchecked Sendable {
         state.renderContext = renderCtx
         state.backendKind = .openGL
         state.cglContext = cglContext
+        state.isHDRFloatContext = isHDRFloat
         installUpdateCallbackLocked(loader: loader, renderCtx: renderCtx)
         let createdCB = onContextCreated
         DispatchQueue.main.async {
@@ -385,6 +434,7 @@ public final class MPVRenderBridge: @unchecked Sendable {
         state.renderContext = renderCtx
         state.backendKind = .software
         state.cglContext = nil
+        state.isHDRFloatContext = false
         installUpdateCallbackLocked(loader: loader, renderCtx: renderCtx)
         let createdCB = onContextCreated
         DispatchQueue.main.async {
@@ -546,6 +596,7 @@ public final class MPVRenderBridge: @unchecked Sendable {
         state.renderContext = nil
         state.backendKind = .none
         state.cglContext = nil
+        state.isHDRFloatContext = false
         state.callbackBox = nil
         state.callbackOpaque = nil
         state.pendingOpenGLFrame = false
@@ -598,8 +649,45 @@ public final class MPVRenderBridge: @unchecked Sendable {
 /// Falls back cleanly to `MPV_RENDER_API_TYPE_SW` (`CALayer.contents = CGImage`) if CGL fails
 /// or `SCENA_FORCE_SW_RENDER=1`.
 public final class MPVVideoLayer: CAOpenGLLayer {
+    public static let hdrFloatPixelFormatAttributes: [CGLPixelFormatAttribute] = [
+        kCGLPFAOpenGLProfile, CGLPixelFormatAttribute(kCGLOGLPVersion_3_2_Core.rawValue),
+        kCGLPFAAccelerated,
+        kCGLPFAColorFloat,
+        kCGLPFAColorSize, CGLPixelFormatAttribute(64),
+        kCGLPFAAlphaSize, CGLPixelFormatAttribute(16),
+        kCGLPFADepthSize, CGLPixelFormatAttribute(0),
+        kCGLPFADoubleBuffer,
+        kCGLPFAAllowOfflineRenderers,
+        CGLPixelFormatAttribute(0)
+    ]
+
+    public static let sdrAcceleratedPixelFormatAttributes: [CGLPixelFormatAttribute] = [
+        kCGLPFAOpenGLProfile, CGLPixelFormatAttribute(kCGLOGLPVersion_3_2_Core.rawValue),
+        kCGLPFAAccelerated,
+        kCGLPFAColorSize, CGLPixelFormatAttribute(24),
+        kCGLPFAAlphaSize, CGLPixelFormatAttribute(8),
+        kCGLPFADepthSize, CGLPixelFormatAttribute(0),
+        kCGLPFADoubleBuffer,
+        kCGLPFAAllowOfflineRenderers,
+        CGLPixelFormatAttribute(0)
+    ]
+
+    public static let sdrFallbackPixelFormatAttributes: [CGLPixelFormatAttribute] = [
+        kCGLPFAOpenGLProfile, CGLPixelFormatAttribute(kCGLOGLPVersion_3_2_Core.rawValue),
+        kCGLPFAColorSize, CGLPixelFormatAttribute(24),
+        kCGLPFAAlphaSize, CGLPixelFormatAttribute(8),
+        kCGLPFADepthSize, CGLPixelFormatAttribute(0),
+        kCGLPFADoubleBuffer,
+        CGLPixelFormatAttribute(0)
+    ]
+
     public weak var bridge: MPVRenderBridge?
     public var onOpenGLUnavailable: (@Sendable @MainActor (String) -> Void)?
+    private let hdrStateLock = OSAllocatedUnfairLock<Bool>(initialState: false)
+
+    public var isHDRFloatPixelFormat: Bool {
+        hdrStateLock.withLock { $0 }
+    }
 
     public override init() {
         super.init()
@@ -611,6 +699,8 @@ public final class MPVVideoLayer: CAOpenGLLayer {
         if let other = layer as? MPVVideoLayer {
             self.bridge = other.bridge
             self.onOpenGLUnavailable = other.onOpenGLUnavailable
+            let otherIsHDR = other.isHDRFloatPixelFormat
+            self.hdrStateLock.withLock { $0 = otherIsHDR }
         }
         configureDefaults()
     }
@@ -626,41 +716,56 @@ public final class MPVVideoLayer: CAOpenGLLayer {
         isOpaque = true
         backgroundColor = NSColor.black.cgColor
         anchorPoint = CGPoint(x: 0.5, y: 0.5)
+        if #available(macOS 10.11, *) {
+            wantsExtendedDynamicRangeContent = true
+        }
+    }
+
+    static func choosePixelFormat<PF>(
+        attempt: ([CGLPixelFormatAttribute]) -> (CGLError, PF?),
+        verifyFloat: (PF) -> Bool = { _ in true }
+    ) -> (pixelFormat: PF?, isHDRFloat: Bool, lastError: CGLError) {
+        let candidates: [(attrs: [CGLPixelFormatAttribute], requestsFloat: Bool)] = [
+            (hdrFloatPixelFormatAttributes, true),
+            (sdrAcceleratedPixelFormatAttributes, false),
+            (sdrFallbackPixelFormatAttributes, false)
+        ]
+        var lastError = kCGLNoError
+        for candidate in candidates {
+            let (err, pf) = attempt(candidate.attrs)
+            lastError = err
+            if err == kCGLNoError, let pf {
+                let isFloat = candidate.requestsFloat && verifyFloat(pf)
+                return (pf, isFloat, kCGLNoError)
+            }
+        }
+        return (nil, false, lastError)
     }
 
     public override func copyCGLPixelFormat(forDisplayMask mask: UInt32) -> CGLPixelFormatObj {
-        let acceleratedAttrs: [CGLPixelFormatAttribute] = [
-            kCGLPFAOpenGLProfile, CGLPixelFormatAttribute(kCGLOGLPVersion_3_2_Core.rawValue),
-            kCGLPFAAccelerated,
-            kCGLPFAColorSize, CGLPixelFormatAttribute(24),
-            kCGLPFAAlphaSize, CGLPixelFormatAttribute(8),
-            kCGLPFADepthSize, CGLPixelFormatAttribute(0),
-            kCGLPFADoubleBuffer,
-            kCGLPFAAllowOfflineRenderers,
-            CGLPixelFormatAttribute(0)
-        ]
-        var pixelFormat: CGLPixelFormatObj?
         var virtualScreens: GLint = 0
-        var err = acceleratedAttrs.withUnsafeBufferPointer { buf in
-            CGLChoosePixelFormat(buf.baseAddress!, &pixelFormat, &virtualScreens)
-        }
-        if err != kCGLNoError || pixelFormat == nil {
-            let fallbackAttrs: [CGLPixelFormatAttribute] = [
-                kCGLPFAOpenGLProfile, CGLPixelFormatAttribute(kCGLOGLPVersion_3_2_Core.rawValue),
-                kCGLPFAColorSize, CGLPixelFormatAttribute(24),
-                kCGLPFAAlphaSize, CGLPixelFormatAttribute(8),
-                kCGLPFADepthSize, CGLPixelFormatAttribute(0),
-                kCGLPFADoubleBuffer,
-                CGLPixelFormatAttribute(0)
-            ]
-            err = fallbackAttrs.withUnsafeBufferPointer { buf in
-                CGLChoosePixelFormat(buf.baseAddress!, &pixelFormat, &virtualScreens)
+        let result = Self.choosePixelFormat(
+            attempt: { attrs in
+                var pixelFormat: CGLPixelFormatObj?
+                var vs: GLint = 0
+                let err = attrs.withUnsafeBufferPointer { buf in
+                    CGLChoosePixelFormat(buf.baseAddress!, &pixelFormat, &vs)
+                }
+                if err == kCGLNoError, pixelFormat != nil {
+                    virtualScreens = vs
+                }
+                return (err, pixelFormat)
+            },
+            verifyFloat: { pf in
+                MPVRenderBridge.pixelFormatUsesColorFloat(pf, virtualScreenCount: virtualScreens)
             }
-        }
-        if err == kCGLNoError, let pf = pixelFormat {
+        )
+        let isHDRFloat = result.isHDRFloat
+        hdrStateLock.withLock { $0 = isHDRFloat }
+        if let pf = result.pixelFormat {
             return pf
         }
-        let reason = "CGLChoosePixelFormat failed (\(err.rawValue))"
+        let reason = "CGLChoosePixelFormat failed (\(result.lastError.rawValue))"
         if let callback = onOpenGLUnavailable {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -698,7 +803,14 @@ public final class MPVVideoLayer: CAOpenGLLayer {
         let scale = max(1.0, contentsScale)
         let w = Int32((bounds.width * scale).rounded())
         let h = Int32((bounds.height * scale).rounded())
-        let rendered = bridge.drawOpenGL(cglContext: ctx, fallbackWidth: w, fallbackHeight: h, reportSwap: false)
+        let isFloat = MPVRenderBridge.contextSupportsColorFloat(ctx)
+        let rendered = bridge.drawOpenGL(
+            cglContext: ctx,
+            fallbackWidth: w,
+            fallbackHeight: h,
+            reportSwap: false,
+            isHDRFloat: isFloat
+        )
         super.draw(inCGLContext: ctx, pixelFormat: pf, forLayerTime: t, displayTime: ts)
         if rendered {
             bridge.reportSwap()

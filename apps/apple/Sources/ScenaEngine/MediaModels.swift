@@ -592,19 +592,36 @@ public final class BandwidthMemoryStore: @unchecked Sendable {
         let nextEWMA: Double
         let existing = samples[key].flatMap { Self.isFresh($0, now: now) ? $0 : nil }
         let previousBps = existing?.ewmaBps ?? 0
-        let sampleBytes = UInt64(max(0, (sampleBps / 8.0).rounded()))
-        // Match StreamStartupPolicy.ewmaAlpha exactly on a 1s step through Rust bandwidth.estimate_bps.
+        // Match StreamStartupPolicy.ewmaAlpha exactly on a 1s step through Rust bandwidth.record_sample
+        // (falling back to bandwidth.estimate_bps if record_sample fails).
         let halfLifeSeconds = -1.0 / log2(1.0 - StreamStartupPolicy.ewmaAlpha)
+        let history: [ScenaBandwidthSample] = existing.map {
+            [Self.makeCoreSample(bitsPerSecond: $0.ewmaBps, timestampEpochSeconds: 0.0)]
+        } ?? []
+        let newSample = Self.makeCoreSample(
+            bitsPerSecond: sampleBps,
+            timestampEpochSeconds: existing == nil ? 0.0 : 1.0
+        )
         if let bridge = ScenaCoreBridge.shared,
-           let estimate = try? bridge.estimateBandwidthBps(
-               previousBps: previousBps,
-               elapsedSeconds: 1.0,
-               halfLifeSeconds: halfLifeSeconds,
-               sampleBytes: sampleBytes,
-               sampleDurationSeconds: 1.0
+           let recorded = try? bridge.recordBandwidthSample(
+               samples: history,
+               newSample: newSample,
+               maxSamples: 32,
+               halfLifeSeconds: halfLifeSeconds
            ),
-           estimate.estimatedBps.isFinite,
-           estimate.estimatedBps > 0 {
+           recorded.ewmaBps.isFinite,
+           recorded.ewmaBps > 0 {
+            nextEWMA = recorded.ewmaBps
+        } else if let bridge = ScenaCoreBridge.shared,
+                  let estimate = try? bridge.estimateBandwidthBps(
+                      previousBps: previousBps,
+                      elapsedSeconds: 1.0,
+                      halfLifeSeconds: halfLifeSeconds,
+                      sampleBytes: UInt64(max(0, (sampleBps / 8.0).rounded())),
+                      sampleDurationSeconds: 1.0
+                  ),
+                  estimate.estimatedBps.isFinite,
+                  estimate.estimatedBps > 0 {
             nextEWMA = estimate.estimatedBps
         } else if let existing {
             let alpha = StreamStartupPolicy.ewmaAlpha
@@ -613,6 +630,22 @@ public final class BandwidthMemoryStore: @unchecked Sendable {
             nextEWMA = sampleBps
         }
         samples[key] = Sample(ewmaBps: nextEWMA, updatedAtEpochSec: now)
+    }
+
+    private static func makeCoreSample(bitsPerSecond: Double, timestampEpochSeconds: Double) -> ScenaBandwidthSample {
+        let safeBps = max(0, bitsPerSecond)
+        if safeBps <= StreamStartupPolicy.maxValidSampleBitrateBps {
+            return ScenaBandwidthSample(
+                bytes: UInt64((safeBps * 125.0).rounded()),
+                durationSeconds: 1000.0,
+                timestampEpochSeconds: timestampEpochSeconds
+            )
+        }
+        return ScenaBandwidthSample(
+            bytes: UInt64(min(Double(UInt64.max), (safeBps / 8.0).rounded())),
+            durationSeconds: 1.0,
+            timestampEpochSeconds: timestampEpochSeconds
+        )
     }
 
     private func persistLocked(now: TimeInterval) {

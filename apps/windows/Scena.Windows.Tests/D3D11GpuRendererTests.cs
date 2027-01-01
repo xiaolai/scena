@@ -3,6 +3,7 @@ using Xunit;
 
 namespace Scena.Windows.Tests;
 
+[Collection("MpvProcessEnv")]
 public sealed class D3D11GpuRendererTests
 {
     [Theory]
@@ -138,6 +139,31 @@ public sealed class D3D11GpuRendererTests
             var probe = D3D11GpuRenderer.ProbeCapability();
             Assert.True(probe.Available, probe.Error ?? $"Probe iteration {i} failed.");
         }
+    }
+
+    [Fact]
+    public void HdrOutputColorSpace_AndSwapChainFormatDecision_MatchDxgiConstants()
+    {
+        Assert.False(D3D11GpuRenderer.IsHdrOutputColorSpace(D3D11GpuRenderer.DxgiColorSpaceRgbFullG22NoneP709));
+        Assert.True(D3D11GpuRenderer.IsHdrOutputColorSpace(D3D11GpuRenderer.DxgiColorSpaceRgbFullG2084NoneP2020));
+        Assert.False(D3D11GpuRenderer.IsHdrOutputColorSpace(99));
+
+        var hdr = D3D11GpuRenderer.ResolveSwapChainFormat(outputSupportsHdr10: true);
+        Assert.True(hdr.IsHdr10);
+        Assert.Equal(24u, hdr.Format);
+        Assert.Equal(12u, hdr.ColorSpace);
+        Assert.Equal("R10G10B10A2_UNORM", hdr.FormatName);
+
+        var sdr = D3D11GpuRenderer.ResolveSwapChainFormat(outputSupportsHdr10: false);
+        Assert.False(sdr.IsHdr10);
+        Assert.Equal(87u, sdr.Format);
+        Assert.Equal(0u, sdr.ColorSpace);
+        Assert.Equal("B8G8R8A8_UNORM", sdr.FormatName);
+
+        Assert.Equal("R10G10B10A2_UNORM", D3D11GpuRenderer.FormatSwapChainFormat(24));
+        Assert.Equal("B8G8R8A8_UNORM", D3D11GpuRenderer.FormatSwapChainFormat(87));
+        Assert.Equal("none", D3D11GpuRenderer.FormatSwapChainFormat(0));
+        Assert.Equal(152, D3D11GpuRenderer.DxgiOutputDesc1Size);
     }
 
     [Fact]

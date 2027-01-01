@@ -1,0 +1,49 @@
+version: 1
+
+AppDir:
+  path: ./AppDir
+  app_info:
+    id: com.scenaplayer.app
+    name: Scena
+    icon: scena
+    version: 0.2.1
+    exec: usr/bin/scena-linux
+    exec_args: $@
+
+  apt:
+    arch: amd64
+    allow_unauthenticated: false
+    sources:
+      - sourceline: deb http://deb.debian.org/debian bookworm main
+      - sourceline: deb http://deb.debian.org/debian-security bookworm-security main
+    include:
+      - libgtk-4-1
+      - libadwaita-1-0
+      - libmpv2
+      - ca-certificates
+      - curl
+      - xz-utils
+    exclude:
+      - man-db
+      - doc-base
+
+  files:
+    include:
+      - usr/share/applications/com.scenaplayer.app.desktop
+      - usr/share/metainfo/com.scenaplayer.app.metainfo.xml
+      - usr/share/icons/hicolor/**
+    exclude:
+      - usr/share/man
+      - usr/share/doc
+      - usr/include
+      - usr/lib/x86_64-linux-gnu/libcef.so
+      - '**/libwidevinecdm.so'
+
+  runtime:
+    env:
+      SCENA_PLUGINS_DIR: $APPDIR/usr/lib/scena/plugins
+      SCENA_CORE_SO: $APPDIR/usr/lib/scena/libscena_core.so
+
+AppImage:
+  arch: x86_64
+  update-information: gh-releases-zsync|xiaolai|scena|latest|Scena-*x86_64.AppImage.zsync

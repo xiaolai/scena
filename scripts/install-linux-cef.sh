@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Download, verify, and install a pinned official CEF Linux x64 runtime for Scena.
+# Download, verify, and install a pinned official CEF Linux runtime (x86_64 or arm64) for Scena.
 # Zero proprietary binaries are distributed by Scena; optional Widevine CDM linking
 # only symlinks an existing browser installation on the user's own machine.
 
 DEFAULT_CEF_VERSION="150.0.26+g3457369+chromium-150.0.7871.323"
 DEFAULT_CHROMIUM_VERSION="150.0.7871.323"
-DEFAULT_CEF_ARCHIVE="cef_binary_${DEFAULT_CEF_VERSION}_linux64_minimal.tar.xz"
-DEFAULT_CEF_SHA256="dfe9a76588cbefa17a7d0fed37481eed933cb527a91cac844aa8995d6b055d86"
-DEFAULT_CEF_SHA1="8653327ec3e8addc6b8fbbf649001002c58046e2"
-DEFAULT_CEF_SIZE_BYTES=246128720
+DEFAULT_CEF_ARCHIVE_X64="cef_binary_${DEFAULT_CEF_VERSION}_linux64_minimal.tar.xz"
+DEFAULT_CEF_SHA256_X64="dfe9a76588cbefa17a7d0fed37481eed933cb527a91cac844aa8995d6b055d86"
+DEFAULT_CEF_SHA1_X64="8653327ec3e8addc6b8fbbf649001002c58046e2"
+DEFAULT_CEF_SIZE_BYTES_X64=246128720
+DEFAULT_CEF_ARCHIVE_ARM64="cef_binary_${DEFAULT_CEF_VERSION}_linuxarm64_minimal.tar.xz"
+DEFAULT_CEF_SHA256_ARM64="20c23398b2c8b7c4cd2a0922ee1730ec63810037acb824c8959d1cb273e58450"
+DEFAULT_CEF_SHA1_ARM64="eecd5c6c97a326c36b2d9664a8ab9381e424d807"
+DEFAULT_CEF_SIZE_BYTES_ARM64=294465436
 CDN_BASE="https://cef-builds.spotifycdn.com"
 
 DEST_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/scena/cef"
 WIDEVINE_LINK="${XDG_DATA_HOME:-$HOME/.local/share}/scena/widevine"
 CEF_VERSION="$DEFAULT_CEF_VERSION"
+REQUESTED_ARCH=""
 EXPECTED_SHA256=""
 LOCAL_ARCHIVE=""
 DRY_RUN=0
@@ -27,11 +32,15 @@ usage() {
     cat <<EOF
 Usage: $(basename "$0") [options]
 
-Download, verify (SHA-256), and install the pinned official CEF Linux x64
-binary runtime from cef-builds.spotifycdn.com into a local Scena directory.
+Download, verify (SHA-256), and install the pinned official CEF Linux binary
+runtime (linux64 / linuxarm64) from cef-builds.spotifycdn.com into a local
+Scena directory.
 
 Options:
   --dest <dir>       Install directory (default: \${XDG_DATA_HOME:-\$HOME/.local/share}/scena/cef)
+  --arch <arch>      Target architecture: x86_64 (linux64) or arm64 (linuxarm64);
+                     also accepts amd64 / aarch64. Defaults to auto-detected uname -m
+                     on Linux, or x86_64 on non-Linux hosts.
   --version <ver>    CEF version string (default: ${DEFAULT_CEF_VERSION})
   --sha256 <hex>     Expected archive SHA-256 (required for custom offline archives;
                      overrides official .sha256 sidecar fetch for custom --version)
@@ -54,6 +63,11 @@ while [[ $# -gt 0 ]]; do
         --dest)
             [[ $# -ge 2 && -n "$2" ]] || { echo "ERROR: --dest requires a directory path." >&2; exit 2; }
             DEST_DIR="$2"
+            shift 2
+            ;;
+        --arch)
+            [[ $# -ge 2 && -n "$2" ]] || { echo "ERROR: --arch requires x86_64 or arm64." >&2; exit 2; }
+            REQUESTED_ARCH="$2"
             shift 2
             ;;
         --version)
@@ -98,6 +112,50 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+normalize_arch() {
+    local raw
+    raw="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+    case "$raw" in
+        x86_64|amd64)
+            printf 'x86_64\n'
+            ;;
+        arm64|aarch64)
+            printf 'arm64\n'
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+if [[ -n "$REQUESTED_ARCH" ]]; then
+    if ! CEF_ARCH="$(normalize_arch "$REQUESTED_ARCH")"; then
+        echo "ERROR: Unsupported --arch '$REQUESTED_ARCH' (supported: x86_64, arm64, aarch64)." >&2
+        exit 2
+    fi
+elif [[ "$(uname -s)" == "Linux" ]]; then
+    HOST_MACHINE="$(uname -m)"
+    if ! CEF_ARCH="$(normalize_arch "$HOST_MACHINE")"; then
+        echo "ERROR: Unsupported Linux architecture '$HOST_MACHINE' (supported: x86_64, aarch64, arm64; override with --arch)." >&2
+        exit 2
+    fi
+else
+    CEF_ARCH="x86_64"
+fi
+
+case "$CEF_ARCH" in
+    x86_64)
+        CEF_PLATFORM="linux64"
+        CEF_DISPLAY_ARCH="x64"
+        WIDEVINE_SUBDIR="linux_x64"
+        ;;
+    arm64)
+        CEF_PLATFORM="linuxarm64"
+        CEF_DISPLAY_ARCH="arm64"
+        WIDEVINE_SUBDIR="linux_arm64"
+        ;;
+esac
+
 if ! python3 - "$CEF_VERSION" <<'PY'
 import sys
 
@@ -117,13 +175,20 @@ then
 fi
 
 if [[ "$CEF_VERSION" == "$DEFAULT_CEF_VERSION" ]]; then
-    CEF_ARCHIVE="$DEFAULT_CEF_ARCHIVE"
     CHROMIUM_VERSION="$DEFAULT_CHROMIUM_VERSION"
-    DEFAULT_FOR_VERSION_SHA256="$DEFAULT_CEF_SHA256"
-    DEFAULT_FOR_VERSION_SHA1="$DEFAULT_CEF_SHA1"
-    SIZE_BYTES="$DEFAULT_CEF_SIZE_BYTES"
+    if [[ "$CEF_PLATFORM" == "linux64" ]]; then
+        CEF_ARCHIVE="$DEFAULT_CEF_ARCHIVE_X64"
+        DEFAULT_FOR_VERSION_SHA256="$DEFAULT_CEF_SHA256_X64"
+        DEFAULT_FOR_VERSION_SHA1="$DEFAULT_CEF_SHA1_X64"
+        SIZE_BYTES="$DEFAULT_CEF_SIZE_BYTES_X64"
+    else
+        CEF_ARCHIVE="$DEFAULT_CEF_ARCHIVE_ARM64"
+        DEFAULT_FOR_VERSION_SHA256="$DEFAULT_CEF_SHA256_ARM64"
+        DEFAULT_FOR_VERSION_SHA1="$DEFAULT_CEF_SHA1_ARM64"
+        SIZE_BYTES="$DEFAULT_CEF_SIZE_BYTES_ARM64"
+    fi
 else
-    CEF_ARCHIVE="cef_binary_${CEF_VERSION}_linux64_minimal.tar.xz"
+    CEF_ARCHIVE="cef_binary_${CEF_VERSION}_${CEF_PLATFORM}_minimal.tar.xz"
     CHROMIUM_VERSION=""
     if [[ "$CEF_VERSION" == *+chromium-* ]]; then
         CHROMIUM_VERSION="${CEF_VERSION##*+chromium-}"
@@ -164,7 +229,7 @@ detect_widevine_dir() {
     )
     local dir
     for dir in "${candidates[@]}"; do
-        if [[ -s "$dir/libwidevinecdm.so" || -s "$dir/_platform_specific/linux_x64/libwidevinecdm.so" ]]; then
+        if [[ -s "$dir/libwidevinecdm.so" || -s "$dir/_platform_specific/${WIDEVINE_SUBDIR}/libwidevinecdm.so" ]]; then
             printf '%s\n' "$dir"
             return 0
         fi
@@ -178,14 +243,14 @@ detect_widevine_dir() {
     )
     local base sub
     for base in "${profile_bases[@]}"; do
-        if [[ -s "$base/libwidevinecdm.so" || -s "$base/_platform_specific/linux_x64/libwidevinecdm.so" ]]; then
+        if [[ -s "$base/libwidevinecdm.so" || -s "$base/_platform_specific/${WIDEVINE_SUBDIR}/libwidevinecdm.so" ]]; then
             printf '%s\n' "$base"
             return 0
         fi
         if [[ -d "$base" ]]; then
             for sub in "$base"/*; do
                 [[ -d "$sub" ]] || continue
-                if [[ -s "$sub/libwidevinecdm.so" || -s "$sub/_platform_specific/linux_x64/libwidevinecdm.so" ]]; then
+                if [[ -s "$sub/libwidevinecdm.so" || -s "$sub/_platform_specific/${WIDEVINE_SUBDIR}/libwidevinecdm.so" ]]; then
                     printf '%s\n' "$sub"
                     return 0
                 fi
@@ -241,12 +306,13 @@ verify_installed_dir() {
 }
 
 if [[ "$PRINT_MANIFEST" -eq 1 ]]; then
-    python3 - "$CEF_VERSION" "$CHROMIUM_VERSION" "$CEF_ARCHIVE" "$CEF_URL" "$EXPECTED_SHA256" "$DEFAULT_FOR_VERSION_SHA1" "$SIZE_BYTES" "$DEST_DIR" "$WIDEVINE_LINK" <<'PY'
+    python3 - "$CEF_PLATFORM" "$CEF_ARCH" "$CEF_VERSION" "$CHROMIUM_VERSION" "$CEF_ARCHIVE" "$CEF_URL" "$EXPECTED_SHA256" "$DEFAULT_FOR_VERSION_SHA1" "$SIZE_BYTES" "$DEST_DIR" "$WIDEVINE_LINK" <<'PY'
 import json, sys
-ver, chromium, archive, url, sha256, sha1, size_bytes, dest, wv = sys.argv[1:10]
+platform, arch, ver, chromium, archive, url, sha256, sha1, size_bytes, dest, wv = sys.argv[1:12]
 manifest = {
     "schema_version": 1,
-    "platform": "linux64",
+    "platform": platform,
+    "arch": arch,
     "distribution": "minimal",
     "cef_version": ver,
     "chromium_version": chromium or None,
@@ -303,7 +369,9 @@ fi
 DETECTED_WV="$(detect_widevine_dir || true)"
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
-    echo "DRY RUN: CEF Linux x64 installer"
+    echo "DRY RUN: CEF Linux ${CEF_DISPLAY_ARCH} installer"
+    echo "  arch:         $CEF_ARCH"
+    echo "  platform:     $CEF_PLATFORM"
     echo "  version:      $CEF_VERSION"
     echo "  archive:      $CEF_ARCHIVE"
     if [[ -n "$LOCAL_ARCHIVE" ]]; then
@@ -386,7 +454,7 @@ mkdir -p "$EXTRACT_DIR"
 echo "Extracting CEF archive..."
 tar -xf "$ARCHIVE_PATH" -C "$EXTRACT_DIR"
 
-python3 - "$EXTRACT_DIR" "$STAGE_DEST" "$CEF_VERSION" "$CEF_ARCHIVE" "$ACTUAL_SHA256" <<'PY'
+python3 - "$EXTRACT_DIR" "$STAGE_DEST" "$CEF_PLATFORM" "$CEF_ARCH" "$CEF_VERSION" "$CEF_ARCHIVE" "$ACTUAL_SHA256" <<'PY'
 import datetime as dt
 import json
 import os
@@ -396,7 +464,7 @@ import sys
 
 extract_dir = Path(sys.argv[1]).resolve()
 stage_dest = Path(sys.argv[2]).resolve()
-cef_version, cef_archive, sha256 = sys.argv[3:6]
+cef_platform, cef_arch, cef_version, cef_archive, sha256 = sys.argv[3:8]
 
 def assert_within_extract_dir(path: Path) -> Path:
     real_path = path.resolve()
@@ -471,6 +539,8 @@ if missing:
 
 manifest = {
     "schema_version": 1,
+    "platform": cef_platform,
+    "arch": cef_arch,
     "cef_version": cef_version,
     "archive": cef_archive,
     "sha256": sha256,

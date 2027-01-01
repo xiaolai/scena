@@ -487,7 +487,7 @@ func (v *RecentlyEnjoyedView) appendCard(entry coreabi.WatchHistoryEntry, idx in
 	// Plated rounded-square brand emblem fallback (matches macOS ChannelIconBadge.history).
 	plate := gtk.NewBox(gtk.OrientationVerticalValue, SpinaSpacePx("none", 0))
 	plate.AddCssClass("scena-plate-fallback")
-	plate.SetSizeRequest(60, 60)
+	plate.SetSizeRequest(sizeHistoryPlate, sizeHistoryPlate)
 	plate.SetHalign(gtk.AlignCenterValue)
 	plate.SetValign(gtk.AlignCenterValue)
 	plate.SetVexpand(true)

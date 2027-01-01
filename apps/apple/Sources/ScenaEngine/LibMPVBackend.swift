@@ -137,6 +137,21 @@ public final class LibMPVBackend: MediaEngine {
     var didCreateRenderContextAfterLoad: Bool = false
     var swDrawResizeFallback = CGSize(width: 640, height: 360)
 
+    static let defaultMPVOptions: [(String, String)] = [
+        ("vo", "libmpv"),
+        ("hwdec", "videotoolbox-copy,videotoolbox,auto-safe"),
+        ("tone-mapping", "bt.2446a"),
+        ("target-colorspace-hint", "yes"),
+        ("hdr-compute-peak", "yes"),
+        ("icc-profile-auto", "yes"),
+        ("keep-open", "yes"),
+        ("volume-max", "200"),
+        ("sub-auto", "no"),
+        ("audio-pitch-correction", "yes"),
+        ("terminal", "no"),
+        ("msg-level", "all=warn")
+    ]
+
     public var availability: LibMPVAvailability {
         loadIfNeeded().1
     }
@@ -147,6 +162,18 @@ public final class LibMPVBackend: MediaEngine {
 
     public var isRenderReady: Bool {
         renderBridge.isRenderReady
+    }
+
+    public var isHDRFloatContext: Bool {
+        renderBridge.isHDRFloatContext
+    }
+
+    public var isExtendedDynamicRangeEnabled: Bool {
+        guard let gl = attachedGLLayer else { return false }
+        if #available(macOS 10.11, *) {
+            return gl.wantsExtendedDynamicRangeContent
+        }
+        return false
     }
 
     public var isUsingSoftwareFallback: Bool {
@@ -258,19 +285,7 @@ public final class LibMPVBackend: MediaEngine {
             return
         }
 
-        let options: [(String, String)] = [
-            ("vo", "libmpv"),
-            ("hwdec", "videotoolbox-copy,videotoolbox,auto-safe"),
-            ("tone-mapping", "bt.2446a"),
-            ("icc-profile-auto", "yes"),
-            ("keep-open", "yes"),
-            ("volume-max", "200"),
-            ("sub-auto", "no"),
-            ("audio-pitch-correction", "yes"),
-            ("terminal", "no"),
-            ("msg-level", "all=warn")
-        ]
-        for (k, v) in options {
+        for (k, v) in Self.defaultMPVOptions {
             _ = loader.setOption(handle, name: k, value: v)
         }
 

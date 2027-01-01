@@ -7,7 +7,14 @@ public sealed record D3D11CapabilityProbeResult(
     int FeatureLevel,
     string? AdapterName,
     bool IsHardwareAdapter,
-    string? Error);
+    string? Error,
+    bool HdrOutputSupported = false);
+
+public sealed record SwapChainFormatDecision(
+    uint Format,
+    uint ColorSpace,
+    bool IsHdr10,
+    string FormatName);
 
 public sealed record RenderBackendDecision(
     string BackendId,
@@ -20,7 +27,7 @@ public sealed record RenderBackendDecision(
 /// paired with libmpv's <c>MPV_RENDER_API_TYPE_D3D11</c> (<c>gpu-next</c> / <c>gpu</c> via libplacebo).
 /// Zero ANGLE/OpenGL translation overhead, zero WinSxS DLL dependencies, and zero HWND airspace bugs.
 /// </summary>
-public sealed class D3D11GpuRenderer : IDisposable
+public sealed partial class D3D11GpuRenderer : IDisposable
 {
     public const string BackendD3D11GpuNext = "d3d11-gpu-next";
     public const string BackendD3D11Gpu = "d3d11-gpu";
@@ -34,7 +41,10 @@ public sealed class D3D11GpuRenderer : IDisposable
     private const uint D3D11CreateDeviceBgraSupport = 0x20;
     private const uint D3D11SdkVersion = 7;
 
-    private const uint DxgiFormatB8G8R8A8Unorm = 87;
+    public const uint DxgiFormatR10G10B10A2Unorm = 24;
+    public const uint DxgiFormatB8G8R8A8Unorm = 87;
+    public const uint DxgiColorSpaceRgbFullG22NoneP709 = 0;
+    public const uint DxgiColorSpaceRgbFullG2084NoneP2020 = 12;
     private const uint DxgiUsageRenderTargetOutput = 0x20;
     private const uint DxgiScalingStretch = 0;
     private const uint DxgiSwapEffectFlipSequential = 3;
@@ -44,25 +54,30 @@ public sealed class D3D11GpuRenderer : IDisposable
     private const int DxgiErrorDeviceRemoved = unchecked((int)0x887A0005);
     private const int DxgiErrorDeviceReset = unchecked((int)0x887A0007);
 
-    // Canonical Windows SDK / WinUI 3 COM IIDs (verified against dxgi1_2.idl, d3d10.idl, microsoft.ui.xaml.media.dxinterop.h).
+    // Canonical Windows SDK / WinUI 3 COM IIDs (verified against dxgi1_2.idl, dxgi1_4.idl, dxgi1_6.idl, d3d10.idl, microsoft.ui.xaml.media.dxinterop.h).
     private static readonly Guid IidId3d10Multithread = new("9b7e4e00-342c-4106-a19f-4f2704f689f0");
     private static readonly Guid IidIdxgidevice = new("54ec77fa-1377-44e6-8c32-88fd5f44c84c");
     private static readonly Guid IidIdxgifactory2 = new("50c83a1c-e072-4c48-87b0-3630fa36a6d0");
     private static readonly Guid IidIdxgiswapchain2 = new("a8be2ac4-199f-4946-b331-79599fb98de7");
+    private static readonly Guid IidIdxgiswapchain3 = new("94d99bdb-f1f8-4ab0-b236-7da0170edab1");
+    private static readonly Guid IidIdxgioutput6 = new("068346e8-aaec-4b84-add7-137f513f77a1");
     private static readonly Guid IidId3d11Texture2D = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
     private static readonly Guid IidISwapChainPanelNative = new("63aad0b8-7c24-40ff-85a8-640d944cc325");
 
-    // COM vtable slots (0..2 are IUnknown).
+    // COM vtable slots (0..2 are IUnknown). Verified directly against Windows SDK dxgi*.h headers.
     private const int SlotSetSwapChain = 3; // ISwapChainPanelNative
     private const int SlotSetMultithreadProtected = 5; // ID3D10Multithread
     private const int SlotGetParent = 6; // IDXGIObject
     private const int SlotGetAdapter = 7; // IDXGIDevice
+    private const int SlotEnumOutputs = 7; // IDXGIAdapter
     private const int SlotGetAdapterDesc = 8; // IDXGIAdapter
     private const int SlotPresent = 8; // IDXGISwapChain
     private const int SlotGetBuffer = 9; // IDXGISwapChain
     private const int SlotResizeBuffers = 13; // IDXGISwapChain
     private const int SlotCreateSwapChainForComposition = 24; // IDXGIFactory2
+    private const int SlotGetOutputDesc1 = 27; // IDXGIOutput6
     private const int SlotSetMatrixTransform = 34; // IDXGISwapChain2
+    private const int SlotSetColorSpace1 = 38; // IDXGISwapChain3
 
     private readonly object _lock = new();
     private readonly object _pendingResizeLock = new();
@@ -73,6 +88,10 @@ public sealed class D3D11GpuRenderer : IDisposable
     private int _swapChainWidth;
     private int _swapChainHeight;
     private float _swapChainScale = 1.0f;
+    private uint _swapChainFormat;
+    private uint _swapChainColorSpace;
+    private int _isHdrSwapChain;
+    private int _outputSupportsHdr10;
     private int _pendingResizeWidth;
     private int _pendingResizeHeight;
     private float _pendingResizeScale = 1.0f;
@@ -125,6 +144,27 @@ public sealed class D3D11GpuRenderer : IDisposable
     public int SwapChainWidth => Volatile.Read(ref _swapChainWidth);
     public int SwapChainHeight => Volatile.Read(ref _swapChainHeight);
     public float SwapChainScale => Volatile.Read(ref _swapChainScale);
+    public bool IsHdrSwapChain => Volatile.Read(ref _isHdrSwapChain) != 0;
+    public bool OutputSupportsHdr10 => Volatile.Read(ref _outputSupportsHdr10) != 0;
+    public uint SwapChainFormat => Volatile.Read(ref _swapChainFormat);
+    public uint SwapChainColorSpace => Volatile.Read(ref _swapChainColorSpace);
+    public string SwapChainFormatName => FormatSwapChainFormat(Volatile.Read(ref _swapChainFormat));
+
+    public static bool IsHdrOutputColorSpace(uint colorSpace) =>
+        colorSpace == DxgiColorSpaceRgbFullG2084NoneP2020;
+
+    public static SwapChainFormatDecision ResolveSwapChainFormat(bool outputSupportsHdr10) =>
+        outputSupportsHdr10
+            ? new SwapChainFormatDecision(DxgiFormatR10G10B10A2Unorm, DxgiColorSpaceRgbFullG2084NoneP2020, true, "R10G10B10A2_UNORM")
+            : new SwapChainFormatDecision(DxgiFormatB8G8R8A8Unorm, DxgiColorSpaceRgbFullG22NoneP709, false, "B8G8R8A8_UNORM");
+
+    public static string FormatSwapChainFormat(uint format) => format switch
+    {
+        DxgiFormatR10G10B10A2Unorm => "R10G10B10A2_UNORM",
+        DxgiFormatB8G8R8A8Unorm => "B8G8R8A8_UNORM",
+        0 => "none",
+        _ => $"DXGI_FORMAT_{format}",
+    };
 
     private D3D11GpuRenderer(
         IntPtr device,
@@ -132,7 +172,8 @@ public sealed class D3D11GpuRenderer : IDisposable
         IntPtr dxgiFactory,
         int featureLevel,
         string adapterName,
-        bool isHardwareAdapter)
+        bool isHardwareAdapter,
+        bool outputSupportsHdr10)
     {
         _device = device;
         _immediateContext = immediateContext;
@@ -140,6 +181,7 @@ public sealed class D3D11GpuRenderer : IDisposable
         FeatureLevel = featureLevel;
         AdapterName = adapterName;
         IsHardwareAdapter = isHardwareAdapter;
+        Volatile.Write(ref _outputSupportsHdr10, outputSupportsHdr10 ? 1 : 0);
     }
 
     public static bool IsForceSoftwareRenderRequested(string? envValue = null)
@@ -245,8 +287,8 @@ public sealed class D3D11GpuRenderer : IDisposable
             IntPtr factory = IntPtr.Zero;
             try
             {
-                string adapter = ReadAdapterDescription(dev, queryFactory: false, out factory);
-                return new D3D11CapabilityProbeResult(true, fl, adapter, isHw, null);
+                string adapter = ReadAdapterDescription(dev, queryFactory: false, out factory, out bool hdrSupported);
+                return new D3D11CapabilityProbeResult(true, fl, adapter, isHw, null, hdrSupported);
             }
             finally
             {
@@ -284,7 +326,7 @@ public sealed class D3D11GpuRenderer : IDisposable
 
             EnableMultithreadProtection(ctx);
 
-            string adapterName = ReadAdapterDescription(dev, queryFactory: true, out factory);
+            string adapterName = ReadAdapterDescription(dev, queryFactory: true, out factory, out bool hdrSupported);
             if (factory == IntPtr.Zero)
             {
                 error = "Failed to query IDXGIFactory2 from D3D11 device.";
@@ -293,7 +335,7 @@ public sealed class D3D11GpuRenderer : IDisposable
                 return null;
             }
 
-            return new D3D11GpuRenderer(dev, ctx, factory, featureLevel, adapterName, isHardware);
+            return new D3D11GpuRenderer(dev, ctx, factory, featureLevel, adapterName, isHardware, hdrSupported);
         }
         catch (Exception ex)
         {
@@ -325,34 +367,48 @@ public sealed class D3D11GpuRenderer : IDisposable
 
             if (_swapChain == IntPtr.Zero)
             {
-                var desc = new DxgiSwapChainDesc1
-                {
-                    Width = (uint)pxW,
-                    Height = (uint)pxH,
-                    Format = DxgiFormatB8G8R8A8Unorm,
-                    Stereo = 0,
-                    SampleDescCount = 1,
-                    SampleDescQuality = 0,
-                    BufferUsage = DxgiUsageRenderTargetOutput,
-                    BufferCount = 2,
-                    Scaling = DxgiScalingStretch,
-                    SwapEffect = DxgiSwapEffectFlipSequential,
-                    AlphaMode = DxgiAlphaModeIgnore,
-                    Flags = 0,
-                };
+                bool hdrSupported = ProbeDeviceHdr10Support(_device);
+                Volatile.Write(ref _outputSupportsHdr10, hdrSupported ? 1 : 0);
+                var decision = ResolveSwapChainFormat(hdrSupported);
 
-                IntPtr factoryVtbl = Marshal.ReadIntPtr(_dxgiFactory);
-                var createFn = Marshal.GetDelegateForFunctionPointer<CreateSwapChainForCompositionFn>(
-                    Marshal.ReadIntPtr(factoryVtbl, SlotCreateSwapChainForComposition * IntPtr.Size));
-                int hr = createFn(_dxgiFactory, _device, ref desc, IntPtr.Zero, out IntPtr sc);
-                if (hr < 0 || sc == IntPtr.Zero)
+                IntPtr sc = IntPtr.Zero;
+                uint activeFormat = DxgiFormatB8G8R8A8Unorm;
+                uint activeColorSpace = DxgiColorSpaceRgbFullG22NoneP709;
+                bool activeHdr = false;
+
+                if (decision.IsHdr10)
                 {
-                    return false;
+                    if (TryCreateCompositionSwapChainLocked(pxW, pxH, decision.Format, out IntPtr hdrSc))
+                    {
+                        if (TrySetSwapChainColorSpace(hdrSc, decision.ColorSpace))
+                        {
+                            sc = hdrSc;
+                            activeFormat = decision.Format;
+                            activeColorSpace = decision.ColorSpace;
+                            activeHdr = true;
+                        }
+                        else
+                        {
+                            Marshal.Release(hdrSc);
+                        }
+                    }
                 }
+
+                if (sc == IntPtr.Zero)
+                {
+                    if (!TryCreateCompositionSwapChainLocked(pxW, pxH, DxgiFormatB8G8R8A8Unorm, out sc))
+                    {
+                        return false;
+                    }
+                }
+
                 _swapChain = sc;
                 Volatile.Write(ref _swapChainWidth, pxW);
                 Volatile.Write(ref _swapChainHeight, pxH);
                 Volatile.Write(ref _swapChainScale, (float)safeScale);
+                Volatile.Write(ref _swapChainFormat, activeFormat);
+                Volatile.Write(ref _swapChainColorSpace, activeColorSpace);
+                Volatile.Write(ref _isHdrSwapChain, activeHdr ? 1 : 0);
                 ApplyInverseScaleMatrixLocked((float)safeScale);
             }
             else
@@ -383,6 +439,9 @@ public sealed class D3D11GpuRenderer : IDisposable
                     _swapChain = IntPtr.Zero;
                     Volatile.Write(ref _swapChainWidth, 0);
                     Volatile.Write(ref _swapChainHeight, 0);
+                    Volatile.Write(ref _swapChainFormat, 0);
+                    Volatile.Write(ref _swapChainColorSpace, 0);
+                    Volatile.Write(ref _isHdrSwapChain, 0);
                 }
             }
         }
@@ -458,8 +517,35 @@ public sealed class D3D11GpuRenderer : IDisposable
                 _swapChain = IntPtr.Zero;
                 Volatile.Write(ref _swapChainWidth, 0);
                 Volatile.Write(ref _swapChainHeight, 0);
+                Volatile.Write(ref _swapChainFormat, 0);
+                Volatile.Write(ref _swapChainColorSpace, 0);
+                Volatile.Write(ref _isHdrSwapChain, 0);
             }
         }
+    }
+
+    private bool TryCreateCompositionSwapChainLocked(int pxW, int pxH, uint format, out IntPtr swapChain)
+    {
+        var desc = new DxgiSwapChainDesc1
+        {
+            Width = (uint)pxW,
+            Height = (uint)pxH,
+            Format = format,
+            Stereo = 0,
+            SampleDescCount = 1,
+            SampleDescQuality = 0,
+            BufferUsage = DxgiUsageRenderTargetOutput,
+            BufferCount = 2,
+            Scaling = DxgiScalingStretch,
+            SwapEffect = DxgiSwapEffectFlipSequential,
+            AlphaMode = DxgiAlphaModeIgnore,
+            Flags = 0,
+        };
+        IntPtr factoryVtbl = Marshal.ReadIntPtr(_dxgiFactory);
+        var createFn = Marshal.GetDelegateForFunctionPointer<CreateSwapChainForCompositionFn>(
+            Marshal.ReadIntPtr(factoryVtbl, SlotCreateSwapChainForComposition * IntPtr.Size));
+        int hr = createFn(_dxgiFactory, _device, ref desc, IntPtr.Zero, out swapChain);
+        return hr >= 0 && swapChain != IntPtr.Zero;
     }
 
     /// <summary>
@@ -550,7 +636,8 @@ public sealed class D3D11GpuRenderer : IDisposable
             IntPtr scVtbl = Marshal.ReadIntPtr(_swapChain);
             var resizeFn = Marshal.GetDelegateForFunctionPointer<ResizeBuffersFn>(
                 Marshal.ReadIntPtr(scVtbl, SlotResizeBuffers * IntPtr.Size));
-            int hr = resizeFn(_swapChain, 0, (uint)pxW, (uint)pxH, DxgiFormatB8G8R8A8Unorm, 0);
+            uint resizeFormat = _swapChainFormat != 0 ? _swapChainFormat : DxgiFormatB8G8R8A8Unorm;
+            int hr = resizeFn(_swapChain, 0, (uint)pxW, (uint)pxH, resizeFormat, 0);
             if (hr < 0)
             {
                 if (hr is DxgiErrorDeviceRemoved or DxgiErrorDeviceReset)
@@ -594,127 +681,6 @@ public sealed class D3D11GpuRenderer : IDisposable
         }
     }
 
-    private static bool SetPanelSwapChain(IntPtr panelNativePtr, IntPtr swapChainPtr)
-    {
-        Guid panelIid = IidISwapChainPanelNative;
-        int hr = Marshal.QueryInterface(panelNativePtr, in panelIid, out IntPtr panelNative);
-        if (hr < 0 || panelNative == IntPtr.Zero)
-        {
-            return false;
-        }
-        try
-        {
-            IntPtr vtbl = Marshal.ReadIntPtr(panelNative);
-            var setScFn = Marshal.GetDelegateForFunctionPointer<SetSwapChainFn>(
-                Marshal.ReadIntPtr(vtbl, SlotSetSwapChain * IntPtr.Size));
-            return setScFn(panelNative, swapChainPtr) >= 0;
-        }
-        finally
-        {
-            Marshal.Release(panelNative);
-        }
-    }
-
-    private static int CreateDeviceWithFallback(out IntPtr device, out IntPtr context, out int featureLevel, out bool isHardware)
-    {
-        isHardware = true;
-        int hr = D3D11CreateDevice(
-            IntPtr.Zero,
-            D3DDriverTypeHardware,
-            IntPtr.Zero,
-            D3D11CreateDeviceBgraSupport,
-            IntPtr.Zero,
-            0,
-            D3D11SdkVersion,
-            out device,
-            out featureLevel,
-            out context);
-        if (hr >= 0 && device != IntPtr.Zero && context != IntPtr.Zero)
-        {
-            return hr;
-        }
-
-        isHardware = false;
-        return D3D11CreateDevice(
-            IntPtr.Zero,
-            D3DDriverTypeWarp,
-            IntPtr.Zero,
-            D3D11CreateDeviceBgraSupport,
-            IntPtr.Zero,
-            0,
-            D3D11SdkVersion,
-            out device,
-            out featureLevel,
-            out context);
-    }
-
-    private static void EnableMultithreadProtection(IntPtr deviceContext)
-    {
-        Guid mtIid = IidId3d10Multithread;
-        if (Marshal.QueryInterface(deviceContext, in mtIid, out IntPtr mt) >= 0 && mt != IntPtr.Zero)
-        {
-            try
-            {
-                IntPtr vtbl = Marshal.ReadIntPtr(mt);
-                var setMtFn = Marshal.GetDelegateForFunctionPointer<SetMultithreadProtectedFn>(
-                    Marshal.ReadIntPtr(vtbl, SlotSetMultithreadProtected * IntPtr.Size));
-                _ = setMtFn(mt, 1);
-            }
-            finally
-            {
-                Marshal.Release(mt);
-            }
-        }
-    }
-
-    private static string ReadAdapterDescription(IntPtr device, bool queryFactory, out IntPtr factory2)
-    {
-        factory2 = IntPtr.Zero;
-        Guid dxgiDevIid = IidIdxgidevice;
-        if (Marshal.QueryInterface(device, in dxgiDevIid, out IntPtr dxgiDev) < 0 || dxgiDev == IntPtr.Zero)
-        {
-            return "Direct3D 11 Adapter";
-        }
-        try
-        {
-            IntPtr dxgiDevVtbl = Marshal.ReadIntPtr(dxgiDev);
-            var getAdapterFn = Marshal.GetDelegateForFunctionPointer<GetAdapterFn>(
-                Marshal.ReadIntPtr(dxgiDevVtbl, SlotGetAdapter * IntPtr.Size));
-            if (getAdapterFn(dxgiDev, out IntPtr adapter) < 0 || adapter == IntPtr.Zero)
-            {
-                return "Direct3D 11 Adapter";
-            }
-            try
-            {
-                IntPtr adapterVtbl = Marshal.ReadIntPtr(adapter);
-                var getDescFn = Marshal.GetDelegateForFunctionPointer<GetAdapterDescFn>(
-                    Marshal.ReadIntPtr(adapterVtbl, SlotGetAdapterDesc * IntPtr.Size));
-                string descName = "Direct3D 11 Adapter";
-                if (getDescFn(adapter, out DxgiAdapterDesc desc) >= 0 && !string.IsNullOrWhiteSpace(desc.Description))
-                {
-                    descName = desc.Description.Trim();
-                }
-
-                if (queryFactory)
-                {
-                    Guid factoryIid = IidIdxgifactory2;
-                    var getParentFn = Marshal.GetDelegateForFunctionPointer<GetParentFn>(
-                        Marshal.ReadIntPtr(adapterVtbl, SlotGetParent * IntPtr.Size));
-                    _ = getParentFn(adapter, ref factoryIid, out factory2);
-                }
-                return descName;
-            }
-            finally
-            {
-                Marshal.Release(adapter);
-            }
-        }
-        finally
-        {
-            Marshal.Release(dxgiDev);
-        }
-    }
-
     public void Dispose()
     {
         lock (_lock)
@@ -729,6 +695,11 @@ public sealed class D3D11GpuRenderer : IDisposable
                 Marshal.Release(_swapChain);
                 _swapChain = IntPtr.Zero;
             }
+            Volatile.Write(ref _swapChainWidth, 0);
+            Volatile.Write(ref _swapChainHeight, 0);
+            Volatile.Write(ref _swapChainFormat, 0);
+            Volatile.Write(ref _swapChainColorSpace, 0);
+            Volatile.Write(ref _isHdrSwapChain, 0);
             if (_dxgiFactory != IntPtr.Zero)
             {
                 Marshal.Release(_dxgiFactory);
@@ -746,96 +717,4 @@ public sealed class D3D11GpuRenderer : IDisposable
             }
         }
     }
-
-    [DllImport("d3d11.dll")]
-    private static extern int D3D11CreateDevice(
-        IntPtr pAdapter,
-        int driverType,
-        IntPtr software,
-        uint flags,
-        IntPtr pFeatureLevels,
-        uint featureLevels,
-        uint sdkVersion,
-        out IntPtr ppDevice,
-        out int pFeatureLevel,
-        out IntPtr ppImmediateContext);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct DxgiSwapChainDesc1
-    {
-        public uint Width;
-        public uint Height;
-        public uint Format;
-        public int Stereo;
-        public uint SampleDescCount;
-        public uint SampleDescQuality;
-        public uint BufferUsage;
-        public uint BufferCount;
-        public uint Scaling;
-        public uint SwapEffect;
-        public uint AlphaMode;
-        public uint Flags;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct DxgiMatrix3x2F
-    {
-        public float M11;
-        public float M12;
-        public float M21;
-        public float M22;
-        public float M31;
-        public float M32;
-    }
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct DxgiAdapterDesc
-    {
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
-        public string Description;
-        public uint VendorId;
-        public uint DeviceId;
-        public uint SubSysId;
-        public uint Revision;
-        public nuint DedicatedVideoMemory;
-        public nuint DedicatedSystemMemory;
-        public nuint SharedSystemMemory;
-        public uint AdapterLuidLowPart;
-        public int AdapterLuidHighPart;
-    }
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int SetMultithreadProtectedFn(IntPtr self, int bMtProtect);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int GetAdapterFn(IntPtr self, out IntPtr adapter);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int GetAdapterDescFn(IntPtr self, out DxgiAdapterDesc desc);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int GetParentFn(IntPtr self, ref Guid riid, out IntPtr parent);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int CreateSwapChainForCompositionFn(
-        IntPtr self,
-        IntPtr pDevice,
-        ref DxgiSwapChainDesc1 pDesc,
-        IntPtr pRestrictToOutput,
-        out IntPtr ppSwapChain);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int GetBufferFn(IntPtr self, uint buffer, ref Guid riid, out IntPtr ppSurface);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int PresentFn(IntPtr self, uint syncInterval, uint flags);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int ResizeBuffersFn(IntPtr self, uint bufferCount, uint width, uint height, uint newFormat, uint swapChainFlags);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int SetMatrixTransformFn(IntPtr self, ref DxgiMatrix3x2F matrix);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    private delegate int SetSwapChainFn(IntPtr self, IntPtr swapChain);
 }

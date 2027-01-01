@@ -20,7 +20,7 @@ public sealed partial class CinemaStagePage
 {
     private void Player_FrameAvailable(object? sender, EventArgs e)
     {
-        if (!_isActive || App.Services.CinemaPlayer.IsGpuRenderActive || Interlocked.Exchange(ref _frameDispatchPending, 1) == 1)
+        if (!_isActive || App.Services.CinemaPlayer.IsGpuRenderActive || WindowHelper.MainWindow?.IsMiniPlayerOpen == true || Interlocked.Exchange(ref _frameDispatchPending, 1) == 1)
         {
             return;
         }

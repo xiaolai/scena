@@ -1,0 +1,43 @@
+{
+    "version": "0.2.1",
+    "description": "Cinema-first modular media theater with isolated streaming channels",
+    "homepage": "https://github.com/xiaolai/scena",
+    "license": "MIT",
+    "notes": "Current releases are self-signed; verify Authenticode signatures against Scena-Windows-SelfSigned.cer from GitHub Releases.",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/xiaolai/scena/releases/download/v0.2.1/Scena-0.2.1-windows-x64.zip",
+            "hash": "b57eec37ea2e7b2ff93cd26cb4458e8174d65e4a578d91179e06e61ff1aef9d1"
+        },
+        "arm64": {
+            "url": "https://github.com/xiaolai/scena/releases/download/v0.2.1/Scena-0.2.1-windows-arm64.zip",
+            "hash": "6b7a823c87d054d1c675f26974950ec283b29029ae589ee1b3d61a6da213bac9"
+        }
+    },
+    "bin": [
+        [
+            "Scena.Windows.exe",
+            "scena"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "Scena.Windows.exe",
+            "Scena"
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/xiaolai/scena/releases/download/v$version/Scena-$version-windows-x64.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/xiaolai/scena/releases/download/v$version/Scena-$version-windows-arm64.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt"
+        }
+    }
+}

@@ -28,7 +28,7 @@ public static class KeyboardShortcutsDialog
                 new("Ctrl+I", LocalizedStrings.Get("shortcuts_winKeyboardshortcutsdialogToggleInspector10Band", "Toggle Inspector (10-Band EQ & Video)")),
                 new("Ctrl+U", LocalizedStrings.Get("openURL_streamTitle", "Open Stream URL")),
                 new("F / F11", LocalizedStrings.Get("a11y_toggleFullscreen", "Toggle fullscreen")),
-                new("P", LocalizedStrings.Get("shortcuts_winKeyboardshortcutsdialogToggleCompactMiniPlayer", "Toggle compact Mini-Player")),
+                new("Ctrl+Shift+M / P", LocalizedStrings.Get("shortcuts_winKeyboardshortcutsdialogToggleCompactMiniPlayer", "Toggle compact Mini-Player")),
                 new("Ctrl+/ · ?", LocalizedStrings.Get("shortcuts_winKeyboardshortcutsdialogShowKeyboardShortcuts", "Show keyboard shortcuts")),
             ]);
 

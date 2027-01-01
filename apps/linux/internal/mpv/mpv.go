@@ -44,6 +44,8 @@ const (
 	glRenderer           uint32 = 0x1F01
 	glVersion            uint32 = 0x1F02
 	glViewport           uint32 = 0x0BA2
+	glRGBA               uint32 = 0x1908
+	glUnsignedByte       uint32 = 0x1401
 	glFramebuffer        uint32 = 0x8D40
 	glFramebufferBinding uint32 = 0x8CA6
 )
@@ -77,9 +79,11 @@ var (
 	glGetIntegervFn    func(pname uint32, data *int32)
 	glGetStringFn      func(name uint32) uintptr
 	glBindFBOFn        func(target uint32, fb uint32)
+	glReadPixelsFn     func(x, y, width, height int32, format, typ uint32, data unsafe.Pointer)
 	glGetIntESFn       func(pname uint32, data *int32)
 	glGetStrESFn       func(name uint32) uintptr
 	glBindFBOESFn      func(target uint32, fb uint32)
+	glReadPixelsESFn   func(x, y, width, height int32, format, typ uint32, data unsafe.Pointer)
 	glSymLibs       []uintptr
 	glESLib         uintptr
 	glDesktopLib    uintptr
@@ -176,6 +180,9 @@ func loadGLLoader() error {
 			if sym, err := purego.Dlsym(lib, "glBindFramebuffer"); err == nil && sym != 0 {
 				purego.RegisterFunc(&glBindFBOESFn, sym)
 			}
+			if sym, err := purego.Dlsym(lib, "glReadPixels"); err == nil && sym != 0 {
+				purego.RegisterFunc(&glReadPixelsESFn, sym)
+			}
 		}
 		if lib, err := purego.Dlopen("libGL.so.1", purego.RTLD_NOW|purego.RTLD_GLOBAL); err == nil {
 			glDesktopLib = lib
@@ -191,6 +198,9 @@ func loadGLLoader() error {
 			}
 			if sym, err := purego.Dlsym(lib, "glBindFramebuffer"); err == nil && sym != 0 {
 				purego.RegisterFunc(&glBindFBOFn, sym)
+			}
+			if sym, err := purego.Dlsym(lib, "glReadPixels"); err == nil && sym != 0 {
+				purego.RegisterFunc(&glReadPixelsFn, sym)
 			}
 		}
 		if eglGetProcAddr == nil && glxGetProcAddr == nil {
@@ -283,6 +293,35 @@ func activeGLBindFramebuffer(fbo int32) {
 	} else if glBindFBOESFn != nil {
 		glBindFBOESFn(glFramebuffer, uint32(fbo))
 	}
+}
+
+// ReadGLFrameRGBA reads pixels from the currently bound GL/GLES framebuffer and flips rows vertically
+// into top-down RGBA bytes suitable for GdkMemoryTexture. Caller must hold the matching GL context current.
+func ReadGLFrameRGBA(width, height int) ([]byte, int, bool) {
+	if width <= 0 || height <= 0 || loadGLLoader() != nil {
+		return nil, 0, false
+	}
+	stride := width * 4
+	raw := make([]byte, stride*height)
+	readPtr := unsafe.Pointer(&raw[0])
+	switch {
+	case glPreferES.Load() && glReadPixelsESFn != nil:
+		glReadPixelsESFn(0, 0, int32(width), int32(height), glRGBA, glUnsignedByte, readPtr)
+	case glReadPixelsFn != nil:
+		glReadPixelsFn(0, 0, int32(width), int32(height), glRGBA, glUnsignedByte, readPtr)
+	case glReadPixelsESFn != nil:
+		glReadPixelsESFn(0, 0, int32(width), int32(height), glRGBA, glUnsignedByte, readPtr)
+	default:
+		return nil, 0, false
+	}
+	runtime.KeepAlive(raw)
+	flipped := make([]byte, len(raw))
+	for y := 0; y < height; y++ {
+		src := (height - 1 - y) * stride
+		dst := y * stride
+		copy(flipped[dst:dst+stride], raw[src:src+stride])
+	}
+	return flipped, stride, true
 }
 
 // mpvEvent matches C struct mpv_event { mpv_event_id event_id; int error; uint64_t reply_userdata; void *data; }.

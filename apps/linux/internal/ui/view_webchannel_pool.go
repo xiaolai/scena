@@ -2,12 +2,36 @@ package ui
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
+	"github.com/xiaolai/scena/apps/linux/internal/models"
 )
 
-const defaultWebChannelPoolCap = 3
+const defaultWebChannelPoolCap = 4
+
+// IsAudioChannel reports whether ch is an audio-first channel exempt from background pause/mute.
+func IsAudioChannel(ch *models.ChannelInfo) bool {
+	if ch == nil {
+		return false
+	}
+	if ch.Section == models.SectionListening {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(ch.MediaKind)) {
+	case "audio", "music", "podcast":
+		return true
+	default:
+		return false
+	}
+}
+
+// ShouldAllowBackgroundPlayback matches macOS/Windows: audio channels always continue in background,
+// while video channels only continue when allowBackgroundVideoAudio is explicitly enabled.
+func ShouldAllowBackgroundPlayback(ch *models.ChannelInfo, allowBackgroundVideoAudio bool) bool {
+	return allowBackgroundVideoAudio || IsAudioChannel(ch)
+}
 
 type webChannelSessionSnapshot struct {
 	URL          string
@@ -129,4 +153,37 @@ func (v *WebChannelView) removePoolSession(channelID string) {
 
 func (v *WebChannelView) PoolActiveCount() int {
 	return len(v.poolSessions)
+}
+
+// CloseChannel closes and evicts a single pooled live browser without tearing down the helper.
+func (v *WebChannelView) CloseChannel(channelID string) {
+	if v == nil || channelID == "" {
+		return
+	}
+	v.removePoolSession(channelID)
+	if v.client != nil {
+		_ = v.client.CloseChannel(channelID)
+	}
+	if v.activeChannelID == channelID {
+		v.activeChannelID = ""
+		v.activeChannel = nil
+		v.backgroundPaused = true
+		if v.backBtn != nil {
+			v.backBtn.SetSensitive(false)
+		}
+		if v.fwdBtn != nil {
+			v.fwdBtn.SetSensitive(false)
+		}
+	}
+}
+
+func (v *WebChannelView) closeEvictedPoolChannels(evicted []string) {
+	if v == nil || v.client == nil {
+		return
+	}
+	for _, eid := range evicted {
+		if eid != "" && eid != v.activeChannelID {
+			_ = v.client.CloseChannel(eid)
+		}
+	}
 }

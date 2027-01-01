@@ -14,6 +14,17 @@
       "description": "Compute half-life-decayed EWMA bandwidth estimate in bits per second"
     },
     {
+      "op": "bandwidth.record_sample",
+      "namespace": "bandwidth",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Append a bandwidth sample to bounded history and compute half-life-decayed EWMA bps"
+    },
+    {
       "op": "channels_state.effective_enabled",
       "namespace": "channels_state",
       "owner": "core",

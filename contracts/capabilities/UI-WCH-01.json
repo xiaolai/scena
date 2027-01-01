@@ -118,6 +118,8 @@
       "apps/windows/Views/WebChannelStagePage.xaml.cs"
     ],
     "linux": [
+      "apps/linux/cef-helper/src/browser_pool.cpp",
+      "apps/linux/cef-helper/src/browser_pool.hpp",
       "apps/linux/cef-helper/src/ipc_protocol.hpp",
       "apps/linux/cef-helper/src/main.cpp",
       "apps/linux/cef-helper/src/policy.hpp",

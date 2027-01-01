@@ -259,6 +259,7 @@ type BandwidthMemoryStore struct {
 	mu                  sync.Mutex
 	path                string
 	samples             map[string]bandwidthSample
+	history             map[string][]coreabi.BandwidthSample
 	dirty               bool
 	hasPersistedOnce    bool
 	lastPersistEpochSec float64
@@ -280,6 +281,7 @@ func NewBandwidthMemoryStore(path string) *BandwidthMemoryStore {
 	s := &BandwidthMemoryStore{
 		path:    strings.TrimSpace(path),
 		samples: make(map[string]bandwidthSample),
+		history: make(map[string][]coreabi.BandwidthSample),
 	}
 	if s.path != "" {
 		if raw, err := os.ReadFile(s.path); err == nil {
@@ -359,25 +361,60 @@ func (s *BandwidthMemoryStore) EstimatedBitrateBps(host string, nowEpochSec floa
 }
 
 func (s *BandwidthMemoryStore) updateLocked(key string, sampleBps float64, nowEpochSec float64) {
+	if s.history == nil {
+		s.history = make(map[string][]coreabi.BandwidthSample)
+	}
 	next := sampleBps
-	if existing, ok := s.samples[key]; ok && isBandwidthSampleFresh(existing, nowEpochSec) {
-		if k := coreabi.Shared(); k != nil && sampleBps >= 0 {
-			halfLife := -1.0 / math.Log2(1.0-EWMAAlpha)
-			if res, err := k.EstimateBandwidthBps(coreabi.BandwidthEstimateRequest{
+	existing, hasExisting := s.samples[key]
+	existingFresh := hasExisting && isBandwidthSampleFresh(existing, nowEpochSec)
+	if k := coreabi.Shared(); k != nil && sampleBps >= 0 {
+		halfLife := -1.0 / math.Log2(1.0-EWMAAlpha)
+		sampleBytes := uint64(math.Round(sampleBps))
+		var seedHistory []coreabi.BandwidthSample
+		if existingFresh && len(s.history[key]) == 0 {
+			if estRes, err := k.EstimateBandwidthBps(coreabi.BandwidthEstimateRequest{
 				PreviousBps:           existing.EWMABps,
 				ElapsedSeconds:        1.0,
 				HalfLifeSeconds:       halfLife,
-				SampleBytes:           uint64(math.Round(sampleBps)),
+				SampleBytes:           sampleBytes,
 				SampleDurationSeconds: 8.0,
-			}); err == nil && !math.IsNaN(res.EstimatedBps) && !math.IsInf(res.EstimatedBps, 0) && res.EstimatedBps > 0 {
-				next = res.EstimatedBps
-				s.samples[key] = bandwidthSample{
-					EWMABps:           next,
-					UpdatedAtEpochSec: nowEpochSec,
-				}
-				return
+			}); err == nil && !math.IsNaN(estRes.EstimatedBps) && !math.IsInf(estRes.EstimatedBps, 0) && estRes.EstimatedBps > 0 {
+				next = estRes.EstimatedBps
+				seedHistory = []coreabi.BandwidthSample{{
+					Bytes:                 uint64(math.Round(existing.EWMABps)),
+					DurationSeconds:       8.0,
+					TimestampEpochSeconds: 0.0,
+				}}
 			}
+		} else {
+			seedHistory = s.history[key]
 		}
+		// Advance unit-step logical timestamps inside the bounded sample window so Rust applies exact alpha=EWMAAlpha per sample;
+		// real wall-clock nowEpochSec is persisted separately on s.samples[key].UpdatedAtEpochSec for 24h TTL decay.
+		stepTS := 0.0
+		if len(seedHistory) > 0 {
+			stepTS = seedHistory[len(seedHistory)-1].TimestampEpochSeconds + 1.0
+		}
+		if recRes, err := k.RecordBandwidthSample(coreabi.BandwidthRecordSampleRequest{
+			Samples: seedHistory,
+			NewSample: coreabi.BandwidthSample{
+				Bytes:                 sampleBytes,
+				DurationSeconds:       8.0,
+				TimestampEpochSeconds: stepTS,
+			},
+			MaxSamples:      32,
+			HalfLifeSeconds: halfLife,
+		}); err == nil && !math.IsNaN(recRes.EWMABps) && !math.IsInf(recRes.EWMABps, 0) && recRes.EWMABps > 0 {
+			s.history[key] = recRes.Samples
+			next = recRes.EWMABps
+			s.samples[key] = bandwidthSample{
+				EWMABps:           next,
+				UpdatedAtEpochSec: nowEpochSec,
+			}
+			return
+		}
+	}
+	if existingFresh {
 		next = EWMAAlpha*sampleBps + (1.0-EWMAAlpha)*existing.EWMABps
 	}
 	s.samples[key] = bandwidthSample{
@@ -717,6 +754,36 @@ type AudioMetadata struct {
 	Codec        string
 	BitrateBps   float64
 	SampleRateHz int64
+}
+
+// VideoColorParams reports the active stream's color primaries, transfer gamma, and HDR status.
+type VideoColorParams struct {
+	Primaries string
+	Gamma     string
+	IsHDR     bool
+}
+
+// ClassifyHDRColorParams returns true for PQ, HLG, or BT.2020 video signaling.
+func ClassifyHDRColorParams(primaries, gamma string) bool {
+	p := strings.ToLower(strings.TrimSpace(primaries))
+	g := strings.ToLower(strings.TrimSpace(gamma))
+	return g == "pq" || g == "hlg" || p == "bt.2020"
+}
+
+// VideoColorParams reads video-params/primaries and video-params/gamma from libmpv.
+func (p *Player) VideoColorParams() VideoColorParams {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed || p.ctx == 0 {
+		return VideoColorParams{}
+	}
+	prim := strings.TrimSpace(p.getStringLocked("video-params/primaries"))
+	gamma := strings.TrimSpace(p.getStringLocked("video-params/gamma"))
+	return VideoColorParams{
+		Primaries: prim,
+		Gamma:     gamma,
+		IsHDR:     ClassifyHDRColorParams(prim, gamma),
+	}
 }
 
 // AudioMetadata reads the active audio codec name, bitrate, and sample rate from libmpv.

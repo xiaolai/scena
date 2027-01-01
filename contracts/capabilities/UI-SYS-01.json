@@ -188,6 +188,7 @@
       "apps/windows/Services/AppPreferencesStore.cs",
       "apps/windows/Services/CliRunner.cs",
       "apps/windows/Services/CoreKernelService.cs",
+      "apps/windows/Services/CoreKernelService.Wave5.cs",
       "apps/windows/Services/DeepLinkRouter.cs",
       "apps/windows/Services/ExternalStdioPluginService.cs",
       "apps/windows/Services/LocalLibraryService.cs",

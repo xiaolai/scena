@@ -26,7 +26,9 @@
     <Compile Include="..\Models\LibraryAndRatingsModels.cs" Link="Models\LibraryAndRatingsModels.cs" />
     <Compile Include="..\Models\PlaybackAndWallModels.cs" Link="Models\PlaybackAndWallModels.cs" />
     <Compile Include="..\Services\CoreKernelService.cs" Link="Services\CoreKernelService.cs" />
+    <Compile Include="..\Services\CoreKernelService.Wave5.cs" Link="Services\CoreKernelService.Wave5.cs" />
     <Compile Include="..\Services\D3D11GpuRenderer.cs" Link="Services\D3D11GpuRenderer.cs" />
+    <Compile Include="..\Services\D3D11GpuRenderer.Interop.cs" Link="Services\D3D11GpuRenderer.Interop.cs" />
     <Compile Include="..\Services\MpvNative.cs" Link="Services\MpvNative.cs" />
     <Compile Include="..\Services\StreamStartupPolicy.cs" Link="Services\StreamStartupPolicy.cs" />
     <Compile Include="..\Services\BandwidthMemoryStore.cs" Link="Services\BandwidthMemoryStore.cs" />
@@ -87,5 +89,16 @@
     <Copy SourceFiles="$(ScenaCoreDll)"
           DestinationFiles="$(OutDir)spina_kernel.dll"
           SkipUnchangedFiles="false" />
+  </Target>
+
+  <PropertyGroup>
+    <ScenaLibmpvDll Condition="'$(ScenaLibmpvDir)' != '' And Exists('$(ScenaLibmpvDir)\libmpv-2.dll')">$(ScenaLibmpvDir)\libmpv-2.dll</ScenaLibmpvDll>
+    <ScenaLibmpvDll Condition="'$(ScenaLibmpvDll)' == '' And '$(RuntimeIdentifier)' != '' And Exists('..\Native\$(RuntimeIdentifier)\libmpv-2.dll')">..\Native\$(RuntimeIdentifier)\libmpv-2.dll</ScenaLibmpvDll>
+  </PropertyGroup>
+
+  <Target Name="CopyScenaLibmpvDllForTests" AfterTargets="Build" Condition="'$(ScenaLibmpvDll)' != '' And Exists('$(ScenaLibmpvDll)')">
+    <Copy SourceFiles="$(ScenaLibmpvDll)"
+          DestinationFiles="$(OutDir)libmpv-2.dll"
+          SkipUnchangedFiles="true" />
   </Target>
 </Project>

@@ -3,7 +3,9 @@ package ui
 import (
 	"fmt"
 	"os"
+	"strings"
 	"sync/atomic"
+	"time"
 
 	"codeberg.org/puregotk/puregotk/v4/gdk"
 	"codeberg.org/puregotk/puregotk/v4/glib"
@@ -147,6 +149,10 @@ func (sm *videoSurfaceSM) onDetachPlayer() (hadGL bool) {
 }
 
 func cinemaStageSubtitle(backend, hwdec string) string {
+	return cinemaStageSubtitleWithColor(backend, hwdec, mpv.VideoColorParams{})
+}
+
+func cinemaStageSubtitleWithColor(backend, hwdec string, color mpv.VideoColorParams) string {
 	switch backend {
 	case "opengl", "sw":
 	default:
@@ -155,7 +161,22 @@ func cinemaStageSubtitle(backend, hwdec string) string {
 	if hwdec == "" || hwdec == "no" {
 		hwdec = "none"
 	}
-	return fmt.Sprintf("libmpv · %s · hwdec=%s", backend, hwdec)
+	base := fmt.Sprintf("libmpv · %s · hwdec=%s", backend, hwdec)
+	if !color.IsHDR {
+		return base
+	}
+	g := strings.ToLower(strings.TrimSpace(color.Gamma))
+	p := strings.ToLower(strings.TrimSpace(color.Primaries))
+	switch {
+	case g != "" && p != "":
+		return fmt.Sprintf("%s · HDR (%s/%s)", base, g, p)
+	case g != "":
+		return fmt.Sprintf("%s · HDR (%s)", base, g)
+	case p != "":
+		return fmt.Sprintf("%s · HDR (%s)", base, p)
+	default:
+		return base + " · HDR"
+	}
 }
 
 // VideoSurface provides a GPU-accelerated GtkGLArea path for libmpv (MPV_RENDER_API_TYPE_OPENGL)
@@ -166,14 +187,19 @@ type VideoSurface struct {
 	Picture        *gtk.Picture
 	Label          string
 	OnStateChanged func(backend string)
+	// OnPreviewFrame receives a live GdkMemoryTexture on the GTK main thread (valid for the call;
+	// receivers must SetPaintable/Ref it before return) while SetPreviewActive(true) is set.
+	OnPreviewFrame func(tex *gdk.MemoryTexture)
 
-	player         *mpv.Player
-	sm             videoSurfaceSM
-	glAPI          string
-	lastLoggedFrm  uint64
-	glActiveAtomic atomic.Bool
-	renderQueued   atomic.Bool
-	closed         atomic.Bool
+	player            *mpv.Player
+	sm                videoSurfaceSM
+	glAPI             string
+	lastLoggedFrm     uint64
+	glActiveAtomic    atomic.Bool
+	previewActive     atomic.Bool
+	lastPreviewReadNs atomic.Int64
+	renderQueued      atomic.Bool
+	closed            atomic.Bool
 	enqueueIdle    func()
 	onIdleRender   glib.SourceFunc
 	onRealize      func(gtk.Widget)
@@ -274,6 +300,19 @@ func NewLabeledVideoSurface(label string, p *mpv.Player) *VideoSurface {
 				return false
 			}
 			ok := vs.player.RenderGL(fbo, w, h)
+			if ok && vs.previewActive.Load() && vs.OnPreviewFrame != nil {
+				now := time.Now().UnixNano()
+				if now-vs.lastPreviewReadNs.Load() >= 66_000_000 {
+					vs.lastPreviewReadNs.Store(now)
+					if rgba, stride, readOK := mpv.ReadGLFrameRGBA(w, h); readOK && len(rgba) > 0 {
+						pBytes := glib.NewBytes(rgba, uint(len(rgba)))
+						pTex := gdk.NewMemoryTexture(int32(w), int32(h), gdk.MemoryR8g8b8a8Value, pBytes, uint(stride))
+						vs.OnPreviewFrame(pTex)
+						pTex.Unref()
+						pBytes.Unref()
+					}
+				}
+			}
 			frames := vs.player.FramesRendered()
 			if ok && (frames == 1 || frames == 10 || frames == 60 || frames%120 == 0) && frames != vs.lastLoggedFrm {
 				vs.lastLoggedFrm = frames
@@ -499,6 +538,9 @@ func (vs *VideoSurface) Present(force bool) {
 	bytes := glib.NewBytes(rgba, uint(len(rgba)))
 	tex := gdk.NewMemoryTexture(int32(w), int32(h), gdk.MemoryR8g8b8a8Value, bytes, uint(stride))
 	vs.Picture.SetPaintable(tex)
+	if vs.previewActive.Load() && vs.OnPreviewFrame != nil {
+		vs.OnPreviewFrame(tex)
+	}
 	tex.Unref()
 	bytes.Unref()
 	frames := vs.player.FramesRendered()
@@ -523,6 +565,17 @@ func (vs *VideoSurface) RenderBackend() string {
 
 func (vs *VideoSurface) IsGLActive() bool {
 	return vs.RenderBackend() == "opengl"
+}
+
+// SetPreviewActive enables or disables live preview frame forwarding (e.g. for detached mini-player).
+func (vs *VideoSurface) SetPreviewActive(active bool) {
+	if vs == nil {
+		return
+	}
+	vs.previewActive.Store(active)
+	if !active {
+		vs.lastPreviewReadNs.Store(0)
+	}
 }
 
 func (vs *VideoSurface) Clear() {

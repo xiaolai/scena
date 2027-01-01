@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreGraphics
 import Foundation
+import OpenGL
 import QuartzCore
 import Testing
 @testable import ScenaEngine
@@ -682,5 +683,104 @@ struct LibMPVBackendTests {
         #expect(!backend.hasActiveSurfaceOwner())
         #expect(didNotify)
         session.close()
+    }
+
+    @Test("D04: EDR layer config, 16-bit float CGL pixel format fallback, GL_RGBA16F FBO, and HDR mpv options")
+    @MainActor
+    func hdrEDRPipelineConfiguration() {
+        let layer = MPVVideoLayer()
+        #expect(layer.wantsExtendedDynamicRangeContent)
+        let copy = MPVVideoLayer(layer: layer)
+        #expect(copy.wantsExtendedDynamicRangeContent)
+        #expect(!layer.isHDRFloatPixelFormat)
+
+        // Float candidate requests 16-bit float RGBA (64-bit color, 16-bit alpha).
+        let floatAttrs = MPVVideoLayer.hdrFloatPixelFormatAttributes
+        #expect(floatAttrs.contains(kCGLPFAColorFloat))
+        if let colorIdx = floatAttrs.firstIndex(of: kCGLPFAColorSize) {
+            #expect(floatAttrs[colorIdx + 1] == CGLPixelFormatAttribute(64))
+        } else {
+            Issue.record("Missing kCGLPFAColorSize in HDR float attributes")
+        }
+        if let alphaIdx = floatAttrs.firstIndex(of: kCGLPFAAlphaSize) {
+            #expect(floatAttrs[alphaIdx + 1] == CGLPixelFormatAttribute(16))
+        } else {
+            Issue.record("Missing kCGLPFAAlphaSize in HDR float attributes")
+        }
+
+        // Tier 1 success with verified float sets isHDRFloat = true.
+        var attempts = 0
+        let hdrResult = MPVVideoLayer.choosePixelFormat(
+            attempt: { attrs in
+                attempts += 1
+                return attrs.contains(kCGLPFAColorFloat) ? (kCGLNoError, "float-pf") : (kCGLBadAttribute, nil)
+            },
+            verifyFloat: { $0 == "float-pf" }
+        )
+        #expect(attempts == 1)
+        #expect(hdrResult.pixelFormat == "float-pf")
+        #expect(hdrResult.isHDRFloat)
+
+        // Tier 1 success that fails float verification reports isHDRFloat = false honestly.
+        let unverifiedFloat = MPVVideoLayer.choosePixelFormat(
+            attempt: { _ in (kCGLNoError, "nonfloat-pf") },
+            verifyFloat: { _ in false }
+        )
+        #expect(unverifiedFloat.pixelFormat == "nonfloat-pf")
+        #expect(!unverifiedFloat.isHDRFloat)
+
+        // Tier 1 rejected -> falls back cleanly to SDR accelerated (8-bit RGBA).
+        var seenAttrs: [[CGLPixelFormatAttribute]] = []
+        let sdrAccel = MPVVideoLayer.choosePixelFormat(attempt: { attrs -> (CGLError, String?) in
+            seenAttrs.append(attrs)
+            if attrs.contains(kCGLPFAColorFloat) {
+                return (kCGLBadAttribute, nil)
+            }
+            return (kCGLNoError, "sdr-accel")
+        })
+        #expect(seenAttrs.count == 2)
+        #expect(sdrAccel.pixelFormat == "sdr-accel")
+        #expect(!sdrAccel.isHDRFloat)
+        #expect(seenAttrs[1].contains(kCGLPFAAccelerated))
+
+        // Tier 1 & 2 rejected -> falls back to non-accelerated SDR fallback.
+        let sdrFallback = MPVVideoLayer.choosePixelFormat(attempt: { attrs -> (CGLError, String?) in
+            if attrs.contains(kCGLPFAColorFloat) || attrs.contains(kCGLPFAAccelerated) {
+                return (kCGLBadAttribute, nil)
+            }
+            return (kCGLNoError, "sdr-fallback")
+        })
+        #expect(sdrFallback.pixelFormat == "sdr-fallback")
+        #expect(!sdrFallback.isHDRFloat)
+
+        // All tiers rejected -> nil with lastError preserved.
+        let allFailed: (pixelFormat: String?, isHDRFloat: Bool, lastError: CGLError) =
+            MPVVideoLayer.choosePixelFormat(attempt: { _ in (kCGLBadPixelFormat, nil) })
+        #expect(allFailed.pixelFormat == nil)
+        #expect(!allFailed.isHDRFloat)
+        #expect(allFailed.lastError == kCGLBadPixelFormat)
+
+        // FBO internal format selects GL_RGBA16F (0x881A) vs GL_RGBA8 (0x8058).
+        #expect(MPVRenderBridge.fboInternalFormat(isHDRFloatContext: true) == 0x881A)
+        #expect(MPVRenderBridge.fboInternalFormat(isHDRFloatContext: false) == 0x8058)
+
+        // Default mpv options enable HDR colorspace hint & peak computation.
+        let opts = Dictionary(uniqueKeysWithValues: LibMPVBackend.defaultMPVOptions)
+        #expect(opts["target-colorspace-hint"] == "yes")
+        #expect(opts["hdr-compute-peak"] == "yes")
+
+        // Backend exposes read-only HDR/EDR state properties tied to attached layer & context.
+        let backend = LibMPVBackend()
+        #expect(!backend.isHDRFloatContext)
+        #expect(!backend.isExtendedDynamicRangeEnabled)
+        final class StubOwner {}
+        let owner = StubOwner()
+        let sw = CALayer()
+        let token = backend.attachSurface(glLayer: layer, softwareLayer: sw, owner: owner)
+        #expect(backend.isExtendedDynamicRangeEnabled)
+        #expect(!backend.isHDRFloatContext)
+        backend.detachSurface(owner: owner, token: token)
+        #expect(!backend.isExtendedDynamicRangeEnabled)
+        #expect(!backend.isHDRFloatContext)
     }
 }

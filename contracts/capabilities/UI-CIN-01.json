@@ -229,6 +229,7 @@
     "windows": [
       "apps/windows/Services/AudioDspPresets.cs",
       "apps/windows/Services/BandwidthMemoryStore.cs",
+      "apps/windows/Services/D3D11GpuRenderer.Interop.cs",
       "apps/windows/Services/D3D11GpuRenderer.cs",
       "apps/windows/Services/MpvModels.cs",
       "apps/windows/Services/MpvNative.cs",
@@ -249,7 +250,9 @@
       "apps/windows/Views/CinemaStagePage.PlayerEvents.cs",
       "apps/windows/Views/CinemaStagePage.SubtitlesAndFlyouts.cs",
       "apps/windows/Views/CinemaStagePage.xaml",
-      "apps/windows/Views/CinemaStagePage.xaml.cs"
+      "apps/windows/Views/CinemaStagePage.xaml.cs",
+      "apps/windows/Views/MiniPlayerWindow.xaml",
+      "apps/windows/Views/MiniPlayerWindow.xaml.cs"
     ],
     "linux": [
       "apps/linux/internal/mpv/audio_dsp.go",

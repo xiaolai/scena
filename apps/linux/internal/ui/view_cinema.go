@@ -101,6 +101,7 @@ type CinemaView struct {
 	miniPlayBtn     *gtk.Button
 	miniSeek        *gtk.Scale
 	miniVol         *gtk.Scale
+	miniPreview     *miniVideoPreview
 	ignoreMiniSync  bool
 	onMiniPlay      func(gtk.Button)
 	onMiniPrev      func(gtk.Button)
@@ -283,7 +284,7 @@ func NewCinemaView(app *AppController, mw *MainWindow) *CinemaView {
 	sub2Lbl.SetValign(gtk.AlignStartValue)
 	sub2Lbl.SetJustify(gtk.JustifyCenterValue)
 	sub2Lbl.SetWrap(true)
-	sub2Lbl.SetMarginTop(72)
+	sub2Lbl.SetMarginTop(marginStageTop)
 	sub2Lbl.SetVisible(false)
 	v.sub2Label = sub2Lbl
 	overlay.AddOverlay(&sub2Lbl.Widget)
@@ -294,7 +295,7 @@ func NewCinemaView(app *AppController, mw *MainWindow) *CinemaView {
 	subLbl.SetValign(gtk.AlignEndValue)
 	subLbl.SetJustify(gtk.JustifyCenterValue)
 	subLbl.SetWrap(true)
-	subLbl.SetMarginBottom(112)
+	subLbl.SetMarginBottom(marginSubtitleBottom)
 	subLbl.SetVisible(false)
 	v.subLabel = subLbl
 	overlay.AddOverlay(&subLbl.Widget)
@@ -322,7 +323,7 @@ func NewCinemaView(app *AppController, mw *MainWindow) *CinemaView {
 	bufferRev.SetRevealChild(false)
 	bufferRev.SetHalign(gtk.AlignCenterValue)
 	bufferRev.SetValign(gtk.AlignEndValue)
-	bufferRev.SetMarginBottom(118)
+	bufferRev.SetMarginBottom(marginBufferPillBottom)
 	bufferRev.SetCanTarget(false)
 	bufferBox := gtk.NewBox(gtk.OrientationHorizontalValue, SpinaSpacePx("xs", SpaceXS))
 	bufferBox.AddCssClass("scena-osd-pill")
@@ -461,7 +462,7 @@ func NewCinemaView(app *AppController, mw *MainWindow) *CinemaView {
 	scrubPic := gtk.NewPicture()
 	scrubPic.SetCanShrink(true)
 	scrubPic.SetHexpand(true)
-	scrubPic.SetSizeRequest(-1, 16)
+	scrubPic.SetSizeRequest(-1, sizeScrubOverlayHeight)
 	scrubPic.SetValign(gtk.AlignCenterValue)
 	scrubPic.SetCanTarget(false)
 	v.seekOverlayPic = scrubPic
@@ -618,7 +619,7 @@ func NewCinemaView(app *AppController, mw *MainWindow) *CinemaView {
 
 	volScale := gtk.NewScaleWithRange(gtk.OrientationHorizontalValue, 0, 200, 2)
 	volScale.SetDrawValue(false)
-	volScale.SetSizeRequest(72, -1)
+	volScale.SetSizeRequest(sizeVolumeSliderCompact, -1)
 	volScale.SetValue(app.Prefs.Snapshot().Volume * 100.0)
 	v.volScale = volScale
 	v.onVol = func(r gtk.Range) {

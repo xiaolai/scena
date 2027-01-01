@@ -12,6 +12,11 @@
             <Thickness x:Key="ScenaThicknessSubtitleShadowOffset">1,2,-1,-2</Thickness>
             <GridLength x:Key="ScenaGridLengthLibraryInspectorWide">336</GridLength>
             <GridLength x:Key="ScenaGridLengthPodcastShowCol">260</GridLength>
+            <x:Double x:Key="ScenaMiniPlayerTitleBarHeight">32</x:Double>
+            <Thickness x:Key="ScenaMiniPlayerTitleMargin">4,0,132,0</Thickness>
+            <Thickness x:Key="ScenaMiniPlayerCapsuleMargin">8</Thickness>
+            <Thickness x:Key="ScenaMiniPlayerCapsulePadding">8,4,8,4</Thickness>
+            <Thickness x:Key="ScenaMiniPlayerTimeMargin">4,0,4,0</Thickness>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

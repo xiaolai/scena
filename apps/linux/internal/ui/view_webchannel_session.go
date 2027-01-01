@@ -23,14 +23,24 @@ import (
 
 func (v *WebChannelView) OpenChannel(ch models.ChannelInfo, overrideURL string) {
 	v.ensurePumpTimer()
-	if v.mw != nil && v.activeChannelID != "" && (v.activeChannelID != ch.PluginID() || overrideURL != "") {
+	prevChannel := v.activeChannel
+	prevChannelID := v.activeChannelID
+	prevMuted := v.backgroundMuted
+	prevPaused := v.backgroundPaused
+	allowBgVideo := v.app != nil && v.app.Prefs != nil && v.app.Prefs.Snapshot().AllowBackgroundVideoAudio
+	prevAllowBg := ShouldAllowBackgroundPlayback(prevChannel, allowBgVideo)
+	if v.mw != nil && prevChannelID != "" && (prevChannelID != ch.PluginID() || overrideURL != "") {
 		v.mw.exitWebChannelFullscreen(v.client != nil)
 	}
-	if v.activeChannelID != "" && v.activeChannelID != ch.PluginID() {
-		v.savePoolSnapshot(v.activeChannelID)
+	if prevChannelID != "" && prevChannelID != ch.PluginID() {
+		v.savePoolSnapshot(prevChannelID)
+		prevPinned := v.app.ChannelsState != nil && slices.Contains(v.app.ChannelsState.Snapshot().PinnedIDs, prevChannelID)
+		prevAudioAlive := prevAllowBg && !prevMuted && !prevPaused
+		v.touchPoolSession(prevChannelID, prevAudioAlive, prevPinned)
 	}
 	isPinned := v.app.ChannelsState != nil && slices.Contains(v.app.ChannelsState.Snapshot().PinnedIDs, ch.PluginID())
-	v.touchPoolSession(ch.PluginID(), !v.backgroundMuted && !v.backgroundPaused, isPinned)
+	nextAllowBg := ShouldAllowBackgroundPlayback(&ch, allowBgVideo)
+	evicted := v.touchPoolSession(ch.PluginID(), nextAllowBg || (!v.backgroundMuted && !v.backgroundPaused), isPinned)
 	// Reset stale blocked/cross-plugin state on every channel navigation.
 	v.pendingBlockHst = ""
 	v.pendingBlockURL = ""
@@ -115,8 +125,17 @@ func (v *WebChannelView) OpenChannel(ch models.ChannelInfo, overrideURL string) 
 		v.contentStack.SetVisibleChildName("fallback")
 		return
 	}
+	if reuseMode == "switch" {
+		v.closeEvictedPoolChannels(evicted)
+		// Preserve background audio channels (and video channels when allowBackgroundVideoAudio is true).
+		if prevChannelID != "" && prevChannelID != ch.PluginID() && !prevAllowBg {
+			_ = v.client.Send(cefclient.Command{Type: "pause_media", ChannelID: prevChannelID})
+			_ = v.client.Send(cefclient.Command{Type: "mute", ChannelID: prevChannelID, Muted: cefclient.BoolPtr(true)})
+		}
+	}
 
 	var cmd cefclient.Command
+	explicitNav := overrideURL != "" || v.app.Opts.ChannelURL != ""
 	if reuseMode == "navigate" {
 		cmd = cefclient.Command{Type: "navigate", URL: targetURL}
 	} else {
@@ -174,6 +193,7 @@ func (v *WebChannelView) OpenChannel(ch models.ChannelInfo, overrideURL string) 
 			CoverTemplatesJSON: coverTplJSON,
 			UserScript:         userScript,
 			CustomCSS:          customCSS,
+			Navigate:           explicitNav,
 		}
 	}
 	if err := v.client.Send(cmd); err != nil {
@@ -184,7 +204,7 @@ func (v *WebChannelView) OpenChannel(ch models.ChannelInfo, overrideURL string) 
 	}
 	// Explicitly sync unmuted state on return (fixes P0-2 permanent mute!).
 	v.backgroundPaused = false
-	_ = v.client.Send(cefclient.Command{Type: "mute", Muted: cefclient.BoolPtr(v.backgroundMuted)})
+	_ = v.client.Send(cefclient.Command{Type: "mute", ChannelID: ch.PluginID(), Muted: cefclient.BoolPtr(v.backgroundMuted)})
 	v.contentStack.SetVisibleChildName("osr")
 	v.publishMPRIS("Playing", ch.Name(), "Scena WebChannel", "")
 	v.app.SyncSNIPlayback()
@@ -296,12 +316,23 @@ func (v *WebChannelView) drainPendingOnUI() {
 				_ = v.client.Send(cefclient.Command{Type: "mute", Muted: cefclient.BoolPtr(v.backgroundMuted)})
 			}
 		case "nav":
+			if ev.ChannelID != "" && ev.ChannelID != v.activeChannelID {
+				continue
+			}
 			if ev.URL != "" {
 				v.currentURL = ev.URL
 				v.addressLbl.SetText(ev.URL)
 			}
 			v.backBtn.SetSensitive(ev.CanGoBack)
 			v.fwdBtn.SetSensitive(ev.CanGoForward)
+		case "channel_switched":
+			if ev.ChannelID == "" || ev.ChannelID == v.activeChannelID {
+				v.contentStack.SetVisibleChildName("osr")
+			}
+		case "channel_evicted", "channel_closed":
+			if ev.ChannelID != "" {
+				v.removePoolSession(ev.ChannelID)
+			}
 		case "popup_open":
 			v.popupCloseBtn.SetVisible(true)
 			v.mw.ShowToast(state.Tr("webChannel.popupOpened", "Sign-in popup opened"))
@@ -322,6 +353,9 @@ func (v *WebChannelView) drainPendingOnUI() {
 				}
 			}
 		case "media_identity":
+			if ev.ChannelID != "" && ev.ChannelID != v.activeChannelID {
+				continue
+			}
 			v.handleMediaIdentityEvent(ev)
 		case "blocked":
 			// Cross-plugin routing (respecting Master toggle AND Secret visibility!).
@@ -424,23 +458,36 @@ func (v *WebChannelView) handleMediaIdentityEvent(ev cefclient.Event) {
 }
 
 func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
-	if v.activeChannel == nil || v.app.Kernel == nil || ev.URL == "" {
+	ch := v.activeChannel
+	isBackground := false
+	if ev.ChannelID != "" && (ch == nil || ch.PluginID() != ev.ChannelID) {
+		if v.app == nil || v.app.Catalog == nil {
+			return
+		}
+		found := v.app.Catalog.FindByPluginID(ev.ChannelID)
+		if found == nil {
+			return
+		}
+		ch = found
+		isBackground = true
+	}
+	if ch == nil || v.app.Kernel == nil || ev.URL == "" {
 		return
 	}
-	if v.app.IsChannelSecret(v.activeChannel.PluginID()) {
+	if v.app.IsChannelSecret(ch.PluginID()) {
 		return
 	}
-	item, err := v.app.Kernel.ParseWatchURL(ev.URL, ev.Title, ev.OGImageURL, v.activeChannel.Descriptor, ev.Subtitle, ev.ArtworkStrat)
+	item, err := v.app.Kernel.ParseWatchURL(ev.URL, ev.Title, ev.OGImageURL, ch.Descriptor, ev.Subtitle, ev.ArtworkStrat)
 	if err != nil || item == nil {
 		return
 	}
 	artURL := item.ArtworkURL
-	selRegion := v.app.Prefs.GetSelectedRegion(v.activeChannel.PluginID(), v.activeChannel.Descriptor.DefaultRegionID)
+	selRegion := v.app.Prefs.GetSelectedRegion(ch.PluginID(), ch.Descriptor.DefaultRegionID)
 	policy := "none"
-	if v.activeChannel.Descriptor.RecentlyEnjoyed != nil && v.activeChannel.Descriptor.RecentlyEnjoyed.RefererPolicy != "" {
-		policy = v.activeChannel.Descriptor.RecentlyEnjoyed.RefererPolicy
+	if ch.Descriptor.RecentlyEnjoyed != nil && ch.Descriptor.RecentlyEnjoyed.RefererPolicy != "" {
+		policy = ch.Descriptor.RecentlyEnjoyed.RefererPolicy
 	}
-	if cov, cErr := v.app.Kernel.ResolveCover(&v.activeChannel.Descriptor, item.CanonicalURL, policy, selRegion); cErr == nil {
+	if cov, cErr := v.app.Kernel.ResolveCover(&ch.Descriptor, item.CanonicalURL, policy, selRegion); cErr == nil {
 		if (artURL == nil || *artURL == "") && cov.TemplateCoverURL != nil && *cov.TemplateCoverURL != "" {
 			artURL = cov.TemplateCoverURL
 		}
@@ -449,16 +496,16 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 		}
 	}
 	entryID := v.app.History.CanonicalID("channel", "", "", item.PluginID, item.ContentID)
-	sub := v.activeChannel.Name()
+	sub := ch.Name()
 	if item.Subtitle != nil && *item.Subtitle != "" {
 		sub = *item.Subtitle
-		if !strings.Contains(sub, v.activeChannel.Name()) {
-			sub = sub + " · " + v.activeChannel.Name()
+		if !strings.Contains(sub, ch.Name()) {
+			sub = sub + " · " + ch.Name()
 		}
 	}
 	var aspPtr *string
-	if v.activeChannel.CoverAspect != "" {
-		as := v.activeChannel.CoverAspect
+	if ch.CoverAspect != "" {
+		as := ch.CoverAspect
 		aspPtr = &as
 	}
 	_ = v.app.History.Record(coreabi.WatchHistoryEntry{
@@ -472,6 +519,9 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 		CoverAspect:      aspPtr,
 		CoverProvenance:  item.ArtworkStrategy,
 	})
+	if isBackground {
+		return
+	}
 	art := ""
 	if artURL != nil {
 		art = *artURL

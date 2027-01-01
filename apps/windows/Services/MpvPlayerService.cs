@@ -120,6 +120,10 @@ public sealed unsafe partial class MpvPlayerService : IDisposable
     public int SwapChainWidth => _gpuRenderer?.SwapChainWidth ?? 0;
     public int SwapChainHeight => _gpuRenderer?.SwapChainHeight ?? 0;
     public float SwapChainScale => _gpuRenderer?.SwapChainScale ?? 1.0f;
+    public bool IsHdrSwapChain => _gpuRenderer?.IsHdrSwapChain ?? false;
+    public bool HdrOutputSupported => _gpuRenderer?.OutputSupportsHdr10 ?? false;
+    public uint SwapChainFormat => _gpuRenderer?.SwapChainFormat ?? 0;
+    public string SwapChainFormatName => _gpuRenderer?.SwapChainFormatName ?? "none";
     public int RenderTargetWidth => Volatile.Read(ref _targetWidth);
     public int RenderTargetHeight => Volatile.Read(ref _targetHeight);
 
@@ -215,6 +219,8 @@ public sealed unsafe partial class MpvPlayerService : IDisposable
             MpvNative.SetOptionString(_mpv, "sub-visibility", "no");
             MpvNative.SetOptionString(_mpv, "tone-mapping", "bt.2446a");
             MpvNative.SetOptionString(_mpv, "icc-profile-auto", "yes");
+            MpvNative.SetOptionString(_mpv, "target-colorspace-hint", "yes");
+            MpvNative.SetOptionString(_mpv, "hdr-compute-peak", "yes");
         }
 
         int initRc = MpvNative.mpv_initialize(_mpv);

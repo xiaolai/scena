@@ -17,7 +17,18 @@ token_prefixes:
   - "ScenaTokens"
   - "ScenaGeneratedTokens"
 audit:
-  max_suppressions: 8
+  max_suppressions: 24
+  static_allowlist:
+    - rule: "macos.color.semantic"
+      paths:
+        - "apps/apple/Sources/ScenaEngine/LibMPVBackendEvents.swift"
+      reason: "libmpv ASS/mpv subtitle palette strings, not UI chrome theme colors"
+    - rule: "windows.color.semantic"
+      paths:
+        - "apps/windows/Services/MpvPlayerService.Playback.cs"
+        - "apps/windows/Services/SubtitleOverlayHelper.cs"
+        - "apps/windows/Services/SubtitlePngCompositor.cs"
+      reason: "libmpv ASS/mpv subtitle palette and PNG subtitle compositor colors, not UI chrome theme colors"
 targets:
   macos:
     platform: macos

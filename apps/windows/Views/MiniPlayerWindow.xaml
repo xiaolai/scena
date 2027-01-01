@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Scena.Windows.Views.MiniPlayerWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="">
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+    <Grid x:Name="MiniRootGrid"
+          Background="{ThemeResource ScenaBrushCinemaSurface}"
+          PointerEntered="MiniRootGrid_PointerEntered"
+          PointerExited="MiniRootGrid_PointerExited"
+          Loaded="MiniRootGrid_Loaded"
+          SizeChanged="MiniRootGrid_SizeChanged"
+          DoubleTapped="MiniRootGrid_DoubleTapped">
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="Space" Invoked="PlayPauseAccelerator_Invoked" />
+            <KeyboardAccelerator Key="M" Invoked="MuteAccelerator_Invoked" />
+            <KeyboardAccelerator Key="M" Modifiers="Control,Shift" Invoked="CloseAccelerator_Invoked" />
+            <KeyboardAccelerator Key="P" Invoked="CloseAccelerator_Invoked" />
+            <KeyboardAccelerator Key="Escape" Invoked="CloseAccelerator_Invoked" />
+        </Grid.KeyboardAccelerators>
+
+        <SwapChainPanel x:Name="MiniVideoSwapChainPanel"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
+                        Visibility="Collapsed"
+                        AutomationProperties.AutomationId="MiniPlayerSwapChainPanel" />
+
+        <Image x:Name="MiniVideoImage"
+               Stretch="Uniform"
+               HorizontalAlignment="Stretch"
+               VerticalAlignment="Stretch"
+               AutomationProperties.AutomationId="MiniPlayerVideoImage" />
+
+        <!-- Top compact drag region leaving right caption buttons unobstructed for Snap Layouts. -->
+        <Grid x:Name="DragTitleBar"
+              VerticalAlignment="Top"
+              Height="{StaticResource ScenaMiniPlayerTitleBarHeight}"
+              Padding="{StaticResource ScenaThicknessPadIconButton}"
+              Background="Transparent"
+              AutomationProperties.AutomationId="MiniPlayerDragTitleBar">
+            <TextBlock x:Name="MiniTitleText"
+                       Text=""
+                       Margin="{StaticResource ScenaMiniPlayerTitleMargin}"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       MaxLines="1"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource ScenaBrushCinemaText}" />
+        </Grid>
+
+        <!-- Bottom floating control capsule using Fluent theme tokens only. -->
+        <Border x:Name="MiniControlsBar"
+                VerticalAlignment="Bottom"
+                HorizontalAlignment="Stretch"
+                Margin="{StaticResource ScenaMiniPlayerCapsuleMargin}"
+                Padding="{StaticResource ScenaMiniPlayerCapsulePadding}"
+                CornerRadius="{StaticResource ScenaCornerPill}"
+                Background="{ThemeResource ScenaBrushCardOverlayPill}"
+                BorderBrush="{ThemeResource ScenaBrushCinemaRim}"
+                BorderThickness="1">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="4">
+                <Button x:Name="MiniPlayPauseButton"
+                        Grid.Column="0"
+                        Click="MiniPlayPauseButton_Click"
+                        Padding="{StaticResource ScenaThicknessPadIconButton}"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        CornerRadius="{StaticResource ControlCornerRadius}"
+                        AutomationProperties.AutomationId="MiniPlayerPlayPauseButton">
+                    <FontIcon x:Name="MiniPlayPauseIcon"
+                              Glyph="&#xE768;"
+                              FontSize="{StaticResource ScenaSpaceGlyphMd}"
+                              Foreground="{ThemeResource ScenaBrushCinemaText}" />
+                </Button>
+
+                <Button x:Name="MiniMuteButton"
+                        Grid.Column="1"
+                        Click="MiniMuteButton_Click"
+                        Padding="{StaticResource ScenaThicknessPadIconButton}"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        CornerRadius="{StaticResource ControlCornerRadius}"
+                        AutomationProperties.AutomationId="MiniPlayerMuteButton">
+                    <FontIcon x:Name="MiniMuteIcon"
+                              Glyph="&#xE767;"
+                              FontSize="{StaticResource ScenaSpaceGlyphMd}"
+                              Foreground="{ThemeResource ScenaBrushCinemaText}" />
+                </Button>
+
+                <TextBlock x:Name="MiniTimeText"
+                           Grid.Column="2"
+                           Text=""
+                           VerticalAlignment="Center"
+                           Margin="{StaticResource ScenaMiniPlayerTimeMargin}"
+                           TextTrimming="CharacterEllipsis"
+                           MaxLines="1"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource ScenaBrushCinemaText}"
+                           AutomationProperties.AutomationId="MiniPlayerTimeText" />
+
+                <Button x:Name="MiniPinButton"
+                        Grid.Column="3"
+                        Click="MiniPinButton_Click"
+                        Padding="{StaticResource ScenaThicknessPadIconButton}"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        CornerRadius="{StaticResource ControlCornerRadius}"
+                        AutomationProperties.AutomationId="MiniPlayerPinButton">
+                    <FontIcon x:Name="MiniPinIcon"
+                              Glyph="&#xE718;"
+                              FontSize="{StaticResource ScenaSpaceGlyphMd}"
+                              Foreground="{ThemeResource ScenaBrushCinemaText}" />
+                </Button>
+
+                <Button x:Name="MiniExpandButton"
+                        Grid.Column="4"
+                        Click="MiniExpandButton_Click"
+                        Padding="{StaticResource ScenaThicknessPadIconButton}"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        CornerRadius="{StaticResource ControlCornerRadius}"
+                        AutomationProperties.AutomationId="MiniPlayerExpandButton">
+                    <FontIcon Glyph="&#xE740;"
+                              FontSize="{StaticResource ScenaSpaceGlyphMd}"
+                              Foreground="{ThemeResource ScenaBrushCinemaText}" />
+                </Button>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

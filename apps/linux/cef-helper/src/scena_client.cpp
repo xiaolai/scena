@@ -19,25 +19,6 @@ namespace scena::cef {
 
 namespace {
 
-class ScenaDevToolsObserver : public CefDevToolsMessageObserver {
-public:
-    explicit ScenaDevToolsObserver(CefRefPtr<ScenaClient> owner) : owner_(std::move(owner)) {}
-
-    void OnDevToolsMethodResult(CefRefPtr<CefBrowser> browser,
-                                int message_id,
-                                bool success,
-                                const void* result,
-                                size_t result_size) override {
-        if (owner_) {
-            owner_->OnDevToolsResult(browser, message_id, success, result, result_size);
-        }
-    }
-
-private:
-    CefRefPtr<ScenaClient> owner_;
-    IMPLEMENT_REFCOUNTING(ScenaDevToolsObserver);
-};
-
 std::string json_array(const std::vector<std::string>& items) {
     std::ostringstream oss;
     oss << '[';
@@ -68,16 +49,30 @@ ScenaClient::~ScenaClient() {
 
 void ScenaClient::SetPolicy(ChannelPolicy policy) {
     std::lock_guard<std::mutex> lock(mu_);
-    policy_ = std::move(policy);
+    std::string ch_id = policy.channel_id;
+    policy_ = policy;
+    if (!ch_id.empty()) {
+        if (auto it = slots_.find(ch_id); it != slots_.end()) {
+            it->second.policy = std::move(policy);
+        }
+    }
 }
 
 void ScenaClient::AddExtraAllowedHost(const std::string& host) {
     std::string h = scena::ipc::to_lower_ascii(host);
     if (h.empty()) return;
     std::lock_guard<std::mutex> lock(mu_);
-    if (std::find(policy_.extra_allowed_hosts.begin(), policy_.extra_allowed_hosts.end(), h) ==
-        policy_.extra_allowed_hosts.end()) {
-        policy_.extra_allowed_hosts.push_back(h);
+    auto append_unique = [&h](std::vector<std::string>& list) {
+        if (std::find(list.begin(), list.end(), h) == list.end()) {
+            list.push_back(h);
+        }
+    };
+    append_unique(policy_.extra_allowed_hosts);
+    const std::string& active_id = pool_.active_channel_id();
+    if (!active_id.empty()) {
+        if (auto it = slots_.find(active_id); it != slots_.end()) {
+            append_unique(it->second.policy.extra_allowed_hosts);
+        }
     }
 }
 
@@ -169,13 +164,7 @@ void ScenaClient::ClearHostData(const std::vector<std::string>& hosts) {
 }
 
 void ScenaClient::SetColorScheme(bool dark_mode) {
-    CefRefPtr<CefBrowser> b;
-    {
-        std::lock_guard<std::mutex> lock(mu_);
-        dark_mode_ = dark_mode;
-        b = browser_;
-    }
-    ApplyColorScheme(b, dark_mode);
+    ApplyColorSchemeAll(dark_mode);
 }
 
 int ScenaClient::NextDevToolsIdLocked() {
@@ -193,10 +182,17 @@ void ScenaClient::ApplyColorScheme(CefRefPtr<CefBrowser> browser, bool dark_mode
     int ua_id = 0;
     {
         std::lock_guard<std::mutex> lock(mu_);
-        if (!policy_.dark_theme_scheme.empty() && dark_mode) {
-            scheme = policy_.dark_theme_scheme;
+        std::string ch_id = LookupChannelForBrowserLocked(browser);
+        const ChannelPolicy* pol = &policy_;
+        if (!ch_id.empty()) {
+            if (auto it = slots_.find(ch_id); it != slots_.end()) {
+                pol = &it->second.policy;
+            }
         }
-        user_agent = policy_.user_agent;
+        if (!pol->dark_theme_scheme.empty() && dark_mode) {
+            scheme = pol->dark_theme_scheme;
+        }
+        user_agent = pol->user_agent;
         media_id = NextDevToolsIdLocked();
         if (!user_agent.empty()) {
             ua_id = NextDevToolsIdLocked();
@@ -221,23 +217,25 @@ void ScenaClient::InstallDocumentStartDarkTheme(CefRefPtr<CefBrowser> browser, b
     scena::policy::DocStartPlan plan;
     int remove_msg_id = 0;
     int add_msg_id = 0;
-    bool is_main_browser = false;
+    std::string slot_ch_id;
     {
         std::lock_guard<std::mutex> lock(mu_);
-        is_main_browser = browser_ && browser->IsSame(browser_);
-        storage_js = policy_.dark_theme_storage_js;
-        if (is_main_browser) {
-            plan = docstart_tracker_.plan(dark_mode, storage_js);
-            if (!plan.remove_id.empty()) {
-                remove_msg_id = NextDevToolsIdLocked();
-            }
-            if (plan.add_needed) {
-                add_msg_id = NextDevToolsIdLocked();
+        slot_ch_id = LookupChannelForBrowserLocked(browser);
+        if (!slot_ch_id.empty()) {
+            if (auto it = slots_.find(slot_ch_id); it != slots_.end()) {
+                storage_js = it->second.policy.dark_theme_storage_js;
+                plan = it->second.docstart_tracker.plan(dark_mode, storage_js);
+                if (!plan.remove_id.empty()) {
+                    remove_msg_id = NextDevToolsIdLocked();
+                }
+                if (plan.add_needed) {
+                    add_msg_id = NextDevToolsIdLocked();
+                }
             }
         }
     }
 
-    if (is_main_browser && !plan.remove_id.empty()) {
+    if (!slot_ch_id.empty() && !plan.remove_id.empty()) {
         std::string rm = "{\"id\":" + std::to_string(remove_msg_id) +
                          ",\"method\":\"Page.removeScriptToEvaluateOnNewDocument\",\"params\":{\"identifier\":\"" +
                          scena::ipc::json_escape(plan.remove_id) + "\"}}";
@@ -261,13 +259,15 @@ void ScenaClient::InstallDocumentStartDarkTheme(CefRefPtr<CefBrowser> browser, b
                  "} catch(_) {} })();";
     }
 
-    if (is_main_browser && plan.add_needed && dark_mode) {
+    if (!slot_ch_id.empty() && plan.add_needed && dark_mode) {
         std::string msg = "{\"id\":" + std::to_string(add_msg_id) +
                           ",\"method\":\"Page.addScriptToEvaluateOnNewDocument\",\"params\":{\"source\":\"" +
                           scena::ipc::json_escape(script) + "\"}}";
         if (browser->GetHost()->SendDevToolsMessage(msg.data(), msg.size())) {
             std::lock_guard<std::mutex> lock(mu_);
-            docstart_tracker_.record_add_sent(add_msg_id, storage_js);
+            if (auto it = slots_.find(slot_ch_id); it != slots_.end()) {
+                it->second.docstart_tracker.record_add_sent(add_msg_id, storage_js);
+            }
         }
     }
 
@@ -291,10 +291,15 @@ void ScenaClient::OnDevToolsResult(CefRefPtr<CefBrowser> browser,
     int remove_msg_id = 0;
     {
         std::lock_guard<std::mutex> lock(mu_);
-        if (!docstart_tracker_.tracks_msg_id(message_id)) {
+        std::string ch_id = LookupChannelForBrowserLocked(browser);
+        if (ch_id.empty()) {
             return;
         }
-        remove_id = docstart_tracker_.on_add_result(message_id, identifier);
+        auto it = slots_.find(ch_id);
+        if (it == slots_.end() || !it->second.docstart_tracker.tracks_msg_id(message_id)) {
+            return;
+        }
+        remove_id = it->second.docstart_tracker.on_add_result(message_id, identifier);
         if (!remove_id.empty()) {
             remove_msg_id = NextDevToolsIdLocked();
         }
@@ -307,31 +312,31 @@ void ScenaClient::OnDevToolsResult(CefRefPtr<CefBrowser> browser,
     }
 }
 
-void ScenaClient::ApplyChannelHints(CefRefPtr<CefBrowser> browser, bool dark_mode) {
+void ScenaClient::ApplyChannelHints(CefRefPtr<CefBrowser> browser, bool dark_mode, const ChannelPolicy& pol) {
     if (!browser) return;
     auto frame = browser->GetMainFrame();
     if (!frame) return;
-    if (dark_mode && !policy_.dark_theme_storage_js.empty()) {
-        frame->ExecuteJavaScript(policy_.dark_theme_storage_js, frame->GetURL(), 0);
+    if (dark_mode && !pol.dark_theme_storage_js.empty()) {
+        frame->ExecuteJavaScript(pol.dark_theme_storage_js, frame->GetURL(), 0);
     }
-    if (!policy_.custom_css.empty()) {
-        std::string escaped = scena::ipc::json_escape(policy_.custom_css);
+    if (!pol.custom_css.empty()) {
+        std::string escaped = scena::ipc::json_escape(pol.custom_css);
         std::string js = "(() => { if (document.getElementById('__scena_custom_css')) return; const s = document.createElement('style'); s.id='__scena_custom_css'; s.textContent=\"" + escaped + "\"; (document.head||document.documentElement).appendChild(s); })();";
         frame->ExecuteJavaScript(js, frame->GetURL(), 0);
     }
-    if (!policy_.user_script.empty()) {
-        frame->ExecuteJavaScript(policy_.user_script, frame->GetURL(), 0);
+    if (!pol.user_script.empty()) {
+        frame->ExecuteJavaScript(pol.user_script, frame->GetURL(), 0);
     }
 }
 
-bool ScenaClient::IsHostAllowed(const std::string& url, bool is_main_frame) const {
+bool ScenaClient::IsHostAllowedForPolicy(const ChannelPolicy& pol, const std::string& url, bool is_main_frame) const {
     return scena::policy::is_host_allowed(
         url,
         is_main_frame,
-        policy_.allowed_hosts,
-        policy_.auth_hosts,
-        policy_.extra_allowed_hosts,
-        policy_.channel_id);
+        pol.allowed_hosts,
+        pol.auth_hosts,
+        pol.extra_allowed_hosts,
+        pol.channel_id);
 }
 
 bool ScenaClient::EnsureShmMapped(size_t bytes) {
@@ -416,7 +421,7 @@ void ScenaClient::OnPaint(CefRefPtr<CefBrowser> browser,
     if (emit_) emit_(oss.str());
 }
 
-bool ScenaClient::OnBeforeBrowse(CefRefPtr<CefBrowser> /*browser*/,
+bool ScenaClient::OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
                                  CefRefPtr<CefFrame> frame,
                                  CefRefPtr<CefRequest> request,
                                  bool /*user_gesture*/,
@@ -425,15 +430,24 @@ bool ScenaClient::OnBeforeBrowse(CefRefPtr<CefBrowser> /*browser*/,
     bool is_main = frame->IsMain();
     std::string url = request->GetURL().ToString();
     bool allowed = false;
+    std::string ch_id;
     {
         std::lock_guard<std::mutex> lock(mu_);
-        allowed = IsHostAllowed(url, is_main);
+        ch_id = LookupChannelForBrowserLocked(browser);
+        const ChannelPolicy* pol = &policy_;
+        if (!ch_id.empty()) {
+            if (auto it = slots_.find(ch_id); it != slots_.end()) {
+                pol = &it->second.policy;
+            }
+        }
+        allowed = IsHostAllowedForPolicy(*pol, url, is_main);
     }
     if (!allowed) {
         if (is_main) {
             std::string host = scena::ipc::extract_host(url);
             std::ostringstream oss;
             oss << "{\"type\":\"blocked\""
+                << ",\"channelID\":\"" << scena::ipc::json_escape(ch_id) << "\""
                 << ",\"url\":\"" << scena::ipc::json_escape(url) << "\""
                 << ",\"blockedHost\":\"" << scena::ipc::json_escape(host) << "\""
                 << ",\"reason\":\"Host outside channel allowlist\"}";
@@ -444,12 +458,12 @@ bool ScenaClient::OnBeforeBrowse(CefRefPtr<CefBrowser> /*browser*/,
     return false;
 }
 
-std::string ScenaClient::BuildBridgeJS() const {
+std::string ScenaClient::BuildBridgeJS(const ChannelPolicy& pol) const {
     std::ostringstream js;
     js << "(() => { if (window.__scenaMedia) return;"
-       << "const titleSel = " << json_array(policy_.title_selectors) << ";"
-       << "const subSel = " << json_array(policy_.sub_selectors) << ";"
-       << "const imgSel = " << json_array(policy_.cover_selectors) << ";"
+       << "const titleSel = " << json_array(pol.title_selectors) << ";"
+       << "const subSel = " << json_array(pol.sub_selectors) << ";"
+       << "const imgSel = " << json_array(pol.cover_selectors) << ";"
        << "function firstText(l){for(const s of l){try{const e=document.querySelector(s);if(e&&e.textContent&&e.textContent.trim())return e.textContent.trim();}catch(_){}}return '';}"
        << "function firstImg(l){for(const s of l){try{const e=document.querySelector(s);if(e&&e.src&&e.src.startsWith('https://'))return e.src;}catch(_){}}return '';}"
        << "function jsonLd(){for(const sc of document.querySelectorAll('script[type=\"application/ld+json\"]')){try{const d=JSON.parse(sc.textContent||'{}');const i=d.image||(d['@graph']&&d['@graph'][0]&&d['@graph'][0].image);if(typeof i==='string'&&i.startsWith('https://'))return i;if(i&&typeof i.url==='string'&&i.url.startsWith('https://'))return i.url;}catch(_){}}return '';}"
@@ -574,27 +588,28 @@ std::string ScenaClient::BuildMediaIdentityJS() const {
 
 void ScenaClient::OnLoadingProgressChange(CefRefPtr<CefBrowser> browser, double progress) {
     if (!emit_ || !browser) return;
-    bool is_main_browser = false;
+    bool is_active_browser = false;
+    std::string channel_id;
     {
         std::lock_guard<std::mutex> lock(mu_);
-        is_main_browser = browser_ && browser->IsSame(browser_);
+        is_active_browser = browser_ && browser->IsSame(browser_);
+        channel_id = pool_.active_channel_id();
     }
-    if (!is_main_browser) return;
+    if (!is_active_browser) return;
     std::ostringstream oss;
-    oss << "{\"type\":\"load_progress\",\"progress\":" << progress << "}";
+    oss << "{\"type\":\"load_progress\",\"channelID\":\"" << scena::ipc::json_escape(channel_id)
+        << "\",\"progress\":" << progress << "}";
     emit_(oss.str());
 }
 
 void ScenaClient::OnFullscreenModeChange(CefRefPtr<CefBrowser> browser, bool fullscreen) {
     if (!emit_ || !browser) return;
-    bool is_main_browser = false;
     std::string channel_id;
     {
         std::lock_guard<std::mutex> lock(mu_);
-        is_main_browser = browser_ && browser->IsSame(browser_);
-        channel_id = policy_.channel_id;
+        channel_id = LookupChannelForBrowserLocked(browser);
     }
-    if (!is_main_browser) return;
+    if (channel_id.empty()) return;
     std::ostringstream oss;
     oss << "{\"type\":\"fullscreen\""
         << ",\"fullscreen\":" << (fullscreen ? "true" : "false")
@@ -606,15 +621,17 @@ void ScenaClient::OnAddressChange(CefRefPtr<CefBrowser> browser,
                                   CefRefPtr<CefFrame> frame,
                                   const CefString& /*url*/) {
     if (!frame || !browser) return;
-    bool is_main_browser = false;
+    bool is_active_browser = false;
     std::string js;
     {
         std::lock_guard<std::mutex> lock(mu_);
-        is_main_browser = browser_ && browser->IsSame(browser_);
-        if (!scena::policy::should_emit_main_nav(is_main_browser, frame->IsMain())) {
+        is_active_browser = browser_ && browser->IsSame(browser_);
+        if (!scena::policy::should_emit_main_nav(is_active_browser, frame->IsMain())) {
             return;
         }
-        js = BuildBridgeJS();
+        std::string ch_id = LookupChannelForBrowserLocked(browser);
+        auto it = slots_.find(ch_id);
+        js = BuildBridgeJS(it != slots_.end() ? it->second.policy : policy_);
     }
     EmitNavState(browser);
     frame->ExecuteJavaScript(js, frame->GetURL(), 0);
@@ -622,9 +639,15 @@ void ScenaClient::OnAddressChange(CefRefPtr<CefBrowser> browser,
 
 void ScenaClient::EmitNavState(CefRefPtr<CefBrowser> browser) {
     if (!browser || !emit_) return;
+    std::string ch_id;
+    {
+        std::lock_guard<std::mutex> lock(mu_);
+        ch_id = LookupChannelForBrowserLocked(browser);
+    }
     std::string url = browser->GetMainFrame() ? browser->GetMainFrame()->GetURL().ToString() : "";
     std::ostringstream oss;
     oss << "{\"type\":\"nav\""
+        << ",\"channelID\":\"" << scena::ipc::json_escape(ch_id) << "\""
         << ",\"url\":\"" << scena::ipc::json_escape(url) << "\""
         << ",\"canGoBack\":" << (browser->CanGoBack() ? "true" : "false")
         << ",\"canGoForward\":" << (browser->CanGoForward() ? "true" : "false") << "}";
@@ -637,20 +660,28 @@ void ScenaClient::OnLoadEnd(CefRefPtr<CefBrowser> browser,
     if (!frame || !browser || !frame->IsMain()) return;
     std::string js;
     bool dark = true;
-    bool is_main_browser = false;
+    bool is_active_browser = false;
+    bool is_pooled = false;
+    ChannelPolicy slot_policy;
     {
         std::lock_guard<std::mutex> lock(mu_);
         dark = dark_mode_;
-        is_main_browser = browser_ && browser->IsSame(browser_);
-        if (scena::policy::should_emit_main_nav(is_main_browser, true)) {
-            js = BuildBridgeJS();
+        is_active_browser = browser_ && browser->IsSame(browser_);
+        std::string ch_id = LookupChannelForBrowserLocked(browser);
+        if (!ch_id.empty()) {
+            is_pooled = true;
+            auto it = slots_.find(ch_id);
+            slot_policy = (it != slots_.end()) ? it->second.policy : policy_;
+            js = BuildBridgeJS(slot_policy);
         }
     }
     ApplyColorScheme(browser, dark);
-    if (is_main_browser) {
-        EmitNavState(browser);
-        ApplyChannelHints(browser, dark);
+    if (is_pooled) {
+        ApplyChannelHints(browser, dark, slot_policy);
         frame->ExecuteJavaScript(js, frame->GetURL(), 0);
+    }
+    if (is_active_browser) {
+        EmitNavState(browser);
         std::string id_js = BuildMediaIdentityJS();
         frame->ExecuteJavaScript(id_js, frame->GetURL(), 0);
     }
@@ -662,14 +693,17 @@ void ScenaClient::OnLoadError(CefRefPtr<CefBrowser> browser,
                               const CefString& errorText,
                               const CefString& failedUrl) {
     if (!frame || !frame->IsMain() || errorCode == ERR_ABORTED || !emit_) return;
-    bool is_main_browser = false;
+    bool is_active_browser = false;
+    std::string ch_id;
     {
         std::lock_guard<std::mutex> lock(mu_);
-        is_main_browser = browser_ && browser && browser->IsSame(browser_);
+        is_active_browser = browser_ && browser && browser->IsSame(browser_);
+        ch_id = LookupChannelForBrowserLocked(browser);
     }
-    if (!is_main_browser) return;
+    if (!is_active_browser) return;
     std::ostringstream oss;
     oss << "{\"type\":\"error\""
+        << ",\"channelID\":\"" << scena::ipc::json_escape(ch_id) << "\""
         << ",\"url\":\"" << scena::ipc::json_escape(failedUrl.ToString()) << "\""
         << ",\"error\":\"" << scena::ipc::json_escape(errorText.ToString()) << "\"}";
     emit_(oss.str());
@@ -679,12 +713,12 @@ bool ScenaClient::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
                                            CefRefPtr<CefFrame> /*frame*/,
                                            CefProcessId /*source_process*/,
                                            CefRefPtr<CefProcessMessage> message) {
-    bool is_main_browser = false;
+    std::string ch_id;
     {
         std::lock_guard<std::mutex> lock(mu_);
-        is_main_browser = browser_ && browser && browser->IsSame(browser_);
+        ch_id = LookupChannelForBrowserLocked(browser);
     }
-    if (!is_main_browser) return false;
+    if (ch_id.empty()) return false;
     if (message->GetName() == "scenaMediaIdentity" && message->GetArgumentList()->GetSize() > 0 && emit_) {
         std::string raw = message->GetArgumentList()->GetString(0).ToString();
         if (raw.size() > scena::policy::kMaxMediaPayloadBytes) {
@@ -693,6 +727,7 @@ bool ScenaClient::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
         std::string page_url = scena::ipc::extract_json_string(raw, "href");
         std::ostringstream oss;
         oss << "{\"type\":\"media_identity\""
+            << ",\"channelID\":\"" << scena::ipc::json_escape(ch_id) << "\""
             << ",\"url\":\"" << scena::ipc::json_escape(page_url) << "\""
             << ",\"payloadJSON\":\"" << scena::ipc::json_escape(raw) << "\"}";
         emit_(oss.str());
@@ -705,6 +740,7 @@ bool ScenaClient::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
         }
         std::ostringstream oss;
         oss << "{\"type\":\"media\""
+            << ",\"channelID\":\"" << scena::ipc::json_escape(ch_id) << "\""
             << ",\"url\":\"" << scena::ipc::json_escape(scena::ipc::extract_json_string(raw, "url")) << "\""
             << ",\"title\":\"" << scena::ipc::json_escape(scena::ipc::extract_json_string(raw, "title")) << "\""
             << ",\"subtitle\":\"" << scena::ipc::json_escape(scena::ipc::extract_json_string(raw, "subtitle")) << "\""
@@ -717,110 +753,21 @@ bool ScenaClient::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
 }
 
 void ScenaClient::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
-    bool is_popup = false;
-    bool closing = false;
-    {
-        std::lock_guard<std::mutex> lock(mu_);
-        if (shutting_down_) {
-            closing = true;
-            if (browser) {
-                closing_popups_.push_back(browser);
-            }
-        } else if (!browser_) {
-            browser_ = browser;
-        } else {
-            popup_stack_.push(browser);
-            is_popup = true;
-        }
-    }
-    if (closing && browser) {
-        browser->GetHost()->CloseBrowser(true);
-        return;
-    }
-    if (is_popup && emit_) {
-        std::string url = browser->GetMainFrame() ? browser->GetMainFrame()->GetURL().ToString() : "";
-        std::ostringstream oss;
-        oss << "{\"type\":\"popup_open\",\"url\":\"" << scena::ipc::json_escape(url) << "\"}";
-        emit_(oss.str());
-    } else if (!is_popup && browser) {
-        bool dark = true;
-        CefRefPtr<CefRegistration> reg;
-        if (browser->GetHost()) {
-            CefRefPtr<CefDevToolsMessageObserver> obs = new ScenaDevToolsObserver(this);
-            reg = browser->GetHost()->AddDevToolsMessageObserver(obs);
-        }
-        {
-            std::lock_guard<std::mutex> lock(mu_);
-            dark = dark_mode_;
-            devtools_reg_ = reg;
-        }
-        ApplyColorScheme(browser, dark);
-    }
+    OnPooledBrowserCreated(browser);
 }
 
 void ScenaClient::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
     bool should_quit = false;
-    bool was_popup = false;
-    bool popups_empty = false;
-    CefRefPtr<CefBrowser> next_active;
-    CefRefPtr<CefBrowser> main_ref;
-    {
-        std::lock_guard<std::mutex> lock(mu_);
-        bool removed_closing = false;
-        for (auto it = closing_popups_.begin(); it != closing_popups_.end(); ++it) {
-            if (*it && browser && (*it)->IsSame(browser)) {
-                closing_popups_.erase(it);
-                removed_closing = true;
-                break;
-            }
-        }
-        if (removed_closing) {
-            should_quit = shutting_down_ && !browser_ && popup_stack_.empty() && closing_popups_.empty();
-        } else if (popup_stack_.remove_matching(browser, CefBrowserEq{})) {
-            was_popup = true;
-            popups_empty = popup_stack_.empty();
-            next_active = popup_stack_.top(browser_);
-            main_ref = browser_;
-            should_quit = shutting_down_ && !browser_ && popup_stack_.empty() && closing_popups_.empty();
-        } else if (browser_ && browser && browser->IsSame(browser_)) {
-            devtools_reg_ = nullptr;
-            docstart_tracker_.reset();
-            browser_ = nullptr;
-            should_quit = shutting_down_ && popup_stack_.empty() && closing_popups_.empty();
-        } else if (!browser_) {
-            should_quit = shutting_down_ && popup_stack_.empty() && closing_popups_.empty();
-        }
-    }
-    if (was_popup && !should_quit) {
-        if (popups_empty) {
-            if (emit_) emit_("{\"type\":\"popup_closed\"}");
-            if (main_ref) EmitNavState(main_ref);
-        }
-        if (next_active) {
-            next_active->GetHost()->Invalidate(PET_VIEW);
-        }
-        return;
-    }
+    OnPooledBrowserBeforeClose(browser, &should_quit);
     if (should_quit) {
         CefQuitMessageLoop();
     }
 }
 
-void ScenaClient::BeginShutdown() {
-    std::vector<CefRefPtr<CefBrowser>> popups;
-    {
-        std::lock_guard<std::mutex> lock(mu_);
-        shutting_down_ = true;
-        popups = popup_stack_.drain();
-        for (auto& p : popups) {
-            if (p) {
-                closing_popups_.push_back(p);
-            }
-        }
-    }
-    for (auto& p : popups) {
-        if (p) p->GetHost()->CloseBrowser(true);
-    }
+bool ScenaClient::BeginShutdown() {
+    DrainPoolForShutdown();
+    std::lock_guard<std::mutex> lock(mu_);
+    return !pool_.empty() || !popup_stack_.empty() || !closing_browsers_.empty();
 }
 
 bool ScenaClient::OnBeforePopup(CefRefPtr<CefBrowser> browser,
@@ -839,10 +786,18 @@ bool ScenaClient::OnBeforePopup(CefRefPtr<CefBrowser> browser,
     std::string url = target_url.ToString();
     bool allowed = false;
     bool is_auth_popup = false;
+    std::string ch_id;
     {
         std::lock_guard<std::mutex> lock(mu_);
-        allowed = IsHostAllowed(url, true);
-        is_auth_popup = scena::policy::is_auth_popup_url(url, user_gesture, policy_.auth_hosts);
+        ch_id = LookupChannelForBrowserLocked(browser);
+        const ChannelPolicy* pol = &policy_;
+        if (!ch_id.empty()) {
+            if (auto it = slots_.find(ch_id); it != slots_.end()) {
+                pol = &it->second.policy;
+            }
+        }
+        allowed = IsHostAllowedForPolicy(*pol, url, true);
+        is_auth_popup = scena::policy::is_auth_popup_url(url, user_gesture, pol->auth_hosts);
     }
     // Fail closed: is_auth_popup_url NEVER overrides a rejected allowlist decision.
     if (allowed && is_auth_popup) {
@@ -862,7 +817,8 @@ bool ScenaClient::OnBeforePopup(CefRefPtr<CefBrowser> browser,
     if (emit_) {
         std::string host = scena::ipc::extract_host(url);
         std::ostringstream oss;
-        oss << "{\"type\":\"blocked\",\"url\":\"" << scena::ipc::json_escape(url)
+        oss << "{\"type\":\"blocked\",\"channelID\":\"" << scena::ipc::json_escape(ch_id)
+            << "\",\"url\":\"" << scena::ipc::json_escape(url)
             << "\",\"blockedHost\":\"" << scena::ipc::json_escape(host)
             << "\",\"reason\":\"Popup host outside channel allowlist\"}";
         emit_(oss.str());

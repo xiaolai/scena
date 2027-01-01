@@ -142,6 +142,8 @@ func NewCore(width, height int) (*Player, error) {
 		{"vo", "libmpv"},
 		{"hwdec", "vaapi,nvdec,vaapi-copy,nvdec-copy"},
 		{"tone-mapping", "bt.2446a"},
+		{"target-colorspace-hint", "yes"},
+		{"hdr-compute-peak", "yes"},
 		{"icc-profile-auto", "yes"},
 		{"keep-open", "yes"},
 		{"sid", "no"}, // Scena renders Rust-parsed subtitle overlay cleanly above video.

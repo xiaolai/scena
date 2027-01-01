@@ -382,7 +382,12 @@ func (mw *MainWindow) applyAudioExclusionForChannel(destKind, pluginID string) {
 		mw.VideoWall.SetStageActive(true)
 	}
 	if plan.PauseWebChannel || plan.MuteWebChannel {
-		mw.WebChannel.SetBackgroundPaused(plan.PauseWebChannel, plan.MuteWebChannel)
+		allowBg := destKind != "cinema" && destKind != "videowall" && mw.WebChannel != nil &&
+			mw.App != nil && mw.App.Prefs != nil &&
+			ShouldAllowBackgroundPlayback(mw.WebChannel.activeChannel, mw.App.Prefs.Snapshot().AllowBackgroundVideoAudio)
+		if !allowBg {
+			mw.WebChannel.SetBackgroundPaused(plan.PauseWebChannel, plan.MuteWebChannel)
+		}
 	} else {
 		muted := destKind == "channel" && mw.isChannelMuted(pluginID)
 		mw.WebChannel.SetBackgroundPaused(false, muted)

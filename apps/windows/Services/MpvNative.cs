@@ -68,11 +68,13 @@ internal static class MpvNative
         string arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "win-arm64" : "win-x64";
         List<string> candidates = [];
 
+#if DEBUG
         string? envPath = Environment.GetEnvironmentVariable("SCENA_LIBMPV_DLL");
         if (!string.IsNullOrWhiteSpace(envPath))
         {
             candidates.Add(envPath.Trim());
         }
+#endif
 
         candidates.Add(Path.Combine(baseDir, "libmpv-2.dll"));
         candidates.Add(Path.Combine(baseDir, "Native", arch, "libmpv-2.dll"));

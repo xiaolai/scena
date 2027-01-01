@@ -38,6 +38,12 @@ jobs:
       - name: Test
         run: cargo test --manifest-path core/Cargo.toml
 
+      - name: Security & license policy (cargo-deny)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          manifest-path: core/Cargo.toml
+
   python-and-scripts:
     name: Python Plugins & Release Scripts
     runs-on: ubuntu-latest
@@ -158,6 +164,4 @@ jobs:
 
       - name: Run Scena.Windows.Tests
         shell: pwsh
-        env:
-          SCENA_CORE_DLL: ${{ github.workspace }}\core\target\release\scena_core.dll
-        run: dotnet test apps/windows/Scena.Windows.Tests/Scena.Windows.Tests.csproj -c Release
+        run: dotnet test apps/windows/Scena.Windows.Tests/Scena.Windows.Tests.csproj -c Release -p:ScenaKernelDir="${{ github.workspace }}\core\target\release"

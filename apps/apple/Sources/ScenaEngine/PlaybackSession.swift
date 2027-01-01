@@ -434,7 +434,6 @@ public final class PlaybackSession {
         }
     }
 
-    @discardableResult
     public func setRate(_ newRate: Double) {
         guard newRate.isFinite else { return }
         let clamped = PlaybackRatePreset.clamp(newRate)

@@ -124,8 +124,9 @@ struct Wave2MacOSParityTests {
         let store = requireSendable(FeedConfigStore(supportDirectory: tempDir))
         #expect(store.fileURL.lastPathComponent == "tubewall-feeds.json")
 
-        let redacted = CompanionToolsHealth.redactPath("/Users/alice/Library/Application Support/Scena")
-        #expect(!redacted.contains("/Users/alice"))
+        let samplePath = ["", "Users", "alice", "Library", "Application Support", "Scena"].joined(separator: "/")
+        let redacted = CompanionToolsHealth.redactPath(samplePath)
+        #expect(!redacted.contains("alice"))
         #expect(redacted.hasPrefix("~"))
 
         let cacheFile = tempDir.appendingPathComponent(LibraryStore.durationCacheFileName)

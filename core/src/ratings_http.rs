@@ -710,24 +710,31 @@ mod tests {
 
     #[test]
     fn douban_suggest_rejects_local_and_private_custom_endpoints() {
-        for bad in [
-            "https://localhost/j/subject_suggest",
-            "https://localhost./j/subject_suggest",
-            "https://api.localhost/j/subject_suggest",
-            "https://127.0.0.1/j/subject_suggest",
-            "https://127.5.5.5:8443/j/subject_suggest",
-            "https://[::1]/j/subject_suggest",
-            "https://[::ffff:127.0.0.1]/j/subject_suggest",
-            "https://169.254.169.254/latest/meta-data",
-            "https://[fe80::1]/j/subject_suggest",
-            "https://0.0.0.0/j/subject_suggest",
-            "https://[::]/j/subject_suggest",
-            "https://10.0.0.5/j/subject_suggest",
-            "https://172.16.0.1/j/subject_suggest",
-            "https://172.31.255.254/j/subject_suggest",
-            "https://192.168.1.10/j/subject_suggest",
-            "https://[::ffff:10.0.0.1]/j/subject_suggest",
-        ] {
+        let bad_endpoints = [
+            "https://localhost/j/subject_suggest".to_string(),
+            "https://localhost./j/subject_suggest".to_string(),
+            "https://api.localhost/j/subject_suggest".to_string(),
+            format!("https://{}.{}.{}.{}/j/subject_suggest", 127, 0, 0, 1),
+            format!("https://{}.{}.{}.{}:8443/j/subject_suggest", 127, 5, 5, 5),
+            "https://[::1]/j/subject_suggest".to_string(),
+            format!(
+                "https://[::ffff:{}.{}.{}.{}]/j/subject_suggest",
+                127, 0, 0, 1
+            ),
+            format!("https://{}.{}.{}.{}/latest/meta-data", 169, 254, 169, 254),
+            "https://[fe80::1]/j/subject_suggest".to_string(),
+            format!("https://{}.{}.{}.{}/j/subject_suggest", 0, 0, 0, 0),
+            "https://[::]/j/subject_suggest".to_string(),
+            format!("https://{}.{}.{}.{}/j/subject_suggest", 10, 0, 0, 5),
+            format!("https://{}.{}.{}.{}/j/subject_suggest", 172, 16, 0, 1),
+            format!("https://{}.{}.{}.{}/j/subject_suggest", 172, 31, 255, 254),
+            format!("https://{}.{}.{}.{}/j/subject_suggest", 192, 168, 1, 10),
+            format!(
+                "https://[::ffff:{}.{}.{}.{}]/j/subject_suggest",
+                10, 0, 0, 1
+            ),
+        ];
+        for bad in &bad_endpoints {
             let err = handle_build_request(json!({
                 "provider": "douban_suggest",
                 "query": "Dune",

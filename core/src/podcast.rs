@@ -5,7 +5,7 @@ use quick_xml::Reader;
 use serde::{Deserialize, Serialize};
 
 pub use crate::podcast_opml::{parse_opml, OPMLSubscription, MAX_OPML_BYTES};
-use crate::podcast_text::allowed_media_url;
+use crate::podcast_text::allowed_media_url_with_http;
 pub use crate::podcast_text::{
     decode_html_entities, parse_date, parse_duration, strip_html, strip_html_preserving_paragraphs,
 };
@@ -108,6 +108,7 @@ struct DraftEpisode {
 #[derive(Default)]
 struct FeedState {
     allow_local_file_urls: bool,
+    allow_http_feeds: bool,
     saw_channel: bool,
     saw_atom_feed: bool,
     in_channel: bool,
@@ -162,13 +163,21 @@ impl FeedState {
             if self.item_depth == 0 {
                 if name == "enclosure" {
                     if let Some(u) = attr_value(e, "url")? {
-                        if let Some(valid) = allowed_media_url(&u, self.allow_local_file_urls) {
+                        if let Some(valid) = allowed_media_url_with_http(
+                            &u,
+                            self.allow_local_file_urls,
+                            self.allow_http_feeds,
+                        ) {
                             self.cur_item.audio_url = valid;
                         }
                     }
                 } else if name == "itunes:image" {
                     if let Some(href) = attr_value(e, "href")? {
-                        if let Some(valid) = allowed_media_url(&href, self.allow_local_file_urls) {
+                        if let Some(valid) = allowed_media_url_with_http(
+                            &href,
+                            self.allow_local_file_urls,
+                            self.allow_http_feeds,
+                        ) {
                             self.cur_item.artwork_url = Some(valid);
                         }
                     }
@@ -178,8 +187,11 @@ impl FeedState {
                     }
                 } else if name == "podcast:chapters" {
                     if let Some(raw_url) = attr_value(e, "url")? {
-                        if let Some(valid) = allowed_media_url(&raw_url, self.allow_local_file_urls)
-                        {
+                        if let Some(valid) = allowed_media_url_with_http(
+                            &raw_url,
+                            self.allow_local_file_urls,
+                            self.allow_http_feeds,
+                        ) {
                             self.cur_item.chapters_url = Some(valid);
                             self.cur_item.chapters_type = attr_value(e, "type")?
                                 .map(|s| s.trim().to_string())
@@ -190,16 +202,21 @@ impl FeedState {
                     let rel = attr_value(e, "rel")?.unwrap_or_else(|| "alternate".to_string());
                     if let Some(href) = attr_value(e, "href")? {
                         if rel.eq_ignore_ascii_case("enclosure") {
-                            if let Some(valid) =
-                                allowed_media_url(&href, self.allow_local_file_urls)
-                            {
+                            if let Some(valid) = allowed_media_url_with_http(
+                                &href,
+                                self.allow_local_file_urls,
+                                self.allow_http_feeds,
+                            ) {
                                 self.cur_item.audio_url = valid;
                             }
                         } else if rel.eq_ignore_ascii_case("alternate")
                             && self.cur_item.link_url.is_none()
                         {
-                            self.cur_item.link_url =
-                                allowed_media_url(&href, self.allow_local_file_urls);
+                            self.cur_item.link_url = allowed_media_url_with_http(
+                                &href,
+                                self.allow_local_file_urls,
+                                self.allow_http_feeds,
+                            );
                         }
                     }
                 }
@@ -215,10 +232,20 @@ impl FeedState {
                         let title = attr_value(e, "title")?
                             .map(|s| s.trim().to_string())
                             .unwrap_or_default();
-                        let href = attr_value(e, "href")?
-                            .and_then(|u| allowed_media_url(&u, self.allow_local_file_urls));
-                        let image = attr_value(e, "image")?
-                            .and_then(|u| allowed_media_url(&u, self.allow_local_file_urls));
+                        let href = attr_value(e, "href")?.and_then(|u| {
+                            allowed_media_url_with_http(
+                                &u,
+                                self.allow_local_file_urls,
+                                self.allow_http_feeds,
+                            )
+                        });
+                        let image = attr_value(e, "image")?.and_then(|u| {
+                            allowed_media_url_with_http(
+                                &u,
+                                self.allow_local_file_urls,
+                                self.allow_http_feeds,
+                            )
+                        });
                         self.cur_item.chapters.push(PodcastChapter {
                             start,
                             start_seconds,
@@ -242,7 +269,11 @@ impl FeedState {
             }
         } else if name == "itunes:image" {
             if let Some(href) = attr_value(e, "href")? {
-                if let Some(valid) = allowed_media_url(&href, self.allow_local_file_urls) {
+                if let Some(valid) = allowed_media_url_with_http(
+                    &href,
+                    self.allow_local_file_urls,
+                    self.allow_http_feeds,
+                ) {
                     self.show_artwork = Some(valid);
                 }
             }
@@ -317,8 +348,11 @@ impl FeedState {
                         self.cur_item.duration_raw = trimmed
                     }
                     "link" if self.cur_item.link_url.is_none() && !self.in_atom_feed => {
-                        self.cur_item.link_url =
-                            allowed_media_url(&trimmed, self.allow_local_file_urls);
+                        self.cur_item.link_url = allowed_media_url_with_http(
+                            &trimmed,
+                            self.allow_local_file_urls,
+                            self.allow_http_feeds,
+                        );
                     }
                     "psc:chapters" => {
                         self.in_psc_chapters = false;
@@ -329,7 +363,11 @@ impl FeedState {
             self.item_depth = self.item_depth.saturating_sub(1);
         } else if self.in_image {
             if name == "url" && self.show_artwork.is_none() {
-                self.show_artwork = allowed_media_url(&trimmed, self.allow_local_file_urls);
+                self.show_artwork = allowed_media_url_with_http(
+                    &trimmed,
+                    self.allow_local_file_urls,
+                    self.allow_http_feeds,
+                );
             } else if name == "image" {
                 self.in_image = false;
             }
@@ -369,6 +407,15 @@ pub fn parse_feed(
     feed_url: &str,
     allow_local_file_urls: bool,
 ) -> Result<PodcastShow, CoreError> {
+    parse_feed_with_options(data, feed_url, allow_local_file_urls, false)
+}
+
+pub fn parse_feed_with_options(
+    data: &[u8],
+    feed_url: &str,
+    allow_local_file_urls: bool,
+    allow_http_feeds: bool,
+) -> Result<PodcastShow, CoreError> {
     if data.len() > MAX_FEED_BYTES {
         return Err(CoreError::new(
             "payloadTooLarge",
@@ -392,10 +439,16 @@ pub fn parse_feed(
             ));
         }
     } else if validated_https_url(feed_url).is_none() {
-        return Err(CoreError::new(
-            "insecureScheme",
-            format!("Podcast feeds and media URLs must use https:// ('{feed_url}')."),
-        ));
+        let http_ok = allow_http_feeds
+            && url::Url::parse(feed_url)
+                .map(|u| u.scheme() == "http" && u.host_str().is_some())
+                .unwrap_or(false);
+        if !http_ok {
+            return Err(CoreError::new(
+                "insecureScheme",
+                format!("Podcast feeds and media URLs must use https:// ('{feed_url}')."),
+            ));
+        }
     }
 
     reject_forbidden_xml_directives(data).map_err(|code| {
@@ -410,6 +463,7 @@ pub fn parse_feed(
     reader.config_mut().trim_text(false);
     let mut st = FeedState {
         allow_local_file_urls,
+        allow_http_feeds,
         ..FeedState::default()
     };
 
@@ -688,5 +742,33 @@ mod tests {
         assert!(plain.chapters.is_none());
         assert!(plain.chapters_url.is_none());
         assert!(plain.chapters_type.is_none());
+    }
+
+    #[test]
+    fn http_feeds_require_explicit_opt_in() {
+        let xml = r#"<rss version="2.0"><channel>
+            <title>Indie HTTP Cast</title>
+            <item>
+                <guid>ep-http</guid>
+                <title>Episode 1</title>
+                <enclosure url="http://feeds.example.com/ep1.mp3" type="audio/mpeg" />
+            </item>
+        </channel></rss>"#;
+        let err =
+            parse_feed(xml.as_bytes(), "http://feeds.example.com/rss.xml", false).unwrap_err();
+        assert_eq!(err.code, "insecureScheme");
+
+        let show = parse_feed_with_options(
+            xml.as_bytes(),
+            "http://feeds.example.com/rss.xml",
+            false,
+            true,
+        )
+        .unwrap();
+        assert_eq!(show.episodes.len(), 1);
+        assert_eq!(
+            show.episodes[0].audio_url,
+            "http://feeds.example.com/ep1.mp3"
+        );
     }
 }

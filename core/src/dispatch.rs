@@ -298,6 +298,8 @@ fn handle_podcast_parse_feed(raw_payload: &str) -> Result<Value, CoreError> {
         feed_url: String,
         #[serde(default, rename = "allowLocalFileURLs")]
         allow_local_file_urls: bool,
+        #[serde(default, rename = "allowHttpFeeds")]
+        allow_http_feeds: bool,
     }
     let req: Req = serde_json::from_str(raw_payload)
         .map_err(|e| CoreError::new("invalidPayload", format!("podcast.parse_feed: {e}")))?;
@@ -314,7 +316,12 @@ fn handle_podcast_parse_feed(raw_payload: &str) -> Result<Value, CoreError> {
         };
         CoreError::new(static_code, msg)
     })?;
-    let show = podcast::parse_feed(&bytes, &req.feed_url, req.allow_local_file_urls)?;
+    let show = podcast::parse_feed_with_options(
+        &bytes,
+        &req.feed_url,
+        req.allow_local_file_urls,
+        req.allow_http_feeds,
+    )?;
     serde_json::to_value(show)
         .map_err(|e| CoreError::new("serializeError", format!("serialize failed: {e}")))
 }

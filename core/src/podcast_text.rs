@@ -5,6 +5,14 @@ use regex::Regex;
 use crate::{civil_from_days, days_from_civil, validated_https_url};
 
 pub(crate) fn allowed_media_url(raw: &str, allow_local_file_urls: bool) -> Option<String> {
+    allowed_media_url_with_http(raw, allow_local_file_urls, false)
+}
+
+pub(crate) fn allowed_media_url_with_http(
+    raw: &str,
+    allow_local_file_urls: bool,
+    allow_http_feeds: bool,
+) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;
@@ -12,11 +20,12 @@ pub(crate) fn allowed_media_url(raw: &str, allow_local_file_urls: bool) -> Optio
     if let Some(https) = validated_https_url(trimmed) {
         return Some(https.to_string());
     }
-    if allow_local_file_urls {
-        if let Ok(u) = url::Url::parse(trimmed) {
-            if u.scheme() == "file" {
-                return Some(u.to_string());
-            }
+    if let Ok(u) = url::Url::parse(trimmed) {
+        if allow_http_feeds && u.scheme() == "http" && u.host_str().is_some() {
+            return Some(u.to_string());
+        }
+        if allow_local_file_urls && u.scheme() == "file" {
+            return Some(u.to_string());
         }
     }
     None

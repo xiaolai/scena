@@ -24,7 +24,7 @@ public static class UpdateCheckerService
         get
         {
             var v = typeof(UpdateCheckerService).Assembly.GetName().Version;
-            return v is null ? "0.2.1" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+            return v is null ? "0.2.2" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
         }
     }
 

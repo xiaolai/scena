@@ -1,6 +1,6 @@
 # Scena
 
-Native multi-platform modular media player and streaming stage with a typed Plugin System and unified Web Channels (`scenaplayer.com`, macOS bundle ID `com.scenaplayer.app`, version `0.2.1 (8)`).
+Native multi-platform modular media player and streaming stage with a typed Plugin System and unified Web Channels (`scenaplayer.com`, macOS bundle ID `com.scenaplayer.app`, version `0.2.2 (9)`).
 
 - **macOS (`apps/apple/`):** Pure SwiftUI macOS 26/27 Liquid Glass shell (`AVFoundation` + bundled self-contained `libmpv`, isolated `WKWebView` web channels). Signed with Developer ID (`XIAOLAI LI`).
 - **Windows (`apps/windows/`):** Native Fluent 2 WinUI 3 (Windows App SDK 1.8) + `libmpv` + isolated per-channel **WebView2**. Distributed as self-contained, self-signed `arm64` and `x64` packages.
@@ -20,18 +20,18 @@ Requires macOS 26 (Tahoe) on Apple Silicon (`arm64`). Installs `Scena.app` and l
 
 ### Linux (`x86_64`, self-signed)
 
-Download `scena-0.2.1-linux-x86_64.tar.gz`, `scena-0.2.1-linux-x86_64.tar.gz.sig`, and `scena-0.2.1-linux-selfsigned.pub` from [GitHub Releases](https://github.com/xiaolai/scena/releases):
+Download `scena-0.2.2-linux-x86_64.tar.gz`, `scena-0.2.2-linux-x86_64.tar.gz.sig`, and `scena-0.2.1-linux-selfsigned.pub` from [GitHub Releases](https://github.com/xiaolai/scena/releases):
 
 ```sh
 openssl dgst -sha256 -verify scena-0.2.1-linux-selfsigned.pub \
-  -signature scena-0.2.1-linux-x86_64.tar.gz.sig \
-  scena-0.2.1-linux-x86_64.tar.gz
-tar -xzf scena-0.2.1-linux-x86_64.tar.gz
+  -signature scena-0.2.2-linux-x86_64.tar.gz.sig \
+  scena-0.2.2-linux-x86_64.tar.gz
+tar -xzf scena-0.2.2-linux-x86_64.tar.gz
 ```
 
 ### Windows (`arm64` / `x64`, self-contained, self-signed)
 
-Download `Scena-0.2.1-windows-arm64.zip` (or `Scena-0.2.1-windows-x64.zip`) and `Scena-Windows-SelfSigned.cer` from [GitHub Releases](https://github.com/xiaolai/scena/releases). Verify the archive against `SHA256SUMS.txt` and optionally inspect the Authenticode signature against `Scena-Windows-SelfSigned.cer` before extracting and launching `Scena.Windows.exe`.
+Download `Scena-0.2.2-windows-arm64.zip` (or `Scena-0.2.2-windows-x64.zip`) and `Scena-Windows-SelfSigned.cer` from [GitHub Releases](https://github.com/xiaolai/scena/releases). Verify the archive against `SHA256SUMS.txt` and optionally inspect the Authenticode signature against `Scena-Windows-SelfSigned.cer` before extracting and launching `Scena.Windows.exe`.
 
 ## Architecture & Modules
 

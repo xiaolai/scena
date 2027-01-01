@@ -34,8 +34,8 @@ private struct ChannelToggleReport: Codable, Sendable {
 }
 
 public enum ScenaVersion {
-    public static let number = "0.2.1"
-    public static let build = "8"
+    public static let number = "0.2.2"
+    public static let build = "9"
     public static let display = "\(ScenaLocalized.appName) \(number) (\(build))"
 }
 

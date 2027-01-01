@@ -85,12 +85,7 @@ fn enum_key(
     }
 }
 
-fn bool_key(
-    obj: &mut Map<String, Value>,
-    key: &str,
-    default: bool,
-    clamped: &mut Vec<String>,
-) {
+fn bool_key(obj: &mut Map<String, Value>, key: &str, default: bool, clamped: &mut Vec<String>) {
     if let Some(val) = obj.get(key) {
         let next = val.as_bool().unwrap_or(default);
         if val.as_bool() != Some(next) {

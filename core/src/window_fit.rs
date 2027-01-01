@@ -332,7 +332,12 @@ fn round_stage_size(
         }
     }
 
-    let (_, _, rw, rh) = best.unwrap_or((0.0, 0.0, w.round().clamp(lo_w, hi_w), h.round().clamp(lo_h, hi_h)));
+    let (_, _, rw, rh) = best.unwrap_or((
+        0.0,
+        0.0,
+        w.round().clamp(lo_w, hi_w),
+        h.round().clamp(lo_h, hi_h),
+    ));
     Size {
         width: rw,
         height: rh,
@@ -477,7 +482,9 @@ pub fn fit_video_aspect(req: &FitVideoAspectRequest) -> Result<FitVideoAspectRes
 
     if !req.force {
         if let Some(prev) = req.last_fitted_ratio {
-            if prev.is_finite() && prev > 0.0 && (effective_ratio - prev).abs() / prev <= req.epsilon
+            if prev.is_finite()
+                && prev > 0.0
+                && (effective_ratio - prev).abs() / prev <= req.epsilon
             {
                 return Ok(FitVideoAspectResponse {
                     should_resize: false,
@@ -513,9 +520,14 @@ pub fn fit_video_aspect(req: &FitVideoAspectRequest) -> Result<FitVideoAspectRes
                 .preferred_stage_area
                 .filter(|a| a.is_finite() && *a > 0.0)
                 .unwrap_or(cur_stage_w * cur_stage_h);
-            ((area * effective_ratio).sqrt(), (area / effective_ratio).sqrt())
+            (
+                (area * effective_ratio).sqrt(),
+                (area / effective_ratio).sqrt(),
+            )
         }
-        SizingPolicy::Scale1x => scale_1x_size(rot_dw, rot_dh, effective_ratio, has_explicit_override),
+        SizingPolicy::Scale1x => {
+            scale_1x_size(rot_dw, rot_dh, effective_ratio, has_explicit_override)
+        }
         SizingPolicy::Scale2x => {
             let (w1, h1) = scale_1x_size(rot_dw, rot_dh, effective_ratio, has_explicit_override);
             (w1 * 2.0, h1 * 2.0)
@@ -591,7 +603,9 @@ fn scale_1x_size(
     }
 }
 
-pub fn constrain_resize(req: &ConstrainResizeRequest) -> Result<ConstrainResizeResponse, CoreError> {
+pub fn constrain_resize(
+    req: &ConstrainResizeRequest,
+) -> Result<ConstrainResizeResponse, CoreError> {
     validate_rect(&req.proposed_window_rect, "proposedWindowRect")?;
     validate_positive(req.effective_ratio, "effectiveRatio")?;
     validate_insets_nonneg(&req.chrome_insets, "chromeInsets")?;
@@ -634,7 +648,10 @@ pub fn constrain_resize(req: &ConstrainResizeRequest) -> Result<ConstrainResizeR
     let hard_avail_w = (req.work_area_rect.width - overhead_w).max(1.0);
     let hard_avail_h = (req.work_area_rect.height - overhead_h).max(1.0);
     let (max_w, max_h) = match req.max_stage_size {
-        Some(max_s) => (hard_avail_w.min(max_s.width), hard_avail_h.min(max_s.height)),
+        Some(max_s) => (
+            hard_avail_w.min(max_s.width),
+            hard_avail_h.min(max_s.height),
+        ),
         None => (hard_avail_w, hard_avail_h),
     };
 
@@ -765,18 +782,8 @@ mod tests {
     }
 
     fn assert_inside(inner: Rect, outer: Rect) {
-        assert!(
-            inner.x >= outer.x - 1e-9,
-            "x {} < {}",
-            inner.x,
-            outer.x
-        );
-        assert!(
-            inner.y >= outer.y - 1e-9,
-            "y {} < {}",
-            inner.y,
-            outer.y
-        );
+        assert!(inner.x >= outer.x - 1e-9, "x {} < {}", inner.x, outer.x);
+        assert!(inner.y >= outer.y - 1e-9, "y {} < {}", inner.y, outer.y);
         assert!(
             inner.x + inner.width <= outer.x + outer.width + 1e-9,
             "right {} > {}",
@@ -1301,8 +1308,14 @@ mod tests {
         assert!(res.clamped_by_min_bounds);
         assert!(res.stage_size.width >= 380.0);
         assert!(res.stage_size.height >= 240.0);
-        assert_eq!(res.constrained_window_rect.width, res.stage_size.width + 210.0);
-        assert_eq!(res.constrained_window_rect.height, res.stage_size.height + 50.0);
+        assert_eq!(
+            res.constrained_window_rect.width,
+            res.stage_size.width + 210.0
+        );
+        assert_eq!(
+            res.constrained_window_rect.height,
+            res.stage_size.height + 50.0
+        );
     }
 
     #[test]

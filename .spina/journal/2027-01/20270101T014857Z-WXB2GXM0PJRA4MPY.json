@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "event_id": "20270101T014857Z-WXB2GXM0PJRA4MPY",
+  "idempotency_key": "sha256:017119237821e8715de408adc00707e30474a2a15a7cad70158f7620dae62995",
+  "kind": "ui_change",
+  "created_at": "2027-01-01T01:48:57.496Z",
+  "origin_tree_sha": "7f05a27036f89543bef6c6bded9d27c55a0b5c0f",
+  "origin_platforms": [
+    "macos",
+    "windows"
+  ],
+  "capability_ids": [
+    "UI-CIN-01"
+  ],
+  "summary": "Address Atia audit follow-ups across CI, Windows MpvNative, and Apple PlaybackSession",
+  "taxonomy": [
+    "flow_interaction"
+  ],
+  "spec_refs": [],
+  "required_platforms": [
+    "linux"
+  ],
+  "required_by_capability": {
+    "UI-CIN-01": [
+      "linux"
+    ]
+  },
+  "auto_exempt_platforms": {},
+  "input_blobs": {
+    "apps/apple/Sources/ScenaEngine/PlaybackSession.swift": "d156cab4323885a19a10894a97c43f342fb060f3e2bcfd0d0c21cd4c20b67a99",
+    "apps/windows/Services/MpvNative.cs": "446b118a2155bd77b8ce8a7612bc9a32040647852b7e210d774839032282cade"
+  },
+  "sla_tier": "P0-MVP",
+  "due_at": "2027-01-08T01:48:57.496Z"
+}

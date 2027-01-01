@@ -128,7 +128,7 @@ def collect_versions(root: Path) -> tuple[dict[str, str], dict[str, str]]:
         re.compile(r'Assembly\.GetName\(\)\.Version\?\.ToString\(\)\s*\?\?\s*"([0-9]+\.[0-9]+\.[0-9]+)"'),
         cli_cs,
         "CliRunner.cs fallback literals",
-        min_count=2,
+        min_count=3,
     )
     for idx, val in enumerate(cs_matches, start=1):
         versions[f"apps/windows/Services/CliRunner.cs fallback #{idx}"] = val
@@ -222,7 +222,7 @@ def bump_versions(root: Path, version: str, build: str) -> list[str]:
     updates.append(("apps/windows/Scena.Windows.csproj", csproj_new))
 
     cli_cs = _read(root, "apps/windows/Services/CliRunner.cs")
-    cli_cs_new = _replace_exact(CLIRUNNER_CS_RE, lambda m: f"{m.group(1)}{version}{m.group(3)}", cli_cs, "CliRunner.cs fallbacks", expected=2)
+    cli_cs_new = _replace_exact(CLIRUNNER_CS_RE, lambda m: f"{m.group(1)}{version}{m.group(3)}", cli_cs, "CliRunner.cs fallbacks", expected=3)
     updates.append(("apps/windows/Services/CliRunner.cs", cli_cs_new))
 
     updater_cs = _read(root, "apps/windows/Services/UpdateCheckerService.cs")

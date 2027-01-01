@@ -4,10 +4,6 @@ use regex::Regex;
 
 use crate::{civil_from_days, days_from_civil, validated_https_url};
 
-pub(crate) fn allowed_media_url(raw: &str, allow_local_file_urls: bool) -> Option<String> {
-    allowed_media_url_with_http(raw, allow_local_file_urls, false)
-}
-
 pub(crate) fn allowed_media_url_with_http(
     raw: &str,
     allow_local_file_urls: bool,

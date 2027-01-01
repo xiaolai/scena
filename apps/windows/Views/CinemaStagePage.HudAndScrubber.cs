@@ -94,7 +94,7 @@ public sealed partial class CinemaStagePage
     {
         double compactBp = Application.Current?.Resources.TryGetValue("ScenaSpaceCinemaCompactHudBreakpoint", out object? cObj) == true && cObj is double cVal ? cVal : 560.0;
         double wideBp = Application.Current?.Resources.TryGetValue("ScenaSpaceCinemaWideBreakpoint", out object? wObj) == true && wObj is double wVal ? wVal : 1040.0;
-        CinemaHudTier tier = WindowFitHelpers.ResolveCinemaHudTier(stageWidth, compactBp, wideBp);
+        CinemaHudTier tier = WindowFitGeometryHelper.ResolveCinemaHudTier(stageWidth, compactBp, wideBp);
         if (_appliedHudTier == tier)
         {
             return;

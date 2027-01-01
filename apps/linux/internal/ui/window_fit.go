@@ -403,6 +403,15 @@ func (mw *MainWindow) applyWindowTargetSize(w, h int32) {
 	mw.restoreResizableID = glib.TimeoutAdd(150, &mw.onRestoreResizable, 0)
 }
 
+// isEffectivelyMaximized guards against Wayland/Hyprland reporting maximized state on floating
+// windows that are substantially smaller than the monitor work area.
+func isEffectivelyMaximized(isMaximized bool, curW, curH int, workArea coreabi.WindowRect) bool {
+	if !isMaximized || curW <= 0 || curH <= 0 || workArea.Width <= 0 || workArea.Height <= 0 {
+		return false
+	}
+	return float64(curW) >= workArea.Width*0.95 && float64(curH) >= workArea.Height*0.95
+}
+
 func (mw *MainWindow) fitCinemaWindow(policy coreabi.WindowSizingPolicy, force bool, showOSD bool) {
 	if mw == nil || mw.Win == nil || mw.Cinema == nil || mw.windowFit == nil || mw.App == nil || mw.App.Kernel == nil {
 		return
@@ -416,21 +425,24 @@ func (mw *MainWindow) fitCinemaWindow(policy coreabi.WindowSizingPolicy, force b
 	}
 	collapsed := mw.SplitView == nil || mw.SplitView.GetCollapsed()
 	minW, minH := mw.windowFit.TargetMinSize(mw.activeRoute.Kind, mw.cinemaHasActiveVideo(), collapsed)
+	curW := int(mw.Win.GetWidth())
+	curH := int(mw.Win.GetHeight())
+	workArea := mw.readMonitorWorkArea()
 	in := windowFitInput{
 		Mode:           mw.App.Prefs.WindowAspectFitMode(),
 		RouteKind:      mw.activeRoute.Kind,
 		HasVideo:       mw.cinemaHasActiveVideo(),
 		IsPodcast:      mw.Cinema.activePodcastEpID != "",
 		IsFullscreen:   mw.Win.IsFullscreen(),
-		IsMaximized:    mw.Win.IsMaximized(),
+		IsMaximized:    isEffectivelyMaximized(mw.Win.IsMaximized(), curW, curH, workArea),
 		AspectOverride: mw.Cinema.aspectOverride,
 		VideoDW:        dims.DW,
 		VideoDH:        dims.DH,
 		RotationDeg:    dims.RotateDeg,
-		CurrentWidth:   int(mw.Win.GetWidth()),
-		CurrentHeight:  int(mw.Win.GetHeight()),
+		CurrentWidth:   curW,
+		CurrentHeight:  curH,
 		ChromeInsets:   mw.computeCurrentChromeInsets(),
-		WorkArea:       mw.readMonitorWorkArea(),
+		WorkArea:       workArea,
 		MinStageWidth:  minW,
 		MinStageHeight: minH,
 		Policy:         policy,
@@ -489,7 +501,7 @@ func (mw *MainWindow) onLeaveCinemaForWindowFit() {
 	restorePref := mw.App != nil && mw.App.Prefs != nil && mw.App.Prefs.RestoreWindowOnLeaveVideo()
 	if rw, rh, shouldRestore := mw.windowFit.PrepareLeaveVideo(restorePref); shouldRestore {
 		mw.updateCinemaMinSize()
-		if !mw.Win.IsFullscreen() && !mw.Win.IsMaximized() {
+		if !mw.Win.IsFullscreen() && !isEffectivelyMaximized(mw.Win.IsMaximized(), int(mw.Win.GetWidth()), int(mw.Win.GetHeight()), mw.readMonitorWorkArea()) {
 			mw.applyWindowTargetSize(int32(rw), int32(rh))
 		}
 		return

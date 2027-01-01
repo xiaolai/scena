@@ -202,3 +202,19 @@ func TestShouldUseCompactCinemaHUD(t *testing.T) {
 		t.Fatal("expected full HUD when stage width is unknown and not narrowMode")
 	}
 }
+
+func TestIsEffectivelyMaximized(t *testing.T) {
+	work := coreabi.WindowRect{X: 0, Y: 0, Width: 1600, Height: 900}
+	if isEffectivelyMaximized(false, 1600, 900, work) {
+		t.Fatal("expected false when GTK reports not maximized")
+	}
+	if isEffectivelyMaximized(true, 1356, 683, work) {
+		t.Fatal("expected floating 1356x683 window inside 1600x900 not treated as maximized")
+	}
+	if !isEffectivelyMaximized(true, 1600, 900, work) {
+		t.Fatal("expected full 1600x900 window treated as maximized")
+	}
+	if !isEffectivelyMaximized(true, 1540, 860, work) {
+		t.Fatal("expected >=95% work-area window treated as maximized")
+	}
+}

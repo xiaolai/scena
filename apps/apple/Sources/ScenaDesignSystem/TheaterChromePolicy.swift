@@ -156,6 +156,7 @@ public struct TheaterChromeOutput: Equatable, Sendable {
 public enum TheaterChromePolicy {
     public static let idleFadeThresholdSeconds: Double = 2.0
     public static let topEdgePeekHeight: CGFloat = ScenaTokens.Space.edgePeekZone
+    public static let topScrimHeight: CGFloat = ScenaTokens.Space.toolbarHeight * 2
 
     public static func isWebWatchURL(_ url: URL?) -> Bool {
         guard let url else { return false }

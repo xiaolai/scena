@@ -462,7 +462,7 @@ public struct MainShellView: View {
                             startPoint: .top,
                             endPoint: .bottom
                         )
-                        .frame(height: ScenaTokens.Space.toolbarHeight + ScenaTokens.Space.toolbarHeight)
+                        .frame(height: TheaterChromePolicy.topScrimHeight)
                         .frame(maxWidth: .infinity)
                         Spacer(minLength: ScenaTokens.Space.none)
                     }

@@ -8,7 +8,7 @@
   "platforms": {
     "linux": {
       "target": "x86_64-unknown-linux-gnu",
-      "artifact_sha256": "dc51f39dd4e3700eebc30657fb67cea92bf6fb90c871fa3f889a1c9d83370540",
+      "artifact_sha256": "0b9e56eb5471d993f7c860f8aac6f0532787997f70c0c342546518ccc54a41ab",
       "symbols": [
         "spina_kernel_abi_version",
         "spina_kernel_open",
@@ -23,7 +23,7 @@
     "macos": {
       "mode": "cabi-bytes",
       "target": "aarch64-apple-darwin",
-      "artifact_sha256": "0b73aa8e58f96a171ba0eece16a64c97fb01584fd158194f0df5877eb3e6e437",
+      "artifact_sha256": "dc04a6937b1f5b8bb627985ecc3b5dd0e16b3cde3786582c6e87828f1ae8c32f",
       "symbols": [
         "spina_kernel_abi_version",
         "spina_kernel_open",
@@ -37,7 +37,7 @@
     "windows": {
       "mode": "cabi-bytes",
       "target": "aarch64-pc-windows-msvc",
-      "artifact_sha256": "2b11c4ba59fbb326c969710407683a3dd481078303dc371f1dcd3c39e1e27bc6",
+      "artifact_sha256": "b0fa6808cd443e09556e5ce7d6720a199b4d032a1bb22ec86a2b6754167d4ff7",
       "symbols": [
         "spina_kernel_abi_version",
         "spina_kernel_open",

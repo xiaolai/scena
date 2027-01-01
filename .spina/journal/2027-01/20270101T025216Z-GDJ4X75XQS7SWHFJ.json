@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "event_id": "20270101T025216Z-GDJ4X75XQS7SWHFJ",
+  "idempotency_key": "sha256:b7c82888890a43fec08508818cae17aefe62f816309707e8f603f2c6f9758b27",
+  "kind": "ui_change",
+  "created_at": "2027-01-01T02:52:16.562Z",
+  "origin_tree_sha": "c2e87b0d5549fcf2bffdb38fbe223293ced29d08",
+  "origin_platforms": [
+    "linux",
+    "windows"
+  ],
+  "capability_ids": [
+    "UI-CIN-01",
+    "UI-SYS-01",
+    "UI-WCH-01"
+  ],
+  "summary": "Atia Wave 5 P1 follow-up: enforce libmpv pixel test under -RequireLibmpv, cancel duplicate pending CEF creates and close displaced browser handle, construct MiniPlayerWindow before detaching GPU surface, guard corrupt persisted bandwidth samples (#4128)",
+  "taxonomy": [
+    "flow_interaction"
+  ],
+  "spec_refs": [],
+  "required_platforms": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "required_by_capability": {
+    "UI-CIN-01": [
+      "linux",
+      "macos"
+    ],
+    "UI-SYS-01": [
+      "linux",
+      "macos"
+    ],
+    "UI-WCH-01": [
+      "macos",
+      "windows"
+    ]
+  },
+  "auto_exempt_platforms": {},
+  "input_blobs": {
+    "apps/linux/cef-helper/src/browser_pool.cpp": "aa98b2ae69daf38fd6a9ab2d92a6ce1a4c7b92556b4c62ffe68ee72f58cd483a",
+    "apps/linux/cef-helper/src/browser_pool.hpp": "6a64a59c1e9fb889b96df5f5690da50f9f72d9078b7e7d8518ebca5fee73c976",
+    "apps/windows/MainWindow.TrayAndWindow.cs": "86181afe0b7af61cffb414a2d5ded4dacb150122bc4756cfee6f5303961aa3d3",
+    "apps/windows/Services/BandwidthMemoryStore.cs": "0f504e887a69126f0bf22bebc895cd3c9388de8a590d35117e50f1a407607c73"
+  },
+  "sla_tier": "P0-MVP",
+  "due_at": "2027-01-08T02:52:16.562Z"
+}

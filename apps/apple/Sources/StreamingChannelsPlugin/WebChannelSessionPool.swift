@@ -241,6 +241,11 @@ public final class WebChannelSessionPool {
         set { applyDarkThemePreference(newValue) }
     }
 
+    public var allowBackgroundVideoAudio: Bool {
+        get { preferencesStore.allowBackgroundVideoAudio }
+        set { preferencesStore.allowBackgroundVideoAudio = newValue }
+    }
+
     public var liveWebViewCount: Int { sessionsByID.count }
     public var liveWebViewIDs: [String] { Array(sessionsByID.keys) }
 

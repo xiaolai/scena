@@ -39,31 +39,47 @@ private final class QuitProtectionHUDPanel: NSPanel {
         hasShadow = true
         hidesOnDeactivate = false
 
-        let effect = NSVisualEffectView()
-        effect.material = .hudWindow
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.wantsLayer = true
-        effect.layer?.cornerRadius = ScenaTokens.Radius.lg
-        effect.layer?.cornerCurve = .continuous
-        effect.layer?.masksToBounds = true
-        effect.layer?.borderWidth = 1
-        effect.layer?.borderColor = NSColor.separatorColor.withAlphaComponent(ScenaTokens.Opacity.hairline).cgColor
-
+        let container = NSView()
+        container.translatesAutoresizingMaskIntoConstraints = false
         label.font = .systemFont(ofSize: ScenaTokens.FontSize.body, weight: .medium)
         label.textColor = .labelColor
         label.alignment = .center
         label.translatesAutoresizingMaskIntoConstraints = false
-        effect.addSubview(label)
+        container.addSubview(label)
 
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: ScenaTokens.Space.lg),
-            label.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -ScenaTokens.Space.lg),
-            label.topAnchor.constraint(equalTo: effect.topAnchor, constant: ScenaTokens.Space.md),
-            label.bottomAnchor.constraint(equalTo: effect.bottomAnchor, constant: -ScenaTokens.Space.md)
+            label.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: ScenaTokens.Space.lg),
+            label.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -ScenaTokens.Space.lg),
+            label.topAnchor.constraint(equalTo: container.topAnchor, constant: ScenaTokens.Space.md),
+            label.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -ScenaTokens.Space.md)
         ])
 
-        contentView = effect
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = ScenaTokens.Radius.lg
+            glass.style = .regular
+            glass.contentView = container
+            contentView = glass
+        } else {
+            let effect = NSVisualEffectView()
+            effect.material = .hudWindow
+            effect.blendingMode = .behindWindow
+            effect.state = .active
+            effect.wantsLayer = true
+            effect.layer?.cornerRadius = ScenaTokens.Radius.lg
+            effect.layer?.cornerCurve = .continuous
+            effect.layer?.masksToBounds = true
+            effect.layer?.borderWidth = 1
+            effect.layer?.borderColor = NSColor.separatorColor.withAlphaComponent(ScenaTokens.Opacity.hairline).cgColor
+            effect.addSubview(container)
+            NSLayoutConstraint.activate([
+                container.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
+                container.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
+                container.topAnchor.constraint(equalTo: effect.topAnchor),
+                container.bottomAnchor.constraint(equalTo: effect.bottomAnchor)
+            ])
+            contentView = effect
+        }
     }
 
     func show(hint: String) {
@@ -390,7 +406,7 @@ struct ScenaSwiftUIApp: App {
             width: ScenaTokens.Space.miniDefaultWidth,
             height: ScenaTokens.Space.miniDefaultHeight
         )
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
         .windowLevel(miniPlayerAlwaysOnTop ? .floating : .normal)
 
         Settings {

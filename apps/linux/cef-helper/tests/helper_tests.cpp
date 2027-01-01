@@ -91,8 +91,23 @@ int main() {
     CHECK(!scena::policy::is_host_allowed("chrome://settings/", true, {"youtube.com"}, {}, {}));
     CHECK(!scena::policy::is_host_allowed("file:///etc/passwd", true, {"youtube.com"}, {}, {}));
     CHECK(scena::policy::is_host_allowed("about:blank", true, {"youtube.com"}, {}, {}));
-    CHECK(scena::policy::is_host_allowed("data:text/html,hi", false, {"youtube.com"}, {}, {}));
+    CHECK(!scena::policy::is_host_allowed("data:text/html,hi", false, {"youtube.com"}, {}, {}));
     CHECK(!scena::policy::is_host_allowed("data:text/html,hi", true, {"youtube.com"}, {}, {}));
+    CHECK(scena::policy::is_host_allowed("blob:https://www.youtube.com/123", false, {"youtube.com"}, {}, {}));
+    CHECK(scena::policy::common_auth_hosts().size() == 17);
+    const std::vector<std::string> expected_auth_hosts = {
+        "accounts.google.com", "accounts.youtube.com", "apis.google.com",
+        "gds.google.com", "consent.google.com", "myaccount.google.com",
+        "oauth2.googleapis.com", "ssl.gstatic.com", "gstatic.com",
+        "appleid.apple.com", "idmsa.apple.com", "login.microsoftonline.com",
+        "login.live.com", "graph.qq.com", "open.weixin.qq.com",
+        "ptlogin2.qq.com", "xui.ptlogin2.qq.com",
+    };
+    CHECK(scena::policy::common_auth_hosts() == expected_auth_hosts);
+    for (const auto& ah : expected_auth_hosts) {
+        CHECK(scena::policy::is_host_allowed("https://" + ah + "/", true, {"youtube.com"}, {}, {}));
+    }
+    CHECK(scena::policy::kMaxMediaPayloadBytes == 65536);
     CHECK(scena::policy::is_host_allowed("https://accounts.google.com/o/oauth2/auth", true, {"youtube.com"}, {}, {}));
     CHECK(scena::policy::is_host_allowed("https://oauth2.googleapis.com/token", true, {"youtube.com"}, {}, {}));
     CHECK(scena::policy::is_host_allowed("https://custom.example.org/", true, {"youtube.com"}, {}, {"custom.example.org"}));

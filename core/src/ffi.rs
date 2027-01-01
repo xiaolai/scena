@@ -7,9 +7,10 @@ use std::sync::{Arc, Mutex};
 use serde_json::{json, Value};
 
 use crate::dispatch::{self, envelope_err, envelope_ok};
-use crate::{ratings_cache, ratings_db, spina_defaults};
+use crate::{ratings_cache, ratings_db, spina_defaults, webchannel};
 
 pub const SPINA_KERNEL_ABI_VERSION: u32 = 1;
+const MAX_WEBCHANNEL_CACHE_ENTRIES: usize = 64;
 
 const STATUS_OK: i32 = 0;
 const STATUS_INVALID_ARG: i32 = 1;
@@ -23,11 +24,60 @@ pub struct SpinaBuf {
     pub cap: usize,
 }
 
+type WebChannelCacheKey = (String, [u8; 32]);
+
+#[derive(Default)]
+pub struct WebChannelCache {
+    entries: HashMap<WebChannelCacheKey, Arc<webchannel::CompiledWebChannel>>,
+    lru: VecDeque<WebChannelCacheKey>,
+}
+
+impl WebChannelCache {
+    pub fn get(&mut self, key: &WebChannelCacheKey) -> Option<Arc<webchannel::CompiledWebChannel>> {
+        let val = self.entries.get(key).cloned()?;
+        if let Some(pos) = self.lru.iter().position(|k| k == key) {
+            let moved = self.lru.remove(pos).expect("pos in bounds");
+            self.lru.push_back(moved);
+        }
+        Some(val)
+    }
+
+    pub fn insert(
+        &mut self,
+        key: WebChannelCacheKey,
+        compiled: Arc<webchannel::CompiledWebChannel>,
+    ) {
+        if let Some(pos) = self.lru.iter().position(|k| k == &key) {
+            self.lru.remove(pos);
+        }
+        while self.entries.len() >= MAX_WEBCHANNEL_CACHE_ENTRIES {
+            if let Some(oldest) = self.lru.pop_front() {
+                self.entries.remove(&oldest);
+            } else {
+                break;
+            }
+        }
+        self.lru.push_back(key.clone());
+        self.entries.insert(key, compiled);
+    }
+
+    #[cfg(test)]
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    #[cfg(test)]
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
 #[derive(Default)]
 pub struct KernelResources {
     pub ratings_caches: HashMap<String, Arc<Mutex<ratings_cache::CacheEntry>>>,
     pub imdb_readers: HashMap<String, Arc<Mutex<ratings_db::CachedReader>>>,
     pub exclusive_locks: HashMap<String, rusqlite::Connection>,
+    pub webchannel_cache: WebChannelCache,
 }
 
 struct KernelState {
@@ -390,11 +440,75 @@ pub unsafe extern "C" fn spina_kernel_close(handle: *mut SpinaKernelHandle) {
 /// - `buf` must either have a null `ptr` (or `cap == 0`) or be the exact, unaliased `SpinaBuf` returned by a `spina_kernel_*` call and not yet freed.
 #[no_mangle]
 pub unsafe extern "C" fn spina_buf_free(buf: SpinaBuf) {
+    unsafe { spina_buf_free_parts(buf.ptr, buf.len, buf.cap) };
+}
+
+/// Releases a buffer previously allocated by this library using flat scalar parts.
+///
+/// # Safety
+/// - `ptr` must either be null (or `cap == 0`) or be the exact, unaliased pointer returned in a `SpinaBuf` by a `spina_kernel_*` call with matching `len` and `cap`, and not yet freed.
+#[no_mangle]
+pub unsafe extern "C" fn spina_buf_free_parts(ptr: *mut u8, len: usize, cap: usize) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        if !buf.ptr.is_null() && buf.cap > 0 {
+        if !ptr.is_null() && cap > 0 && len <= cap {
             unsafe {
-                drop(Vec::from_raw_parts(buf.ptr, buf.len, buf.cap));
+                drop(Vec::from_raw_parts(ptr, len, cap));
             }
         }
     }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spina_buf_free_parts_handles_null_empty_and_allocated_buffers() {
+        unsafe {
+            spina_buf_free_parts(std::ptr::null_mut(), 0, 0);
+            spina_buf_free_parts(std::ptr::null_mut(), 10, 10);
+            spina_buf_free_parts(std::ptr::NonNull::<u8>::dangling().as_ptr(), 0, 0);
+        }
+
+        let mut handle: *mut SpinaKernelHandle = std::ptr::null_mut();
+        let mut out = empty_buf();
+        let rc = unsafe { spina_kernel_open(std::ptr::null(), 0, &mut handle, &mut out) };
+        assert_eq!(rc, STATUS_OK);
+        assert!(!out.ptr.is_null());
+        assert!(out.len > 0);
+        assert!(out.cap >= out.len);
+        unsafe {
+            spina_buf_free_parts(out.ptr, out.len, out.cap);
+            spina_kernel_close(handle);
+        }
+    }
+
+    #[test]
+    fn webchannel_cache_is_bounded_at_64_lru_entries() {
+        let mut cache = WebChannelCache::default();
+        for i in 0..65u8 {
+            let desc: webchannel::WebChannelDescriptor = serde_json::from_value(json!({
+                "id": format!("com.example.c{i}"),
+                "name": format!("Channel {i}"),
+                "homeURL": "https://example.com/",
+                "allowedHosts": ["example.com"]
+            }))
+            .unwrap();
+            let compiled = Arc::new(webchannel::CompiledWebChannel::new(desc));
+            cache.insert((format!("com.example.c{i}"), [i; 32]), compiled);
+            if i == 63 {
+                // Touch entry 0 right before capacity fills so entry 1 becomes oldest and is evicted first.
+                assert!(cache
+                    .get(&("com.example.c0".to_string(), [0u8; 32]))
+                    .is_some());
+            }
+        }
+        assert_eq!(cache.len(), MAX_WEBCHANNEL_CACHE_ENTRIES);
+        assert!(cache
+            .get(&("com.example.c0".to_string(), [0u8; 32]))
+            .is_some());
+        assert!(cache
+            .get(&("com.example.c1".to_string(), [1u8; 32]))
+            .is_none());
+    }
 }

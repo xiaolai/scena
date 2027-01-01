@@ -114,7 +114,15 @@ enum WatchHistoryThumbnailer {
         if let framePNG {
             return framePNG
         }
-        return await extractEmbeddedArtworkPNG(from: asset)
+        if let embedded = await extractEmbeddedArtworkPNG(from: asset) {
+            return embedded
+        }
+        // Fall back to bounded local-file-only ffmpeg (-protocol_whitelist file) for MKV/WebM.
+        return await FFmpegFrameExtractor.extractPNGData(
+            fileURL: url,
+            atSeconds: max(0, targetSec),
+            maxWidth: 480
+        )
     }
 
     nonisolated static func extractEmbeddedArtworkPNG(from asset: AVAsset) async -> Data? {

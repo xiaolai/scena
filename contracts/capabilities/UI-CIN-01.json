@@ -212,6 +212,7 @@
       "apps/apple/Sources/ScenaEngine/LibMPVBackendEvents.swift",
       "apps/apple/Sources/ScenaEngine/LibMPVBackendSurface.swift",
       "apps/apple/Sources/ScenaEngine/LibMPVLoader.swift",
+      "apps/apple/Sources/ScenaEngine/FFmpegFrameExtractor.swift",
       "apps/apple/Sources/ScenaEngine/LibMPVRenderBridge.swift",
       "apps/apple/Sources/ScenaEngine/MediaEngine.swift",
       "apps/apple/Sources/ScenaEngine/MediaModels.swift",

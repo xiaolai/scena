@@ -8,7 +8,7 @@ import WebChannelCore
 import WebKit
 
 @MainActor
-final class WebChannelCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+final class WebChannelCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     static let maxWebContentCrashRetries = 2
     static let crashBudgetDecaySeconds: TimeInterval = 60
     private static let authLoginPathTokens = ["/login", "/signin", "/ap/signin", "/auth"]
@@ -155,6 +155,11 @@ final class WebChannelCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate 
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
     ) {
+        if navigationAction.shouldPerformDownload {
+            webChannelLogger.warning("Blocked unsolicited download navigation for \(self.descriptor.id, privacy: .public)")
+            decisionHandler(.cancel)
+            return
+        }
         guard let url = navigationAction.request.url else {
             decisionHandler(.cancel)
             return
@@ -183,11 +188,36 @@ final class WebChannelCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate 
         decidePolicyFor navigationResponse: WKNavigationResponse,
         decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void
     ) {
+        if !navigationResponse.canShowMIMEType {
+            webChannelLogger.warning("Blocked unsupported MIME download for \(self.descriptor.id, privacy: .public): \(navigationResponse.response.mimeType ?? "unknown", privacy: .public)")
+            decisionHandler(.cancel)
+            return
+        }
         if navigationResponse.isForMainFrame,
            let httpResponse = navigationResponse.response as? HTTPURLResponse {
             handleMainFrameHTTPResponse(statusCode: httpResponse.statusCode, url: httpResponse.url)
         }
         decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+        download.cancel { _ in }
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
+        download.cancel { _ in }
+    }
+
+    func download(
+        _ download: WKDownload,
+        decideDestinationUsing response: URLResponse,
+        suggestedFilename: String,
+        completionHandler: @escaping @MainActor (URL?) -> Void
+    ) {
+        webChannelLogger.warning("Denied download destination for \(self.descriptor.id, privacy: .public): \(suggestedFilename, privacy: .public)")
+        completionHandler(nil)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

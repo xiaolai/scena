@@ -30,6 +30,30 @@ public enum PodcastEpisodeFilter: String, CaseIterable, Sendable, Identifiable {
     public var id: String { rawValue }
 }
 
+public struct PodcastChapter: Codable, Sendable, Equatable, Identifiable {
+    public let start: String
+    public let startSeconds: Double?
+    public let title: String
+    public let href: String?
+    public let image: String?
+
+    public var id: String { "\(start)::\(title)" }
+
+    public init(
+        start: String,
+        startSeconds: Double? = nil,
+        title: String,
+        href: String? = nil,
+        image: String? = nil
+    ) {
+        self.start = start
+        self.startSeconds = startSeconds
+        self.title = title
+        self.href = href
+        self.image = image
+    }
+}
+
 public struct PodcastEpisode: Codable, Sendable, Equatable, Identifiable {
     public let id: String
     public let showID: String
@@ -46,6 +70,9 @@ public struct PodcastEpisode: Codable, Sendable, Equatable, Identifiable {
     public var isPlayed: Bool
     public var showNotes: String?
     public var linkURL: String?
+    public var chapters: [PodcastChapter]?
+    public var chaptersURL: String?
+    public var chaptersType: String?
 
     public init(
         id: String? = nil,
@@ -62,7 +89,10 @@ public struct PodcastEpisode: Codable, Sendable, Equatable, Identifiable {
         resumeSeconds: Double = 0,
         isPlayed: Bool = false,
         showNotes: String? = nil,
-        linkURL: String? = nil
+        linkURL: String? = nil,
+        chapters: [PodcastChapter]? = nil,
+        chaptersURL: String? = nil,
+        chaptersType: String? = nil
     ) {
         self.id = id ?? Self.makeID(showID: showID, guid: guid)
         self.showID = showID
@@ -79,6 +109,9 @@ public struct PodcastEpisode: Codable, Sendable, Equatable, Identifiable {
         self.isPlayed = isPlayed
         self.showNotes = showNotes
         self.linkURL = linkURL
+        self.chapters = chapters
+        self.chaptersURL = chaptersURL
+        self.chaptersType = chaptersType
     }
 
     public static func makeID(showID: String, guid: String) -> String {

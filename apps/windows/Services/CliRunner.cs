@@ -32,7 +32,7 @@ public static class CliRunner
             or "--library-scan" or "--podcasts-list" or "--add-channel" or "--audio-devices"
             or "--refresh-imdb-ratings" or "--subscribe-podcast" or "--import-opml"
             or "--import-plugin" or "--remove-plugin" or "--run-wall-feeds"
-            or "plugin" or "channel";
+            or "plugin" or "channel" or "diagnostics";
     }
 
     private sealed record ParsedCliRequest(
@@ -186,6 +186,7 @@ public static class CliRunner
                 "--subscribe-podcast <url>", "--import-opml <path>", "--import-plugin <path>",
                 "--remove-plugin <id>", "--audio-devices", "--add-channel <name> <https-url>",
                 "--run-wall-feeds", "plugin list|enable|disable|import|remove", "channel list|enable|disable|import|remove",
+                "diagnostics export [--json]",
             ];
             WriteOutput(stdout, asJson, new { ok = true, commands }, string.Join(Environment.NewLine, commands));
             return 0;
@@ -230,6 +231,7 @@ public static class CliRunner
             "--run-wall-feeds" => HandleRunWallFeedsCommand(prefs, stdout, stderr, asJson),
             "plugin" => HandlePluginCommand(parsed.Positional, prefs, pluginHost, stdout, stderr, asJson),
             "channel" => HandleChannelCommand(parsed.Positional, kernel, channelsState, catalog, stdout, stderr, asJson),
+            "diagnostics" => HandleDiagnosticsCommand(parsed.Positional, kernel, prefs, channelsState, catalog, pluginHost, stdout, stderr, asJson),
             _ => FailUnknown(stderr, stdout, asJson, cmd),
         };
     }
@@ -238,6 +240,106 @@ public static class CliRunner
     {
         WriteError(stderr, stdout, asJson, $"Unknown CLI command: {cmd}");
         return 2;
+    }
+
+    private static (string RenderBackend, string? MpvRenderer, string? FallbackReason) ResolveDoctorRenderBackend(
+        bool mpvOk,
+        string? mpvErr,
+        bool forceSw,
+        D3D11CapabilityProbeResult d3dProbe)
+    {
+        if (!mpvOk)
+        {
+            return ("none", null, mpvErr ?? "libmpv-2.dll is unavailable.");
+        }
+        if (forceSw || !d3dProbe.Available)
+        {
+            var swDecision = D3D11GpuRenderer.ResolveBackendDecision(
+                forceSw,
+                d3dProbe.Available,
+                activeMpvRenderer: null,
+                d3d11Error: d3dProbe.Error);
+            return (swDecision.BackendId, null, swDecision.FallbackReason);
+        }
+        // D3D11 device probe succeeded, but gpu-next vs gpu is only confirmed once mpv creates a render context.
+        return ("d3d11-available", null, null);
+    }
+
+    private static int HandleDiagnosticsCommand(
+        List<string> args,
+        CoreKernelService kernel,
+        AppPreferencesStore prefs,
+        ChannelsStateService channelsState,
+        ChannelCatalogService catalog,
+        ExternalStdioPluginHost pluginHost,
+        TextWriter stdout,
+        TextWriter stderr,
+        bool asJson)
+    {
+        string action = args.Count > 1 ? args[1].ToLowerInvariant() : "export";
+        if (action != "export")
+        {
+            WriteError(stderr, stdout, asJson, $"Unknown diagnostics action: {action}. Expected: diagnostics export");
+            return 2;
+        }
+        bool mpvOk = MpvNative.TryProbeAvailability(out ulong mpvApi, out string? mpvErr);
+        bool forceSw = D3D11GpuRenderer.IsForceSoftwareRenderRequested();
+        var d3dProbe = MpvNative.ProbeD3D11RenderAvailability();
+        var (renderBackend, activeMpvRenderer, fallbackReason) = ResolveDoctorRenderBackend(mpvOk, mpvErr, forceSw, d3dProbe);
+        string? ytdlp = ExternalStdioPluginService.LocateBinary("yt-dlp");
+        string? ffmpeg = ExternalStdioPluginService.LocateBinary("ffmpeg");
+        var imdb = kernel.IsAvailable ? new RatingsService(kernel, prefs).GetIMDbStatus() : new IMDbStatusResult();
+        string version = typeof(CliRunner).Assembly.GetName().Version?.ToString() ?? "0.2.1";
+        var payload = new
+        {
+            schemaVersion = 1,
+            exportedAtUtc = DateTimeOffset.UtcNow.ToString("O"),
+            app = "Scena",
+            platform = "windows",
+            version,
+            architecture = RuntimeInformation.ProcessArchitecture.ToString(),
+            osDescription = RuntimeInformation.OSDescription,
+            doctor = new
+            {
+                healthy = kernel.IsAvailable && mpvOk,
+                renderBackend,
+                activeMpvRenderer,
+                renderFallbackReason = fallbackReason is null ? null : RotatingLogWriter.RedactSensitiveText(fallbackReason),
+                channelsCount = catalog.Channels.Count,
+                masterChannelsEnabled = channelsState.MasterEnabled,
+                pluginsRegistered = BuiltInPlugins.Length + pluginHost.DiscoveredPlugins.Count,
+                pluginDiscoveryErrors = pluginHost.DiscoveryErrors.Count,
+            },
+            core = new
+            {
+                available = kernel.IsAvailable,
+                abiVersion = kernel.AbiVersion,
+                libraryFile = kernel.ResolvedLibraryPath is null ? null : Path.GetFileName(kernel.ResolvedLibraryPath),
+                error = kernel.UnavailableReason is null ? null : RotatingLogWriter.RedactSensitiveText(kernel.UnavailableReason),
+            },
+            companionTools = new
+            {
+                libmpv = new
+                {
+                    available = mpvOk,
+                    apiVersion = mpvApi,
+                    libraryFile = MpvNative.ResolvedLibraryPath is null ? null : Path.GetFileName(MpvNative.ResolvedLibraryPath),
+                    error = mpvErr is null ? null : RotatingLogWriter.RedactSensitiveText(mpvErr),
+                },
+                ytDlp = new { available = ytdlp is not null },
+                ffmpeg = new { available = ffmpeg is not null },
+                imdb = new { available = imdb.Exists && imdb.RowCount > 0, rowCount = imdb.RowCount },
+            },
+            d3d11 = new
+            {
+                available = d3dProbe.Available,
+                featureLevel = D3D11GpuRenderer.FormatFeatureLevel(d3dProbe.FeatureLevel),
+                isHardwareAdapter = d3dProbe.IsHardwareAdapter,
+            },
+            recentLogTail = RotatingLogWriter.ReadRedactedTail(maxLines: 40),
+        };
+        WriteOutput(stdout, true, payload, string.Empty);
+        return 0;
     }
 
     private static int HandleDoctorCommand(
@@ -252,11 +354,7 @@ public static class CliRunner
         bool mpvOk = MpvNative.TryProbeAvailability(out ulong mpvApi, out string? mpvErr);
         bool forceSw = D3D11GpuRenderer.IsForceSoftwareRenderRequested();
         var d3dProbe = MpvNative.ProbeD3D11RenderAvailability();
-        var backendDecision = D3D11GpuRenderer.ResolveBackendDecision(
-            forceSw,
-            d3dProbe.Available,
-            activeMpvRenderer: MpvNative.MpvRenderRendererGpuNext,
-            d3d11Error: d3dProbe.Error);
+        var (renderBackend, activeMpvRenderer, fallbackReason) = ResolveDoctorRenderBackend(mpvOk, mpvErr, forceSw, d3dProbe);
         string? ytdlp = ExternalStdioPluginService.LocateBinary("yt-dlp");
         var imdb = kernel.IsAvailable ? new RatingsService(kernel, prefs).GetIMDbStatus() : new IMDbStatusResult();
         string version = typeof(CliRunner).Assembly.GetName().Version?.ToString() ?? "0.2.1";
@@ -277,8 +375,9 @@ public static class CliRunner
             d3d11RenderApiAvailable = d3dProbe.Available,
             d3d11FeatureLevel = D3D11GpuRenderer.FormatFeatureLevel(d3dProbe.FeatureLevel),
             d3d11Adapter = d3dProbe.AdapterName,
-            renderBackend = backendDecision.BackendId,
-            renderFallbackReason = backendDecision.FallbackReason,
+            activeMpvRenderer,
+            renderBackend,
+            renderFallbackReason = fallbackReason,
         };
         var extras = new
         {
@@ -316,7 +415,7 @@ public static class CliRunner
             }
             else
             {
-                stdout.WriteLine($"healthy={envelope.GetProperty("healthy").GetBoolean()} kernel={kernel.IsAvailable} abi={kernel.AbiVersion} mpv={mpvOk} render={backendDecision.BackendId} channels={catalog.Channels.Count} imdb={imdb.RowCount}");
+                stdout.WriteLine($"healthy={envelope.GetProperty("healthy").GetBoolean()} kernel={kernel.IsAvailable} abi={kernel.AbiVersion} mpv={mpvOk} render={renderBackend} channels={catalog.Channels.Count} imdb={imdb.RowCount}");
             }
             return 0;
         }
@@ -334,7 +433,7 @@ public static class CliRunner
             playbackBackend,
             extras,
         };
-        WriteOutput(stdout, asJson, fallbackPayload, $"healthy=false kernel=false mpv={mpvOk} render={backendDecision.BackendId} channels={catalog.Channels.Count} imdb={imdb.RowCount}");
+        WriteOutput(stdout, asJson, fallbackPayload, $"healthy=false kernel=false mpv={mpvOk} render={renderBackend} channels={catalog.Channels.Count} imdb={imdb.RowCount}");
         return 1;
     }
 

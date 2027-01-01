@@ -26,12 +26,13 @@ public enum PodcastHTTPClient {
     public static func fetchData(
         from url: URL,
         maxBytes: Int = PodcastFeedParser.maxFeedBytes,
-        configuration: URLSessionConfiguration? = nil
+        configuration: URLSessionConfiguration? = nil,
+        allowHTTP: Bool = false
     ) async throws -> Data {
-        guard PodcastFeedParser.validatedHTTPSURL(url.absoluteString) != nil else {
+        guard PodcastFeedParser.validatedFeedURL(url.absoluteString, allowHTTP: allowHTTP) != nil else {
             throw PodcastFeedError.insecureScheme(url.absoluteString)
         }
-        let fetcher = PodcastCappedDataFetcher(url: url, maxBytes: maxBytes, configuration: configuration)
+        let fetcher = PodcastCappedDataFetcher(url: url, maxBytes: maxBytes, configuration: configuration, allowHTTP: allowHTTP)
         return try await withTaskCancellationHandler {
             try await fetcher.run()
         } onCancel: {
@@ -39,17 +40,18 @@ public enum PodcastHTTPClient {
         }
     }
 
-    /// Synchronous wrapper over the exact same hardened HTTPS-only, redirect-checked,
+    /// Synchronous wrapper over the exact same hardened HTTPS-only (or opt-in HTTP), redirect-checked,
     /// size-capped fetcher for headless CLI invocations prior to AppKit startup.
     public static func fetchDataBlocking(
         from url: URL,
         maxBytes: Int = PodcastFeedParser.maxFeedBytes,
-        configuration: URLSessionConfiguration? = nil
+        configuration: URLSessionConfiguration? = nil,
+        allowHTTP: Bool = false
     ) throws -> Data {
-        guard PodcastFeedParser.validatedHTTPSURL(url.absoluteString) != nil else {
+        guard PodcastFeedParser.validatedFeedURL(url.absoluteString, allowHTTP: allowHTTP) != nil else {
             throw PodcastFeedError.insecureScheme(url.absoluteString)
         }
-        let fetcher = PodcastCappedDataFetcher(url: url, maxBytes: maxBytes, configuration: configuration)
+        let fetcher = PodcastCappedDataFetcher(url: url, maxBytes: maxBytes, configuration: configuration, allowHTTP: allowHTTP)
         return try fetcher.runBlocking()
     }
 }
@@ -58,6 +60,7 @@ private final class PodcastCappedDataFetcher: NSObject, URLSessionDataDelegate, 
     private let url: URL
     private let maxBytes: Int
     private let configuration: URLSessionConfiguration
+    private let allowHTTP: Bool
     private let lock = NSLock()
     private var buffer = Data()
     private var explicitError: Error?
@@ -68,9 +71,10 @@ private final class PodcastCappedDataFetcher: NSObject, URLSessionDataDelegate, 
     private var semaphore: DispatchSemaphore?
     private var blockingResult: Result<Data, Error>?
 
-    init(url: URL, maxBytes: Int, configuration: URLSessionConfiguration?) {
+    init(url: URL, maxBytes: Int, configuration: URLSessionConfiguration?, allowHTTP: Bool = false) {
         self.url = url
         self.maxBytes = max(1, maxBytes)
+        self.allowHTTP = allowHTTP
         if let configuration, let copy = configuration.copy() as? URLSessionConfiguration {
             self.configuration = copy
         } else {
@@ -177,7 +181,7 @@ private final class PodcastCappedDataFetcher: NSObject, URLSessionDataDelegate, 
         completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
         guard let target = request.url,
-              PodcastFeedParser.validatedHTTPSURL(target.absoluteString) != nil else {
+              PodcastFeedParser.validatedFeedURL(target.absoluteString, allowHTTP: allowHTTP) != nil else {
             let raw = request.url?.absoluteString ?? ""
             recordErrorAndCancel(PodcastHTTPError.insecureRedirect(raw), task: task)
             completionHandler(nil)

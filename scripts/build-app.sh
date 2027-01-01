@@ -15,6 +15,7 @@ NOTARIZE_KEY_ID="${SCENA_NOTARY_KEY_ID:-}"
 NOTARIZE_ISSUER="${SCENA_NOTARY_ISSUER:-}"
 WANT_NOTARIZE=0
 NO_NOTARIZE=0
+RELEASE_MODE=0
 BUNDLE_LIBMPV="${SCENA_BUNDLE_LIBMPV:-auto}"
 LIBMPV_SOURCE="${SCENA_LIBMPV_SOURCE:-/opt/homebrew/lib/libmpv.2.dylib}"
 
@@ -91,8 +92,12 @@ while [[ $# -gt 0 ]]; do
             BUNDLE_LIBMPV="0"
             shift
             ;;
+        --release)
+            RELEASE_MODE=1
+            shift
+            ;;
         *)
-            echo "ERROR: Unknown argument: $1 (supported: --no-sign, --notarize [profile], --no-notarize, --notarize-key <path>, --notarize-key-id <id>, --notarize-issuer <uuid>, --bundle-libmpv, --no-bundle-libmpv)" >&2
+            echo "ERROR: Unknown argument: $1 (supported: --release, --no-sign, --notarize [profile], --no-notarize, --notarize-key <path>, --notarize-key-id <id>, --notarize-issuer <uuid>, --bundle-libmpv, --no-bundle-libmpv)" >&2
             exit 2
             ;;
     esac
@@ -116,6 +121,17 @@ detect_notary_profile() {
 
 NOTARY_ARGS=()
 NOTARY_DESC=""
+if [[ "$RELEASE_MODE" -eq 1 ]]; then
+    if [[ "$NO_SIGN" == "1" ]]; then
+        echo "ERROR: --release cannot be combined with --no-sign; Developer ID signing is required." >&2
+        exit 2
+    fi
+    if [[ "$NO_NOTARIZE" -eq 1 ]]; then
+        echo "ERROR: --release cannot be combined with --no-notarize; notarization, stapler validation, and Gatekeeper checks are required." >&2
+        exit 2
+    fi
+    WANT_NOTARIZE=1
+fi
 if [[ "$NO_SIGN" == "1" && "$WANT_NOTARIZE" -eq 1 && "$NO_NOTARIZE" -eq 0 ]]; then
     echo "ERROR: --notarize cannot be combined with --no-sign (pass --no-notarize to skip notarization)." >&2
     exit 2
@@ -634,10 +650,14 @@ else
         rm -f "$NOTARY_ZIP"
         trap - EXIT
         xcrun stapler staple "$STAGE_APP"
+        xcrun stapler validate "$STAGE_APP"
         codesign --verify --deep --strict --verbose=2 "$STAGE_APP"
         spctl -a -vv --type execute "$STAGE_APP"
+    elif [[ "$RELEASE_MODE" -eq 1 ]]; then
+        echo "ERROR: --release requires notarization, xcrun stapler validate, and spctl verification." >&2
+        exit 1
     else
-        echo "NOTE: Notarization skipped (pass --notarize [profile], --notarize-key/--notarize-key-id/--notarize-issuer, or set SCENA_NOTARY_* for release builds)."
+        echo "NOTE: Notarization skipped (pass --release, --notarize [profile], --notarize-key/--notarize-key-id/--notarize-issuer, or set SCENA_NOTARY_* for release builds)."
     fi
 fi
 

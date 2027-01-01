@@ -97,6 +97,9 @@ public final class LibraryStore {
         self.appSupportDirOverride = appSupportDir
         thumbnailCache.countLimit = Self.thumbnailCountLimit
         thumbnailCache.totalCostLimit = Self.thumbnailCostLimitBytes
+        if let appSupportDir {
+            Self.configureDurationCache(supportDirectory: appSupportDir)
+        }
     }
 
     public func cachedThumbnail(for id: String, role: ArtworkRole = .poster) -> NSImage? {
@@ -134,6 +137,9 @@ public final class LibraryStore {
     public func attach(context: PluginHostContext) {
         self.context = context
         self.settingsStore = context.settingsStore
+        if let dir = resolvedAppSupportDir() {
+            Self.configureDurationCache(supportDirectory: dir)
+        }
         loadState()
         rescan()
     }

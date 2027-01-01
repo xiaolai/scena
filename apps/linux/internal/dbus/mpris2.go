@@ -1,6 +1,7 @@
 package dbus
 
 import (
+	"log/slog"
 	"sync"
 
 	"github.com/godbus/dbus/v5"
@@ -281,7 +282,11 @@ func StartMPRIS2(cb MPRISCallbacks) (*MPRISService, error) {
 }
 
 func (s *MPRISService) safeSetProp(iface, name string, val any) {
-	defer func() { _ = recover() }()
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Warn("dbus property update panic", "service", "mpris2", "iface", iface, "prop", name, "err", r)
+		}
+	}()
 	s.props.SetMust(iface, name, val)
 }
 

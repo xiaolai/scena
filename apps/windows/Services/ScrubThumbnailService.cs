@@ -13,6 +13,7 @@ public sealed class ScrubThumbnailService : IDisposable
     public const int DefaultMaxCacheEntries = 64;
     public const int DefaultThrottleMs = 120;
     public const int DefaultWidthPx = 160;
+    public const int MaxThumbnailBytes = 2 * 1024 * 1024;
 
     private sealed record CacheKey(string MediaPath, int BucketSeconds);
 
@@ -255,6 +256,8 @@ public sealed class ScrubThumbnailService : IDisposable
         psi.ArgumentList.Add("-hide_banner");
         psi.ArgumentList.Add("-loglevel");
         psi.ArgumentList.Add("error");
+        psi.ArgumentList.Add("-protocol_whitelist");
+        psi.ArgumentList.Add("file");
         psi.ArgumentList.Add("-ss");
         psi.ArgumentList.Add(seconds.ToString("0.###", CultureInfo.InvariantCulture));
         psi.ArgumentList.Add("-i");
@@ -280,9 +283,26 @@ public sealed class ScrubThumbnailService : IDisposable
         try
         {
             using var ms = new MemoryStream(16 * 1024);
-            Task drainErr = proc.StandardError.ReadToEndAsync(timeoutCts.Token);
-            Task copyOut = proc.StandardOutput.BaseStream.CopyToAsync(ms, timeoutCts.Token);
-            await Task.WhenAll(copyOut, drainErr).ConfigureAwait(false);
+            Task drainErr = DrainBoundedStderrAsync(proc.StandardError.BaseStream, timeoutCts.Token);
+            byte[] buffer = new byte[8192];
+            bool overflowed = false;
+            while (true)
+            {
+                int read = await proc.StandardOutput.BaseStream.ReadAsync(buffer.AsMemory(), timeoutCts.Token).ConfigureAwait(false);
+                if (read <= 0) break;
+                if (ms.Length + read > MaxThumbnailBytes)
+                {
+                    overflowed = true;
+                    break;
+                }
+                ms.Write(buffer, 0, read);
+            }
+            if (overflowed)
+            {
+                try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
+                return null;
+            }
+            await drainErr.ConfigureAwait(false);
             await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
             return proc.ExitCode == 0 && ms.Length > 0 ? ms.ToArray() : null;
         }
@@ -290,6 +310,15 @@ public sealed class ScrubThumbnailService : IDisposable
         {
             try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
             return null;
+        }
+    }
+
+    private static async Task DrainBoundedStderrAsync(Stream stderr, CancellationToken ct)
+    {
+        byte[] discard = new byte[4096];
+        while (await stderr.ReadAsync(discard.AsMemory(), ct).ConfigureAwait(false) > 0)
+        {
+            // Discard stderr bytes to avoid pipe-buffer deadlock without unbounded allocation.
         }
     }
 }

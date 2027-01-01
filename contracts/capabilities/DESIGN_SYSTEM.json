@@ -46,6 +46,7 @@
       "apps/apple/Sources/ScenaDesignSystem/RatingPillView.swift",
       "apps/apple/Sources/ScenaDesignSystem/ScenaIconPresence.swift",
       "apps/apple/Sources/ScenaDesignSystem/ScenaLocalized.swift",
+      "apps/apple/Sources/ScenaDesignSystem/ScenaLocalized+Wave2.swift",
       "apps/apple/Sources/ScenaDesignSystem/ScenaTokens.swift",
       "apps/apple/Sources/ScenaDesignSystem/TheaterChromePolicy.swift"
     ],

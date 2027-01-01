@@ -141,6 +141,8 @@ func NewCore(width, height int) (*Player, error) {
 	opts := [][2]string{
 		{"vo", "libmpv"},
 		{"hwdec", "vaapi,nvdec,vaapi-copy,nvdec-copy"},
+		{"tone-mapping", "bt.2446a"},
+		{"icc-profile-auto", "yes"},
 		{"keep-open", "yes"},
 		{"sid", "no"}, // Scena renders Rust-parsed subtitle overlay cleanly above video.
 		{"osd-level", "0"},
@@ -784,6 +786,19 @@ func (p *Player) RenderFrame(force bool) ([]byte, int, int, int, bool) {
 	out := make([]byte, stride*h)
 	copy(out, p.frameBuf)
 	return out, w, h, stride, true
+}
+
+func (p *Player) HwdecCurrent() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed || p.ctx == 0 {
+		return "none"
+	}
+	hw := p.getStringLocked("hwdec-current")
+	if hw == "" || hw == "no" {
+		return "none"
+	}
+	return hw
 }
 
 func (p *Player) Close() {

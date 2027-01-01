@@ -480,6 +480,9 @@ func (m *Manager) Start(plugin coreabi.DiscoveredPlugin) error {
 
 	cmd := exec.Command(exe)
 	cmd.Dir = plugin.PluginDir
+	cmd.Env = sanitizedPluginEnv()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Stderr = newCappedBuffer(MaxStderrBytes)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -535,13 +538,13 @@ func (m *Manager) Stop(pluginID string) error {
 	}
 	_ = mp.stdin.Close()
 	if mp.cmd.Process != nil {
-		_ = mp.cmd.Process.Signal(syscall.SIGTERM)
+		killProcessGroup(mp.cmd, syscall.SIGTERM)
 	}
 	select {
 	case <-mp.done:
 	case <-time.After(1500 * time.Millisecond):
 		if mp.cmd.Process != nil {
-			_ = mp.cmd.Process.Kill()
+			killProcessGroup(mp.cmd, syscall.SIGKILL)
 		}
 		<-mp.done
 	}

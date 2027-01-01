@@ -283,10 +283,22 @@ func TestPodcastDownloadStemAndExtAndDarkThemeHints(t *testing.T) {
 		Cookies: []coreabi.WebChannelDarkThemeCookieHint{
 			{Name: "PREF", Value: "f6=400", MergeSeparator: &sep, SkipIfContains: []string{"f6=400", "f6=40000"}},
 		},
-	})
+		LocalStorage: map[string]string{"theme": "dark"},
+	}, []string{"youtube.com"})
 	_ = scheme
 	if !containsSub(js, "f6=400") || !containsSub(js, "f6=40000") || !containsSub(js, `"&"`) {
 		t.Fatalf("expected MergeSeparator and SkipIfContains in dark theme JS, got %s", js)
+	}
+	if !containsSub(js, "; Secure") {
+		t.Fatalf("expected Secure cookie attribute in dark theme JS, got %s", js)
+	}
+	if !containsSub(js, `location.protocol!=='https:'`) || !containsSub(js, `"youtube.com"`) {
+		t.Fatalf("expected primary-host HTTPS guard in dark theme JS, got %s", js)
+	}
+	if _, emptyJS := buildDarkThemeHints(&coreabi.WebChannelDarkThemeConfig{
+		LocalStorage: map[string]string{"theme": "dark"},
+	}, nil); emptyJS != "" {
+		t.Fatalf("expected dark theme storage JS omitted when primaryHosts is empty, got %s", emptyJS)
 	}
 }
 

@@ -110,7 +110,7 @@ struct AudioFocusTests {
             )
         )
         #expect(TheaterKeyboardMonitor.mapEvent(sEvent, scope: .cinema) == .toggleSubtitles)
-        #expect(TheaterKeyboardMonitor.mapEvent(sEvent, scope: .miniPlayer) == nil)
+        #expect(TheaterKeyboardMonitor.mapEvent(sEvent, scope: .miniPlayer) == .toggleSubtitles)
 
         let digitEvent = try #require(
             NSEvent.keyEvent(
@@ -175,7 +175,7 @@ struct AudioFocusTests {
             )
         )
         #expect(TheaterKeyboardMonitor.mapEvent(upEvent, scope: .cinema) == .adjustVolume(0.05))
-        #expect(TheaterKeyboardMonitor.mapEvent(upEvent, scope: .miniPlayer) == nil)
+        #expect(TheaterKeyboardMonitor.mapEvent(upEvent, scope: .miniPlayer) == .adjustVolume(0.05))
     }
 
     @Test("PlayerLayerContainerView bounds single-click debounce and cancels on double-click")

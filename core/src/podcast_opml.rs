@@ -42,10 +42,10 @@ pub fn parse_opml(data: &[u8]) -> Result<Vec<OPMLSubscription>, CoreError> {
     let mut open_stack: Vec<String> = Vec::new();
 
     let mut handle_outline = |e: &BytesStart<'_>| -> Result<(), CoreError> {
-        if !e.name().as_ref().eq_ignore_ascii_case(b"outline") {
+        if !e.name().as_ref().eq_ignore_ascii_case("outline") {
             return Ok(());
         }
-        let raw_xml_url = attr_value(e, b"xmlUrl")?.unwrap_or_default();
+        let raw_xml_url = attr_value(e, "xmlUrl")?.unwrap_or_default();
         let Some(valid_feed) = validated_https_url(&raw_xml_url) else {
             return Ok(());
         };
@@ -53,9 +53,9 @@ pub fn parse_opml(data: &[u8]) -> Result<Vec<OPMLSubscription>, CoreError> {
         if !seen_feeds.insert(valid_feed_str.to_lowercase()) {
             return Ok(());
         }
-        let raw_title = match attr_value(e, b"title")? {
+        let raw_title = match attr_value(e, "title")? {
             Some(t) => t,
-            None => attr_value(e, b"text")?.unwrap_or_default(),
+            None => attr_value(e, "text")?.unwrap_or_default(),
         };
         let trimmed_title = raw_title.trim();
         let title = if trimmed_title.is_empty() {
@@ -66,7 +66,7 @@ pub fn parse_opml(data: &[u8]) -> Result<Vec<OPMLSubscription>, CoreError> {
         } else {
             trimmed_title.to_string()
         };
-        let website_url = attr_value(e, b"htmlUrl")?
+        let website_url = attr_value(e, "htmlUrl")?
             .and_then(|s| validated_https_url(&s))
             .map(|u| u.to_string());
         subscriptions.push(OPMLSubscription {
@@ -80,14 +80,14 @@ pub fn parse_opml(data: &[u8]) -> Result<Vec<OPMLSubscription>, CoreError> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) => {
-                open_stack.push(String::from_utf8_lossy(e.name().as_ref()).to_ascii_lowercase());
+                open_stack.push(e.name().as_ref().to_ascii_lowercase());
                 handle_outline(&e)?;
             }
             Ok(Event::Empty(e)) => {
                 handle_outline(&e)?;
             }
             Ok(Event::End(e)) => {
-                let name = String::from_utf8_lossy(e.name().as_ref()).to_ascii_lowercase();
+                let name = e.name().as_ref().to_ascii_lowercase();
                 if open_stack.last().map(String::as_str) == Some(name.as_str()) {
                     open_stack.pop();
                 }

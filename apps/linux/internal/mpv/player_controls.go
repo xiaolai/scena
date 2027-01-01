@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 )
 
 const (
@@ -359,6 +361,23 @@ func (s *BandwidthMemoryStore) EstimatedBitrateBps(host string, nowEpochSec floa
 func (s *BandwidthMemoryStore) updateLocked(key string, sampleBps float64, nowEpochSec float64) {
 	next := sampleBps
 	if existing, ok := s.samples[key]; ok && isBandwidthSampleFresh(existing, nowEpochSec) {
+		if k := coreabi.Shared(); k != nil && sampleBps >= 0 {
+			halfLife := -1.0 / math.Log2(1.0-EWMAAlpha)
+			if res, err := k.EstimateBandwidthBps(coreabi.BandwidthEstimateRequest{
+				PreviousBps:           existing.EWMABps,
+				ElapsedSeconds:        1.0,
+				HalfLifeSeconds:       halfLife,
+				SampleBytes:           uint64(math.Round(sampleBps)),
+				SampleDurationSeconds: 8.0,
+			}); err == nil && !math.IsNaN(res.EstimatedBps) && !math.IsInf(res.EstimatedBps, 0) && res.EstimatedBps > 0 {
+				next = res.EstimatedBps
+				s.samples[key] = bandwidthSample{
+					EWMABps:           next,
+					UpdatedAtEpochSec: nowEpochSec,
+				}
+				return
+			}
+		}
 		next = EWMAAlpha*sampleBps + (1.0-EWMAAlpha)*existing.EWMABps
 	}
 	s.samples[key] = bandwidthSample{

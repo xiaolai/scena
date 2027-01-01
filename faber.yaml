@@ -300,3 +300,43 @@ matrix:
     target: linux
     route: settings-tab-1
     theme: dark
+  windows-main-shell-dark:
+    target: windows
+    route: main-shell
+    theme: dark
+  windows-main-shell-light:
+    target: windows
+    route: main-shell
+    theme: light
+  windows-recently-enjoyed-dark:
+    target: windows
+    route: recently-enjoyed
+    theme: dark
+  windows-library-dark:
+    target: windows
+    route: library
+    theme: dark
+  windows-video-wall-dark:
+    target: windows
+    route: video-wall
+    theme: dark
+  windows-podcasts-dark:
+    target: windows
+    route: podcasts
+    theme: dark
+  windows-settings-general-dark:
+    target: windows
+    route: settings-tab-1
+    theme: dark
+  windows-settings-playback-dark:
+    target: windows
+    route: settings-tab-2
+    theme: dark
+  windows-settings-plugins-light:
+    target: windows
+    route: settings-tab-3
+    theme: light
+  windows-settings-tubewall-dark:
+    target: windows
+    route: settings-tab-4
+    theme: dark

@@ -49,6 +49,7 @@ type CinemaInspector struct {
 	sub2Drop    *gtk.DropDown
 	subPosScl   *gtk.Scale
 	subMargScl  *gtk.Scale
+	sub1OffLbl  *gtk.Label
 	sub2OffLbl  *gtk.Label
 	chapList    *gtk.ListBox
 	chapTimes   []float64
@@ -85,6 +86,9 @@ type CinemaInspector struct {
 	onSubSize      func(gtk.Range)
 	onSubPos       func(gtk.Range)
 	onSubMarg      func(gtk.Range)
+	onSub1Minus    func(gtk.Button)
+	onSub1Plus     func(gtk.Button)
+	onSub1Reset    func(gtk.Button)
 	onSub2Minus    func(gtk.Button)
 	onSub2Plus     func(gtk.Button)
 	onLoadSub1     func(gtk.Button)
@@ -700,6 +704,9 @@ func (ins *CinemaInspector) Refresh() {
 		}
 		ins.subMargScl.SetValue(float64(m))
 	}
+	if ins.sub1OffLbl != nil {
+		ins.sub1OffLbl.SetText(fmt.Sprintf("%+.1fs", snap.SubtitleOffsetSec))
+	}
 	if ins.sub2OffLbl != nil {
 		ins.sub2OffLbl.SetText(fmt.Sprintf("%+.1fs", snap.SecondarySubtitleOffsetSec))
 	}
@@ -764,7 +771,12 @@ func (ins *CinemaInspector) Refresh() {
 		if ins.cinema.player != nil {
 			w, h, codec := ins.cinema.player.VideoDimensions()
 			pSnap := ins.cinema.player.Snapshot()
-			ins.infoMeta.SetText(fmt.Sprintf("%dx%d · %s · %s", w, h, codec, formatClock(pSnap.Duration)))
+			backend := "pending"
+			if ins.cinema.surface != nil {
+				backend = ins.cinema.surface.RenderBackend()
+			}
+			hwdec := ins.cinema.player.HwdecCurrent()
+			ins.infoMeta.SetText(fmt.Sprintf("%dx%d · %s · %s · %s", w, h, codec, formatClock(pSnap.Duration), cinemaStageSubtitle(backend, hwdec)))
 		}
 	}
 	if ins.abLbl != nil {

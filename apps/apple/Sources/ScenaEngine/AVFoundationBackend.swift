@@ -70,6 +70,17 @@ public final class AVFoundationBackend: MediaEngine {
         }
     }
 
+    nonisolated public static func shouldFallbackToLibMPV(for url: URL?, httpStatusCode: Int?) -> Bool {
+        guard let url else { return false }
+        let scheme = url.scheme?.lowercased()
+        let supported = url.isFileURL || scheme == "http" || scheme == "https"
+        guard supported else { return false }
+        if let httpStatusCode, httpStatusCode >= 400 {
+            return false
+        }
+        return true
+    }
+
     nonisolated public static func shouldEmitPlaying(timeControlStatus: AVPlayer.TimeControlStatus) -> Bool {
         timeControlStatus == .playing
     }
@@ -196,13 +207,14 @@ public final class AVFoundationBackend: MediaEngine {
             Task { @MainActor [weak self] in
                 guard let self, self.player.currentItem === item else { return }
                 let statusCode = item.errorLog()?.events.last?.errorStatusCode
-                let outcome = Self.evaluateItemStatus(.failed, error: error, httpStatusCode: statusCode.flatMap { $0 != 0 ? abs($0) : nil })
+                let normalizedStatusCode = statusCode.flatMap { $0 != 0 ? abs($0) : nil }
+                let outcome = Self.evaluateItemStatus(.failed, error: error, httpStatusCode: normalizedStatusCode)
                 self.startupDeadlineTask?.cancel()
                 self.startupDeadlineTask = nil
                 self.clearBufferingFlag()
                 self.delegate?.engineDidUpdatePlaying(false)
                 if case .failed(let message) = outcome {
-                    if self.currentURL?.isFileURL == true {
+                    if Self.shouldFallbackToLibMPV(for: self.currentURL, httpStatusCode: normalizedStatusCode) {
                         self.delegate?.engineDidDetectUndecodableVideo(codec: message)
                     } else {
                         self.delegate?.engineDidEncounterError(message)
@@ -254,17 +266,18 @@ public final class AVFoundationBackend: MediaEngine {
         }
 
         let statusCode = item.errorLog()?.events.last?.errorStatusCode
+        let normalizedStatusCode = statusCode.flatMap { $0 != 0 ? abs($0) : nil }
         let outcome = Self.evaluateItemStatus(
             status,
             error: item.error,
-            httpStatusCode: statusCode.flatMap { $0 != 0 ? abs($0) : nil }
+            httpStatusCode: normalizedStatusCode
         )
         if case .failed(let message) = outcome {
             startupDeadlineTask?.cancel()
             startupDeadlineTask = nil
             clearBufferingFlag()
             delegate?.engineDidUpdatePlaying(false)
-            if currentURL?.isFileURL == true {
+            if Self.shouldFallbackToLibMPV(for: currentURL, httpStatusCode: normalizedStatusCode) {
                 delegate?.engineDidDetectUndecodableVideo(codec: message)
             } else {
                 delegate?.engineDidEncounterError(message)
@@ -279,16 +292,17 @@ public final class AVFoundationBackend: MediaEngine {
         pendingStartAt = nil
 
         let statusCode = item.errorLog()?.events.last?.errorStatusCode
+        let normalizedStatusCode = statusCode.flatMap { $0 != 0 ? abs($0) : nil }
         let outcome = Self.evaluateItemStatus(
             status,
             error: item.error,
-            httpStatusCode: statusCode.flatMap { $0 != 0 ? abs($0) : nil }
+            httpStatusCode: normalizedStatusCode
         )
         guard outcome == .ready else {
             pendingAutoPlay = false
             delegate?.engineDidUpdatePlaying(false)
             if case .failed(let message) = outcome {
-                if currentURL?.isFileURL == true {
+                if Self.shouldFallbackToLibMPV(for: currentURL, httpStatusCode: normalizedStatusCode) {
                     delegate?.engineDidDetectUndecodableVideo(codec: message)
                 } else {
                     delegate?.engineDidEncounterError(message)

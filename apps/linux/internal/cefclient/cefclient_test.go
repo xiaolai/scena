@@ -203,3 +203,65 @@ func TestFullscreenEventDispatchAndExitCommand(t *testing.T) {
 	}
 	<-done
 }
+
+type fakeDirEntry struct {
+	name string
+}
+
+func (d fakeDirEntry) Name() string               { return d.name }
+func (d fakeDirEntry) IsDir() bool                { return true }
+func (d fakeDirEntry) Type() os.FileMode          { return os.ModeDir }
+func (d fakeDirEntry) Info() (os.FileInfo, error) { return nil, os.ErrNotExist }
+
+func TestWidevineFlatpakSnapAndEdgeCandidatePaths(t *testing.T) {
+	home := "/home/tester"
+	fakeTree := map[string][]os.DirEntry{
+		filepath.Join(home, ".var/app/org.mozilla.firefox/.mozilla/firefox"): {
+			fakeDirEntry{name: "abc.default-release"},
+		},
+		filepath.Join(home, ".var/app/org.mozilla.firefox/.mozilla/firefox/abc.default-release/gmp-widevinecdm"): {
+			fakeDirEntry{name: "4.10.2891.0"},
+		},
+		filepath.Join(home, "snap/firefox/common/.mozilla/firefox"): {
+			fakeDirEntry{name: "xyz.default"},
+		},
+		filepath.Join(home, "snap/firefox/common/.mozilla/firefox/xyz.default/gmp-widevinecdm"): {
+			fakeDirEntry{name: "4.10.2891.0"},
+		},
+		filepath.Join(home, ".var/app/com.google.Chrome/config/google-chrome/WidevineCdm"): {
+			fakeDirEntry{name: "4.10.2891.0"},
+		},
+		filepath.Join(home, "snap/chromium/common/chromium/WidevineCdm"): {
+			fakeDirEntry{name: "4.10.2891.0"},
+		},
+	}
+	readDir := func(p string) ([]os.DirEntry, error) {
+		if entries, ok := fakeTree[p]; ok {
+			return entries, nil
+		}
+		return nil, os.ErrNotExist
+	}
+	cands := candidatePathsForHome(home, "", "", readDir)
+	has := func(dir string) bool {
+		for _, c := range cands {
+			if c.Dir == dir {
+				return true
+			}
+		}
+		return false
+	}
+	wantDirs := []string{
+		"/opt/microsoft/msedge/WidevineCdm",
+		filepath.Join(home, ".config/microsoft-edge/WidevineCdm"),
+		filepath.Join(home, ".var/app/com.google.Chrome/config/google-chrome/WidevineCdm/4.10.2891.0"),
+		filepath.Join(home, ".var/app/com.microsoft.Edge/config/microsoft-edge/WidevineCdm"),
+		filepath.Join(home, ".var/app/org.mozilla.firefox/.mozilla/firefox/abc.default-release/gmp-widevinecdm/4.10.2891.0"),
+		filepath.Join(home, "snap/firefox/common/.mozilla/firefox/xyz.default/gmp-widevinecdm/4.10.2891.0"),
+		filepath.Join(home, "snap/chromium/common/chromium/WidevineCdm/4.10.2891.0"),
+	}
+	for _, wd := range wantDirs {
+		if !has(wd) {
+			t.Errorf("missing expected Widevine candidate dir: %s", wd)
+		}
+	}
+}

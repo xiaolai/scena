@@ -70,7 +70,7 @@ func TestLinuxUIAllStringsLocalized(t *testing.T) {
 		"%d": true, "%.1f": true, "%.0f%%": true, "%+.0f": true, "%+.1fs": true, "%+dms": true,
 		"%.0fs": true, "%dpx": true, "18px": true,
 		"%dm": true, "%s · %s": true, "%s · %s · %s": true, "%s / %s": true, "%s %d%%": true,
-		"%s %.1f": true, "%dx%d · %s · %s": true, "%s → %s": true, "@ %s · %s": true,
+		"%s %.1f": true, "%dx%d · %s · %s": true, "%dx%d · %s · %s · %s": true, "%s %+.1fs": true, "%s → %s": true, "@ %s · %s": true,
 		"libmpv · opengl · hwdec=vaapi/nvdec":  true,
 		"libmpv · sw · hwdec=vaapi/nvdec":      true,
 		"libmpv · pending · hwdec=vaapi/nvdec": true,

@@ -106,6 +106,7 @@ func (v *CinemaView) ApplySubtitleStyle() {
 			snap.SubtitlePosPercent,
 			snap.SubtitleMarginPx,
 		)
+		v.player.SetSubtitleDelay(snap.SubtitleOffsetSec)
 	}
 }
 

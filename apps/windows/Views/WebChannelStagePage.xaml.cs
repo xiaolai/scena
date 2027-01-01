@@ -22,6 +22,8 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
         public CoreWebView2Environment? Env { get; set; }
         public List<AuthPopupWindow> AuthPopups { get; } = [];
         public global::Windows.Foundation.TypedEventHandler<CoreWebView2, CoreWebView2NavigationStartingEventArgs>? NavigationStartingHandler { get; set; }
+        public global::Windows.Foundation.TypedEventHandler<CoreWebView2, CoreWebView2NavigationStartingEventArgs>? FrameNavigationStartingHandler { get; set; }
+        public global::Windows.Foundation.TypedEventHandler<CoreWebView2, CoreWebView2DownloadStartingEventArgs>? DownloadStartingHandler { get; set; }
         public global::Windows.Foundation.TypedEventHandler<CoreWebView2, CoreWebView2NavigationCompletedEventArgs>? NavigationCompletedHandler { get; set; }
         public global::Windows.Foundation.TypedEventHandler<CoreWebView2, CoreWebView2NewWindowRequestedEventArgs>? NewWindowRequestedHandler { get; set; }
         public global::Windows.Foundation.TypedEventHandler<CoreWebView2, CoreWebView2WebMessageReceivedEventArgs>? WebMessageReceivedHandler { get; set; }
@@ -99,7 +101,11 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
             if (host.WebView.CoreWebView2 is { } core)
             {
                 bool isActive = ReferenceEquals(ViewModel.ActiveSession, session);
-                core.IsMuted = WebChannelAudioPolicy.ResolveEffectiveMute(session.IsMuted, isActive);
+                core.IsMuted = WebChannelAudioPolicy.ResolveEffectiveMute(
+                    session.IsMuted,
+                    isActive,
+                    session.Channel,
+                    App.Services.Preferences.Current.WebChannelBackgroundAudio);
             }
         }
         catch { }
@@ -123,12 +129,20 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
     private void PauseAndMuteOtherSessions(string activePluginId)
     {
         bool changed = false;
+        bool allowVideoBg = App.Services.Preferences.Current.WebChannelBackgroundAudio;
         foreach (string key in ViewModel.GetKeysMostRecentFirst())
         {
             if (string.Equals(key, activePluginId, StringComparison.OrdinalIgnoreCase)) continue;
             if (!ViewModel.TryGetSession(key, out var other) || other is null || other.TornDown) continue;
-            if (other.IsPlaying) changed = true;
-            PauseSessionMedia(other);
+            if (WebChannelAudioPolicy.ShouldPauseOnSwitch(other.Channel, allowVideoBg))
+            {
+                if (other.IsPlaying) changed = true;
+                PauseSessionMedia(other);
+            }
+            else
+            {
+                ApplyMuteToSession(other);
+            }
             ReleaseSessionFullscreen(other, requestScriptExit: true);
             if (TryGetHost(other, out var host))
             {
@@ -674,6 +688,13 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
             await host.WebView.EnsureCoreWebView2Async(env);
             if (session.TornDown) { try { host.WebView.Close(); } catch { } return; }
             var core = host.WebView.CoreWebView2;
+#if DEBUG
+            core.Settings.AreDevToolsEnabled = true;
+#else
+            core.Settings.AreDevToolsEnabled = false;
+#endif
+            core.Settings.AreHostObjectsAllowed = false;
+            core.Settings.IsStatusBarEnabled = false;
 
             AttachHandlers(session, host, core);
 

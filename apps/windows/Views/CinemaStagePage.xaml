@@ -407,7 +407,7 @@
                                    Foreground="{ThemeResource ScenaBrushSubtitleShadow}"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
-                                   Margin="1,2,-1,-2"
+                                   Margin="{StaticResource ScenaThicknessSubtitleShadowOffset}"
                                    Visibility="Collapsed" />
                         <TextBlock x:Name="TopSecondarySubtitleText"
                                    Text="{x:Bind ViewModel.SecondarySubtitleText, Mode=OneWay}"
@@ -436,7 +436,7 @@
                                    Foreground="{ThemeResource ScenaBrushSubtitleShadow}"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
-                                   Margin="1,2,-1,-2"
+                                   Margin="{StaticResource ScenaThicknessSubtitleShadowOffset}"
                                    Visibility="Collapsed" />
                         <TextBlock x:Name="TopPrimarySubtitleText"
                                    Text="{x:Bind ViewModel.PrimarySubtitleText, Mode=OneWay}"
@@ -465,7 +465,7 @@
                                    Foreground="{ThemeResource ScenaBrushSubtitleShadow}"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
-                                   Margin="1,2,-1,-2"
+                                   Margin="{StaticResource ScenaThicknessSubtitleShadowOffset}"
                                    Visibility="Collapsed" />
                         <TextBlock x:Name="TopStackedSecondaryText"
                                    Text="{x:Bind ViewModel.SecondarySubtitleText, Mode=OneWay}"
@@ -500,7 +500,7 @@
                                    Foreground="{ThemeResource ScenaBrushSubtitleShadow}"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
-                                   Margin="1,2,-1,-2"
+                                   Margin="{StaticResource ScenaThicknessSubtitleShadowOffset}"
                                    Visibility="Collapsed" />
                         <TextBlock x:Name="PrimarySubtitleTextBlock"
                                    Text="{x:Bind ViewModel.PrimarySubtitleText, Mode=OneWay}"
@@ -518,7 +518,7 @@
                                    Foreground="{ThemeResource ScenaBrushSubtitleShadow}"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
-                                   Margin="1,2,-1,-2"
+                                   Margin="{StaticResource ScenaThicknessSubtitleShadowOffset}"
                                    Visibility="Collapsed" />
                         <TextBlock x:Name="SecondarySubtitleTextBlock"
                                    Text="{x:Bind ViewModel.SecondarySubtitleText, Mode=OneWay}"

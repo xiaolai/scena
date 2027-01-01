@@ -10,12 +10,106 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 )
 
-const MaxResponseBytes = 4 * 1024 * 1024
+const (
+	MaxResponseBytes = 4 * 1024 * 1024
+	MaxStderrBytes   = 256 * 1024
+)
+
+var allowedPluginEnvKeys = []string{
+	"PATH",
+	"HOME",
+	"LANG",
+	"LC_ALL",
+	"LC_CTYPE",
+	"TMPDIR",
+	"XDG_CONFIG_HOME",
+	"XDG_DATA_HOME",
+	"XDG_CACHE_HOME",
+	"XDG_RUNTIME_DIR",
+	"SSL_CERT_FILE",
+	"SSL_CERT_DIR",
+	"HTTP_PROXY",
+	"HTTPS_PROXY",
+	"NO_PROXY",
+	"http_proxy",
+	"https_proxy",
+	"no_proxy",
+}
+
+func sanitizedPluginEnv() []string {
+	env := make([]string, 0, len(allowedPluginEnvKeys))
+	for _, k := range allowedPluginEnvKeys {
+		if v, ok := os.LookupEnv(k); ok {
+			env = append(env, k+"="+v)
+		}
+	}
+	return env
+}
+
+// cappedBuffer bounds captured stderr to MaxStderrBytes without allocating unbounded memory.
+type cappedBuffer struct {
+	mu        sync.Mutex
+	buf       bytes.Buffer
+	limit     int
+	truncated bool
+}
+
+func newCappedBuffer(limit int) *cappedBuffer {
+	if limit <= 0 {
+		limit = MaxStderrBytes
+	}
+	return &cappedBuffer{limit: limit}
+}
+
+func (b *cappedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	origLen := len(p)
+	rem := b.limit - b.buf.Len()
+	if rem > 0 {
+		if len(p) > rem {
+			_, _ = b.buf.Write(p[:rem])
+			b.truncated = true
+		} else {
+			_, _ = b.buf.Write(p)
+		}
+	} else if len(p) > 0 {
+		b.truncated = true
+	}
+	return origLen, nil
+}
+
+func (b *cappedBuffer) Len() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Len()
+}
+
+func (b *cappedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.truncated {
+		return strings.TrimSpace(b.buf.String()) + " [stderr truncated]"
+	}
+	return b.buf.String()
+}
+
+func killProcessGroup(cmd *exec.Cmd, sig syscall.Signal) {
+	if cmd == nil || cmd.Process == nil || cmd.Process.Pid <= 0 {
+		return
+	}
+	if err := syscall.Kill(-cmd.Process.Pid, sig); err != nil && !errors.Is(err, syscall.ESRCH) {
+		_ = cmd.Process.Signal(sig)
+	}
+}
 
 // Request encodes a JSON-RPC 2.0 request sent over stdin to an external plugin.
 type Request struct {
@@ -69,12 +163,32 @@ type ResolveResult struct {
 	Overlay      *HeatOverlay      `json:"overlay,omitempty"`
 }
 
-// LocateYtDlpExecutable discovers plugins/yt-dlp/bin/scena-ytdlp cleanly.
+// LocateYtDlpExecutable discovers plugins/yt-dlp/bin/scena-ytdlp from executable-adjacent bundle paths.
+// SCENA_YTDLP_PLUGIN and parent-directory walks are gated to dev builds and go test.
 func LocateYtDlpExecutable() string {
-	if env := os.Getenv("SCENA_YTDLP_PLUGIN"); env != "" {
-		if st, err := os.Stat(env); err == nil && !st.IsDir() {
-			return env
+	allowDev := devOverridesAllowed()
+	if allowDev {
+		if env := os.Getenv("SCENA_YTDLP_PLUGIN"); env != "" {
+			if st, err := os.Stat(env); err == nil && !st.IsDir() {
+				return env
+			}
 		}
+	}
+	if exe, err := os.Executable(); err == nil {
+		dir := filepath.Dir(exe)
+		bundleCandidates := []string{
+			filepath.Join(dir, "plugins", "yt-dlp", "bin", "scena-ytdlp"),
+			filepath.Join(dir, "..", "lib", "scena", "plugins", "yt-dlp", "bin", "scena-ytdlp"),
+			filepath.Join(dir, "..", "share", "scena", "plugins", "yt-dlp", "bin", "scena-ytdlp"),
+		}
+		for _, cand := range bundleCandidates {
+			if st, err := os.Stat(cand); err == nil && !st.IsDir() {
+				return cand
+			}
+		}
+	}
+	if !allowDev {
+		return ""
 	}
 	roots := make([]string, 0, 2)
 	if exe, err := os.Executable(); err == nil {
@@ -138,20 +252,27 @@ func CallWithKernel(ctx context.Context, k *coreabi.Kernel, executable, method s
 		reqBytes = append(reqBytes, '\n')
 	}
 	cmd := exec.CommandContext(ctx, executable)
+	cmd.Env = sanitizedPluginEnv()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		killProcessGroup(cmd, syscall.SIGKILL)
+		return nil
+	}
+	cmd.WaitDelay = 2 * time.Second
 	cmd.Stdin = bytes.NewReader(reqBytes)
 	stdoutPipe, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
 	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
+	stderr := newCappedBuffer(MaxStderrBytes)
+	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("plugin %s failed to start: %w", filepath.Base(executable), err)
 	}
 	// Stream with strict cap so oversized stdout is rejected BEFORE unbounded buffering.
 	rawOut, readErr := io.ReadAll(io.LimitReader(stdoutPipe, MaxResponseBytes+1))
 	if len(rawOut) > MaxResponseBytes {
-		_ = cmd.Process.Kill()
+		killProcessGroup(cmd, syscall.SIGKILL)
 		_ = cmd.Wait()
 		return nil, fmt.Errorf("plugin response exceeded %d bytes", MaxResponseBytes)
 	}

@@ -8,9 +8,12 @@ CLAUDE.md
 # Build & macOS artifacts
 .build/
 build/
+apps/linux/build/
 .faber/
 .DS_Store
 *.swiftpm/
+__pycache__/
+*.py[cod]
 core/target/
 core/**/*.dylib
 core/**/*.so

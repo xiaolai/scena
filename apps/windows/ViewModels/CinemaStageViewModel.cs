@@ -440,6 +440,10 @@ public sealed partial class CinemaStageViewModel : ObservableObject
             if (SetProperty(ref _primarySubOffsetSeconds, clamped))
             {
                 OnPropertyChanged(nameof(PrimarySubOffsetLabel));
+                if (_primaryEmbeddedTrackId is > 0)
+                {
+                    _services.CinemaPlayer.SetSubtitleDelay(clamped);
+                }
                 UpdateActiveSubtitles(PositionSeconds);
             }
         }
@@ -456,6 +460,10 @@ public sealed partial class CinemaStageViewModel : ObservableObject
             if (SetProperty(ref _secondarySubOffsetSeconds, clamped))
             {
                 OnPropertyChanged(nameof(SecondarySubOffsetLabel));
+                if (_secondaryEmbeddedTrackId is > 0)
+                {
+                    _services.CinemaPlayer.SetSecondarySubtitleDelay(clamped);
+                }
                 UpdateActiveSubtitles(PositionSeconds);
             }
         }

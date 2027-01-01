@@ -2,9 +2,11 @@ package coreabi
 
 import (
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -284,5 +286,71 @@ func TestContractShapesAndBoolPreservation(t *testing.T) {
 	}
 	if !res.Found || res.Record == nil || res.Record.Rating != 7.9 || res.Record.Votes != 750000 {
 		t.Fatalf("unexpected IMDbLookupResult: %+v", res)
+	}
+}
+
+func TestWave2BufFreePartsNewOpsAndConcurrentDispatch(t *testing.T) {
+	libPath := ResolveLibraryPath()
+	if libPath == "" {
+		t.Skip("libscena_core.so not built yet")
+	}
+	k, err := Open(libPath, `{"platform":"linux"}`)
+	if err != nil {
+		t.Fatalf("Open(%s): %v", libPath, err)
+	}
+	defer k.Close()
+
+	if !k.HasBufFreeParts() {
+		t.Fatalf("expected spina_buf_free_parts symbol resolved in %s", libPath)
+	}
+
+	ord, err := k.CompareSemver("v0.2.0-beta", "0.2.0")
+	if err != nil || ord != -1 {
+		t.Fatalf("CompareSemver(beta, release) = (%d, %v), want (-1, nil)", ord, err)
+	}
+	if ord, err := k.CompareSemver("v1.2.0", "1.1.9+build.1"); err != nil || ord != 1 {
+		t.Fatalf("CompareSemver(1.2.0, 1.1.9) = (%d, %v), want (1, nil)", ord, err)
+	}
+
+	okURL, err := k.ValidateReleaseURL("https://github.com/xiaolai/scena/releases/tag/v0.2.1")
+	if err != nil || !okURL.Valid || okURL.NormalizedURL == "" {
+		t.Fatalf("ValidateReleaseURL(valid) = (%+v, %v)", okURL, err)
+	}
+	badURL, err := k.ValidateReleaseURL("https://github.com/xiaolai/scena/releases/../evil")
+	if err != nil || badURL.Valid || badURL.Reason == "" {
+		t.Fatalf("ValidateReleaseURL(bad) = (%+v, %v)", badURL, err)
+	}
+
+	bw, err := k.EstimateBandwidthBps(BandwidthEstimateRequest{
+		PreviousBps:           1_000_000,
+		ElapsedSeconds:        10,
+		HalfLifeSeconds:       10,
+		SampleBytes:           375_000,
+		SampleDurationSeconds: 1,
+	})
+	if err != nil || math.Abs(bw.Alpha-0.5) > 1e-9 || math.Abs(bw.EstimatedBps-2_000_000) > 1.0 {
+		t.Fatalf("EstimateBandwidthBps = (%+v, %v), want alpha=0.5 est=2000000", bw, err)
+	}
+
+	// Verify concurrent Dispatch calls succeed safely under sync.RWMutex RLock.
+	var wg sync.WaitGroup
+	errCh := make(chan error, 8)
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			for j := 0; j < 20; j++ {
+				if _, dErr := k.CompareSemver("0.2.0", "0.2.1"); dErr != nil {
+					errCh <- dErr
+					return
+				}
+			}
+			_ = idx
+		}(i)
+	}
+	wg.Wait()
+	close(errCh)
+	for e := range errCh {
+		t.Fatalf("concurrent Dispatch failed: %v", e)
 	}
 }

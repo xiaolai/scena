@@ -249,12 +249,48 @@ func removeChannelCLI(id string, asJSON bool) int {
 	return 0
 }
 
+func runDiagnosticsCLI(args []string, asJSON bool) int {
+	if len(args) == 0 || args[0] != "export" {
+		printCLIError(fmt.Sprintf("usage: %s diagnostics export [--output <path>] [--json]", cliBinaryName()), asJSON)
+		return 2
+	}
+	outPath := ""
+	for i := 1; i < len(args); i++ {
+		if (args[i] == "--output" || args[i] == "-o") && i+1 < len(args) {
+			outPath = strings.TrimSpace(args[i+1])
+			i++
+		}
+	}
+	bundle, err := ExportDiagnosticsBundle(outPath)
+	if err != nil {
+		printCLIError(err.Error(), asJSON)
+		return 1
+	}
+	if asJSON || outPath == "" {
+		printJSON(bundle)
+	} else {
+		fmt.Printf("Exported diagnostics bundle -> %s\n", outPath)
+	}
+	return 0
+}
+
 func runRatingsCLI(args []string, asJSON bool) int {
 	if len(args) < 1 || strings.TrimSpace(args[0]) == "" {
 		printCLIError(fmt.Sprintf("usage: %s --ratings <title> [--json]", cliBinaryName()), asJSON)
 		return 2
 	}
-	title := strings.TrimSpace(strings.Join(args, " "))
+	return runRatingsCLIWithOpts(strings.TrimSpace(strings.Join(args, " ")), "movie", nil, "", asJSON)
+}
+
+func runRatingsCLIWithOpts(title, mediaType string, year *int, knownIMDb string, asJSON bool) int {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		printCLIError(fmt.Sprintf("usage: %s --ratings <title> [--json]", cliBinaryName()), asJSON)
+		return 2
+	}
+	if mediaType != "tv" {
+		mediaType = "movie"
+	}
 	cfgDir, dataDir := state.XDGDirs()
 	prefs := state.NewPreferencesStore(cfgDir, dataDir)
 	k, _ := coreabi.Open("", `{"platform":"linux"}`)
@@ -271,11 +307,10 @@ func runRatingsCLI(args []string, asJSON bool) int {
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	imdbHits, tmdbHits, _ := svc.SearchMatchCandidates(ctx, title, "")
-	knownIMDb := ""
-	if len(imdbHits) > 0 {
+	if knownIMDb == "" && len(imdbHits) > 0 {
 		knownIMDb = imdbHits[0].IMDbID
 	}
-	res := svc.LookupTitle(ctx, title, "", "movie", nil, knownIMDb, "", nil, nil, nil)
+	res := svc.LookupTitle(ctx, title, "", mediaType, year, knownIMDb, "", nil, nil, nil)
 	if asJSON {
 		printJSON(map[string]any{
 			"ok":          true,

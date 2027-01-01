@@ -659,6 +659,16 @@ def _run_ytdlp(cmd: list[str], env: dict[str, str], timeout: int) -> subprocess.
     return subprocess.CompletedProcess(args=cmd, returncode=proc.returncode or 0, stdout=stdout, stderr=stderr)
 
 
+def missing_ytdlp_message(platform: str | None = None) -> str:
+    """Returns OS-appropriate installation guidance when yt-dlp is missing."""
+    target = sys.platform if platform is None else platform
+    if target == "darwin":
+        return "yt-dlp not found. Install it with: brew install yt-dlp"
+    if target == "win32":
+        return "yt-dlp not found. Install it with: winget install yt-dlp.yt-dlp"
+    return "yt-dlp not found. Install it with: pipx install yt-dlp (or your distro package manager, e.g., apt/pacman)"
+
+
 def handle_url_resolve(req_id: Any, params: Any) -> dict[str, Any]:
     if not isinstance(params, dict):
         return {
@@ -688,7 +698,7 @@ def handle_url_resolve(req_id: Any, params: Any) -> dict[str, Any]:
             "id": req_id,
             "error": {
                 "code": -32001,
-                "message": "yt-dlp not found. Install it with: brew install yt-dlp",
+                "message": missing_ytdlp_message(),
             },
         }
 

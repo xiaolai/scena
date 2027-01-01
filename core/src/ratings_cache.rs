@@ -79,7 +79,7 @@ enum QuickCheckOutcome {
 
 fn sqlite_primary_code(err: &rusqlite::Error) -> Option<i32> {
     match err {
-        rusqlite::Error::SqliteFailure(e, _) => Some(e.extended_code & 0xFF),
+        rusqlite::Error::SqliteFailure(e, _) => Some(e.extended_code.get() & 0xFF),
         _ => None,
     }
 }

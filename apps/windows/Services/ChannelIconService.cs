@@ -209,9 +209,11 @@ public static class ChannelIconService
         return explicitXml is null ? null : ParseSvg(explicitXml);
     }
 
+    private static readonly string DefaultFallbackTintColor = $"#{byte.MaxValue:X2}{byte.MaxValue:X2}{byte.MaxValue:X2}";
+
     public static string TintSvgXml(string svgXml, string hexColor)
     {
-        string safeHex = SafeHexColorRegex.IsMatch(hexColor) ? hexColor : "#FFFFFF";
+        string safeHex = SafeHexColorRegex.IsMatch(hexColor) ? hexColor : DefaultFallbackTintColor;
         return CurrentColorRegex.Replace(svgXml, safeHex);
     }
 

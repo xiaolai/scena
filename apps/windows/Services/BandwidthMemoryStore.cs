@@ -119,12 +119,30 @@ public sealed class BandwidthMemoryStore
         }
     }
 
+    private static readonly double FixedAlphaHalfLifeSeconds =
+        -1.0 / Math.Log2(1.0 - StreamStartupPolicy.EwmaAlpha);
+
     private void UpdateLocked(string key, double sampleBps, double now)
     {
         double next = sampleBps;
         if (_samples.TryGetValue(key, out Sample? existing) && IsFresh(existing, now))
         {
-            next = (StreamStartupPolicy.EwmaAlpha * sampleBps) + ((1.0 - StreamStartupPolicy.EwmaAlpha) * existing.EwmaBps);
+            var kernel = CoreKernelService.Shared;
+            if (kernel.IsAvailable)
+            {
+                ulong sampleBytes = (ulong)Math.Round(sampleBps);
+                var est = kernel.EstimateBandwidthBps(
+                    previousBps: existing.EwmaBps,
+                    elapsedSeconds: 1.0,
+                    halfLifeSeconds: FixedAlphaHalfLifeSeconds,
+                    sampleBytes: sampleBytes,
+                    sampleDurationSeconds: 8.0);
+                next = est.EstimatedBps;
+            }
+            else
+            {
+                next = (StreamStartupPolicy.EwmaAlpha * sampleBps) + ((1.0 - StreamStartupPolicy.EwmaAlpha) * existing.EwmaBps);
+            }
         }
         _samples[key] = new Sample
         {

@@ -25,6 +25,14 @@ public sealed partial class PodcastsPage : Page, IStagePageActions
     public static string CopyLinkLabel => LocalizedStrings.Get("podcasts_winPodcastspageCopyLink", "Copy Link");
     public static string DeleteDownloadLabel => LocalizedStrings.Get("podcasts_winPodcastspageDeleteDownload", "Delete Download");
     public static string RevealLabel => LocalizedStrings.Get("library_winLibrarypageRevealInExplorer", "Reveal in Explorer");
+    public static string ToggleShowNotesTooltip => LocalizedStrings.Get("podcasts_a11y_toggleShowNotes", "Toggle show notes");
+    public static string ToggleShowNotesA11y => LocalizedStrings.Get("podcasts_a11y_toggleShowNotes", "Toggle show notes");
+    public static string DownloadOfflineTooltip => LocalizedStrings.Get("podcasts_tooltip_downloadOffline", "Download for offline playback");
+    public static string DownloadEpisodeA11y => LocalizedStrings.Get("podcasts_a11y_downloadEpisode", "Download episode");
+    public static string DeleteDownloadTooltip => LocalizedStrings.Get("podcasts_tooltip_deleteDownload", "Downloaded (click to delete)");
+    public static string DeleteDownloadA11y => LocalizedStrings.Get("podcasts_a11y_deleteDownload", "Delete downloaded episode");
+    public static string PlayEpisodeTooltip => LocalizedStrings.Get("podcasts_tooltip_playEpisode", "Play episode");
+    public static string PlayEpisodeA11y => LocalizedStrings.Get("podcasts_a11y_playEpisode", "Play episode");
     public static Visibility BoolToVis(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
     public static double UnplayedDotOpacity(bool isUnplayed) => isUnplayed ? 1.0 : 0.0;
 
@@ -64,6 +72,27 @@ public sealed partial class PodcastsPage : Page, IStagePageActions
         ToolTipService.SetToolTip(PodcastBack15Button, LocalizedStrings.Get("cinema_back15Short", "Skip back 15 seconds"));
         ToolTipService.SetToolTip(PodcastPlayPauseButton, LocalizedStrings.Get("tray_playPause", "Play / Pause"));
         ToolTipService.SetToolTip(PodcastFwd30Button, LocalizedStrings.Get("cinema_forward30Short", "Skip forward 30 seconds"));
+        ToolTipService.SetToolTip(OpenXmlButton, LocalizedStrings.Get("podcasts_tooltip_openLocalXml", "Open local RSS/Atom XML file"));
+        ToolTipService.SetToolTip(ActiveShowNotesButton, LocalizedStrings.Get("podcasts_tooltip_activeShowNotes", "Active Episode Show Notes"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FeedUrlBox, LocalizedStrings.Get("podcasts_a11y_feedURL", "Podcast RSS feed URL"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SubscribeButton, LocalizedStrings.Get("podcasts_a11y_subscribe", "Subscribe to podcast feed"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ImportOpmlButton, LocalizedStrings.Get("podcasts_a11y_importOpml", "Import OPML"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ExportOpmlButton, LocalizedStrings.Get("podcasts_exportOPML", "Export OPML"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SearchPodcastsButton, LocalizedStrings.Get("podcasts_searchTitle", "Search Podcasts"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(RefreshButton, LocalizedStrings.Get("tray_refreshFeedsShortcut", "Refresh feeds (F5)"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PodcastsOverflowButton, LocalizedStrings.Get("podcasts_a11y_moreActions", "More podcast actions"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(OpenXmlButton, LocalizedStrings.Get("podcasts_tooltip_openLocalXml", "Open local RSS/Atom XML file"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ShowsListView, LocalizedStrings.Get("podcasts_a11y_showsList", "Subscribed podcast shows"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ShowSpeedComboBox, LocalizedStrings.Get("podcasts_a11y_showSpeed", "Per-show playback speed"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UnsubscribeButton, LocalizedStrings.Get("podcasts_a11y_unsubscribe", "Unsubscribe from show"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(EpisodeSearchBox, LocalizedStrings.Get("podcasts_a11y_searchEpisodes", "Search episodes"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(EpisodesListView, LocalizedStrings.Get("podcasts_a11y_episodesList", "Podcast episodes"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PodcastBack15Button, LocalizedStrings.Get("podcasts_a11y_skipBack15", "Skip back 15 seconds"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PodcastPlayPauseButton, LocalizedStrings.Get("podcasts_a11y_playPause", "Play or pause podcast"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PodcastFwd30Button, LocalizedStrings.Get("podcasts_a11y_skipForward30", "Skip forward 30 seconds"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ActiveShowNotesButton, LocalizedStrings.Get("podcasts_a11y_activeShowNotes", "Show active episode notes"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(HeaderVoiceClarityToggle, LocalizedStrings.Get("podcasts_voiceClarityEQ", "Voice Clarity EQ"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PodcastSeekSlider, LocalizedStrings.Get("a11y_podcastSeekBar", "Podcast seek bar"));
 
         PodcastSeekSlider.AddHandler(PointerPressedEvent, new PointerEventHandler(PodcastSeekSlider_PointerPressed), handledEventsToo: true);
         PodcastSeekSlider.AddHandler(PointerReleasedEvent, new PointerEventHandler(PodcastSeekSlider_PointerReleased), handledEventsToo: true);

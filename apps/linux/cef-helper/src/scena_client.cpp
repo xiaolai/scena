@@ -687,6 +687,9 @@ bool ScenaClient::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
     if (!is_main_browser) return false;
     if (message->GetName() == "scenaMediaIdentity" && message->GetArgumentList()->GetSize() > 0 && emit_) {
         std::string raw = message->GetArgumentList()->GetString(0).ToString();
+        if (raw.size() > scena::policy::kMaxMediaPayloadBytes) {
+            return true;
+        }
         std::string page_url = scena::ipc::extract_json_string(raw, "href");
         std::ostringstream oss;
         oss << "{\"type\":\"media_identity\""
@@ -697,6 +700,9 @@ bool ScenaClient::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
     }
     if (message->GetName() == "scenaMediaReport" && message->GetArgumentList()->GetSize() > 0 && emit_) {
         std::string raw = message->GetArgumentList()->GetString(0).ToString();
+        if (raw.size() > scena::policy::kMaxMediaPayloadBytes) {
+            return true;
+        }
         std::ostringstream oss;
         oss << "{\"type\":\"media\""
             << ",\"url\":\"" << scena::ipc::json_escape(scena::ipc::extract_json_string(raw, "url")) << "\""
@@ -862,6 +868,35 @@ bool ScenaClient::OnBeforePopup(CefRefPtr<CefBrowser> browser,
         emit_(oss.str());
     }
     return true;
+}
+
+bool ScenaClient::CanDownload(CefRefPtr<CefBrowser> /*browser*/,
+                              const CefString& url,
+                              const CefString& /*request_method*/) {
+    if (emit_) {
+        std::ostringstream oss;
+        oss << "{\"type\":\"blocked\""
+            << ",\"url\":\"" << scena::ipc::json_escape(url.ToString()) << "\""
+            << ",\"reason\":\"Downloads are disabled in Scena WebChannels\"}";
+        emit_(oss.str());
+    }
+    return false;
+}
+
+bool ScenaClient::OnBeforeDownload(CefRefPtr<CefBrowser> /*browser*/,
+                                   CefRefPtr<CefDownloadItem> download_item,
+                                   const CefString& suggested_name,
+                                   CefRefPtr<CefBeforeDownloadCallback> /*callback*/) {
+    if (emit_) {
+        std::string url = download_item ? download_item->GetURL().ToString() : "";
+        std::ostringstream oss;
+        oss << "{\"type\":\"blocked\""
+            << ",\"url\":\"" << scena::ipc::json_escape(url) << "\""
+            << ",\"blockedHost\":\"" << scena::ipc::json_escape(scena::ipc::extract_host(url)) << "\""
+            << ",\"reason\":\"Blocked download: " << scena::ipc::json_escape(suggested_name.ToString()) << "\"}";
+        emit_(oss.str());
+    }
+    return false;
 }
 
 }  // namespace scena::cef

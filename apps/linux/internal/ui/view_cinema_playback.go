@@ -165,7 +165,11 @@ func (v *CinemaView) publishMPRIS(status string, posSec, durSec float64) {
 			artURL = "file://" + v.activeArtwork
 		}
 	}
-	v.app.MPRIS.UpdateStateWithArt(status, v.activeTitle, "Scena Cinema", artURL, posSec, durSec, v.volScale.GetValue()/100.0)
+	artist := strings.TrimSpace(v.activeSubtitle)
+	if artist == "" {
+		artist = "Scena Cinema"
+	}
+	v.app.MPRIS.UpdateStateWithArt(status, v.activeTitle, artist, artURL, posSec, durSec, v.volScale.GetValue()/100.0)
 }
 
 func canonicalLocalPath(raw string) (localPath string, isLocal bool) {

@@ -269,6 +269,19 @@ func (h *PreferencesDialogHolder) ShowPage(name string) {
 	}
 }
 
+func (h *PreferencesDialogHolder) ShowSection(page, section string) {
+	if page != "" {
+		h.ShowPage(page)
+	}
+	switch strings.ToLower(strings.TrimSpace(section)) {
+	case "widevine":
+		h.ShowPage("plugins")
+		if h.wvRow != nil {
+			h.wvRow.GrabFocus()
+		}
+	}
+}
+
 func escMarkup(s string) string {
 	return strings.ReplaceAll(s, "&", "&amp;")
 }

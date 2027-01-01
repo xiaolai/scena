@@ -45,24 +45,63 @@ func HandleHeadlessCLI(args []string) (bool, int) {
 		return false, 0
 	}
 
+	// Extract optional --support-dir override before dispatching any headless subcommand.
+	cleaned := make([]string, 0, len(filtered))
+	supportDirOverride := ""
+	for i := 0; i < len(filtered); i++ {
+		if filtered[i] == "--support-dir" && i+1 < len(filtered) {
+			supportDirOverride = strings.TrimSpace(filtered[i+1])
+			i++
+			continue
+		}
+		cleaned = append(cleaned, filtered[i])
+	}
+	if supportDirOverride != "" {
+		_ = os.Setenv("XDG_DATA_HOME", supportDirOverride)
+		_ = os.Setenv("XDG_CONFIG_HOME", supportDirOverride)
+	}
+	filtered = cleaned
+	if len(filtered) == 0 {
+		return false, 0
+	}
+
 	// Handle non-flag subcommands directly.
 	switch filtered[0] {
 	case "version":
 		return true, runVersionCLI(asJSON)
 	case "doctor":
 		return true, runDoctor(asJSON)
+	case "diagnostics":
+		return true, runDiagnosticsCLI(filtered[1:], asJSON)
 	case "plugin", "plugins":
 		return true, runPluginCLI(filtered[1:], asJSON)
 	case "channel", "channels":
 		return true, runChannelCLI(filtered[1:], asJSON)
 	case "--run-wall-feeds":
 		return true, runWallFeedsCLI(asJSON)
+	case "--enable-plugin":
+		if len(filtered) < 2 {
+			printCLIError("--enable-plugin requires a plugin id", asJSON)
+			return true, 2
+		}
+		return true, runPluginCLI([]string{"enable", filtered[1]}, asJSON)
+	case "--disable-plugin":
+		if len(filtered) < 2 {
+			printCLIError("--disable-plugin requires a plugin id", asJSON)
+			return true, 2
+		}
+		return true, runPluginCLI([]string{"disable", filtered[1]}, asJSON)
 	}
 
 	// Delegate flag parsing to Rust cli.parse_args whenever kernel is available.
 	if k, err := coreabi.Open("", `{"platform":"linux"}`); err == nil {
 		defer k.Close()
-		if parsed, pErr := k.ParseCLIArgs(args, false); pErr == nil {
+		parseArgs := make([]string, 0, len(filtered)+1)
+		parseArgs = append(parseArgs, filtered...)
+		if asJSON {
+			parseArgs = append(parseArgs, "--json")
+		}
+		if parsed, pErr := k.ParseCLIArgs(parseArgs, false); pErr == nil {
 			if parsed.Mode != "headless" {
 				return false, 0
 			}
@@ -151,10 +190,19 @@ func dispatchParsedCLIAction(k *coreabi.Kernel, action string, opts map[string]a
 	case "ratings":
 		q := strOpt("query")
 		if q == "" {
-			printCLIError(fmt.Sprintf("usage: %s --ratings <title> [--json]", cliBinaryName()), asJSON)
+			printCLIError(fmt.Sprintf("usage: %s --ratings <title> [--year YYYY] [--type movie|tv] [--imdb-id tt...] [--json]", cliBinaryName()), asJSON)
 			return 2
 		}
-		return runRatingsCLI([]string{q}, asJSON)
+		var yearPtr *int
+		if yf, ok := opts["year"].(float64); ok && yf > 0 {
+			y := int(yf)
+			yearPtr = &y
+		}
+		mediaType := strOpt("type")
+		if mediaType == "" {
+			mediaType = "movie"
+		}
+		return runRatingsCLIWithOpts(q, mediaType, yearPtr, strOpt("imdbId"), asJSON)
 	case "refresh_imdb_ratings":
 		return runRefreshIMDbCLI(boolOpt("force"), asJSON)
 	case "library_scan":
@@ -191,12 +239,17 @@ func runVersionCLI(asJSON bool) int {
 
 func runHelpCLI(asJSON bool) int {
 	cmds := []string{
-		"--version", "--help", "--doctor", "--ratings <title>",
+		"--version", "--help", "--doctor", "--support-dir <dir>",
+		"--ratings <title> [--year YYYY] [--type movie|tv] [--imdb-id tt...]",
 		"--refresh-imdb-ratings [--force]", "--library-scan <dir>",
 		"--podcasts-list", "--subscribe-podcast <https-url>", "--import-opml <path>",
 		"--import-plugin <dir|plugin.json>", "--remove-plugin <id>",
+		"--enable-plugin <id>", "--disable-plugin <id>",
 		"--audio-devices", "--add-channel <name> <https-url>", "--run-wall-feeds",
+		"diagnostics export [--output <path>]",
 		"plugin list|enable <id>|disable <id>", "channel list|enable|disable|import|remove",
+		"--appearance system|light|dark", "--language en|zh-Hans",
+		"--open-settings <tab>", "--settings-tab <tab>",
 	}
 	if asJSON {
 		printJSON(map[string]any{"app": "Scena", "version": AppVersion, "commands": cmds})

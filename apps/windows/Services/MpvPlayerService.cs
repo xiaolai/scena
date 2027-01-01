@@ -213,6 +213,8 @@ public sealed unsafe partial class MpvPlayerService : IDisposable
             MpvNative.SetOptionString(_mpv, "hwdec-codecs", "all");
             MpvNative.SetOptionString(_mpv, "video-sync", "audio");
             MpvNative.SetOptionString(_mpv, "sub-visibility", "no");
+            MpvNative.SetOptionString(_mpv, "tone-mapping", "bt.2446a");
+            MpvNative.SetOptionString(_mpv, "icc-profile-auto", "yes");
         }
 
         int initRc = MpvNative.mpv_initialize(_mpv);

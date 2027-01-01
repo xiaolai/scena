@@ -123,6 +123,10 @@ public final class LibMPVBackend: MediaEngine {
     var audioTrackOptions: [AudioTrackOption] = []
     var embeddedSubtitleOptions: [EmbeddedSubtitleOption] = []
     var activeEmbeddedSubtitleID: String?
+    var activeSecondaryEmbeddedSubtitleID: String?
+    var currentSubtitleDelaySeconds: Double = 0
+    var currentSubtitleAppearance: SubtitleAppearance = .default
+    var currentSecondaryTopAnchored: Bool = true
     var currentAudioSampleRate: Double?
     var currentAudioChannels: Int?
     var currentAudioCodec: String?
@@ -257,6 +261,8 @@ public final class LibMPVBackend: MediaEngine {
         let options: [(String, String)] = [
             ("vo", "libmpv"),
             ("hwdec", "videotoolbox-copy,videotoolbox,auto-safe"),
+            ("tone-mapping", "bt.2446a"),
+            ("icc-profile-auto", "yes"),
             ("keep-open", "yes"),
             ("volume-max", "200"),
             ("sub-auto", "no"),
@@ -306,6 +312,7 @@ public final class LibMPVBackend: MediaEngine {
         audioTrackOptions = []
         embeddedSubtitleOptions = []
         activeEmbeddedSubtitleID = nil
+        activeSecondaryEmbeddedSubtitleID = nil
         currentTracks = []
 
         let info = MediaInfo(
@@ -351,6 +358,7 @@ public final class LibMPVBackend: MediaEngine {
         _ = loader.setPropertyFlag(handle, name: "mute", value: isMuted)
         _ = loader.setPropertyFlag(handle, name: "pause", value: !autoPlay)
         applyDSPToHandle(loader: loader, handle: handle)
+        applySubtitlePropertiesToHandle(loader: loader, handle: handle)
         if let currentAudioDeviceUID {
             applyAudioOutputDeviceToHandle(loader: loader, handle: handle, uid: currentAudioDeviceUID)
         }
@@ -593,6 +601,28 @@ public final class LibMPVBackend: MediaEngine {
         _ = loader.setPropertyString(handle, name: "sid", value: id ?? "no")
     }
 
+    public func selectSecondaryEmbeddedSubtitle(id: String?) {
+        activeSecondaryEmbeddedSubtitleID = id
+        guard let loader, let handle = mpvHandle else { return }
+        _ = loader.setPropertyString(handle, name: "secondary-sid", value: id ?? "no")
+    }
+
+    public func setSubtitleDelay(_ seconds: Double) {
+        guard seconds.isFinite else { return }
+        currentSubtitleDelaySeconds = max(-30.0, min(30.0, seconds))
+        guard let loader, let handle = mpvHandle else { return }
+        _ = loader.setPropertyDouble(handle, name: "sub-delay", value: currentSubtitleDelaySeconds)
+    }
+
+    public func applySubtitleAppearance(_ appearance: SubtitleAppearance, secondaryTopAnchored: Bool? = nil) {
+        currentSubtitleAppearance = appearance
+        if let secondaryTopAnchored {
+            currentSecondaryTopAnchored = secondaryTopAnchored
+        }
+        guard let loader, let handle = mpvHandle else { return }
+        applySubtitleAppearanceToHandle(loader: loader, handle: handle, appearance: appearance)
+    }
+
     public func applyAudioDSPSettings(_ settings: AudioDSPSettings) {
         currentDSPSettings = settings
         guard let loader, let handle = mpvHandle else { return }
@@ -654,6 +684,7 @@ public final class LibMPVBackend: MediaEngine {
         audioTrackOptions = []
         embeddedSubtitleOptions = []
         activeEmbeddedSubtitleID = nil
+        activeSecondaryEmbeddedSubtitleID = nil
         currentMediaInfo = nil
         hasObservedBufferState = false
         lastObservedBufferPercent = 0

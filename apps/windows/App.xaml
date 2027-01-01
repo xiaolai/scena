@@ -9,6 +9,9 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="ms-appx:///Generated/SpinaTokens.generated.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <Thickness x:Key="ScenaThicknessSubtitleShadowOffset">1,2,-1,-2</Thickness>
+            <GridLength x:Key="ScenaGridLengthLibraryInspectorWide">336</GridLength>
+            <GridLength x:Key="ScenaGridLengthPodcastShowCol">260</GridLength>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

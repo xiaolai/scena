@@ -36,7 +36,7 @@ public sealed class CoreKernelService : IDisposable
         PropertyNameCaseInsensitive = true,
     };
 
-    private readonly object _gate = new();
+    private readonly ReaderWriterLockSlim _rwLock = new(LockRecursionPolicy.NoRecursion);
     private IntPtr _handle;
     private bool _disposed;
 
@@ -135,6 +135,7 @@ public sealed class CoreKernelService : IDisposable
             return IntPtr.Zero;
         }
 
+#if DEBUG
         string? envPath = Environment.GetEnvironmentVariable("SCENA_CORE_DLL");
         if (!string.IsNullOrWhiteSpace(envPath) && File.Exists(envPath))
         {
@@ -144,6 +145,7 @@ public sealed class CoreKernelService : IDisposable
                 return envHandle;
             }
         }
+#endif
 
         string baseDir = AppContext.BaseDirectory;
         string arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "win-arm64" : "win-x64";
@@ -193,7 +195,7 @@ public sealed class CoreKernelService : IDisposable
 
     public string DispatchEnvelopeJson(string op, object payload)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
         if (!IsAvailable)
         {
             throw new CoreKernelException(
@@ -208,7 +210,8 @@ public sealed class CoreKernelService : IDisposable
         };
         byte[] cmdBytes = JsonSerializer.SerializeToUtf8Bytes(envelope, JsonOptions);
 
-        lock (_gate)
+        _rwLock.EnterReadLock();
+        try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             SpinaKernelBridge.SpinaBuf outBuf;
@@ -238,6 +241,10 @@ public sealed class CoreKernelService : IDisposable
             {
                 SpinaKernelBridge.spina_buf_free(outBuf);
             }
+        }
+        finally
+        {
+            _rwLock.ExitReadLock();
         }
     }
 
@@ -791,9 +798,46 @@ public sealed class CoreKernelService : IDisposable
         }
     }
 
+    public int CompareSemver(string lhs, string rhs)
+    {
+        var data = DispatchData("update.compare_semver", new { lhs, rhs });
+        return data.GetProperty("order").GetInt32();
+    }
+
+    public ReleaseUrlValidationResult ValidateReleaseUrl(string url)
+    {
+        var data = DispatchData("update.validate_release_url", new { url });
+        bool valid = data.TryGetProperty("valid", out var v) && v.GetBoolean();
+        string? normalized = data.TryGetProperty("normalizedUrl", out var n) && n.ValueKind == JsonValueKind.String
+            ? n.GetString()
+            : null;
+        string? reason = data.TryGetProperty("reason", out var r) && r.ValueKind == JsonValueKind.String
+            ? r.GetString()
+            : null;
+        return new ReleaseUrlValidationResult(valid, normalized, reason);
+    }
+
+    public BandwidthEstimateResult EstimateBandwidthBps(
+        double previousBps,
+        double elapsedSeconds,
+        double halfLifeSeconds,
+        ulong sampleBytes,
+        double sampleDurationSeconds)
+    {
+        return Dispatch<BandwidthEstimateResult>("bandwidth.estimate_bps", new
+        {
+            previousBps,
+            elapsedSeconds,
+            halfLifeSeconds,
+            sampleBytes,
+            sampleDurationSeconds,
+        });
+    }
+
     public void Dispose()
     {
-        lock (_gate)
+        _rwLock.EnterWriteLock();
+        try
         {
             if (_disposed)
             {
@@ -806,5 +850,13 @@ public sealed class CoreKernelService : IDisposable
                 _handle = IntPtr.Zero;
             }
         }
+        finally
+        {
+            _rwLock.ExitWriteLock();
+        }
     }
 }
+
+public sealed record ReleaseUrlValidationResult(bool Valid, string? NormalizedUrl, string? Reason);
+
+public sealed record BandwidthEstimateResult(double EstimatedBps, double SampleBps, double Alpha);

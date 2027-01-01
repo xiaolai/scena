@@ -52,24 +52,24 @@ struct PerformanceHardeningTests {
         }
     }
 
-    @Test("SubtitleParser decodes UTF-8, BOM, UTF-16, and rejects binary payloads without copying [UInt8]")
+    @Test("SubtitleParser decodes UTF-8, BOM, UTF-16, and rejects binary payloads via Rust core")
     func decodeTextInPlaceRoundTrip() throws {
         let utf8 = "1\n00:00:01,000 --> 00:00:02,000\nHello world\n"
-        #expect(try SubtitleParser.decodeText(from: Data(utf8.utf8)) == utf8)
+        #expect(try SubtitleParser.parse(data: Data(utf8.utf8), format: .srt).first?.text == "Hello world")
 
         var bomData = Data([0xEF, 0xBB, 0xBF])
         bomData.append(contentsOf: utf8.utf8)
-        #expect(try SubtitleParser.decodeText(from: bomData) == utf8)
+        #expect(try SubtitleParser.parse(data: bomData, format: .srt).first?.text == "Hello world")
 
         let utf16 = try #require(utf8.data(using: .utf16LittleEndian))
         var utf16BOM = Data([0xFF, 0xFE])
         utf16BOM.append(utf16)
-        #expect(try SubtitleParser.decodeText(from: utf16BOM) == utf8)
-        #expect(try SubtitleParser.decodeText(from: utf16) == utf8)
+        #expect(try SubtitleParser.parse(data: utf16BOM, format: .srt).first?.text == "Hello world")
+        #expect(try SubtitleParser.parse(data: utf16, format: .srt).first?.text == "Hello world")
 
         let binary = Data([0x00, 0x01, 0x02, 0x03, 0xFF, 0xFE, 0x00])
         #expect(throws: SubtitleParserError.self) {
-            try SubtitleParser.decodeText(from: binary)
+            try SubtitleParser.parse(data: binary, format: .srt)
         }
     }
 

@@ -1,23 +1,23 @@
 {
   "lock_schema_version": 2,
   "spina_version": "0.8.0",
-  "contract_sha256": "dd8af6ef9205b447d54e06d3c9df3569449b44e989eac2b5aef453e7a9437fca",
+  "contract_sha256": "e87353e52d0082056108357a38ec9dd0c7be99a46a3d2ba60353b788d82014f3",
   "domains": {
     "tokens_sha256": "927fc180decea4498a25e6b80b8e73df3e71ae1a80b8527acdd5ca61ba31661d",
-    "i18n_sha256": "da541d8d1c3d300c02c683b4a8b6a6a14c8577fad81ab7603863929cb1234e37",
+    "i18n_sha256": "742be900087abeaaa521998d35dc8198acdef56022ff78add3e23d70a2e7d999",
     "adaptive_sha256": "a92390250953ddcddcf9bd8e247c496b0a030fd5e63a267076f4dd9e603df8a6",
     "abi_sha256": "3764f8c0cd995303990293b8339bdfc7002dfe2754c37d9c00c34b48eb2f4804",
     "schema_sha256": "a80ac57439f8e7b40de9b7d84c0c24ed2489ed9e35114c86e73f9f951fe4d6f9",
-    "variances_sha256": "c94b16431e822f3e466b5b7991ccd6ce151f8467c7b22533c0583914c0b26990"
+    "variances_sha256": "b5d87769f2d40495c6f1443a9c38bd968ca3c655e7fec09ded82bdc0b0912272"
   },
   "contracts": {
     "contracts/coverage.json": "2a8b69f25518269b1eefa76d0a7b6ab36637b2a2a32d2aeaa6043d08a8094e3d",
-    "contracts/i18n/en.json": "adeca6e36356fcc0eb247f7a62da034d6bc39595bc7b0dfd8d178a23d702880c",
-    "contracts/i18n/zh-Hans.json": "10728ccb989a327ddb2346a678e4bff2157186abccd23b5e9cc4dad4a5660b55",
+    "contracts/i18n/en.json": "586e40e62c5f9de9761559b133821f06a2b6b247efcc265b964e9ef032c19ee2",
+    "contracts/i18n/zh-Hans.json": "d38cefa14883dcd01549b0eb8051bae8a457d351f55777326510118fc205fe1b",
     "contracts/schema_v1.json": "110f3361d8e7d68f526ac756e76dae43848823034434c6315578e5bbdb80d3cf",
     "contracts/tokens/contrast-pairs.json": "5cd06461eacdd8ed6c0ccc2302d3fe2f0c5b79f22313254beab14db6c872af43",
     "contracts/tokens.json": "a1add44398804161128639240b0b162febfe4d79ee7e912f2901098fcc513ce4",
-    "contracts/variances.json": "46731caf523d5db4627e1c5b7e6a5b168bcfb7f3a1e532c493e5cee1b8429e38"
+    "contracts/variances.json": "b9164a24e585c166028e0cd73ea4301f0759066b8ba7f0a62503ee266893f0ce"
   },
   "paths": {
     "apple": "apps/apple",
@@ -31,12 +31,12 @@
     "daemon": "daemon"
   },
   "generated": {
-    "apps/apple/Generated/Localizable.xcstrings": "cb2fe757553b3576258c59afb5934d4fce56431101f763cc69348111b3829f5c",
+    "apps/apple/Generated/Localizable.xcstrings": "35c956a5e30d08c05e945cb678d91cd324ae6ef4cf34f8514bd4bde2482c34b3",
     "apps/apple/Generated/SpinaDefaults.generated.swift": "fd1febbc7c328a9969dbcc26bca268d07b1530464218d0fcebd66c70c1a43e6a",
     "apps/apple/Generated/SpinaKernelBridge.generated.swift": "a13e2a8f6bc235e98e476a1078f680d1ff30e527e85b56493ef7c98108923681",
     "apps/apple/Generated/SpinaTokens.generated.swift": "ddd3f86b357295a5fa59041b9af43b93aa834838839d3791ff7969a6d829e2b8",
-    "apps/linux/generated/po/en.po": "08866b60a4d496297f29cac6548a7390898f327e6b66078b9a9f562800d1749d",
-    "apps/linux/generated/po/zh-Hans.po": "035623fece66e92fdc6c773475fa9b9143edf54b4055136e158a8b078da3411a",
+    "apps/linux/generated/po/en.po": "f8504a299542678db9ae76c0ecb1ad1f0e88d85c3535de82f582068dfa427b84",
+    "apps/linux/generated/po/zh-Hans.po": "96842f076d2675a47af4c6267ed82f91700124ed0ab9f3cc9357343c4b96e124",
     "apps/linux/generated/spina-tokens.generated.css": "8f4ce0111fa34a19d367361b5e6c4125bc4676e4ab2d16b9d910cbb4df5b2b00",
     "apps/linux/generated/spina_defaults.go": "1fae79499788bad3206393985a1f1f283733c688c314e374384e38208d3fc2d9",
     "apps/linux/generated/spina_kernel_bridge.go": "fd0ad66914006953b24eab2fef67bc8a0c9535d9bbf2751c80676dc77b49491c",
@@ -45,8 +45,8 @@
     "apps/windows/Generated/SpinaKernelBridge.g.cs": "c3ed292f6f51d49b9948bc9aa3bd1ad6d5ce747457eae27c203697f1209356ff",
     "apps/windows/Generated/SpinaKernelBridge.props": "0d23b40ec5a17aef7254ed1b2a0294b4d36704af4d94055373d509592959dfb2",
     "apps/windows/Generated/SpinaTokens.generated.xaml": "274096f3bea449b78c3b291421f1656c78c8e1f8c452a9ec958a907bb1c5a3fd",
-    "apps/windows/Generated/Strings/en-US/Resources.resw": "7bbe870e2c3038b283f51f29e4657b1fdec4ea9b580df512b0c77553ac110894",
-    "apps/windows/Generated/Strings/zh-Hans/Resources.resw": "306ec250171b96df6e393670f3f26c8f3f0548b6de7b5940a8388005f8ef3a9c",
+    "apps/windows/Generated/Strings/en-US/Resources.resw": "4a2dec88b4b7ef30d0ac4051d7edd6eefe80539ed7f964feafc3384a9b5369a5",
+    "apps/windows/Generated/Strings/zh-Hans/Resources.resw": "360dd3624190bdefc147230fa3b7f1095ba6bf43ae826a8133544f815d1eb95d",
     "core/generated/spina_defaults.rs": "7cadff80b5df5a7baae5ad524c096298328369354283007798ff84a57f947aa8",
     "core/include/spina_kernel.h": "0cae2fb05125f0522870aac141800bd0f1238eb8589fdea4f5e7aaeafb6ff782",
     "generated/ffi-coverage.json": "55eb7f7e5ea7671abfda98bf399c9a166af835910ae5603b4cb3b600bfca5bb4",

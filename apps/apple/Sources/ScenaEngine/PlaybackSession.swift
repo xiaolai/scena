@@ -47,6 +47,7 @@ public final class PlaybackSession {
     public internal(set) var secondarySubtitleSelection: SubtitleSelection = .off
     public internal(set) var subtitleOffset: Double = 0
     public internal(set) var secondarySubtitleOffset: Double = 0
+    public internal(set) var subtitleAppearance: SubtitleAppearance = .default
     public internal(set) var activeSubtitleText: String?
     public internal(set) var activeSecondaryCueText: String?
     public internal(set) var secondarySubtitleWarning: String?
@@ -294,6 +295,8 @@ public final class PlaybackSession {
         defer { isSwitchingMedia = false }
         if targetBackend == .libmpv {
             mpvBackend.applyAudioDSPSettings(audioDSPSettings)
+            mpvBackend.applySubtitleAppearance(subtitleAppearance)
+            mpvBackend.setSubtitleDelay(subtitleOffset)
             mpvBackend.setAudioOutputDevice(uid: selectedAudioOutputDeviceUID)
             mpvBackend.setFadeGain(fadeGain)
         }
@@ -682,7 +685,7 @@ extension PlaybackSession: MediaEngineDelegate {
     public func engineDidDetectUndecodableVideo(codec: String) {
         guard backendKind == .avFoundation,
               let url = currentURL,
-              url.isFileURL,
+              url.isFileURL || url.scheme?.lowercased() == "http" || url.scheme?.lowercased() == "https",
               mpvFallbackGeneration != mediaGeneration else {
             return
         }
@@ -709,6 +712,8 @@ extension PlaybackSession: MediaEngineDelegate {
             subtitleSelection = .off
         }
         mpvBackend.applyAudioDSPSettings(audioDSPSettings)
+        mpvBackend.applySubtitleAppearance(subtitleAppearance)
+        mpvBackend.setSubtitleDelay(subtitleOffset)
         mpvBackend.setAudioOutputDevice(uid: selectedAudioOutputDeviceUID)
         mpvBackend.setFadeGain(fadeGain)
         mpvBackend.load(

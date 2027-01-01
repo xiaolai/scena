@@ -23,25 +23,14 @@ public sealed partial class App : Application
         UnhandledException += OnUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             WriteStartupError($"AppDomain unhandled: {args.ExceptionObject}");
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            WriteStartupError($"Unobserved task exception: {args.Exception}");
+            args.SetObserved();
+        };
     }
 
-    private static void WriteStartupError(string text)
-    {
-        try
-        {
-            string logDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Scena");
-            Directory.CreateDirectory(logDir);
-            File.AppendAllText(
-                Path.Combine(logDir, "startup-error.log"),
-                $"[{DateTimeOffset.Now:O}] {text}{Environment.NewLine}");
-        }
-        catch
-        {
-            // Ignore logging failure.
-        }
-    }
+    private static void WriteStartupError(string text) => RotatingLogWriter.AppendLine(text);
 
     private static string BuildInstanceKey(LaunchOptions options)
     {

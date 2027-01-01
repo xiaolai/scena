@@ -205,10 +205,12 @@ public final class LibMPVLoader: @unchecked Sendable {
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> [String] {
         var paths: [String] = []
+        #if DEBUG
         if let override = environment["SCENA_LIBMPV_DYLIB"]?.trimmingCharacters(in: .whitespacesAndNewlines),
            !override.isEmpty {
             paths.append(override)
         }
+        #endif
         if let execDir = executableURL?.deletingLastPathComponent() {
             let bundled = execDir
                 .deletingLastPathComponent()
@@ -216,8 +218,10 @@ public final class LibMPVLoader: @unchecked Sendable {
                 .path
             paths.append(bundled)
         }
+        #if DEBUG
         paths.append("/opt/homebrew/lib/libmpv.2.dylib")
         paths.append("/usr/local/lib/libmpv.2.dylib")
+        #endif
         return paths
     }
 

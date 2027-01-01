@@ -80,14 +80,17 @@ func TestVideoSurfaceSMDetachPlayerAndCinemaSubtitle(t *testing.T) {
 	if sm.state != videoStateGLPending || !sm.glRealized {
 		t.Fatalf("expected glPending while remaining realized after player detach, got %+v", sm)
 	}
-	if got := cinemaStageSubtitle("opengl"); got != "libmpv · opengl · hwdec=vaapi/nvdec" {
+	if got := cinemaStageSubtitle("opengl", "vaapi"); got != "libmpv · opengl · hwdec=vaapi" {
 		t.Fatalf("unexpected opengl subtitle: %q", got)
 	}
-	if got := cinemaStageSubtitle("sw"); got != "libmpv · sw · hwdec=vaapi/nvdec" {
+	if got := cinemaStageSubtitle("sw", "nvdec"); got != "libmpv · sw · hwdec=nvdec" {
 		t.Fatalf("unexpected sw subtitle: %q", got)
 	}
-	if got := cinemaStageSubtitle("pending"); got != "libmpv · pending · hwdec=vaapi/nvdec" {
+	if got := cinemaStageSubtitle("pending", ""); got != "libmpv · pending · hwdec=none" {
 		t.Fatalf("unexpected pending subtitle: %q", got)
+	}
+	if got := cinemaStageSubtitle("opengl", "no"); got != "libmpv · opengl · hwdec=none" {
+		t.Fatalf("unexpected no-hwdec subtitle: %q", got)
 	}
 }
 

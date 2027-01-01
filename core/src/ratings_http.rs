@@ -76,6 +76,31 @@ fn extract_year(date_str: Option<&str>) -> Option<i32> {
     }
 }
 
+fn is_forbidden_ipv4(ip: std::net::Ipv4Addr) -> bool {
+    ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || ip.is_unspecified()
+        || ip.octets()[0] == 0
+}
+
+fn is_forbidden_douban_host(url: &url::Url) -> bool {
+    match url.host() {
+        Some(url::Host::Ipv4(ip)) => is_forbidden_ipv4(ip),
+        Some(url::Host::Ipv6(ip)) => {
+            if let Some(mapped) = ip.to_ipv4_mapped() {
+                return is_forbidden_ipv4(mapped);
+            }
+            ip.is_loopback() || ip.is_unspecified() || (ip.segments()[0] & 0xffc0) == 0xfe80
+        }
+        Some(url::Host::Domain(domain)) => {
+            let lower = domain.trim_end_matches('.').to_ascii_lowercase();
+            lower == "localhost" || lower.ends_with(".localhost")
+        }
+        None => true,
+    }
+}
+
 fn handle_build_request(payload: Value) -> Result<Value, CoreError> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -216,8 +241,18 @@ fn handle_build_request(payload: Value) -> Result<Value, CoreError> {
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
             {
-                Some(raw) => validated_https_url(raw)
-                    .ok_or_else(|| CoreError::new("invalidUrl", "doubanEndpoint must be HTTPS"))?,
+                Some(raw) => {
+                    let parsed = validated_https_url(raw).ok_or_else(|| {
+                        CoreError::new("invalidUrl", "doubanEndpoint must be HTTPS")
+                    })?;
+                    if is_forbidden_douban_host(&parsed) {
+                        return Err(CoreError::new(
+                            "invalidUrl",
+                            "doubanEndpoint must not target loopback, link-local, unspecified, or private hosts",
+                        ));
+                    }
+                    parsed
+                }
                 None => url::Url::parse(DOUBAN_DEFAULT_ENDPOINT)
                     .map_err(|e| CoreError::new("invalidUrl", format!("{e}")))?,
             };
@@ -671,5 +706,49 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(imdb["items"][0]["id"], "tt1160419");
+    }
+
+    #[test]
+    fn douban_suggest_rejects_local_and_private_custom_endpoints() {
+        for bad in [
+            "https://localhost/j/subject_suggest",
+            "https://localhost./j/subject_suggest",
+            "https://api.localhost/j/subject_suggest",
+            "https://127.0.0.1/j/subject_suggest",
+            "https://127.5.5.5:8443/j/subject_suggest",
+            "https://[::1]/j/subject_suggest",
+            "https://[::ffff:127.0.0.1]/j/subject_suggest",
+            "https://169.254.169.254/latest/meta-data",
+            "https://[fe80::1]/j/subject_suggest",
+            "https://0.0.0.0/j/subject_suggest",
+            "https://[::]/j/subject_suggest",
+            "https://10.0.0.5/j/subject_suggest",
+            "https://172.16.0.1/j/subject_suggest",
+            "https://172.31.255.254/j/subject_suggest",
+            "https://192.168.1.10/j/subject_suggest",
+            "https://[::ffff:10.0.0.1]/j/subject_suggest",
+        ] {
+            let err = handle_build_request(json!({
+                "provider": "douban_suggest",
+                "query": "Dune",
+                "doubanEndpoint": bad,
+                "doubanToken": "secret-token"
+            }))
+            .unwrap_err();
+            assert_eq!(err.code, "invalidUrl", "endpoint should fail: {bad}");
+        }
+
+        let valid = handle_build_request(json!({
+            "provider": "douban_suggest",
+            "query": "Dune",
+            "doubanEndpoint": "https://douban-proxy.example.com/j/subject_suggest",
+            "doubanToken": "secret-token"
+        }))
+        .unwrap();
+        assert_eq!(valid["headers"]["Authorization"], "Bearer secret-token");
+        assert!(valid["url"]
+            .as_str()
+            .unwrap()
+            .starts_with("https://douban-proxy.example.com/j/subject_suggest?q=Dune"));
     }
 }

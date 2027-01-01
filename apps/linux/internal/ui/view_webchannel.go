@@ -309,7 +309,7 @@ func NewWebChannelView(app *AppController, mw *MainWindow) *WebChannelView {
 	drmBanner := adw.NewBanner(state.Tr("webChannel.widevineNotConfiguredHint", "Widevine CDM not configured…"))
 	drmBanner.SetButtonLabel(state.Tr("webChannel.configureWidevine", "Configure Widevine CDM…"))
 	drmBanner.SetRevealed(false)
-	v.onCfgWV = func(_ adw.Banner) { mw.OpenPreferences() }
+	v.onCfgWV = func(_ adw.Banner) { mw.OpenPreferencesSection("plugins", "widevine") }
 	drmBanner.ConnectButtonClicked(&v.onCfgWV)
 	v.drmBanner = drmBanner
 	chromeBox.Append(&drmBanner.Widget)
@@ -520,7 +520,7 @@ func NewWebChannelView(app *AppController, mw *MainWindow) *WebChannelView {
 
 	cfgBtn := gtk.NewButtonWithLabel(state.Tr("webChannel.configureWidevine", "Configure Widevine CDM…"))
 	cfgBtn.AddCssClass("pill")
-	v.onCfgBtn = func(_ gtk.Button) { v.mw.OpenPreferences() }
+	v.onCfgBtn = func(_ gtk.Button) { v.mw.OpenPreferencesSection("plugins", "widevine") }
 	cfgBtn.ConnectClicked(&v.onCfgBtn)
 	openBtn := gtk.NewButtonWithLabel(state.Tr("webChannel.openInBrowser", "Open in System Browser"))
 	openBtn.AddCssClass("pill")
@@ -673,6 +673,11 @@ func (v *WebChannelView) SetBackgroundPaused(paused, muted bool) {
 		}
 	}
 	if v.app != nil {
+		if paused {
+			v.publishMPRIS("Paused", "", "", "")
+		} else {
+			v.publishMPRIS("Playing", "", "", "")
+		}
 		v.app.SyncSNIPlayback()
 	}
 }
@@ -680,6 +685,12 @@ func (v *WebChannelView) SetBackgroundPaused(paused, muted bool) {
 func (v *WebChannelView) ToggleMediaPlayPause() {
 	if v.client != nil {
 		_ = v.client.Send(cefclient.Command{Type: "toggle_play_pause"})
+		v.backgroundPaused = !v.backgroundPaused
+		if v.backgroundPaused {
+			v.publishMPRIS("Paused", "", "", "")
+		} else {
+			v.publishMPRIS("Playing", "", "", "")
+		}
 	}
 }
 
@@ -765,6 +776,7 @@ func (v *WebChannelView) ShutdownClient() {
 		v.client.Close()
 		v.client = nil
 	}
+	v.publishMPRIS("Stopped", "", "", "")
 	v.activeChannelID = ""
 	v.activeProfileID = ""
 	v.evMu.Lock()

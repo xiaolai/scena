@@ -114,11 +114,54 @@ fn validate_relative_exec_path(raw: &str, plugin_dir: &Path) -> Result<String, C
         ));
     }
     let candidate = plugin_dir.join(rel);
-    if candidate.exists() && !path_is_inside(&candidate, plugin_dir) {
-        return Err(CoreError::new(
-            "executableOutsidePluginDir",
-            format!("executablePath '{trimmed}' resolves outside plugin directory"),
-        ));
+    match fs::symlink_metadata(&candidate) {
+        Ok(_) => {
+            if !path_is_inside(&candidate, plugin_dir) {
+                return Err(CoreError::new(
+                    "executableOutsidePluginDir",
+                    format!("executablePath '{trimmed}' resolves outside plugin directory"),
+                ));
+            }
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            // Walk existing ancestors so a symlinked directory cannot escape even when the leaf is missing.
+            let mut ancestor = candidate.as_path();
+            while let Some(parent) = ancestor.parent() {
+                if parent == plugin_dir {
+                    break;
+                }
+                match fs::symlink_metadata(parent) {
+                    Ok(_) => {
+                        if !path_is_inside(parent, plugin_dir) {
+                            return Err(CoreError::new(
+                                "executableOutsidePluginDir",
+                                format!(
+                                    "executablePath '{trimmed}' resolves outside plugin directory"
+                                ),
+                            ));
+                        }
+                        break;
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        ancestor = parent;
+                    }
+                    Err(_) => {
+                        return Err(CoreError::new(
+                            "executableOutsidePluginDir",
+                            format!(
+                                "executablePath '{trimmed}' could not be verified inside plugin directory"
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+        Err(_) => {
+            return Err(CoreError::new(
+                "executableOutsidePluginDir",
+                format!("executablePath '{trimmed}' could not be verified inside plugin directory"),
+            ));
+        }
     }
     Ok(candidate.to_string_lossy().into_owned())
 }
@@ -639,5 +682,33 @@ mod tests {
             "expectedId": 7
         }))
         .is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlink_and_dangling_symlink_escapes() {
+        use std::os::unix::fs::symlink;
+
+        let root = temp_dir("symlink");
+        let plugin_dir = root.join("plugin");
+        let outside_dir = root.join("outside");
+        fs::create_dir_all(&plugin_dir).unwrap();
+        fs::create_dir_all(&outside_dir).unwrap();
+
+        let outside_bin = outside_dir.join("evil.sh");
+        fs::write(&outside_bin, "#!/bin/sh\n").unwrap();
+        let inside_bin = plugin_dir.join("ok.sh");
+        fs::write(&inside_bin, "#!/bin/sh\n").unwrap();
+
+        symlink(&outside_bin, plugin_dir.join("escape.sh")).unwrap();
+        symlink(root.join("missing.sh"), plugin_dir.join("dangling.sh")).unwrap();
+        symlink(&outside_dir, plugin_dir.join("linked_dir")).unwrap();
+
+        assert!(validate_relative_exec_path("ok.sh", &plugin_dir).is_ok());
+        for bad in ["escape.sh", "dangling.sh", "linked_dir/missing.sh"] {
+            let err = validate_relative_exec_path(bad, &plugin_dir).unwrap_err();
+            assert_eq!(err.code, "executableOutsidePluginDir", "path: {bad}");
+        }
+        let _ = fs::remove_dir_all(&root);
     }
 }

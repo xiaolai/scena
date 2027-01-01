@@ -5,15 +5,20 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import tarfile
 import tempfile
 import unittest
 from unittest import mock
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = Path(__file__).resolve().parent
 INSTALL_CEF = SCRIPTS_DIR / "install-linux-cef.sh"
+BUILD_APP = SCRIPTS_DIR / "build-app.sh"
+PACKAGE_LINUX = SCRIPTS_DIR / "package-linux-release.sh"
 
 
 def _load_module(name: str, filename: str):
@@ -26,6 +31,7 @@ def _load_module(name: str, filename: str):
 
 
 bundle_libmpv = _load_module("bundle_libmpv", "bundle-libmpv.py")
+bump_version = _load_module("bump_version", "bump-version.py")
 sign_appcast = _load_module("sign_appcast", "sign-appcast.py")
 cover_check = _load_module("weekly_plugin_cover_check", "weekly-plugin-cover-check.py")
 
@@ -138,6 +144,271 @@ class InstallLinuxCEFTests(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn("incomplete", proc.stderr)
 
+    def test_rejects_version_traversal_and_control_chars(self) -> None:
+        bad_versions = [
+            "../1.0.0",
+            "1.0.0/evil",
+            "1.0.0\\evil",
+            "1.0.0..1",
+            "1.0 0",
+            "1.0\t0",
+            "1.0\n0",
+            "1.0\x070",
+        ]
+        for bad in bad_versions:
+            with self.subTest(version=bad):
+                proc = subprocess.run(
+                    ["bash", str(INSTALL_CEF), "--version", bad, "--dry-run"],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(proc.returncode, 2)
+                self.assertIn("Invalid --version", proc.stderr)
+
+    def _build_tarball_with_symlink(self, root: Path, escape_in_locales: bool) -> tuple[Path, str]:
+        secret = root / "outside-secret.txt"
+        secret.write_bytes(b"do-not-copy")
+        archive_src = root / "cef_binary_custom_linux64_minimal"
+        (archive_src / "Release").mkdir(parents=True)
+        (archive_src / "Resources" / "locales").mkdir(parents=True)
+        (archive_src / "Release" / "libcef.so").write_bytes(b"fake-libcef")
+        (archive_src / "Release" / "v8_context_snapshot.bin").write_bytes(b"fake-v8")
+        (archive_src / "Resources" / "icudtl.dat").write_bytes(b"fake-icu")
+        (archive_src / "Resources" / "resources.pak").write_bytes(b"fake-pak")
+        (archive_src / "Resources" / "locales" / "en-US.pak").write_bytes(b"fake-en")
+
+        tarball = root / "evil-cef.tar.xz"
+        with tarfile.open(tarball, "w:xz") as tf:
+            tf.add(archive_src, arcname=archive_src.name)
+            ti = tarfile.TarInfo(
+                name=(
+                    f"{archive_src.name}/Resources/locales/evil.pak"
+                    if escape_in_locales
+                    else f"{archive_src.name}/Release/libvk_swiftshader.so"
+                )
+            )
+            ti.type = tarfile.SYMTYPE
+            ti.linkname = "../../../../outside-secret.txt" if escape_in_locales else "../../../outside-secret.txt"
+            tf.addfile(ti)
+        digest = hashlib.sha256(tarball.read_bytes()).hexdigest()
+        return tarball, digest
+
+    def test_rejects_symlink_escape_in_release_and_locales(self) -> None:
+        for escape_in_locales in (False, True):
+            with self.subTest(escape_in_locales=escape_in_locales):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    tarball, digest = self._build_tarball_with_symlink(root, escape_in_locales=escape_in_locales)
+                    dest_parent = root / "install-root"
+                    dest = dest_parent / "cef"
+                    proc = subprocess.run(
+                        [
+                            "bash",
+                            str(INSTALL_CEF),
+                            "--archive",
+                            str(tarball),
+                            "--sha256",
+                            digest,
+                            "--dest",
+                            str(dest),
+                            "--no-widevine",
+                        ],
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertNotEqual(proc.returncode, 0)
+                    self.assertIn("symlink escape", proc.stderr)
+                    self.assertFalse(dest.exists())
+                    leftovers = list(dest_parent.glob(".scena-cef-stage-*"))
+                    self.assertEqual(leftovers, [])
+
+
+class BumpVersionTests(unittest.TestCase):
+    VERSIONED_FILES = [
+        "core/Cargo.toml",
+        "apps/apple/Sources/ScenaApp/CLIRunner.swift",
+        "apps/linux/internal/ui/cli.go",
+        "apps/windows/Package.appxmanifest",
+        "apps/windows/Scena.Windows.csproj",
+        "apps/windows/Services/CliRunner.cs",
+        "apps/windows/Services/UpdateCheckerService.cs",
+        "README.md",
+    ]
+
+    def _copy_versioned_tree(self, dest: Path) -> None:
+        for rel in self.VERSIONED_FILES:
+            target = dest / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPO_ROOT / rel, target)
+
+    def test_repo_check_passes(self) -> None:
+        self.assertEqual(bump_version.main(["--check"]), 0)
+
+    def test_bump_updates_all_files_and_detects_drift(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._copy_versioned_tree(root)
+            fixture = root / "apps/windows/Scena.Windows.Tests/Fixture.cs"
+            fixture.parent.mkdir(parents=True, exist_ok=True)
+            fixture.write_text('const string Old = "0.2.1";\n', encoding="utf-8")
+
+            self.assertEqual(bump_version.main(["--root", str(root), "--version", "0.3.0", "--build", "12"]), 0)
+            self.assertEqual(bump_version.main(["--root", str(root), "--check"]), 0)
+            self.assertIn('version = "0.3.0"', (root / "core/Cargo.toml").read_text(encoding="utf-8"))
+            self.assertIn('build = "12"', (root / "apps/apple/Sources/ScenaApp/CLIRunner.swift").read_text(encoding="utf-8"))
+            self.assertIn('AppVersion    = "0.3.0-linux"', (root / "apps/linux/internal/ui/cli.go").read_text(encoding="utf-8"))
+            self.assertIn('Version="0.3.0.0"', (root / "apps/windows/Package.appxmanifest").read_text(encoding="utf-8"))
+            self.assertIn("<Version>0.3.0</Version>", (root / "apps/windows/Scena.Windows.csproj").read_text(encoding="utf-8"))
+            self.assertIn("scena-0.3.0-linux-x86_64.tar.gz", (root / "README.md").read_text(encoding="utf-8"))
+            self.assertIn("Scena-0.3.0-windows-arm64.zip", (root / "README.md").read_text(encoding="utf-8"))
+            self.assertIn('version `0.3.0 (12)`', (root / "README.md").read_text(encoding="utf-8"))
+            # Test fixtures must never be touched.
+            self.assertEqual(fixture.read_text(encoding="utf-8"), 'const string Old = "0.2.1";\n')
+
+            # Introduce drift in CliRunner.cs fallback literal and assert --check fails.
+            cli_cs = root / "apps/windows/Services/CliRunner.cs"
+            cli_cs.write_text(cli_cs.read_text(encoding="utf-8").replace('?? "0.3.0"', '?? "0.2.9"', 1), encoding="utf-8")
+            ok, _, _, errors = bump_version.check_versions(root)
+            self.assertFalse(ok)
+            self.assertTrue(any("Version drift" in e for e in errors))
+
+
+class BuildAppReleaseFlagTests(unittest.TestCase):
+    def test_release_mode_rejects_no_sign_and_no_notarize(self) -> None:
+        for flags in (["--release", "--no-sign"], ["--release", "--no-notarize"], ["--no-notarize", "--release"]):
+            with self.subTest(flags=flags):
+                proc = subprocess.run(
+                    ["bash", str(BUILD_APP), *flags],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(proc.returncode, 2)
+                self.assertIn("--release cannot be combined", proc.stderr)
+
+
+class PackageLinuxReleaseTests(unittest.TestCase):
+    def _make_mock_build(self, build_dir: Path, include_forbidden: str | None = None) -> None:
+        (build_dir / "plugins" / "streaming" / "channels").mkdir(parents=True)
+        (build_dir / "plugins" / "streaming" / "channels" / "demo.json").write_text("{}", encoding="utf-8")
+        (build_dir / "scena-gtk").write_bytes(b"#!/bin/sh\necho ok\n")
+        (build_dir / "scena-gtk").chmod(0o755)
+        (build_dir / "scena-linux").symlink_to("scena-gtk")
+        (build_dir / "libscena_core.so").write_bytes(b"fake-core")
+        (build_dir / "scena-install-cef").write_bytes(b"#!/bin/sh\necho cef\n")
+        (build_dir / "scena-install-cef").chmod(0o755)
+        if include_forbidden:
+            (build_dir / include_forbidden).write_bytes(b"forbidden")
+
+    def test_requires_signing_key_unless_ephemeral_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build_dir = root / "build"
+            self._make_mock_build(build_dir)
+            env = {k: v for k, v in os.environ.items() if k != "SCENA_LINUX_SIGN_KEY"}
+            proc = subprocess.run(
+                ["bash", str(PACKAGE_LINUX), "--skip-build", "--build-dir", str(build_dir), "--out-dir", str(root / "out"), "--version", "0.2.1", "--arch", "x86_64"],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("SCENA_LINUX_SIGN_KEY", proc.stderr)
+
+    def test_ephemeral_selfsign_packages_and_verifies_tarball(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build_dir = root / "build"
+            out_dir = root / "out"
+            self._make_mock_build(build_dir)
+            proc = subprocess.run(
+                [
+                    "bash",
+                    str(PACKAGE_LINUX),
+                    "--skip-build",
+                    "--build-dir",
+                    str(build_dir),
+                    "--out-dir",
+                    str(out_dir),
+                    "--version",
+                    "0.2.1",
+                    "--arch",
+                    "x86_64",
+                    "--ephemeral-selfsign",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertIn("Clean tarball audit passed", proc.stdout)
+            tarball = out_dir / "scena-0.2.1-linux-x86_64.tar.gz"
+            sig = out_dir / "scena-0.2.1-linux-x86_64.tar.gz.sig"
+            pub = out_dir / "scena-0.2.1-linux-selfsigned.pub"
+            sums = out_dir / "SHA256SUMS.txt"
+            for p in (tarball, sig, pub, sums):
+                self.assertTrue(p.is_file(), f"missing {p.name}")
+            subprocess.run(
+                ["openssl", "dgst", "-sha256", "-verify", str(pub), "-signature", str(sig), str(tarball)],
+                check=True,
+                capture_output=True,
+            )
+
+    def test_refuses_leaked_cef_or_widevine_in_tarball(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build_dir = root / "build"
+            out_dir = root / "out"
+            self._make_mock_build(build_dir, include_forbidden="libwidevinecdm.so")
+            (build_dir / "scena-cef-helper").write_bytes(b"helper")
+            # Top-level libwidevinecdm.so is excluded by the allowlist stage.
+            proc = subprocess.run(
+                [
+                    "bash",
+                    str(PACKAGE_LINUX),
+                    "--skip-build",
+                    "--build-dir",
+                    str(build_dir),
+                    "--out-dir",
+                    str(out_dir),
+                    "--version",
+                    "0.2.1",
+                    "--arch",
+                    "x86_64",
+                    "--ephemeral-selfsign",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            with tarfile.open(out_dir / "scena-0.2.1-linux-x86_64.tar.gz", "r:gz") as tf:
+                names = tf.getnames()
+            self.assertFalse(any("widevine" in n.lower() or "libcef" in n.lower() for n in names))
+            self.assertIn("Clean tarball audit passed", proc.stdout)
+
+            # A forbidden artifact leaked inside plugins/streaming/channels/ must fail closed.
+            bad_out = root / "bad-out"
+            (build_dir / "plugins" / "streaming" / "channels" / "libcef.so").write_bytes(b"leaked")
+            bad = subprocess.run(
+                [
+                    "bash",
+                    str(PACKAGE_LINUX),
+                    "--skip-build",
+                    "--build-dir",
+                    str(build_dir),
+                    "--out-dir",
+                    str(bad_out),
+                    "--version",
+                    "0.2.1",
+                    "--arch",
+                    "x86_64",
+                    "--ephemeral-selfsign",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn("forbidden CEF/Widevine artifact", bad.stderr)
+            self.assertFalse((bad_out / "scena-0.2.1-linux-x86_64.tar.gz").exists())
+
 
 class SignAppcastTests(unittest.TestCase):
     def test_validate_app_defaults_require_notarized_true(self) -> None:
@@ -178,6 +449,69 @@ class SignAppcastTests(unittest.TestCase):
                 sign_appcast.validate_app(app, require_notarized=False)
             self.assertEqual(len(calls), 1)
             self.assertEqual(calls[0][0], "/usr/bin/codesign")
+
+    def test_package_with_previous_dir_invokes_generate_appcast_and_collects_deltas(self) -> None:
+        import base64
+        import plistlib
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            app = root / "Scena.app"
+            (app / "Contents").mkdir(parents=True)
+            pub_key = base64.b64encode(b"k" * 32).decode("ascii")
+            info = {
+                **sign_appcast.REQUIRED,
+                "CFBundleShortVersionString": "0.3.0",
+                "CFBundleVersion": "12",
+                "SUPublicEDKey": pub_key,
+            }
+            with (app / "Contents" / "Info.plist").open("wb") as fh:
+                plistlib.dump(info, fh)
+            prev_dir = root / "prev"
+            prev_dir.mkdir()
+            (prev_dir / "Scena-0.2.1-macos-arm64.zip").write_bytes(b"old-zip")
+            out_dir = root / "out"
+            recorded: list[tuple[object, ...]] = []
+
+            def fake_run(*cmd):
+                recorded.append(cmd)
+                exe = str(cmd[0])
+                if exe.endswith("sparkle-tools.sh"):
+                    return str(root / "sparkle")
+                if exe.endswith("generate_keys"):
+                    return pub_key
+                if exe.endswith("ditto"):
+                    Path(cmd[-1]).write_bytes(b"new-zip-bytes")
+                    return ""
+                if exe.endswith("generate_appcast"):
+                    feed_out = Path(cmd[cmd.index("-o") + 1])
+                    feed_stage = Path(cmd[-1])
+                    (feed_stage / "Scena12-8.delta").write_bytes(b"delta-bytes")
+                    feed_out.write_text("<rss/>", encoding="utf-8")
+                    return ""
+                return ""
+
+            with mock.patch.object(sign_appcast, "run", side_effect=fake_run):
+                result = sign_appcast.package(app, out_dir, notes="Release notes", require_notarized=False, previous_dir=prev_dir)
+
+            self.assertEqual(result["deltas"], ["Scena12-8.delta"])
+            self.assertTrue((out_dir / "Scena-0.3.0-macos-arm64.zip").is_file())
+            self.assertTrue((out_dir / "Scena12-8.delta").is_file())
+            self.assertTrue((out_dir / "appcast.xml").is_file())
+            gen_calls = [c for c in recorded if str(c[0]).endswith("generate_appcast")]
+            self.assertEqual(len(gen_calls), 1)
+            self.assertIn("--maximum-versions", gen_calls[0])
+            self.assertIn("--embed-release-notes", gen_calls[0])
+            self.assertIn("--versions", gen_calls[0])
+            self.assertTrue(any(str(c[0]).endswith("sign_update") and "--verify" in c for c in recorded))
+
+    def test_collect_previous_archives_rejects_empty_or_missing_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp)
+            with self.assertRaises(ValueError):
+                sign_appcast._collect_previous_archives(empty, "Scena-0.3.0-macos-arm64.zip")
+            with self.assertRaises(ValueError):
+                sign_appcast._collect_previous_archives(empty / "missing", "Scena-0.3.0-macos-arm64.zip")
 
 
 class BundleLibmpvTests(unittest.TestCase):

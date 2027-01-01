@@ -3,6 +3,17 @@
   "strict": true,
   "ops": [
     {
+      "op": "bandwidth.estimate_bps",
+      "namespace": "bandwidth",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Compute half-life-decayed EWMA bandwidth estimate in bits per second"
+    },
+    {
       "op": "channels_state.effective_enabled",
       "namespace": "channels_state",
       "owner": "core",
@@ -628,6 +639,28 @@
         "linux"
       ],
       "description": "Parse SRT, WebVTT, ASS, or SSA subtitle bytes into cues"
+    },
+    {
+      "op": "update.compare_semver",
+      "namespace": "update",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Compare two SemVer 2.0.0 strings returning -1, 0, or 1"
+    },
+    {
+      "op": "update.validate_release_url",
+      "namespace": "update",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Strictly validate HTTPS GitHub release URLs under xiaolai/scena/releases/"
     },
     {
       "op": "wall.compute_crossfade",

@@ -25,6 +25,19 @@ extension PlaybackSession {
         }
     }
 
+    private func selectActiveSecondaryEmbeddedSubtitle(id: String?) {
+        if backendKind == .libmpv {
+            mpvBackend.selectSecondaryEmbeddedSubtitle(id: id)
+        } else {
+            avBackend.selectEmbeddedSubtitle(id: id)
+        }
+    }
+
+    public func applySubtitleAppearance(_ appearance: SubtitleAppearance, secondaryTopAnchored: Bool? = nil) {
+        subtitleAppearance = appearance
+        mpvBackend.applySubtitleAppearance(appearance, secondaryTopAnchored: secondaryTopAnchored)
+    }
+
     public func selectSubtitle(_ selection: SubtitleSelection, markUserChoice: Bool = true) {
         if markUserChoice {
             userDidSelectSubtitle = true
@@ -44,11 +57,17 @@ extension PlaybackSession {
                 setActiveSubtitleTextIfChanged(nil)
                 return
             }
-            // Mutual exclusion & single-embedded honesty guard.
+            // Mutual exclusion applies only to AVFoundation; libmpv supports dual embedded tracks via secondary-sid.
             if case .embedded(let secID) = secondarySubtitleSelection {
-                secondarySubtitleSelection = .off
-                setActiveSecondaryCueTextIfChanged(nil)
-                if secID != id {
+                if secID == id {
+                    secondarySubtitleSelection = .off
+                    if backendKind == .libmpv {
+                        mpvBackend.selectSecondaryEmbeddedSubtitle(id: nil)
+                    }
+                    setActiveSecondaryCueTextIfChanged(nil)
+                } else if backendKind != .libmpv {
+                    secondarySubtitleSelection = .off
+                    setActiveSecondaryCueTextIfChanged(nil)
                     secondarySubtitleWarning = "Two embedded subtitle tracks cannot be shown simultaneously."
                 }
             }
@@ -76,7 +95,7 @@ extension PlaybackSession {
         case .off:
             secondarySubtitleLoadGeneration += 1
             if case .embedded = secondarySubtitleSelection {
-                selectActiveEmbeddedSubtitle(id: nil)
+                selectActiveSecondaryEmbeddedSubtitle(id: nil)
             }
             secondarySubtitleSelection = .off
             setActiveSecondaryCueTextIfChanged(nil)
@@ -84,6 +103,9 @@ extension PlaybackSession {
             secondarySubtitleLoadGeneration += 1
             guard embeddedSubtitles.contains(where: { $0.id == id }) else {
                 secondarySubtitleSelection = .off
+                if backendKind == .libmpv {
+                    mpvBackend.selectSecondaryEmbeddedSubtitle(id: nil)
+                }
                 setActiveSecondaryCueTextIfChanged(nil)
                 return
             }
@@ -91,14 +113,14 @@ extension PlaybackSession {
                 secondarySubtitleWarning = "Already selected as primary subtitle"
                 return
             }
-            if case .embedded = subtitleSelection {
+            if case .embedded = subtitleSelection, backendKind != .libmpv {
                 secondarySubtitleSelection = .off
                 setActiveSecondaryCueTextIfChanged(nil)
                 secondarySubtitleWarning = "Two embedded subtitle tracks cannot be shown simultaneously."
                 syncSubtitleTrackingFlag()
                 return
             }
-            selectActiveEmbeddedSubtitle(id: id)
+            selectActiveSecondaryEmbeddedSubtitle(id: id)
             secondarySubtitleSelection = .embedded(id)
             setActiveSecondaryCueTextIfChanged(nil)
         case .external(let id):
@@ -120,7 +142,7 @@ extension PlaybackSession {
             secondarySubtitleSelection = .off
             setActiveSecondaryCueTextIfChanged(nil)
         }
-        if case .embedded = secondarySubtitleSelection {
+        if case .embedded = secondarySubtitleSelection, backendKind != .libmpv {
             // Preserve active embedded secondary track when external primary finishes loading asynchronously.
         } else {
             selectActiveEmbeddedSubtitle(id: nil)
@@ -137,7 +159,7 @@ extension PlaybackSession {
             return
         }
         if case .embedded = secondarySubtitleSelection {
-            selectActiveEmbeddedSubtitle(id: nil)
+            selectActiveSecondaryEmbeddedSubtitle(id: nil)
         }
         secondarySubtitleSelection = .external(id)
         refreshActiveSubtitleText()
@@ -231,11 +253,17 @@ extension PlaybackSession {
     public func adjustSubtitleOffset(by delta: Double) {
         let clamped = max(-30.0, min(30.0, subtitleOffset + delta))
         subtitleOffset = (clamped * 100).rounded() / 100
+        if backendKind == .libmpv {
+            mpvBackend.setSubtitleDelay(subtitleOffset)
+        }
         refreshActiveSubtitleText()
     }
 
     public func resetSubtitleOffset() {
         subtitleOffset = 0
+        if backendKind == .libmpv {
+            mpvBackend.setSubtitleDelay(0)
+        }
         refreshActiveSubtitleText()
     }
 
@@ -412,6 +440,8 @@ extension PlaybackSession {
         subtitleOffset = 0
         secondarySubtitleOffset = 0
         secondarySubtitleWarning = nil
+        mpvBackend.setSubtitleDelay(0)
+        mpvBackend.selectSecondaryEmbeddedSubtitle(id: nil)
         avBackend.setSubtitleTrackingActive(false)
         setActiveSubtitleTextIfChanged(nil)
         setActiveSecondaryCueTextIfChanged(nil)

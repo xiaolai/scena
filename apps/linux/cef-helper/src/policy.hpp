@@ -9,15 +9,17 @@
 
 namespace scena::policy {
 
+constexpr size_t kMaxMediaPayloadBytes = 64 * 1024;
+
 inline const std::vector<std::string>& common_auth_hosts() {
     static const std::vector<std::string> hosts = {
         "accounts.google.com",
         "accounts.youtube.com",
         "apis.google.com",
-        "oauth2.googleapis.com",
         "gds.google.com",
         "consent.google.com",
         "myaccount.google.com",
+        "oauth2.googleapis.com",
         "ssl.gstatic.com",
         "gstatic.com",
         "appleid.apple.com",
@@ -177,7 +179,7 @@ inline bool is_scoped_prime_video_amazon_parsed(const std::string& raw_url,
 // Strict navigation allowlist check (P0-4):
 // - Disallows chrome:, file:, javascript:, etc.
 // - Main frame allows about:blank and about:srcdoc only for non-network schemes.
-// - Subframes allow https:, blob:, data:.
+// - Subframes allow https:, blob: (data: disallowed to match Rust core).
 // - Fails CLOSED when both allowed_hosts and auth_hosts are empty.
 // - Always checks COMMON_AUTH_HOSTS + extra_allowed_hosts + scoped Amazon auth/Prime routes.
 inline bool is_host_allowed(const std::string& url,
@@ -196,7 +198,7 @@ inline bool is_host_allowed(const std::string& url,
         return low == "about:blank" || low == "about:srcdoc";
     }
     if (!is_main_frame) {
-        return scheme == "https" || scheme == "blob" || scheme == "data";
+        return scheme == "https" || scheme == "blob";
     }
     if (scheme != "https") {
         return false;

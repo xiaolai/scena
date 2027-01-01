@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-core:
+    name: Rust Core (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Check formatting
+        run: cargo fmt --manifest-path core/Cargo.toml --check
+
+      - name: Clippy
+        run: cargo clippy --manifest-path core/Cargo.toml --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --manifest-path core/Cargo.toml
+
+  python-and-scripts:
+    name: Python Plugins & Release Scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Streaming plugin tests
+        run: python3 -m unittest discover -s plugins/streaming/tests -v
+
+      - name: yt-dlp plugin tests
+        run: python3 -m unittest discover -s plugins/yt-dlp/tests -v
+
+      - name: Release script tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
+      - name: Check version parity
+        run: python3 scripts/bump-version.py --check
+
+      - name: Shell syntax checks
+        run: bash -n scripts/build-app.sh scripts/build-linux.sh scripts/install-linux-cef.sh scripts/package-linux-release.sh
+
+      - name: Check i18n JSON parity
+        run: |
+          python3 - <<'PY'
+          import json
+          en = json.load(open("contracts/i18n/en.json", encoding="utf-8"))
+          zh = json.load(open("contracts/i18n/zh-Hans.json", encoding="utf-8"))
+          assert list(en.keys()) == sorted(en.keys()), "en.json keys not sorted"
+          assert list(zh.keys()) == sorted(zh.keys()), "zh-Hans.json keys not sorted"
+          assert set(en.keys()) == set(zh.keys()), f"key mismatch: {set(en)^set(zh)}"
+          print(f"OK: {len(en)} sorted i18n keys in parity")
+          PY
+
+  macos-swift:
+    name: macOS (swift test)
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Build Rust core
+        run: cargo build --release --manifest-path core/Cargo.toml
+
+      - name: Run Swift tests
+        working-directory: apps/apple
+        run: swift test
+
+  linux-gtk-and-cef:
+    name: Linux (go test + CEF helper tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config libgtk-4-dev libadwaita-1-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Build Rust core
+        run: cargo build --release --manifest-path core/Cargo.toml
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/linux/go.mod
+          cache-dependency-path: apps/linux/go.sum
+
+      - name: Run Go tests
+        working-directory: apps/linux
+        env:
+          CGO_ENABLED: '0'
+          SCENA_CORE_SO: ${{ github.workspace }}/core/target/release/libscena_core.so
+        run: go test -count=1 ./...
+
+      - name: Build and run CEF helper tests
+        run: |
+          cmake -S apps/linux/cef-helper -B build/cef-helper-tests -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/cef-helper-tests -j"$(nproc)"
+          ./build/cef-helper-tests/scena_cef_helper_tests
+
+  windows-dotnet:
+    name: Windows (dotnet test)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Build Rust core
+        run: cargo build --release --manifest-path core/Cargo.toml
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Run Scena.Windows.Tests
+        shell: pwsh
+        env:
+          SCENA_CORE_DLL: ${{ github.workspace }}\core\target\release\scena_core.dll
+        run: dotnet test apps/windows/Scena.Windows.Tests/Scena.Windows.Tests.csproj -c Release

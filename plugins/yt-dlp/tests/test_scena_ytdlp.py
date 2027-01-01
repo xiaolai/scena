@@ -309,13 +309,24 @@ class ScenaYTDLPTests(unittest.TestCase):
         self.assertIn("watch?v=", resp["error"]["message"])
         self.assertIn(".m3u8", resp["error"]["message"])
 
-    def test_url_resolve_missing_ytdlp_returns_actionable_error(self) -> None:
-        with mock.patch.object(plugin, "find_ytdlp_binary", return_value=None):
-            resp = plugin.handle_request(
-                {"jsonrpc": "2.0", "id": 11, "method": "url.resolve", "params": {"url": "https://vimeo.com/123"}}
-            )
-        self.assertIn("error", resp)
-        self.assertIn("brew install yt-dlp", resp["error"]["message"])
+    def test_url_resolve_missing_ytdlp_returns_os_aware_error(self) -> None:
+        cases = [
+            ("darwin", "brew install yt-dlp"),
+            ("win32", "winget install yt-dlp.yt-dlp"),
+            ("linux", "pipx install yt-dlp"),
+        ]
+        for plat, expected_hint in cases:
+            with self.subTest(platform=plat):
+                with mock.patch.object(plugin, "find_ytdlp_binary", return_value=None), \
+                     mock.patch.object(plugin.sys, "platform", plat):
+                    resp = plugin.handle_request(
+                        {"jsonrpc": "2.0", "id": 11, "method": "url.resolve", "params": {"url": "https://vimeo.com/123"}}
+                    )
+                self.assertIn("error", resp)
+                self.assertEqual(resp["error"]["code"], -32001)
+                self.assertIn(expected_hint, resp["error"]["message"])
+                if plat == "linux":
+                    self.assertIn("apt/pacman", resp["error"]["message"])
 
     def test_url_resolve_rejects_non_http_schemes(self) -> None:
         for bad_url in ("file:///etc/passwd", "ftp://example.com/video.mp4", "javascript:alert(1)", "not-a-url"):

@@ -174,7 +174,7 @@ private struct WebChannelPopupWebViewHost: NSViewRepresentable {
 }
 
 @MainActor
-final class WebChannelAuthPopupController: NSObject, WKNavigationDelegate, WKUIDelegate {
+final class WebChannelAuthPopupController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let descriptor: WebChannelDescriptor
     let activeRegionID: String?
     let extraAllowedHostsProvider: @MainActor (String) -> [String]
@@ -237,6 +237,11 @@ final class WebChannelAuthPopupController: NSObject, WKNavigationDelegate, WKUID
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
     ) {
+        if navigationAction.shouldPerformDownload {
+            webChannelLogger.warning("Blocked unsolicited download navigation in auth popup for \(self.descriptor.id, privacy: .public)")
+            decisionHandler(.cancel)
+            return
+        }
         guard let url = navigationAction.request.url else {
             decisionHandler(.cancel)
             return
@@ -273,6 +278,39 @@ final class WebChannelAuthPopupController: NSObject, WKNavigationDelegate, WKUID
             }
             decisionHandler(.cancel)
         }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationResponse: WKNavigationResponse,
+        decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void
+    ) {
+        if !navigationResponse.canShowMIMEType {
+            webChannelLogger.warning("Blocked unsupported MIME download in auth popup for \(self.descriptor.id, privacy: .public)")
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+        download.cancel { _ in }
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
+        download.cancel { _ in }
+    }
+
+    func download(
+        _ download: WKDownload,
+        decideDestinationUsing response: URLResponse,
+        suggestedFilename: String,
+        completionHandler: @escaping @MainActor (URL?) -> Void
+    ) {
+        webChannelLogger.warning("Denied auth popup download destination for \(self.descriptor.id, privacy: .public): \(suggestedFilename, privacy: .public)")
+        completionHandler(nil)
     }
 
     func webView(

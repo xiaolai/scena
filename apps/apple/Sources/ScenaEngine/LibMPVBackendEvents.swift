@@ -108,6 +108,70 @@ extension LibMPVBackend {
         _ = loader.setPropertyString(handle, name: "af", value: Self.buildLavfiFilter(for: currentDSPSettings))
     }
 
+    nonisolated public static func subtitleProperties(
+        for appearance: SubtitleAppearance,
+        secondaryTopAnchored: Bool = true
+    ) -> [(String, String)] {
+        let font: String = switch appearance.fontFamily {
+        case .system: "SF Pro Text"
+        case .pingFangSC: "PingFang SC"
+        case .hiraginoSans: "Hiragino Sans"
+        case .rounded: "SF Pro Rounded"
+        case .serif: "New York"
+        case .monospaced: "SF Mono"
+        }
+        let fontSize = max(14, min(72, Int(appearance.fontSize.rounded())))
+        let color: String = switch appearance.textColor {
+        case .white: "#F8FAFC"
+        case .cinemaYellow: "#F5D142"
+        case .cyan: "#38BDF8"
+        }
+        let subPos: Int = switch appearance.verticalPosition {
+        case .top: max(2, min(40, Int((appearance.verticalMarginPercent + 4).rounded())))
+        case .lower: 98
+        case .bottom: max(60, min(98, Int((100 - appearance.verticalMarginPercent).rounded())))
+        }
+        let secPos = secondaryTopAnchored ? 5 : max(50, subPos - 10)
+        let bold = (appearance.fontWeight == .semibold || appearance.fontWeight == .bold) ? "yes" : "no"
+        let (backColor, borderSize, borderStyle): (String, String, String) = switch appearance.backdropStyle {
+        case .highContrastBox: ("#F2000000", "2.0", "opaque-box")
+        case .translucentPill: ("#B0090B10", "1.5", "opaque-box")
+        case .cinemaShadow: ("#00000000", "2.0", "outline-and-shadow")
+        }
+        return [
+            ("sub-font", font),
+            ("sub-font-size", String(fontSize)),
+            ("sub-color", color),
+            ("sub-back-color", backColor),
+            ("sub-border-size", borderSize),
+            ("sub-border-style", borderStyle),
+            ("sub-pos", String(subPos)),
+            ("secondary-sub-pos", String(secPos)),
+            ("sub-bold", bold)
+        ]
+    }
+
+    func applySubtitleAppearanceToHandle(
+        loader: LibMPVLoader,
+        handle: OpaquePointer,
+        appearance: SubtitleAppearance
+    ) {
+        for (prop, value) in Self.subtitleProperties(
+            for: appearance,
+            secondaryTopAnchored: currentSecondaryTopAnchored
+        ) {
+            _ = loader.setPropertyString(handle, name: prop, value: value)
+        }
+    }
+
+    func applySubtitlePropertiesToHandle(loader: LibMPVLoader, handle: OpaquePointer) {
+        _ = loader.setPropertyDouble(handle, name: "sub-delay", value: currentSubtitleDelaySeconds)
+        applySubtitleAppearanceToHandle(loader: loader, handle: handle, appearance: currentSubtitleAppearance)
+        if let secID = activeSecondaryEmbeddedSubtitleID {
+            _ = loader.setPropertyString(handle, name: "secondary-sid", value: secID)
+        }
+    }
+
     func applyAudioOutputDeviceToHandle(loader: LibMPVLoader, handle: OpaquePointer, uid: String?) {
         guard let uid, !uid.isEmpty else {
             _ = loader.setPropertyString(handle, name: "audio-device", value: "auto")

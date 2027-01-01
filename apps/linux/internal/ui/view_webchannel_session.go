@@ -138,7 +138,8 @@ func (v *WebChannelView) OpenChannel(ch models.ChannelInfo, overrideURL string) 
 				}
 			}
 		}
-		darkScheme, darkStorageJS := buildDarkThemeHints(ch.Descriptor.DarkTheme)
+		selRegion := v.app.Prefs.GetSelectedRegion(ch.PluginID(), ch.Descriptor.DefaultRegionID)
+		darkScheme, darkStorageJS := buildDarkThemeHints(ch.Descriptor.DarkTheme, state.OwnedNonSharedHosts(ch, selRegion))
 		userScript, customCSS := loadChannelUserAssets(ch)
 		ua := ch.Descriptor.UserAgent
 		if customUA := v.app.Prefs.GetCustomUserAgent(ch.PluginID()); customUA != "" {
@@ -185,6 +186,7 @@ func (v *WebChannelView) OpenChannel(ch models.ChannelInfo, overrideURL string) 
 	v.backgroundPaused = false
 	_ = v.client.Send(cefclient.Command{Type: "mute", Muted: cefclient.BoolPtr(v.backgroundMuted)})
 	v.contentStack.SetVisibleChildName("osr")
+	v.publishMPRIS("Playing", ch.Name(), "Scena WebChannel", "")
 	v.app.SyncSNIPlayback()
 }
 
@@ -366,6 +368,7 @@ func (v *WebChannelView) drainPendingOnUI() {
 			v.backBtn.SetSensitive(false)
 			v.fwdBtn.SetSensitive(false)
 			v.popupCloseBtn.SetVisible(false)
+			v.publishMPRIS("Stopped", "", "", "")
 			v.app.SyncSNIPlayback()
 			detail := ev.ErrorText
 			if detail == "" {
@@ -469,6 +472,38 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 		CoverAspect:      aspPtr,
 		CoverProvenance:  item.ArtworkStrategy,
 	})
+	art := ""
+	if artURL != nil {
+		art = *artURL
+	}
+	status := "Playing"
+	if v.backgroundPaused {
+		status = "Paused"
+	}
+	v.publishMPRIS(status, item.Title, sub, art)
+}
+
+func (v *WebChannelView) publishMPRIS(status, title, subtitle, artURL string) {
+	if v == nil || v.app == nil || v.app.MPRIS == nil {
+		return
+	}
+	if v.activeChannel != nil && v.app.IsChannelSecret(v.activeChannel.PluginID()) {
+		if status == "Stopped" {
+			v.app.MPRIS.UpdateStateWithArt("Stopped", "", "", "", 0, 0, 1.0)
+		} else {
+			v.app.MPRIS.UpdateStateWithArt(status, state.Tr("nav.sectionSecret", "Private Session"), "Scena WebChannel", "", 0, 0, 1.0)
+		}
+		v.app.MPRIS.SetQueueCapabilities(false, false)
+		return
+	}
+	if title == "" && v.activeChannel != nil && status != "Stopped" {
+		title = v.activeChannel.Name()
+	}
+	if subtitle == "" && status != "Stopped" {
+		subtitle = "Scena WebChannel"
+	}
+	v.app.MPRIS.UpdateStateWithArt(status, title, subtitle, artURL, 0, 0, 1.0)
+	v.app.MPRIS.SetQueueCapabilities(false, false)
 }
 
 func (v *WebChannelView) OpenInSystemBrowser() {
@@ -493,12 +528,22 @@ func (v *WebChannelView) OpenInSystemBrowser() {
 	launcher.Launch(&v.mw.Win.Window, nil, cb, token)
 }
 
-func buildDarkThemeHints(dt *coreabi.WebChannelDarkThemeConfig) (scheme, storageJS string) {
+func buildDarkThemeHints(dt *coreabi.WebChannelDarkThemeConfig, primaryHosts []string) (scheme, storageJS string) {
 	if dt == nil {
 		return "", ""
 	}
 	if dt.ColorScheme != nil {
 		scheme = *dt.ColorScheme
+	}
+	normHosts := make([]string, 0, len(primaryHosts))
+	for _, h := range primaryHosts {
+		n := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(h), "."))
+		if n != "" {
+			normHosts = append(normHosts, n)
+		}
+	}
+	if len(normHosts) == 0 {
+		return scheme, ""
 	}
 	var parts []string
 	for k, val := range dt.LocalStorage {
@@ -519,12 +564,14 @@ func buildDarkThemeHints(dt *coreabi.WebChannelDarkThemeConfig) (scheme, storage
 		}
 		sepJ, _ := cefclient.MarshalJSONNoEscape(sep)
 		parts = append(parts, fmt.Sprintf(
-			"try{const _n=%s,_v=%s,_sk=%s,_sp=%s,_m=document.cookie.match(new RegExp('(?:^|;\\\\s*)'+_n.replace(/[.*+?^${}()|[\\\\]\\\\\\\\]/g,'\\\\\\\\$&')+'=([^;]*)')),_cur=_m?_m[1]:'';if(_sk&&_sk.some(t=>t&&_cur.includes(t))){}else{const _nv=(_sp&&_cur)?(_cur.includes(_v)?_cur:_cur+_sp+_v):_v;document.cookie=_n+'='+_nv+'; path=/; SameSite=Lax';}}catch(_){}",
+			"try{const _n=%s,_v=%s,_sk=%s,_sp=%s,_m=document.cookie.match(new RegExp('(?:^|;\\\\s*)'+_n.replace(/[.*+?^${}()|[\\\\]\\\\\\\\]/g,'\\\\\\\\$&')+'=([^;]*)')),_cur=_m?_m[1]:'';if(_sk&&_sk.some(t=>t&&_cur.includes(t))){}else{const _nv=(_sp&&_cur)?(_cur.includes(_v)?_cur:_cur+_sp+_v):_v;document.cookie=_n+'='+_nv+'; path=/; SameSite=Lax; Secure';}}catch(_){}",
 			string(nameJ), string(valJ), string(skipJ), string(sepJ),
 		))
 	}
 	if len(parts) > 0 {
-		storageJS = "(() => {" + strings.Join(parts, "") + "})();"
+		hostsJ, _ := cefclient.MarshalJSONNoEscape(normHosts)
+		guard := fmt.Sprintf("const _ph=%s,_h=(location.hostname||'').toLowerCase().replace(/\\.+$/,'');if(location.protocol!=='https:'||!_ph.some(p=>_h===p||_h.endsWith('.'+p)))return;", string(hostsJ))
+		storageJS = "(() => {" + guard + strings.Join(parts, "") + "})();"
 	}
 	return scheme, storageJS
 }
@@ -558,15 +605,17 @@ func loadChannelUserAssets(ch models.ChannelInfo) (userScript, customCSS string)
 		}
 		return string(b)
 	}
-	jsName := "userscript.js"
-	if ch.Descriptor.UserScriptPath != nil && strings.TrimSpace(*ch.Descriptor.UserScriptPath) != "" {
-		jsName = strings.TrimSpace(*ch.Descriptor.UserScriptPath)
+	if ch.Descriptor.UserScriptPath != nil {
+		if jsName := strings.TrimSpace(*ch.Descriptor.UserScriptPath); jsName != "" {
+			userScript = readCapped(jsName)
+		}
 	}
-	cssName := "custom.css"
-	if ch.Descriptor.CustomCSSPath != nil && strings.TrimSpace(*ch.Descriptor.CustomCSSPath) != "" {
-		cssName = strings.TrimSpace(*ch.Descriptor.CustomCSSPath)
+	if ch.Descriptor.CustomCSSPath != nil {
+		if cssName := strings.TrimSpace(*ch.Descriptor.CustomCSSPath); cssName != "" {
+			customCSS = readCapped(cssName)
+		}
 	}
-	return readCapped(jsName), readCapped(cssName)
+	return userScript, customCSS
 }
 
 func (v *WebChannelView) Close() {

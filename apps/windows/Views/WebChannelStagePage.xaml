@@ -294,20 +294,27 @@
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
                     AutomationProperties.AutomationId="WebChannelFindBar">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceXs}">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceXs}">
                     <TextBox x:Name="FindTextBox"
                              PlaceholderText="Find in page…"
                              KeyDown="FindTextBox_KeyDown"
                              TextChanged="FindTextBox_TextChanged"
                              AutomationProperties.AutomationId="WebChannelFindTextBox"
                              AutomationProperties.Name="Find in page" />
-                    <Button x:Name="FindPrevButton" Grid.Column="1" Click="FindPrevButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindPrevButton" AutomationProperties.Name="Previous match">
+                    <TextBlock x:Name="FindStatusText"
+                               Grid.Column="1"
+                               VerticalAlignment="Center"
+                               Visibility="Collapsed"
+                               Style="{StaticResource CaptionTextBlockStyle}"
+                               AutomationProperties.AutomationId="WebChannelFindStatusText"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <Button x:Name="FindPrevButton" Grid.Column="2" Click="FindPrevButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindPrevButton" AutomationProperties.Name="Previous match">
                         <FontIcon Glyph="&#xE70E;" FontSize="{StaticResource ScenaFontSizeCaption}" />
                     </Button>
-                    <Button x:Name="FindNextButton" Grid.Column="2" Click="FindNextButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindNextButton" AutomationProperties.Name="Next match">
+                    <Button x:Name="FindNextButton" Grid.Column="3" Click="FindNextButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindNextButton" AutomationProperties.Name="Next match">
                         <FontIcon Glyph="&#xE70D;" FontSize="{StaticResource ScenaFontSizeCaption}" />
                     </Button>
-                    <Button x:Name="FindCloseButton" Grid.Column="3" Click="FindCloseButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindCloseButton" AutomationProperties.Name="Close find bar">
+                    <Button x:Name="FindCloseButton" Grid.Column="4" Click="FindCloseButton_Click" Padding="{StaticResource ScenaThicknessPadCompactIcon}" Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="WebChannelFindCloseButton" AutomationProperties.Name="Close find bar">
                         <FontIcon Glyph="&#xE711;" FontSize="{StaticResource ScenaFontSizeBadge}" />
                     </Button>
                 </Grid>

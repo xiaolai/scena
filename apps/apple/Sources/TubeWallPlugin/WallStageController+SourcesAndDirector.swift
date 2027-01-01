@@ -406,28 +406,11 @@ extension WallStageController {
             return .empty
         }
         let key = SidecarCacheKey(path: sidecar.path, size: Int64(size), modifiedAt: values.contentModificationDate)
-        sidecarCacheLock.lock()
-        if let hit = sidecarCache[key] {
-            if let idx = sidecarCacheOrder.firstIndex(of: key) {
-                sidecarCacheOrder.remove(at: idx)
-            }
-            sidecarCacheOrder.append(key)
-            sidecarCacheLock.unlock()
+        if let hit = sidecarCache.get(key) {
             return hit
         }
-        sidecarCacheLock.unlock()
         let parsed = FavoritesStore.readSidecarMetadata(for: videoURL)
-        sidecarCacheLock.lock()
-        if let idx = sidecarCacheOrder.firstIndex(of: key) {
-            sidecarCacheOrder.remove(at: idx)
-        }
-        sidecarCache[key] = parsed
-        sidecarCacheOrder.append(key)
-        while sidecarCacheOrder.count > maxSidecarCacheEntries {
-            let evicted = sidecarCacheOrder.removeFirst()
-            sidecarCache.removeValue(forKey: evicted)
-        }
-        sidecarCacheLock.unlock()
+        sidecarCache.set(parsed, for: key)
         return parsed
     }
 

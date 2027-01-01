@@ -167,8 +167,8 @@ func (v *PodcastsView) playEpisode(ep coreabi.PodcastEpisode) {
 	if len(queueTargets) > 0 {
 		v.mw.Cinema.SetQueue(queueTargets, qIdx)
 	}
-	v.mw.Cinema.OpenMediaWithMeta(playTarget, ep.Title, v.activeShow.Title, "", art, resumeSec)
 	v.mw.Cinema.SetActivePodcastEpisode(ep.ID)
+	v.mw.Cinema.OpenMediaWithMeta(playTarget, ep.Title, v.activeShow.Title, "", art, resumeSec)
 	v.mw.UpdateSidebarStatus()
 }
 

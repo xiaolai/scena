@@ -239,7 +239,9 @@ public struct TransportHUDView: View {
             AirPlayRoutePickerButton(
                 player: session.avPlayer,
                 isAudioOnly: session.isAudioOnly,
-                controlSize: ScenaTokens.Space.controlSm
+                controlSize: ScenaTokens.Space.controlSm,
+                isEnabled: session.backendKind != .libmpv,
+                disabledTooltip: ScenaLocalized.playbackAirplayRequiresAVFoundation
             )
 
             Button(action: onToggleMiniPlayer) {

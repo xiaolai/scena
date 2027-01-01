@@ -17,6 +17,35 @@ public sealed partial class SettingsViewModel
         "settings_legacyProfilesNotice",
         "Legacy per-channel profiles were detected. Default channels now share one SSO profile, so a one-time sign-in may be needed.");
 
+    public bool WebChannelBackgroundAudio
+    {
+        get => _services.Preferences.Current.WebChannelBackgroundAudio;
+        set
+        {
+            if (_services.Preferences.Current.WebChannelBackgroundAudio == value) return;
+            if (!_services.Preferences.Update(p => p.WebChannelBackgroundAudio = value))
+            {
+                ReportError("Failed to save background audio preference.");
+                OnPropertyChanged();
+                return;
+            }
+            OnPropertyChanged();
+            _services.NotifyPreferencesChanged();
+        }
+    }
+
+    public string BuildCompanionToolsSummary()
+    {
+        string avail = LocalizedStrings.Get("settings_toolsHealthAvailable", "Available");
+        string miss = LocalizedStrings.Get("settings_toolsHealthMissing", "Not Found");
+        string mpv = $"{LocalizedStrings.Get("settings_toolsHealthLibmpv", "libmpv")}: {(_services.CinemaPlayer.IsAvailable ? avail : miss)}";
+        string ffmpeg = $"{LocalizedStrings.Get("settings_toolsHealthFfmpeg", "ffmpeg")}: {(ExternalStdioPluginService.LocateBinary("ffmpeg") is not null ? avail : miss)}";
+        string ytdlp = $"{LocalizedStrings.Get("settings_toolsHealthYtDlp", "yt-dlp")}: {(ExternalStdioPluginService.LocateBinary("yt-dlp") is not null ? avail : miss)}";
+        var imdbStatus = _services.Ratings.GetIMDbStatus();
+        string imdb = $"{LocalizedStrings.Get("settings_toolsHealthImdb", "IMDb Ratings Index")}: {(imdbStatus.Exists && imdbStatus.RowCount > 0 ? avail : miss)}";
+        return $"{mpv} · {ffmpeg} · {ytdlp} · {imdb}";
+    }
+
     public bool MasterChannelsEnabled
     {
         get => _masterChannelsEnabled;

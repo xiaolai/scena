@@ -631,6 +631,18 @@
     "value": "全屏（双击视频）",
     "description": "Tooltip for fullscreen button"
   },
+  "cinema.hudSubtitleDelayEarlier": {
+    "value": "字幕提前 0.1 秒 (G)",
+    "description": "Cinema HUD tooltip/label for shifting subtitles earlier by 0.1s"
+  },
+  "cinema.hudSubtitleDelayFormat": {
+    "value": "字幕延迟：%@",
+    "description": "Cinema HUD toast showing active subtitle timing offset"
+  },
+  "cinema.hudSubtitleDelayLater": {
+    "value": "字幕延后 0.1 秒 (H)",
+    "description": "Cinema HUD tooltip/label for shifting subtitles later by 0.1s"
+  },
   "cinema.libmpvUnavailablePrefix": {
     "value": "libmpv 不可用：",
     "description": "Error prefix when libmpv cannot be initialized"
@@ -895,6 +907,66 @@
     "value": "已隐藏文件夹：{0}",
     "description": "Windows UI string from ViewModels/RecentlyEnjoyedViewModel.cs"
   },
+  "inspector.a11y.audioBoostSlider": {
+    "value": "音频音量增益 0% 至 200%",
+    "description": "Accessibility label for Inspector audio boost slider"
+  },
+  "inspector.a11y.audioDelayMinus": {
+    "value": "音频延迟减少 50 毫秒",
+    "description": "Accessibility label for Inspector decrease audio delay button"
+  },
+  "inspector.a11y.audioDelayPlus": {
+    "value": "音频延迟增加 50 毫秒",
+    "description": "Accessibility label for Inspector increase audio delay button"
+  },
+  "inspector.a11y.clearLoop": {
+    "value": "清除 A–B 循环",
+    "description": "Accessibility label for Inspector clear A-B loop button"
+  },
+  "inspector.a11y.eqEnable": {
+    "value": "启用 10 段均衡器",
+    "description": "Accessibility label for Inspector 10-band EQ toggle"
+  },
+  "inspector.a11y.eqPreset": {
+    "value": "均衡器预设",
+    "description": "Accessibility label for Inspector EQ preset picker"
+  },
+  "inspector.a11y.flipHorizontal": {
+    "value": "水平翻转视频",
+    "description": "Accessibility label for Inspector flip horizontal toggle"
+  },
+  "inspector.a11y.flipVertical": {
+    "value": "垂直翻转视频",
+    "description": "Accessibility label for Inspector flip vertical toggle"
+  },
+  "inspector.a11y.outputDevice": {
+    "value": "音频输出设备",
+    "description": "Accessibility label for Inspector audio output device picker"
+  },
+  "inspector.a11y.rotate90": {
+    "value": "将视频旋转 90 度",
+    "description": "Accessibility label for Inspector rotate 90 degrees button"
+  },
+  "inspector.a11y.setPointA": {
+    "value": "设置 A 循环点",
+    "description": "Accessibility label for Inspector set A loop point button"
+  },
+  "inspector.a11y.setPointB": {
+    "value": "设置 B 循环点",
+    "description": "Accessibility label for Inspector set B loop point button"
+  },
+  "inspector.a11y.takeScreenshot": {
+    "value": "截取画面",
+    "description": "Accessibility label for Inspector take screenshot button"
+  },
+  "inspector.a11y.videoAspectRatio": {
+    "value": "视频宽高比",
+    "description": "Accessibility label for Inspector video aspect ratio picker"
+  },
+  "inspector.a11y.videoZoom": {
+    "value": "视频缩放",
+    "description": "Accessibility label for Inspector video zoom slider"
+  },
   "inspector.abLoopInactive": {
     "value": "未启用",
     "description": "A-B loop status when inactive"
@@ -910,6 +982,18 @@
   "inspector.aspectRatio": {
     "value": "画面比例",
     "description": "Inspector aspect ratio label"
+  },
+  "inspector.aspectRatioCinema219": {
+    "value": "21:9 (2.39:1)",
+    "description": "Cinema 21:9 aspect ratio option in Cinema Inspector"
+  },
+  "inspector.audioDelayMinusShort": {
+    "value": "-50",
+    "description": "Short button label for stepping audio delay down by 50ms"
+  },
+  "inspector.audioDelayPlusShort": {
+    "value": "+50",
+    "description": "Short button label for stepping audio delay up by 50ms"
   },
   "inspector.audioTrack": {
     "value": "音频",
@@ -962,6 +1046,14 @@
   "inspector.duration": {
     "value": "时长",
     "description": "Inspector media duration label"
+  },
+  "inspector.flipHShort": {
+    "value": "水平",
+    "description": "Short toggle label for horizontal video flip in Inspector"
+  },
+  "inspector.flipVShort": {
+    "value": "垂直",
+    "description": "Short toggle label for vertical video flip in Inspector"
   },
   "inspector.hero": {
     "value": "主舞台",
@@ -1027,6 +1119,10 @@
     "value": "分辨率",
     "description": "Media resolution row label"
   },
+  "inspector.rotate90Short": {
+    "value": "90°",
+    "description": "Short button label for 90-degree video rotation in Inspector"
+  },
   "inspector.sectionPickerLabel": {
     "value": "检查器分区",
     "description": "Segmented picker accessibility label in inspector"
@@ -1074,6 +1170,10 @@
   "inspector.tabVideo": {
     "value": "视频",
     "description": "Cinema inspector Video tab"
+  },
+  "inspector.takeScreenshot": {
+    "value": "截取画面",
+    "description": "Tooltip for Inspector take screenshot button"
   },
   "inspector.tiles": {
     "value": "分屏数",
@@ -1963,6 +2063,10 @@
     "value": "好",
     "description": "Standard alert OK button"
   },
+  "playback.airplayRequiresAVFoundation": {
+    "value": "隔空播放需要 AVFoundation 播放引擎，使用 libmpv 时不可用。",
+    "description": "Tooltip explaining why AirPlay is disabled during libmpv playback"
+  },
   "playback.frameBack": {
     "value": "上一帧",
     "description": "Step backward one video frame"
@@ -2195,6 +2299,74 @@
     "value": "核心与扩展插件",
     "description": "Settings Plugins core and extension plugins section title"
   },
+  "podcasts.a11y.activeShowNotes": {
+    "value": "显示当前单集简介",
+    "description": "Accessibility label for active episode show notes button"
+  },
+  "podcasts.a11y.deleteDownload": {
+    "value": "删除已下载单集",
+    "description": "Accessibility label for delete downloaded episode button"
+  },
+  "podcasts.a11y.downloadEpisode": {
+    "value": "下载单集",
+    "description": "Accessibility label for download episode button"
+  },
+  "podcasts.a11y.episodesList": {
+    "value": "播客单集列表",
+    "description": "Accessibility label for podcast episodes list"
+  },
+  "podcasts.a11y.feedURL": {
+    "value": "播客 RSS 订阅地址",
+    "description": "Accessibility label for podcast RSS feed URL input"
+  },
+  "podcasts.a11y.importOpml": {
+    "value": "导入 OPML",
+    "description": "Accessibility label for import OPML button"
+  },
+  "podcasts.a11y.moreActions": {
+    "value": "更多播客操作",
+    "description": "Accessibility label for more podcast actions button"
+  },
+  "podcasts.a11y.playEpisode": {
+    "value": "播放单集",
+    "description": "Accessibility label for play episode button"
+  },
+  "podcasts.a11y.playPause": {
+    "value": "播放或暂停播客",
+    "description": "Accessibility label for podcast play/pause button"
+  },
+  "podcasts.a11y.searchEpisodes": {
+    "value": "搜索单集",
+    "description": "Accessibility label for search podcast episodes input"
+  },
+  "podcasts.a11y.showSpeed": {
+    "value": "此节目播放速度",
+    "description": "Accessibility label for per-show podcast playback speed picker"
+  },
+  "podcasts.a11y.showsList": {
+    "value": "已订阅的播客节目",
+    "description": "Accessibility label for subscribed podcast shows list"
+  },
+  "podcasts.a11y.skipBack15": {
+    "value": "快退 15 秒",
+    "description": "Accessibility label for podcast skip back 15 seconds button"
+  },
+  "podcasts.a11y.skipForward30": {
+    "value": "快进 30 秒",
+    "description": "Accessibility label for podcast skip forward 30 seconds button"
+  },
+  "podcasts.a11y.subscribe": {
+    "value": "订阅播客源",
+    "description": "Accessibility label for subscribe podcast button"
+  },
+  "podcasts.a11y.toggleShowNotes": {
+    "value": "切换单集简介",
+    "description": "Accessibility label for toggle show notes button"
+  },
+  "podcasts.a11y.unsubscribe": {
+    "value": "取消订阅节目",
+    "description": "Accessibility label for unsubscribe podcast button"
+  },
   "podcasts.addFeed": {
     "value": "添加订阅",
     "description": "Open Add Podcast Feed sheet"
@@ -2207,6 +2379,14 @@
     "value": "添加播客订阅源",
     "description": "Add Podcast Feed sheet heading"
   },
+  "podcasts.allowHttpFeeds": {
+    "value": "允许未加密的 HTTP 订阅源",
+    "description": "Toggle allowing opt-in http:// podcast RSS/Atom feeds"
+  },
+  "podcasts.allowHttpFeedsDesc": {
+    "value": "当播客服务器不支持 HTTPS 时，允许订阅 http:// RSS/Atom 源。",
+    "description": "Description for opt-in HTTP podcast feeds toggle"
+  },
   "podcasts.backToShows": {
     "value": "返回已订阅节目",
     "description": "Accessibility label for podcast back button"
@@ -2214,6 +2394,10 @@
   "podcasts.cancelDownload": {
     "value": "取消",
     "description": "Cancel active podcast download"
+  },
+  "podcasts.chapters": {
+    "value": "章节",
+    "description": "Podcast episode chapters heading"
   },
   "podcasts.copiedEpisodeLink": {
     "value": "已拷贝单集链接。",
@@ -2394,6 +2578,10 @@
   "podcasts.markUnplayed": {
     "value": "标记为未播放",
     "description": "Mark podcast episode as unplayed"
+  },
+  "podcasts.noChapters": {
+    "value": "本集没有章节信息。",
+    "description": "Empty state when a podcast episode has no chapters"
   },
   "podcasts.noDownloadsYet": {
     "value": "暂无已下载的单集",
@@ -2586,6 +2774,26 @@
   "podcasts.toggleShowNotes": {
     "value": "展开 / 收起简介",
     "description": "Context menu item for episode show notes"
+  },
+  "podcasts.tooltip.activeShowNotes": {
+    "value": "当前单集简介",
+    "description": "Tooltip for active episode show notes button"
+  },
+  "podcasts.tooltip.deleteDownload": {
+    "value": "已下载（点击删除）",
+    "description": "Tooltip for delete downloaded podcast episode button"
+  },
+  "podcasts.tooltip.downloadOffline": {
+    "value": "下载以供离线播放",
+    "description": "Tooltip for download podcast episode button"
+  },
+  "podcasts.tooltip.openLocalXml": {
+    "value": "打开本地 RSS/Atom XML 文件",
+    "description": "Tooltip for open local podcast XML file button"
+  },
+  "podcasts.tooltip.playEpisode": {
+    "value": "播放单集",
+    "description": "Tooltip for play podcast episode button"
   },
   "podcasts.unsubscribe": {
     "value": "取消订阅",
@@ -2842,6 +3050,154 @@
   "screenshot.take": {
     "value": "截取画面",
     "description": "Action label to capture a frame screenshot"
+  },
+  "settings.a11y.addHiddenFolder": {
+    "value": "添加隐藏文件夹",
+    "description": "Accessibility label for add hidden folder button"
+  },
+  "settings.a11y.autoCheckUpdates": {
+    "value": "自动检查更新",
+    "description": "Accessibility label for auto check updates toggle"
+  },
+  "settings.a11y.autoNextEpisode": {
+    "value": "自动播放下一集",
+    "description": "Accessibility label for auto-next episode toggle"
+  },
+  "settings.a11y.autoPauseAudioFocus": {
+    "value": "切换播放时暂停其他音频源",
+    "description": "Accessibility label for auto-pause audio focus toggle"
+  },
+  "settings.a11y.checkForUpdates": {
+    "value": "检查更新",
+    "description": "Accessibility label for check for updates button"
+  },
+  "settings.a11y.chooseFavoritesFolder": {
+    "value": "选择收藏文件夹",
+    "description": "Accessibility label for choose Wall favorites folder button"
+  },
+  "settings.a11y.clearCacheKeepPins": {
+    "value": "清除评分缓存（保留手动固定项）",
+    "description": "Accessibility label for clear ratings cache keeping pins button"
+  },
+  "settings.a11y.clearExpiredCache": {
+    "value": "清除已过期的评分缓存",
+    "description": "Accessibility label for clear expired ratings cache button"
+  },
+  "settings.a11y.clearHistory": {
+    "value": "清除观看历史",
+    "description": "Accessibility label for clear watch history button"
+  },
+  "settings.a11y.closeToTray": {
+    "value": "关闭窗口时最小化到系统托盘",
+    "description": "Accessibility label for close to tray toggle"
+  },
+  "settings.a11y.defaultVolume": {
+    "value": "默认音量",
+    "description": "Accessibility label for default volume slider"
+  },
+  "settings.a11y.directorCooldown": {
+    "value": "导演冷却时间（秒）",
+    "description": "Accessibility label for Wall director cooldown input"
+  },
+  "settings.a11y.doubanCustomEndpoint": {
+    "value": "自定义豆瓣 HTTPS 端点",
+    "description": "Accessibility label for custom Douban HTTPS endpoint input"
+  },
+  "settings.a11y.doubanEnable": {
+    "value": "启用豆瓣评分查询（可选）",
+    "description": "Accessibility label for opt-in Douban lookup toggle"
+  },
+  "settings.a11y.doubanResetBreaker": {
+    "value": "重置豆瓣熔断器",
+    "description": "Accessibility label for reset Douban circuit breaker button"
+  },
+  "settings.a11y.doubanShowInTitleBar": {
+    "value": "在标题栏显示豆瓣评分",
+    "description": "Accessibility label for show Douban pill toggle"
+  },
+  "settings.a11y.doubanToken": {
+    "value": "豆瓣 Bearer 令牌",
+    "description": "Accessibility label for Douban Bearer token input"
+  },
+  "settings.a11y.fetchWallFeeds": {
+    "value": "立即获取视频墙订阅源",
+    "description": "Accessibility label for fetch Wall feeds now button"
+  },
+  "settings.a11y.imdbAutoRefresh": {
+    "value": "每周自动刷新 IMDb 索引",
+    "description": "Accessibility label for weekly IMDb auto-refresh toggle"
+  },
+  "settings.a11y.imdbDownload": {
+    "value": "下载 IMDb 评分数据集",
+    "description": "Accessibility label for download IMDb dataset button"
+  },
+  "settings.a11y.imdbImportGzip": {
+    "value": "导入 IMDb 评分 gzip 文件",
+    "description": "Accessibility label for import IMDb gzip file button"
+  },
+  "settings.a11y.interfaceLanguage": {
+    "value": "界面语言",
+    "description": "Accessibility label for interface language picker"
+  },
+  "settings.a11y.keepMiniOnTop": {
+    "value": "迷你播放器始终置顶",
+    "description": "Accessibility label for keep mini-player on top toggle"
+  },
+  "settings.a11y.loopPlayback": {
+    "value": "循环播放",
+    "description": "Accessibility label for loop playback toggle"
+  },
+  "settings.a11y.pauseHistory": {
+    "value": "暂停记录观看历史",
+    "description": "Accessibility label for pause watch history toggle"
+  },
+  "settings.a11y.playbackSpeed": {
+    "value": "播放速度",
+    "description": "Accessibility label for playback speed control"
+  },
+  "settings.a11y.resetTasteProfile": {
+    "value": "重置偏好画像",
+    "description": "Accessibility label for reset taste profile button"
+  },
+  "settings.a11y.revealSupportFolder": {
+    "value": "在文件资源管理器中显示支持文件夹",
+    "description": "Accessibility label for reveal support folder button"
+  },
+  "settings.a11y.scheduleWallFeeds": {
+    "value": "注册每日视频墙订阅更新任务",
+    "description": "Accessibility label for schedule Wall feeds button"
+  },
+  "settings.a11y.showTrayIcon": {
+    "value": "显示系统托盘图标",
+    "description": "Accessibility label for show system tray icon toggle"
+  },
+  "settings.a11y.singleClickPause": {
+    "value": "单击视频播放或暂停",
+    "description": "Accessibility label for single-click pause toggle"
+  },
+  "settings.a11y.tmdbApiKey": {
+    "value": "TMDb API 密钥或 Bearer 令牌",
+    "description": "Accessibility label for TMDb API key input"
+  },
+  "settings.a11y.tmdbLanguage": {
+    "value": "TMDb 元数据语言",
+    "description": "Accessibility label for TMDb language picker"
+  },
+  "settings.a11y.trayAnimationStyle": {
+    "value": "托盘图标动画样式",
+    "description": "Accessibility label for tray icon animation picker"
+  },
+  "settings.a11y.unscheduleWallFeeds": {
+    "value": "移除视频墙定时订阅任务",
+    "description": "Accessibility label for unschedule Wall feeds button"
+  },
+  "settings.a11y.wallAudioCrossfade": {
+    "value": "音频淡入淡出",
+    "description": "Accessibility label for Wall audio crossfade toggle"
+  },
+  "settings.a11y.wallPreCue": {
+    "value": "预加载精彩片段",
+    "description": "Accessibility label for Wall pre-cue highlights toggle"
   },
   "settings.addHiddenFolder": {
     "value": "添加文件夹…",
@@ -3891,6 +4247,42 @@
     "value": "已触发 TMDb 限流",
     "description": "Status when TMDb returns 429"
   },
+  "settings.toolsHealthAvailable": {
+    "value": "可用",
+    "description": "Status badge when a companion tool is installed and ready"
+  },
+  "settings.toolsHealthCef": {
+    "value": "CEF 运行时",
+    "description": "Companion tool row label for CEF runtime"
+  },
+  "settings.toolsHealthFfmpeg": {
+    "value": "ffmpeg",
+    "description": "Companion tool row label for ffmpeg"
+  },
+  "settings.toolsHealthImdb": {
+    "value": "IMDb 评分索引",
+    "description": "Companion tool row label for local IMDb ratings index"
+  },
+  "settings.toolsHealthLibmpv": {
+    "value": "libmpv",
+    "description": "Companion tool row label for libmpv"
+  },
+  "settings.toolsHealthMissing": {
+    "value": "未找到",
+    "description": "Status badge when a companion tool is missing"
+  },
+  "settings.toolsHealthRefresh": {
+    "value": "重新检测",
+    "description": "Button to re-probe companion tool availability"
+  },
+  "settings.toolsHealthTitle": {
+    "value": "配套工具状态",
+    "description": "Section title for companion tools health card in Settings"
+  },
+  "settings.toolsHealthYtDlp": {
+    "value": "yt-dlp",
+    "description": "Companion tool row label for yt-dlp"
+  },
   "settings.trayAnimation.buildEcho": {
     "value": "逐层积累",
     "description": "Tray icon playback animation style option: Build & Echo"
@@ -3950,6 +4342,14 @@
   "settings.watchProviderRegionA11y": {
     "value": "TMDb 流媒体地区",
     "description": "Accessibility label for watch provider region"
+  },
+  "settings.webChannelBackgroundAudio": {
+    "value": "允许视频频道在后台继续播放音频",
+    "description": "Toggle label allowing video web channels to continue playing audio in the background"
+  },
+  "settings.webChannelBackgroundAudioDesc": {
+    "value": "切换离开视频网页频道或隐藏窗口时保持音频播放。",
+    "description": "Description for WebChannel background audio toggle"
   },
   "settings.webChannelsDisabledBanner": {
     "value": "网页频道已关闭。活跃会话已释放；登录状态、排序及单个频道设置已保留。",
@@ -4310,6 +4710,10 @@
   "shortcuts.showDialog": {
     "value": "显示键盘快捷键",
     "description": "Shortcuts row for Ctrl+/"
+  },
+  "shortcuts.subtitleDelay": {
+    "value": "调整字幕延迟（−0.1 秒 / +0.1 秒）",
+    "description": "Keyboard shortcut row for G/H subtitle delay adjustment"
   },
   "shortcuts.title": {
     "value": "键盘快捷键",
@@ -5746,6 +6150,162 @@
   "wall.startFirstPeak": {
     "value": "从首个高潮开始",
     "description": "Toggle to start TubeWall playback at the first heat peak"
+  },
+  "wall.status.bookmarkFailedFormat": {
+    "value": "添加书签失败：%@",
+    "description": "Wall toast when bookmarking a moment fails"
+  },
+  "wall.status.bookmarkedMomentFormat": {
+    "value": "已在 %@ 添加书签",
+    "description": "Wall toast when a moment is bookmarked"
+  },
+  "wall.status.collectionFailedFormat": {
+    "value": "更新合集失败：%@",
+    "description": "Wall toast when updating a collection fails"
+  },
+  "wall.status.favoriteFailedFormat": {
+    "value": "收藏失败：%@",
+    "description": "Wall toast when favoriting a tile fails"
+  },
+  "wall.status.feedFetchFinishedFormat": {
+    "value": "订阅源抓取完成（%d/%d 个离线订阅成功）",
+    "description": "Wall toast summarizing offline feed fetch completion"
+  },
+  "wall.status.feedSaveFailedFormat": {
+    "value": "保存订阅源失败：%@",
+    "description": "Wall toast when saving feeds configuration fails"
+  },
+  "wall.status.feedSaved": {
+    "value": "已保存订阅源配置",
+    "description": "Wall toast when feed configuration is saved"
+  },
+  "wall.status.fetchingFeedsFormat": {
+    "value": "正在抓取 %d 个订阅源…",
+    "description": "Wall toast while fetching offline feeds"
+  },
+  "wall.status.ffmpegNotFound": {
+    "value": "未在 /opt/homebrew/bin/ffmpeg 或 /usr/local/bin/ffmpeg 找到 ffmpeg",
+    "description": "Wall toast when ffmpeg is unavailable for highlight trimming"
+  },
+  "wall.status.invalidFeedFormat": {
+    "value": "订阅源“%@”无效：%@",
+    "description": "Wall toast when a feed definition is invalid"
+  },
+  "wall.status.launchAgentLoadFailedFormat": {
+    "value": "加载 LaunchAgent 失败（launchctl 退出码 %d）",
+    "description": "Wall toast when loading the feed schedule LaunchAgent fails"
+  },
+  "wall.status.launchAgentRecoveryFailedFormat": {
+    "value": "加载 LaunchAgent 失败（退出码 %d）且恢复失败（退出码 %d）；已禁用计划任务",
+    "description": "Wall toast when LaunchAgent load and recovery both fail"
+  },
+  "wall.status.launchAgentRemoveFailedFormat": {
+    "value": "移除 LaunchAgent 失败：%@",
+    "description": "Wall toast when removing the LaunchAgent plist fails"
+  },
+  "wall.status.launchAgentScheduledFormat": {
+    "value": "已将 LaunchAgent 计划于 %@ 运行",
+    "description": "Wall toast confirming LaunchAgent schedule time"
+  },
+  "wall.status.launchAgentUnloadFailedFormat": {
+    "value": "卸载 LaunchAgent 失败（launchctl 退出码 %d）",
+    "description": "Wall toast when unloading the LaunchAgent fails"
+  },
+  "wall.status.launchAgentWriteFailedFormat": {
+    "value": "写入 LaunchAgent 失败：%@",
+    "description": "Wall toast when writing the LaunchAgent plist fails"
+  },
+  "wall.status.moveToTrashFailedFormat": {
+    "value": "移到废纸篓失败：%@",
+    "description": "Wall toast when moving a tile to Trash fails"
+  },
+  "wall.status.needTwoTilesToRandomize": {
+    "value": "至少需要 2 个画面才能随机排序",
+    "description": "Wall toast when randomizing with fewer than 2 tiles"
+  },
+  "wall.status.noActiveTileToSeek": {
+    "value": "当前没有可跳转的活动画面",
+    "description": "Wall toast when seeking with no active tile"
+  },
+  "wall.status.noEnabledOfflineFeeds": {
+    "value": "没有已启用的离线订阅源可抓取",
+    "description": "Wall toast when fetching with no enabled offline feeds"
+  },
+  "wall.status.noHeatmapPeaks": {
+    "value": "当前画面尚未加载热度峰值",
+    "description": "Wall toast when heatmap peaks are unavailable for active tile"
+  },
+  "wall.status.randomizedTileOrder": {
+    "value": "已随机排列画面顺序",
+    "description": "Wall toast after randomizing tile order"
+  },
+  "wall.status.removedFromFavorites": {
+    "value": "已从收藏中移除",
+    "description": "Wall toast when a tile is removed from Favorites"
+  },
+  "wall.status.restoredFileFormat": {
+    "value": "已恢复 %@",
+    "description": "Wall toast when undoing Trash restores a file"
+  },
+  "wall.status.savedHighlightClipFormat": {
+    "value": "已保存精彩片段：%@",
+    "description": "Wall toast after saving a trimmed highlight clip"
+  },
+  "wall.status.savedToFavoritesClone": {
+    "value": "已保存到收藏（APFS 克隆）",
+    "description": "Wall toast after APFS-cloning a file into Favorites"
+  },
+  "wall.status.scheduleInvalidQueryFormat": {
+    "value": "无法启用计划任务：“%@”中的查询无效",
+    "description": "Wall toast when feed schedule is blocked by an invalid query"
+  },
+  "wall.status.scheduledFeedsDisabled": {
+    "value": "已禁用定时订阅抓取",
+    "description": "Wall toast when scheduled feed fetching is disabled"
+  },
+  "wall.status.streamCloneUnsupported": {
+    "value": "暂不支持将流媒体链接克隆到离线收藏",
+    "description": "Wall toast when attempting to clone a stream URL into Favorites"
+  },
+  "wall.status.trimFailedExitFormat": {
+    "value": "剪辑失败（ffmpeg 退出码 %d）%@",
+    "description": "Wall toast when ffmpeg highlight trim exits non-zero"
+  },
+  "wall.status.trimFailedFormat": {
+    "value": "剪辑失败：%@",
+    "description": "Wall toast when highlight trimming fails"
+  },
+  "wall.status.trimRequiresLocalFile": {
+    "value": "剪辑仅支持本地文件",
+    "description": "Wall toast when attempting to trim a non-local stream"
+  },
+  "wall.status.trimTimedOut": {
+    "value": "剪辑超时",
+    "description": "Wall toast when ffmpeg highlight trim times out"
+  },
+  "wall.status.trimmingHighlight": {
+    "value": "正在剪辑精彩片段…",
+    "description": "Wall toast while ffmpeg trims a highlight clip"
+  },
+  "wall.status.undoFailedFormat": {
+    "value": "撤销失败：%@",
+    "description": "Wall toast when undoing a Trash action fails"
+  },
+  "wall.status.updateFailedFormat": {
+    "value": "更新失败：%@",
+    "description": "Wall toast when updating Super Favorite fails"
+  },
+  "wall.status.updatedCollectionFormat": {
+    "value": "已更新合集：%@",
+    "description": "Wall toast when a collection is updated"
+  },
+  "wall.status.updatedSuperFavorite": {
+    "value": "已更新特别收藏",
+    "description": "Wall toast when Super Favorite status changes"
+  },
+  "wall.status.ytDlpNotInstalled": {
+    "value": "未安装 yt-dlp；请添加订阅源或通过 Homebrew 安装 yt-dlp",
+    "description": "Wall toast when yt-dlp is not installed for feed fetching"
   },
   "wall.storesSummaryFormat": {
     "value": "{0} 个订阅源 · {1} 条偏好信号 · {2} 个收藏",

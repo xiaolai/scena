@@ -187,7 +187,7 @@
         <Grid x:Name="LibrarySplitGrid" Grid.Row="3" ColumnSpacing="{StaticResource ScenaSpaceBase}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition x:Name="InspectorCol" Width="336" />
+                <ColumnDefinition x:Name="InspectorCol" Width="{StaticResource ScenaGridLengthLibraryInspectorWide}" />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />

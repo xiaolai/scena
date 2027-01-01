@@ -181,11 +181,13 @@ extension WebChannelSessionPool {
                 }
             }
             if playingChannelIDs.contains(channelID)
+                && !allowBackgroundVideoAudio
                 && !Self.isAudioPlaybackChannel(session.descriptor)
                 && !pipOrExternalPlaybackChannelIDs.contains(channelID) {
                 pauseHiddenVideoChannelIfNotPiPOrExternal(channelID, session: session)
             }
         } else if playingChannelIDs.contains(channelID)
+                    && !allowBackgroundVideoAudio
                     && !Self.isAudioPlaybackChannel(descriptorsByID[channelID])
                     && !pipOrExternalPlaybackChannelIDs.contains(channelID) {
             var remaining = playingChannelIDs

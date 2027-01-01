@@ -439,6 +439,23 @@ enum WebChannelFullscreenShim {
             }
         }
 
+        if (typeof ShadowRoot !== 'undefined' && ShadowRoot.prototype) {
+            defineSafeGetter(ShadowRoot.prototype, 'fullscreenElement', function() {
+                if (!fsTarget) { return null; }
+                try {
+                    if (typeof fsTarget.getRootNode === 'function' && fsTarget.getRootNode() === this) {
+                        return fsTarget;
+                    }
+                    let node = fsTarget;
+                    while (node) {
+                        if (node === this) { return fsTarget; }
+                        node = node.parentNode;
+                    }
+                } catch (e) {}
+                return null;
+            });
+        }
+
         function requestFullscreenImpl() {
             enterFullscreenInternal(this, true, false);
             return Promise.resolve();
@@ -500,7 +517,7 @@ enum WebChannelFullscreenShim {
                 }
                 if (typeof e.preventDefault === 'function') { e.preventDefault(); }
                 exitFullscreenInternal(true, isIframe || iframeFsActive);
-            }, false);
+            }, true);
         }
 
         window.__scenaMedia = Object.assign(window.__scenaMedia || {}, {

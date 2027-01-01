@@ -116,7 +116,7 @@ public struct ExternalFeedProviderSpec: Identifiable, Codable, Sendable, Equatab
 }
 
 /// Pure Foundation persistence store for TubeWall feeds and external provider templates.
-public final class FeedConfigStore {
+public final class FeedConfigStore: Sendable {
     public let fileURL: URL
     public let providersDirectory: URL
 

@@ -140,21 +140,24 @@ func shouldExtractScrubThumb(uriOrPath, ffmpegBin string) (localPath string, ok 
 	return local, true
 }
 
-func extractScrubFrameFFmpeg(ctx context.Context, ffmpegBin, localPath string, sec float64, outPath string) error {
-	runCtx, cancel := context.WithTimeout(ctx, scrubExtractTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(
-		runCtx,
-		ffmpegBin,
+func scrubFFmpegArgs(localPath string, sec float64, outPath string) []string {
+	return []string{
 		"-nostdin",
 		"-loglevel", "error",
+		"-protocol_whitelist", "file",
 		"-ss", fmt.Sprintf("%.2f", sec),
 		"-i", localPath,
 		"-frames:v", "1",
 		"-vf", "scale=160:-1",
 		"-q:v", "5",
 		"-y", outPath,
-	)
+	}
+}
+
+func extractScrubFrameFFmpeg(ctx context.Context, ffmpegBin, localPath string, sec float64, outPath string) error {
+	runCtx, cancel := context.WithTimeout(ctx, scrubExtractTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(runCtx, ffmpegBin, scrubFFmpegArgs(localPath, sec, outPath)...)
 	if err := cmd.Run(); err != nil {
 		_ = os.Remove(outPath)
 		return err

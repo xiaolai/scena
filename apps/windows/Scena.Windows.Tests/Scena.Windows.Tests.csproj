@@ -73,5 +73,19 @@
     <Compile Include="..\Services\WallLayoutHelper.cs" Link="Services\WallLayoutHelper.cs" />
     <Compile Include="..\Services\WebChannelFullscreenPolicy.cs" Link="Services\WebChannelFullscreenPolicy.cs" />
     <Compile Include="..\Services\WebChannelSessionPool.cs" Link="Services\WebChannelSessionPool.cs" />
+    <Compile Include="..\Services\RotatingLogWriter.cs" Link="Services\RotatingLogWriter.cs" />
   </ItemGroup>
+
+  <PropertyGroup>
+    <ScenaCoreDll Condition="'$(ScenaKernelDir)' != '' And Exists('$(ScenaKernelDir)\spina_kernel.dll')">$(ScenaKernelDir)\spina_kernel.dll</ScenaCoreDll>
+    <ScenaCoreDll Condition="'$(ScenaCoreDll)' == '' And '$(ScenaKernelDir)' != '' And Exists('$(ScenaKernelDir)\scena_core.dll')">$(ScenaKernelDir)\scena_core.dll</ScenaCoreDll>
+    <ScenaCoreDll Condition="'$(ScenaCoreDll)' == '' And '$(RuntimeIdentifier)' != '' And Exists('..\Native\$(RuntimeIdentifier)\spina_kernel.dll')">..\Native\$(RuntimeIdentifier)\spina_kernel.dll</ScenaCoreDll>
+    <ScenaCoreDll Condition="'$(ScenaCoreDll)' == '' And '$(RuntimeIdentifier)' != '' And Exists('..\Native\$(RuntimeIdentifier)\scena_core.dll')">..\Native\$(RuntimeIdentifier)\scena_core.dll</ScenaCoreDll>
+  </PropertyGroup>
+
+  <Target Name="CopyScenaCoreDllForTests" AfterTargets="Build" Condition="'$(ScenaCoreDll)' != '' And Exists('$(ScenaCoreDll)')">
+    <Copy SourceFiles="$(ScenaCoreDll)"
+          DestinationFiles="$(OutDir)spina_kernel.dll"
+          SkipUnchangedFiles="false" />
+  </Target>
 </Project>

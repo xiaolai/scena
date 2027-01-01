@@ -98,6 +98,24 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+if ! python3 - "$CEF_VERSION" <<'PY'
+import sys
+
+ver = sys.argv[1]
+if (
+    not ver
+    or "/" in ver
+    or "\\" in ver
+    or ".." in ver
+    or any(ch.isspace() or ord(ch) < 32 or 127 <= ord(ch) <= 159 for ch in ver)
+):
+    sys.exit(1)
+PY
+then
+    echo "ERROR: Invalid --version '$CEF_VERSION' (must not contain '/', '\\', '..', whitespace, or control characters)." >&2
+    exit 2
+fi
+
 if [[ "$CEF_VERSION" == "$DEFAULT_CEF_VERSION" ]]; then
     CEF_ARCHIVE="$DEFAULT_CEF_ARCHIVE"
     CHROMIUM_VERSION="$DEFAULT_CHROMIUM_VERSION"
@@ -314,8 +332,14 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
 fi
 
 WORK_TMP="$(mktemp -d "${TMPDIR:-/tmp}/scena-cef-XXXXXX")"
+STAGE_DEST=""
 cleanup() {
-    rm -rf "$WORK_TMP"
+    if [[ -n "${STAGE_DEST:-}" && -e "$STAGE_DEST" ]]; then
+        rm -rf "$STAGE_DEST"
+    fi
+    if [[ -n "${WORK_TMP:-}" && -e "$WORK_TMP" ]]; then
+        rm -rf "$WORK_TMP"
+    fi
 }
 trap cleanup EXIT
 
@@ -353,9 +377,11 @@ if [[ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]]; then
 fi
 echo "OK: SHA-256 verified ($ACTUAL_SHA256)"
 
+DEST_PARENT="$(dirname "$DEST_DIR")"
+mkdir -p "$DEST_PARENT"
 EXTRACT_DIR="$WORK_TMP/extract"
-STAGE_DEST="$WORK_TMP/stage"
-mkdir -p "$EXTRACT_DIR" "$STAGE_DEST"
+STAGE_DEST="$(mktemp -d "$DEST_PARENT/.scena-cef-stage-XXXXXX")"
+mkdir -p "$EXTRACT_DIR"
 
 echo "Extracting CEF archive..."
 tar -xf "$ARCHIVE_PATH" -C "$EXTRACT_DIR"
@@ -371,6 +397,27 @@ import sys
 extract_dir = Path(sys.argv[1]).resolve()
 stage_dest = Path(sys.argv[2]).resolve()
 cef_version, cef_archive, sha256 = sys.argv[3:6]
+
+def assert_within_extract_dir(path: Path) -> Path:
+    real_path = path.resolve()
+    if not str(real_path).startswith(str(extract_dir) + os.sep):
+        print(f"ERROR: Refusing symlink escape outside extract dir: {path}", file=sys.stderr)
+        sys.exit(1)
+    return real_path
+
+def copy_safe_tree(src_dir: Path, dst_dir: Path) -> None:
+    real_root = assert_within_extract_dir(src_dir)
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    for entry in sorted(real_root.iterdir()):
+        real_entry = assert_within_extract_dir(entry)
+        target = dst_dir / entry.name
+        if entry.is_symlink() and real_entry.is_dir():
+            print(f"ERROR: Refusing directory symlink inside locales/: {entry}", file=sys.stderr)
+            sys.exit(1)
+        if real_entry.is_dir():
+            copy_safe_tree(real_entry, target)
+        elif real_entry.is_file():
+            shutil.copy2(real_entry, target)
 
 entries = [p for p in extract_dir.iterdir() if p.is_dir()]
 src_root = entries[0] if len(entries) == 1 else extract_dir
@@ -396,20 +443,21 @@ copied = []
 for name in release_items:
     src = release_dir / name
     if src.is_file() or src.is_symlink():
-        real_src = src.resolve()
-        if not str(real_src).startswith(str(extract_dir) + os.sep):
-            print(f"ERROR: Refusing symlink escape outside extract dir: {src}", file=sys.stderr)
-            sys.exit(1)
+        real_src = assert_within_extract_dir(src)
         shutil.copy2(real_src, stage_dest / name)
         copied.append(name)
 
 for src in sorted(resources_dir.iterdir()):
-    if src.name == "locales" and src.is_dir():
-        shutil.copytree(src, stage_dest / "locales", symlinks=False)
-        copied.append("locales/")
-    elif src.is_file() and (src.suffix == ".pak" or src.name == "icudtl.dat"):
-        shutil.copy2(src, stage_dest / src.name)
-        copied.append(src.name)
+    if src.name == "locales" and (src.is_dir() or src.is_symlink()):
+        real_locales = assert_within_extract_dir(src)
+        if real_locales.is_dir():
+            copy_safe_tree(real_locales, stage_dest / "locales")
+            copied.append("locales/")
+    elif (src.is_file() or src.is_symlink()) and (src.suffix == ".pak" or src.name == "icudtl.dat"):
+        real_src = assert_within_extract_dir(src)
+        if real_src.is_file():
+            shutil.copy2(real_src, stage_dest / src.name)
+            copied.append(src.name)
 
 required_check = ["libcef.so", "icudtl.dat", "v8_context_snapshot.bin"]
 missing = [r for r in required_check if not (stage_dest / r).is_file()]
@@ -432,11 +480,11 @@ manifest = {
 (stage_dest / "cef-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 PY
 
-mkdir -p "$(dirname "$DEST_DIR")"
 if [[ -e "$DEST_DIR" && -d "$DEST_DIR" ]]; then
     BACKUP_DIR="${DEST_DIR}.bak.$$"
     mv "$DEST_DIR" "$BACKUP_DIR"
     if mv "$STAGE_DEST" "$DEST_DIR"; then
+        STAGE_DEST=""
         rm -rf "$BACKUP_DIR"
     else
         mv "$BACKUP_DIR" "$DEST_DIR" || true
@@ -445,6 +493,7 @@ if [[ -e "$DEST_DIR" && -d "$DEST_DIR" ]]; then
     fi
 else
     mv "$STAGE_DEST" "$DEST_DIR"
+    STAGE_DEST=""
 fi
 
 verify_installed_dir "$DEST_DIR"

@@ -5,6 +5,7 @@
 #include "include/cef_client.h"
 #include "include/cef_devtools_message_observer.h"
 #include "include/cef_display_handler.h"
+#include "include/cef_download_handler.h"
 #include "include/cef_life_span_handler.h"
 #include "include/cef_load_handler.h"
 #include "include/cef_render_handler.h"
@@ -40,6 +41,7 @@ class ScenaClient : public CefClient,
                     public CefRenderHandler,
                     public CefRequestHandler,
                     public CefDisplayHandler,
+                    public CefDownloadHandler,
                     public CefLoadHandler,
                     public CefLifeSpanHandler {
 public:
@@ -51,8 +53,18 @@ public:
     CefRefPtr<CefRenderHandler> GetRenderHandler() override { return this; }
     CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
     CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
+    CefRefPtr<CefDownloadHandler> GetDownloadHandler() override { return this; }
     CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
     CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
+
+    // CefDownloadHandler
+    bool CanDownload(CefRefPtr<CefBrowser> browser,
+                     const CefString& url,
+                     const CefString& request_method) override;
+    bool OnBeforeDownload(CefRefPtr<CefBrowser> browser,
+                          CefRefPtr<CefDownloadItem> download_item,
+                          const CefString& suggested_name,
+                          CefRefPtr<CefBeforeDownloadCallback> callback) override;
 
     // CefDisplayHandler
     void OnAddressChange(CefRefPtr<CefBrowser> browser,

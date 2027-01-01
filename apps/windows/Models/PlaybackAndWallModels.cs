@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 
 namespace Scena.Windows.Models;
@@ -56,6 +58,7 @@ public sealed class AppPreferences
     public long AudioDelayMs { get; set; } = Spina.Generated.SpinaDefaults.AudioDelayMs;
     public bool CinemaInspectorVisible { get; set; } = Spina.Generated.SpinaDefaults.InspectorVisible;
     public bool WebChannelLightsDown { get; set; } = true;
+    public bool WebChannelBackgroundAudio { get; set; } = false;
     public string SubtitleFontFamily { get; set; } = Spina.Generated.SpinaDefaults.SubtitleFontFamily;
     public double SubtitleFontSize { get; set; } = Spina.Generated.SpinaDefaults.SubtitleFontSize;
     public string SubtitleFontWeight { get; set; } = Spina.Generated.SpinaDefaults.SubtitleFontWeight;
@@ -292,18 +295,39 @@ public sealed class VideoWallCollectionEntry
     public List<string> TileIds { get; set; } = [];
 }
 
-public sealed class VideoWallFeedEntry
+public sealed class VideoWallFeedEntry : INotifyPropertyChanged
 {
-    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..12];
-    public string Name { get; set; } = string.Empty;
-    public string QueryOrUrl { get; set; } = string.Empty;
-    public List<string> Tags { get; set; } = [];
-    public int DailyCount { get; set; } = 9;
-    public int MaxHeight { get; set; } = 1080;
-    public string DeliveryMode { get; set; } = "offlineNightly"; // offlineNightly | streamLive
-    public int KeepDays { get; set; } = 7;
-    public bool Enabled { get; set; } = true;
-    public string? LastFetchedAt { get; set; }
+    private string _id = Guid.NewGuid().ToString("N")[..12];
+    private string _name = string.Empty;
+    private string _queryOrUrl = string.Empty;
+    private List<string> _tags = [];
+    private int _dailyCount = 9;
+    private int _maxHeight = 1080;
+    private string _deliveryMode = "offlineNightly"; // offlineNightly | streamLive
+    private int _keepDays = 7;
+    private bool _enabled = true;
+    private string? _lastFetchedAt;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private bool SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        return true;
+    }
+
+    public string Id { get => _id; set => SetField(ref _id, value); }
+    public string Name { get => _name; set => SetField(ref _name, value); }
+    public string QueryOrUrl { get => _queryOrUrl; set => SetField(ref _queryOrUrl, value); }
+    public List<string> Tags { get => _tags; set => SetField(ref _tags, value); }
+    public int DailyCount { get => _dailyCount; set => SetField(ref _dailyCount, value); }
+    public int MaxHeight { get => _maxHeight; set => SetField(ref _maxHeight, value); }
+    public string DeliveryMode { get => _deliveryMode; set => SetField(ref _deliveryMode, value); }
+    public int KeepDays { get => _keepDays; set => SetField(ref _keepDays, value); }
+    public bool Enabled { get => _enabled; set => SetField(ref _enabled, value); }
+    public string? LastFetchedAt { get => _lastFetchedAt; set => SetField(ref _lastFetchedAt, value); }
 }
 
 public sealed class VideoWallDocument

@@ -202,6 +202,34 @@ func (ins *CinemaInspector) buildSubsTab() *gtk.Box {
 	mRow.Append(&mScl.Widget)
 	card.Append(&mRow.Widget)
 
+	off1Row := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceXS)
+	off1Title := gtk.NewLabel(state.Tr("subtitle.offsetLabel", "Offset"))
+	off1Title.SetHexpand(true)
+	off1Title.SetXalign(0)
+	o1Minus := gtk.NewButtonWithLabel(state.Tr("subtitle.delayMinus", "−0.5s"))
+	o1Minus.AddCssClass("flat")
+	o1Lbl := gtk.NewLabel("0.0s")
+	o1Lbl.AddCssClass("numeric")
+	ins.sub1OffLbl = o1Lbl
+	o1Plus := gtk.NewButtonWithLabel(state.Tr("subtitle.delayPlus", "+0.5s"))
+	o1Plus.AddCssClass("flat")
+	o1Reset := gtk.NewButtonFromIconName("edit-undo-symbolic")
+	o1Reset.AddCssClass("flat")
+	o1Reset.SetTooltipText(state.Tr("subtitle.delayReset", "Reset Offset"))
+	setA11yLabel(o1Reset, state.Tr("subtitle.delayReset", "Reset Offset"))
+	ins.onSub1Minus = func(_ gtk.Button) { ins.adjustSub1Offset(-0.5) }
+	ins.onSub1Plus = func(_ gtk.Button) { ins.adjustSub1Offset(0.5) }
+	ins.onSub1Reset = func(_ gtk.Button) { ins.setSub1Offset(0) }
+	o1Minus.ConnectClicked(&ins.onSub1Minus)
+	o1Plus.ConnectClicked(&ins.onSub1Plus)
+	o1Reset.ConnectClicked(&ins.onSub1Reset)
+	off1Row.Append(&off1Title.Widget)
+	off1Row.Append(&o1Minus.Widget)
+	off1Row.Append(&o1Lbl.Widget)
+	off1Row.Append(&o1Plus.Widget)
+	off1Row.Append(&o1Reset.Widget)
+	card.Append(&off1Row.Widget)
+
 	offRow := gtk.NewBox(gtk.OrientationHorizontalValue, SpaceXS)
 	offTitle := gtk.NewLabel(state.Tr("subtitle.secondaryOffset", "Sub 2 Offset"))
 	offTitle.SetHexpand(true)
@@ -225,6 +253,32 @@ func (ins *CinemaInspector) buildSubsTab() *gtk.Box {
 
 	box.Append(&card.Widget)
 	return box
+}
+
+func (ins *CinemaInspector) adjustSub1Offset(delta float64) {
+	var cur float64
+	_ = ins.cinema.app.Prefs.Update(func(p *models.Preferences) {
+		p.SubtitleOffsetSec += delta
+		cur = p.SubtitleOffsetSec
+	})
+	ins.applySub1Offset(cur)
+}
+
+func (ins *CinemaInspector) setSub1Offset(val float64) {
+	_ = ins.cinema.app.Prefs.Update(func(p *models.Preferences) {
+		p.SubtitleOffsetSec = val
+	})
+	ins.applySub1Offset(val)
+}
+
+func (ins *CinemaInspector) applySub1Offset(cur float64) {
+	if ins.sub1OffLbl != nil {
+		ins.sub1OffLbl.SetText(fmt.Sprintf("%+.1fs", cur))
+	}
+	if ins.cinema.player != nil {
+		ins.cinema.player.SetSubtitleDelay(cur)
+	}
+	ins.cinema.ShowOSD(fmt.Sprintf("%s %+.1fs", state.Tr("subtitle.offsetLabel", "Offset"), cur))
 }
 
 func (ins *CinemaInspector) adjustSub2Offset(delta float64) {

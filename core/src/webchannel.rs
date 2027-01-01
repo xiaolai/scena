@@ -11,7 +11,8 @@ pub use crate::webchannel_validate::{
     validate_relative_asset_path,
 };
 pub use crate::webchannel_watch::{
-    matches_watch_url, parse_watch_url, resolve_cover, ParsedWebChannelWatchItem, ResolvedCover,
+    matches_watch_url, parse_watch_url, parse_watch_url_compiled, resolve_cover,
+    resolve_cover_compiled, CompiledWebChannel, ParsedWebChannelWatchItem, ResolvedCover,
 };
 
 pub const DEFAULT_SYSTEM_IMAGE: &str = "play.tv";
@@ -40,6 +41,10 @@ pub const COMMON_AUTH_HOSTS: &[&str] = &[
     "idmsa.apple.com",
     "login.microsoftonline.com",
     "login.live.com",
+    "graph.qq.com",
+    "open.weixin.qq.com",
+    "ptlogin2.qq.com",
+    "xui.ptlogin2.qq.com",
 ];
 
 const EXCLUDED_PRIMARY_LINK_HOSTS: &[&str] = &[
@@ -761,7 +766,7 @@ pub fn decide_navigation(
         return NavigationDecision::Block("Blocked unsupported about: navigation.".to_string());
     }
     if !is_main_frame {
-        if scheme == "blob" || scheme == "https" || scheme == "data" {
+        if scheme == "blob" || scheme == "https" {
             return NavigationDecision::Allow;
         }
         return NavigationDecision::Block(format!(
@@ -806,7 +811,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn subframe_allows_data_blob_https_and_blocks_dangerous_schemes() {
+    fn subframe_allows_blob_https_and_blocks_data_and_dangerous_schemes() {
         let desc: WebChannelDescriptor = serde_json::from_value(json!({
             "id": "com.example.video",
             "name": "Video",
@@ -814,10 +819,10 @@ mod tests {
             "allowedHosts": ["video.example.com"]
         }))
         .unwrap();
-        assert_eq!(
+        assert!(matches!(
             decide_navigation("data:text/html,<h1>ok</h1>", &desc, None, false, true, &[]),
-            NavigationDecision::Allow
-        );
+            NavigationDecision::Block(_)
+        ));
         assert_eq!(
             decide_navigation(
                 "blob:https://video.example.com/1234",
@@ -855,7 +860,7 @@ mod tests {
     }
 
     #[test]
-    fn common_auth_hosts_includes_all_13_expected_hosts() {
+    fn common_auth_hosts_includes_all_17_expected_hosts() {
         let expected = [
             "accounts.google.com",
             "accounts.youtube.com",
@@ -870,8 +875,12 @@ mod tests {
             "idmsa.apple.com",
             "login.microsoftonline.com",
             "login.live.com",
+            "graph.qq.com",
+            "open.weixin.qq.com",
+            "ptlogin2.qq.com",
+            "xui.ptlogin2.qq.com",
         ];
-        assert_eq!(COMMON_AUTH_HOSTS.len(), 13);
+        assert_eq!(COMMON_AUTH_HOSTS.len(), 17);
         for host in expected {
             assert!(
                 COMMON_AUTH_HOSTS.contains(&host),

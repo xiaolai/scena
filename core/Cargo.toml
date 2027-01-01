@@ -13,13 +13,19 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 base64 = "0.22"
 encoding_rs = "0.8"
 flate2 = "1"
-quick-xml = "0.37"
+quick-xml = "0.43"
 regex = "1"
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.10"
 url = "2"
+
+[profile.release]
+panic = "unwind"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

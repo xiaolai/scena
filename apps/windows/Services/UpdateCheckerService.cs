@@ -85,10 +85,31 @@ public static class UpdateCheckerService
 
     /// <summary>
     /// Returns -1 if <paramref name="current"/> &lt; <paramref name="latest"/>, 0 if equal (or invalid), and 1 if newer.
+    /// Delegates to Rust <c>update.compare_semver</c> when the native core is loaded; falls back cleanly for headless non-DLL runs.
     /// Honors SemVer 2.0.0 pre-release precedence (e.g. <c>0.1.4-beta &lt; 0.1.4</c>).
     /// </summary>
     public static int CompareSemver(string? current, string? latest)
     {
+        if (string.IsNullOrWhiteSpace(current) || string.IsNullOrWhiteSpace(latest))
+        {
+            return 0;
+        }
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            try
+            {
+                return kernel.CompareSemver(current.Trim(), latest.Trim());
+            }
+            catch (CoreKernelException ex) when (string.Equals(ex.Code, "invalidSemver", StringComparison.OrdinalIgnoreCase))
+            {
+                return 0;
+            }
+            catch (CoreKernelException)
+            {
+                return 0;
+            }
+        }
         if (!TryParseSemver(current, out var a) || !TryParseSemver(latest, out var b))
         {
             return 0;
@@ -132,6 +153,18 @@ public static class UpdateCheckerService
             return false;
         }
         string trimmed = raw.Trim();
+        var kernel = CoreKernelService.Shared;
+        if (kernel.IsAvailable)
+        {
+            try
+            {
+                return kernel.ValidateReleaseUrl(trimmed).Valid;
+            }
+            catch (CoreKernelException)
+            {
+                return false;
+            }
+        }
         if (!trimmed.StartsWith(ReleasesUrlPrefix, StringComparison.Ordinal))
         {
             return false;

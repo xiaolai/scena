@@ -20,7 +20,7 @@
         "apps/windows/Services/MpvPlayerService.cs"
       ],
       "contract_key": "playback.video.renderBackend",
-      "reason": "Native d3d11-gpu-next (MPV_RENDER_API_TYPE_D3D11 + SwapChainPanel) is primary; hwdec falls back to software decode on virtualized Basic Render Driver/VirtIO DOD adapters (zero-copy d3d11va on physical GPUs), and render falls back to sw-dynamic only when SCENA_FORCE_SW_RENDER=1 or D3D11 init fails.",
+      "reason": "Native d3d11-gpu-next (MPV_RENDER_API_TYPE_D3D11 + SwapChainPanel) is primary when libmpv-2.dll is compiled with render_d3d11 on a hardware D3D11 GPU; Windows has no ANGLE/OpenGL fallback, so stock libmpv-2.dll builds without render_d3d11, virtualized Basic Render Driver/VirtIO DOD adapters, D3D11 init failures, or SCENA_FORCE_SW_RENDER=1 fall straight back to CPU sw-dynamic blitting (and x64 packages require staging an x64 libmpv-2.dll).",
       "permanent": true
     },
     {

@@ -103,6 +103,13 @@ public final class AppModel {
             }
         }
     }
+    public var allowBackgroundVideoAudio: Bool = false {
+        didSet {
+            if !isInitializingPool {
+                webChannelPool.allowBackgroundVideoAudio = allowBackgroundVideoAudio
+            }
+        }
+    }
     public var isSecretModeRevealed: Bool = false
     public var hasLegacyChannelProfiles: Bool = false
     var secretChannelRevision: Int = 0
@@ -200,6 +207,7 @@ public final class AppModel {
     public var secondarySubtitleTopAnchored: Bool = ScenaTokens.Defaults.secondarySubtitleTopAnchored {
         didSet {
             userDefaults.set(secondarySubtitleTopAnchored, forKey: Self.secondarySubtitleTopAnchoredDefaultsKey)
+            session.applySubtitleAppearance(subtitleAppearance, secondaryTopAnchored: secondarySubtitleTopAnchored)
         }
     }
     public var screenshotIncludeSubtitles: Bool = ScenaTokens.Defaults.screenshotIncludeSubtitles {
@@ -345,12 +353,15 @@ public final class AppModel {
             self.trayAnimationStyle = defaultEnabled ? .buildEcho : .off
             self.dockAnimationEnabled = defaultEnabled
         }
-        self.subtitleAppearance = Self.loadSubtitleAppearance(from: userDefaults)
+        let loadedSubtitleAppearance = Self.loadSubtitleAppearance(from: userDefaults)
+        self.subtitleAppearance = loadedSubtitleAppearance
+        let loadedSecondaryTopAnchored: Bool
         if userDefaults.object(forKey: Self.secondarySubtitleTopAnchoredDefaultsKey) != nil {
-            self.secondarySubtitleTopAnchored = userDefaults.bool(forKey: Self.secondarySubtitleTopAnchoredDefaultsKey)
+            loadedSecondaryTopAnchored = userDefaults.bool(forKey: Self.secondarySubtitleTopAnchoredDefaultsKey)
         } else {
-            self.secondarySubtitleTopAnchored = ScenaTokens.Defaults.secondarySubtitleTopAnchored
+            loadedSecondaryTopAnchored = ScenaTokens.Defaults.secondarySubtitleTopAnchored
         }
+        self.secondarySubtitleTopAnchored = loadedSecondaryTopAnchored
         if userDefaults.object(forKey: Self.screenshotIncludeSubtitlesDefaultsKey) != nil {
             self.screenshotIncludeSubtitles = userDefaults.bool(forKey: Self.screenshotIncludeSubtitlesDefaultsKey)
         } else {
@@ -387,6 +398,10 @@ public final class AppModel {
             defaultLoop: savedDefaultLoop,
             defaultAutoNext: savedAutoNext,
             initialAudioDSP: loadedDSP
+        )
+        playback.applySubtitleAppearance(
+            loadedSubtitleAppearance,
+            secondaryTopAnchored: loadedSecondaryTopAnchored
         )
         self.session = playback
         let supportDir = appSupportDir
@@ -450,6 +465,7 @@ public final class AppModel {
         )
         self.webChannelPool = channelPool
         self.preferDarkThemeOnWebChannels = channelPool.preferencesStore.preferDarkThemeOnWebChannels
+        self.allowBackgroundVideoAudio = channelPool.preferencesStore.allowBackgroundVideoAudio
         self.isInitializingPool = false
         let catalogStore = WebChannelCatalogStore(appSupportDir: supportDir)
         let webChannels = WebChannelsPlugin(catalogStore: catalogStore, pool: channelPool)

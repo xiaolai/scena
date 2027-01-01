@@ -57,12 +57,6 @@ struct PodcastsTests {
         #expect(show.episodes[1].guid == "ep-1")
         #expect(show.episodes[1].duration == 930)
 
-        // Duration parser helpers
-        #expect(PodcastFeedParser.parseDuration("01:02:03") == 3723)
-        #expect(PodcastFeedParser.parseDuration("12:34") == 754)
-        #expect(PodcastFeedParser.parseDuration("90") == 90)
-        #expect(PodcastFeedParser.parseDuration("") == nil)
-
         // Rejects insecure feed URL
         #expect(throws: PodcastFeedError.self) {
             _ = try PodcastFeedParser.parse(data: Data(Self.sampleRSS.utf8), feedURL: "http://craft.example.com/feed.xml")

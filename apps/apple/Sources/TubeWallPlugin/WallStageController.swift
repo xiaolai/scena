@@ -28,10 +28,43 @@ public final class WallStageController {
         let size: Int64
         let modifiedAt: Date?
     }
-    nonisolated static let sidecarCacheLock = NSLock()
-    nonisolated(unsafe) static var sidecarCache: [SidecarCacheKey: SidecarMetadata] = [:]
-    nonisolated(unsafe) static var sidecarCacheOrder: [SidecarCacheKey] = []
+    final class SidecarMetadataCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private let maxEntries: Int
+        private var entries: [SidecarCacheKey: SidecarMetadata] = [:]
+        private var order: [SidecarCacheKey] = []
+
+        init(maxEntries: Int) {
+            self.maxEntries = maxEntries
+        }
+
+        func get(_ key: SidecarCacheKey) -> SidecarMetadata? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let hit = entries[key] else { return nil }
+            if let idx = order.firstIndex(of: key) {
+                order.remove(at: idx)
+            }
+            order.append(key)
+            return hit
+        }
+
+        func set(_ value: SidecarMetadata, for key: SidecarCacheKey) {
+            lock.lock()
+            defer { lock.unlock() }
+            if let idx = order.firstIndex(of: key) {
+                order.remove(at: idx)
+            }
+            entries[key] = value
+            order.append(key)
+            while order.count > maxEntries {
+                let evicted = order.removeFirst()
+                entries.removeValue(forKey: evicted)
+            }
+        }
+    }
     nonisolated static let maxSidecarCacheEntries = 512
+    nonisolated static let sidecarCache = SidecarMetadataCache(maxEntries: maxSidecarCacheEntries)
 
     public var layoutStyle: WallLayoutStyle = WallLayoutStyle.parse(ScenaTokens.Defaults.tubeWallLayoutStyle) ?? .stageRail
     public var directorMode: DirectorMode = DirectorMode.parse(ScenaTokens.Defaults.tubeWallDirectorMode) ?? .smartHeat
@@ -335,7 +368,7 @@ public final class WallStageController {
     public func randomizeTileOrder() {
         let currentIDs = visibleTiles.map(\.id)
         guard currentIDs.count > 1 else {
-            showStatus("Need at least 2 tiles to randomize")
+            showStatus(ScenaLocalized.wallStatusNeedTwoTilesToRandomize)
             return
         }
         let shuffled = WallGeometry.shuffle(currentIDs)
@@ -343,7 +376,7 @@ public final class WallStageController {
         let byID = Dictionary(uniqueKeysWithValues: visibleTiles.map { ($0.id, $0) })
         visibleTiles = shuffled.compactMap { byID[$0] }
         syncHeroAndAudio()
-        showStatus("Randomized tile order")
+        showStatus(ScenaLocalized.wallStatusRandomizedTileOrder)
     }
 
     public func pauseAllTiles() {

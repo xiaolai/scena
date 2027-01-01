@@ -146,15 +146,16 @@ func (sm *videoSurfaceSM) onDetachPlayer() (hadGL bool) {
 	return hadGL
 }
 
-func cinemaStageSubtitle(backend string) string {
+func cinemaStageSubtitle(backend, hwdec string) string {
 	switch backend {
-	case "opengl":
-		return "libmpv · opengl · hwdec=vaapi/nvdec"
-	case "sw":
-		return "libmpv · sw · hwdec=vaapi/nvdec"
+	case "opengl", "sw":
 	default:
-		return "libmpv · pending · hwdec=vaapi/nvdec"
+		backend = "pending"
 	}
+	if hwdec == "" || hwdec == "no" {
+		hwdec = "none"
+	}
+	return fmt.Sprintf("libmpv · %s · hwdec=%s", backend, hwdec)
 }
 
 // VideoSurface provides a GPU-accelerated GtkGLArea path for libmpv (MPV_RENDER_API_TYPE_OPENGL)

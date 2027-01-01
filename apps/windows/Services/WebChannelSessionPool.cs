@@ -446,13 +446,54 @@ public sealed class WebChannelDarkThemeRegistration
 /// </summary>
 public static class WebChannelAudioPolicy
 {
+    public static readonly IReadOnlySet<string> AudioChannelSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "spotify",
+        "apple-music",
+        "youtube-music",
+        "soundcloud",
+        "qq-music",
+        "netease-music",
+        "ximalaya",
+        "audible",
+    };
+
+    public static bool IsAudioChannel(ChannelInfo? channel)
+    {
+        if (channel is null) return false;
+        if (channel.Section == ChannelSection.Listening) return true;
+        if (string.Equals(channel.Descriptor.Category, "music", StringComparison.OrdinalIgnoreCase)) return true;
+        return !string.IsNullOrWhiteSpace(channel.Slug) && AudioChannelSlugs.Contains(channel.Slug.Trim());
+    }
+
+    public static bool ShouldAllowBackgroundPlayback(ChannelInfo? channel, bool allowBackgroundAudioForVideo) =>
+        allowBackgroundAudioForVideo || IsAudioChannel(channel);
+
+    public static bool ShouldPauseOnSwitch(ChannelInfo? otherChannel, bool allowBackgroundAudioForVideo) =>
+        !ShouldAllowBackgroundPlayback(otherChannel, allowBackgroundAudioForVideo);
+
     public static bool ShouldAllowPlaybackReport(string? activeKey, string? reportingKey) =>
         !string.IsNullOrWhiteSpace(activeKey)
         && !string.IsNullOrWhiteSpace(reportingKey)
         && string.Equals(activeKey, reportingKey, StringComparison.OrdinalIgnoreCase);
 
+    public static bool ShouldAllowPlaybackReport(
+        string? activeKey,
+        string? reportingKey,
+        ChannelInfo? reportingChannel,
+        bool allowBackgroundAudioForVideo) =>
+        ShouldAllowPlaybackReport(activeKey, reportingKey)
+        || ShouldAllowBackgroundPlayback(reportingChannel, allowBackgroundAudioForVideo);
+
     public static bool ResolveEffectiveMute(bool userMuted, bool isActiveSession) =>
         !isActiveSession || userMuted;
+
+    public static bool ResolveEffectiveMute(
+        bool userMuted,
+        bool isActiveSession,
+        ChannelInfo? channel,
+        bool allowBackgroundAudioForVideo) =>
+        userMuted || (!isActiveSession && !ShouldAllowBackgroundPlayback(channel, allowBackgroundAudioForVideo));
 }
 
 /// <summary>

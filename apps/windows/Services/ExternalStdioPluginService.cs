@@ -280,6 +280,70 @@ public static class ExternalStdioPluginService
         return new JsonRpcParseResult(true, respId, resEl.Clone(), null, null);
     }
 
+    internal const int MaxCapturedStdoutBytes = 4 * 1024 * 1024;
+    internal const int MaxCapturedStderrBytes = 256 * 1024;
+    private const int MaxPluginStderrRingBytes = 64 * 1024;
+
+    private static readonly HashSet<string> AllowedChildEnvVars = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC",
+        "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA",
+        "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES",
+        "COMMONPROGRAMFILES(X86)", "OS", "USERNAME", "USER",
+        "LANG", "LC_ALL", "LC_CTYPE", "TERM",
+        "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER",
+        "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME",
+        "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE",
+    };
+
+    internal static void SanitizeChildEnvironment(ProcessStartInfo psi)
+    {
+        var keysToRemove = new List<string>();
+        foreach (string key in psi.Environment.Keys)
+        {
+            if (!AllowedChildEnvVars.Contains(key))
+            {
+                keysToRemove.Add(key);
+            }
+        }
+        foreach (string key in keysToRemove)
+        {
+            psi.Environment.Remove(key);
+        }
+    }
+
+    private static async Task<(string Text, bool ExceededCap)> ReadBoundedStreamAsync(
+        Stream stream,
+        int maxBytes,
+        CancellationToken ct)
+    {
+        byte[] chunk = new byte[8192];
+        using var ms = new MemoryStream(Math.Min(maxBytes, 16 * 1024));
+        bool exceeded = false;
+        while (true)
+        {
+            int read = await stream.ReadAsync(chunk.AsMemory(), ct).ConfigureAwait(false);
+            if (read <= 0) break;
+            int remaining = maxBytes - (int)ms.Length;
+            if (remaining > 0)
+            {
+                int toWrite = Math.Min(remaining, read);
+                ms.Write(chunk, 0, toWrite);
+                if (toWrite < read)
+                {
+                    exceeded = true;
+                    break;
+                }
+            }
+            else
+            {
+                exceeded = true;
+                break;
+            }
+        }
+        return (Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length), exceeded);
+    }
+
     internal static async Task<(int ExitCode, string Stdout, string Stderr, bool TimedOut, string? StartError)> RunProcessCaptureAsync(
         string fileName,
         IReadOnlyList<string> arguments,
@@ -296,17 +360,27 @@ public static class ExternalStdioPluginService
             UseShellExecute = false,
             CreateNoWindow = true,
         };
+        SanitizeChildEnvironment(psi);
         foreach (string arg in arguments) psi.ArgumentList.Add(arg);
         using var proc = Process.Start(psi);
         if (proc is null)
             return (-1, string.Empty, string.Empty, false, $"Failed to spawn {Path.GetFileName(fileName)} process.");
         try
         {
-            Task<string> stdoutTask = proc.StandardOutput.ReadToEndAsync(cts.Token);
-            Task<string> stderrTask = proc.StandardError.ReadToEndAsync(cts.Token);
-            await Task.WhenAll(stdoutTask, stderrTask);
-            await proc.WaitForExitAsync(cts.Token);
-            return (proc.ExitCode, stdoutTask.Result, stderrTask.Result, false, null);
+            Task<(string Text, bool ExceededCap)> stdoutTask =
+                ReadBoundedStreamAsync(proc.StandardOutput.BaseStream, MaxCapturedStdoutBytes, cts.Token);
+            Task<(string Text, bool ExceededCap)> stderrTask =
+                ReadBoundedStreamAsync(proc.StandardError.BaseStream, MaxCapturedStderrBytes, cts.Token);
+            await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
+            var (stdout, stdoutExceeded) = stdoutTask.Result;
+            var (stderr, _) = stderrTask.Result;
+            if (stdoutExceeded)
+            {
+                try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
+                return (-1, string.Empty, stderr, false, $"Process stdout exceeded {MaxCapturedStdoutBytes / (1024 * 1024)} MiB cap.");
+            }
+            await proc.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+            return (proc.ExitCode, stdout, stderr, false, null);
         }
         catch (OperationCanceledException)
         {
@@ -314,6 +388,8 @@ public static class ExternalStdioPluginService
             return (-1, string.Empty, string.Empty, true, null);
         }
     }
+
+    internal static int PluginStderrRingCapacityBytes => MaxPluginStderrRingBytes;
 
     public static async Task<YtDlpProbeResult> ProbeYtDlpAsync(CancellationToken ct = default)
     {
@@ -365,10 +441,49 @@ public sealed class ExternalStdioPluginHost : IDisposable
     private readonly string _pluginsDir;
     private readonly string _registryPath;
     private readonly object _gate = new();
+    private sealed class BoundedStderrRing(int maxBytes)
+    {
+        private readonly object _lock = new();
+        private readonly Queue<string> _lines = new();
+        private int _totalBytes;
+
+        public void Append(string line)
+        {
+            int bytes = Encoding.UTF8.GetByteCount(line) + 1;
+            lock (_lock)
+            {
+                _lines.Enqueue(line);
+                _totalBytes += bytes;
+                while (_totalBytes > maxBytes && _lines.Count > 1)
+                {
+                    string oldest = _lines.Dequeue();
+                    _totalBytes -= Encoding.UTF8.GetByteCount(oldest) + 1;
+                }
+            }
+        }
+
+        public string Snapshot()
+        {
+            lock (_lock)
+            {
+                return string.Join(Environment.NewLine, _lines);
+            }
+        }
+    }
+
     private readonly Dictionary<string, Process> _processes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, BoundedStderrRing> _stderrRings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SemaphoreSlim> _rpcLocks = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (StdioPluginRuntimeStatus Status, string? Error)> _statuses = new(StringComparer.OrdinalIgnoreCase);
     private int _nextRpcId = 1;
+
+    public string GetRecentStderr(string pluginId)
+    {
+        lock (_gate)
+        {
+            return _stderrRings.TryGetValue(pluginId, out var ring) ? ring.Snapshot() : string.Empty;
+        }
+    }
 
     public string PluginsDirectory => _pluginsDir;
     public string RegistryPath => _registryPath;
@@ -431,6 +546,7 @@ public sealed class ExternalStdioPluginHost : IDisposable
                     UseShellExecute = false,
                     CreateNoWindow = true,
                 };
+                ExternalStdioPluginService.SanitizeChildEnvironment(psi);
                 var proc = Process.Start(psi);
                 if (proc is null)
                 {
@@ -438,8 +554,26 @@ public sealed class ExternalStdioPluginHost : IDisposable
                     _statuses[pluginId] = (StdioPluginRuntimeStatus.Error, error);
                     return false;
                 }
+                var ring = new BoundedStderrRing(ExternalStdioPluginService.PluginStderrRingCapacityBytes);
+                _stderrRings[pluginId] = ring;
                 _processes[pluginId] = proc;
                 _statuses[pluginId] = (StdioPluginRuntimeStatus.Running, null);
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        while (true)
+                        {
+                            string? line = await proc.StandardError.ReadLineAsync().ConfigureAwait(false);
+                            if (line is null) break;
+                            ring.Append(line);
+                        }
+                    }
+                    catch
+                    {
+                        // Process exited or stderr closed.
+                    }
+                });
                 return true;
             }
             catch (Exception ex)
@@ -520,6 +654,18 @@ public sealed class ExternalStdioPluginHost : IDisposable
         return DiscoveredPlugins.FirstOrDefault(p => string.Equals(p.Id, match.Id, StringComparison.OrdinalIgnoreCase));
     }
 
+    internal static bool IsPathContainedInDirectory(string candidateDir, string rootDir)
+    {
+        if (string.IsNullOrWhiteSpace(candidateDir) || string.IsNullOrWhiteSpace(rootDir))
+            return false;
+        string root = Path.GetFullPath(rootDir)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string rootWithSep = root + Path.DirectorySeparatorChar;
+        string candidate = Path.GetFullPath(candidateDir)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return candidate.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase);
+    }
+
     public bool RemovePlugin(string pluginId, out string? error)
     {
         error = null;
@@ -528,9 +674,20 @@ public sealed class ExternalStdioPluginHost : IDisposable
         Registry.Paths.Remove(pluginId);
         Registry.DisabledIds.RemoveAll(id => string.Equals(id, pluginId, StringComparison.OrdinalIgnoreCase));
         Registry.EnabledIds.RemoveAll(id => string.Equals(id, pluginId, StringComparison.OrdinalIgnoreCase));
-        if (desc is not null && desc.PluginDir.StartsWith(Path.GetFullPath(_pluginsDir), StringComparison.OrdinalIgnoreCase) && Directory.Exists(desc.PluginDir))
+        if (desc is not null && !string.IsNullOrWhiteSpace(desc.PluginDir))
         {
-            try { Directory.Delete(desc.PluginDir, recursive: true); } catch (Exception ex) { error = ex.Message; return false; }
+            string candidateDir = Path.GetFullPath(desc.PluginDir)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (IsPathContainedInDirectory(candidateDir, _pluginsDir) && Directory.Exists(candidateDir))
+            {
+                var attrs = File.GetAttributes(candidateDir);
+                if ((attrs & FileAttributes.ReparsePoint) != 0)
+                {
+                    error = $"Refusing to delete symlink/reparse plugin directory '{candidateDir}'.";
+                    return false;
+                }
+                try { Directory.Delete(candidateDir, recursive: true); } catch (Exception ex) { error = ex.Message; return false; }
+            }
         }
         if (!ExternalStdioPluginService.SaveRegistry(_registryPath, Registry, out error)) return false;
         Reload();

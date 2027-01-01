@@ -8,6 +8,7 @@
 namespace scena::cef {
 
 bool has_suid_sandbox();
+bool has_userns_sandbox();
 
 class ScenaV8Handler : public CefV8Handler {
 public:

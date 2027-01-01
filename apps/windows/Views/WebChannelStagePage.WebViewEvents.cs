@@ -10,11 +10,15 @@ namespace Scena.Windows.Views;
 
 public sealed partial class WebChannelStagePage
 {
+    private const long MaxCustomAssetBytes = 512 * 1024;
+
     private void AttachHandlers(WebChannelSessionState session, WebViewHostHandle host, CoreWebView2 core)
     {
         DetachHandlers(host, core);
         host.NavigationStartingHandler = (_, a) => Core_NavigationStarting(session, a);
-        host.NavigationCompletedHandler = (_, a) => Core_NavigationCompleted(session, core, a);
+        host.FrameNavigationStartingHandler = (_, a) => Core_FrameNavigationStarting(session, a);
+        host.DownloadStartingHandler = (_, a) => Core_DownloadStarting(a);
+        host.NavigationCompletedHandler = (_, a) => Core_NavigationCompleted(session, host, core, a);
         host.NewWindowRequestedHandler = (_, a) => Core_NewWindowRequested(session, host, core, a);
         host.WebMessageReceivedHandler = (_, a) => Core_WebMessageReceived(session, a);
         host.SourceChangedHandler = (_, _) => Core_SourceChanged(session, core);
@@ -23,6 +27,8 @@ public sealed partial class WebChannelStagePage
         host.ContainsFullScreenElementChangedHandler = (_, _) => Core_ContainsFullScreenElementChanged(session, core);
 
         core.NavigationStarting += host.NavigationStartingHandler;
+        core.FrameNavigationStarting += host.FrameNavigationStartingHandler;
+        core.DownloadStarting += host.DownloadStartingHandler;
         core.NavigationCompleted += host.NavigationCompletedHandler;
         core.NewWindowRequested += host.NewWindowRequestedHandler;
         core.WebMessageReceived += host.WebMessageReceivedHandler;
@@ -38,6 +44,16 @@ public sealed partial class WebChannelStagePage
         {
             core.NavigationStarting -= navStart;
             host.NavigationStartingHandler = null;
+        }
+        if (host.FrameNavigationStartingHandler is { } frameNavStart)
+        {
+            core.FrameNavigationStarting -= frameNavStart;
+            host.FrameNavigationStartingHandler = null;
+        }
+        if (host.DownloadStartingHandler is { } dlStart)
+        {
+            core.DownloadStarting -= dlStart;
+            host.DownloadStartingHandler = null;
         }
         if (host.NavigationCompletedHandler is { } navDone)
         {
@@ -216,6 +232,27 @@ public sealed partial class WebChannelStagePage
         return true;
     }
 
+    private void Core_FrameNavigationStarting(WebChannelSessionState session, CoreWebView2NavigationStartingEventArgs args)
+    {
+        if (session.TornDown || !App.Services.Kernel.IsAvailable)
+        {
+            args.Cancel = true;
+            return;
+        }
+        var decision = ViewModel.DecideNavigation(session, args.Uri, isMainFrame: false);
+        if (!decision.IsAllowed)
+        {
+            args.Cancel = true;
+        }
+    }
+
+    private static void Core_DownloadStarting(CoreWebView2DownloadStartingEventArgs args)
+    {
+        // Cancel unsolicited WebChannel downloads cleanly.
+        args.Cancel = true;
+        args.Handled = true;
+    }
+
     private void Core_NavigationStarting(WebChannelSessionState session, CoreWebView2NavigationStartingEventArgs args)
     {
         if (session.TornDown || !App.Services.Kernel.IsAvailable) { args.Cancel = true; return; }
@@ -285,7 +322,7 @@ public sealed partial class WebChannelStagePage
     private static bool IsHttpsUrl(string? url) =>
         RatingsUrlHelper.ValidateHttpsUrl(url) is not null;
 
-    private void Core_NavigationCompleted(WebChannelSessionState session, CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
+    private void Core_NavigationCompleted(WebChannelSessionState session, WebViewHostHandle host, CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
     {
         if (session.TornDown) return;
         session.LastObservedUrl = sender.Source ?? string.Empty;
@@ -305,7 +342,7 @@ public sealed partial class WebChannelStagePage
             }
             if (Math.Abs(session.ZoomFactor - 1.0) > 0.01)
             {
-                _ = sender.ExecuteScriptAsync($"document.documentElement.style.zoom='{session.ZoomFactor.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}';");
+                ApplyZoomFactorToCore(sender, session.ZoomFactor);
             }
             _ = sender.ExecuteScriptAsync("window.__scenaMedia && window.__scenaMedia.report();");
             _ = sender.ExecuteScriptAsync("window.__scenaReportIdentity && window.__scenaReportIdentity();");
@@ -397,10 +434,15 @@ public sealed partial class WebChannelStagePage
             bool isPlayingTrue = root.TryGetProperty("isPlaying", out var ip) && ip.ValueKind == JsonValueKind.True;
             bool isPlayingFalse = root.TryGetProperty("isPlaying", out var ipf) && ipf.ValueKind == JsonValueKind.False;
 
-            bool isActiveSession = WebChannelAudioPolicy.ShouldAllowPlaybackReport(
+            bool isForegroundSession = WebChannelAudioPolicy.ShouldAllowPlaybackReport(
                 ViewModel.ActiveChannel?.PluginId,
                 session.Channel.PluginId);
-            if (isPlayingTrue && !isActiveSession)
+            bool allowPlayback = WebChannelAudioPolicy.ShouldAllowPlaybackReport(
+                ViewModel.ActiveChannel?.PluginId,
+                session.Channel.PluginId,
+                session.Channel,
+                App.Services.Preferences.Current.WebChannelBackgroundAudio);
+            if (isPlayingTrue && !allowPlayback)
             {
                 PauseSessionMedia(session);
                 DispatcherQueue.TryEnqueue(() => WindowHelper.MainWindow?.RefreshSidebarIndicators());
@@ -418,7 +460,7 @@ public sealed partial class WebChannelStagePage
                 : null;
             string? chosenArtwork = cover?.TemplateCoverURL ?? parsed?.ArtworkURL ?? (parsed is null && IsHttpsUrl(ogImage) ? ogImage : null);
 
-            if (isPlayingTrue && isActiveSession)
+            if (isPlayingTrue && isForegroundSession)
             {
                 App.Services.Playback.ActivateSource(
                     PlaybackSourceKind.WebChannel,
@@ -427,7 +469,7 @@ public sealed partial class WebChannelStagePage
                     chosenArtwork,
                     isPlaying: true);
             }
-            else if (isPlayingFalse && isActiveSession)
+            else if (isPlayingFalse && isForegroundSession)
             {
                 App.Services.Playback.ReportPaused(PlaybackSourceKind.WebChannel);
             }
@@ -465,7 +507,8 @@ public sealed partial class WebChannelStagePage
                 string candidate = Path.GetFullPath(Path.Combine(rootWithSep, relativePath));
                 if (!candidate.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase) || !File.Exists(candidate)) return null;
                 var info = new FileInfo(candidate);
-                return (info.Attributes & FileAttributes.ReparsePoint) != 0 ? null : candidate;
+                if ((info.Attributes & FileAttributes.ReparsePoint) != 0 || info.Length > MaxCustomAssetBytes) return null;
+                return candidate;
             }
             catch { return null; }
         }
@@ -476,13 +519,19 @@ public sealed partial class WebChannelStagePage
             {
                 string encodedCss = JsonSerializer.Serialize(await File.ReadAllTextAsync(cssFile));
                 await core.AddScriptToExecuteOnDocumentCreatedAsync(
-                    $"(() => {{ const s = document.createElement('style'); s.textContent = {encodedCss}; (document.head || document.documentElement).appendChild(s); }})();");
+                    $"(() => {{ if (window !== window.top) return; const s = document.createElement('style'); s.textContent = {encodedCss}; (document.head || document.documentElement).appendChild(s); }})();");
             }
             catch { }
         }
         if (ResolveContained(fullRoot, channel.Descriptor.UserScriptPath) is { } jsFile)
         {
-            try { await core.AddScriptToExecuteOnDocumentCreatedAsync(await File.ReadAllTextAsync(jsFile)); } catch { }
+            try
+            {
+                string scriptBody = await File.ReadAllTextAsync(jsFile);
+                await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                    $"(() => {{ if (window !== window.top) return;\n{scriptBody}\n}})();");
+            }
+            catch { }
         }
     }
 
@@ -595,6 +644,13 @@ public sealed partial class WebChannelStagePage
             await _webView.EnsureCoreWebView2Async(_env);
             if (_closing) { try { _webView.Close(); } catch { } return null; }
             var core = _webView.CoreWebView2;
+#if DEBUG
+            core.Settings.AreDevToolsEnabled = true;
+#else
+            core.Settings.AreDevToolsEnabled = false;
+#endif
+            core.Settings.AreHostObjectsAllowed = false;
+            core.Settings.IsStatusBarEnabled = false;
             if (core.Profile is { } profile) profile.PreferredColorScheme = _initialScheme;
             if (!string.IsNullOrWhiteSpace(_userAgent)) core.Settings.UserAgent = _userAgent;
             DetachPopupHandlers(core);

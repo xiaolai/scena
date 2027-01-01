@@ -605,12 +605,36 @@ func (mw *MainWindow) PlayInCinema(uriOrPath, title, subtitlePath string, seekSe
 }
 
 func (mw *MainWindow) OpenPreferences() {
+	mw.OpenPreferencesSection("", "")
+}
+
+func (mw *MainWindow) OpenPreferencesSection(page, section string) {
 	if mw.prefsDlg == nil {
 		mw.prefsDlg = NewPreferencesDialogHolder(mw.App, mw)
 	}
 	mw.prefsDlg.Refresh()
 	mw.prefsDlg.isOpen = true
+	if page != "" || section != "" {
+		mw.prefsDlg.ShowSection(page, section)
+	}
 	mw.prefsDlg.Dialog.Present(&mw.Win.Widget)
+}
+
+func contentTitleForRoute(kind string) string {
+	switch kind {
+	case "recently-enjoyed":
+		return state.Tr("nav.recentlyWatched", "Recently Enjoyed")
+	case "cinema":
+		return state.Tr("nav.nowPlaying", "Cinema Player")
+	case "local-media":
+		return state.Tr("nav.localMedia", "Local Media")
+	case "podcasts":
+		return state.Tr("nav.podcasts", "Podcasts")
+	case "videowall":
+		return state.Tr("nav.tubeWall", "Wall")
+	default:
+		return ""
+	}
 }
 
 // RefreshLanguage updates localized main-window chrome, sidebar, and header labels immediately.
@@ -648,17 +672,8 @@ func (mw *MainWindow) RefreshLanguage() {
 		mw.MigBanner.SetButtonLabel(state.Tr("action.dismiss", "Dismiss"))
 	}
 	if mw.ContentTitle != nil {
-		switch mw.activeRoute.Kind {
-		case "recently-enjoyed":
-			mw.ContentTitle.SetTitle(state.Tr("nav.recentlyWatched", "Recently Enjoyed"))
-		case "cinema":
-			mw.ContentTitle.SetTitle(state.Tr("nav.nowPlaying", "Cinema Player"))
-		case "library":
-			mw.ContentTitle.SetTitle(state.Tr("nav.localMedia", "Local Media"))
-		case "podcasts":
-			mw.ContentTitle.SetTitle(state.Tr("nav.podcasts", "Podcasts"))
-		case "videowall":
-			mw.ContentTitle.SetTitle(state.Tr("nav.tubeWall", "Wall"))
+		if title := contentTitleForRoute(mw.activeRoute.Kind); title != "" {
+			mw.ContentTitle.SetTitle(title)
 		}
 	}
 	mw.RebuildSidebar()

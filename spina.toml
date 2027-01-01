@@ -14,31 +14,13 @@ i18n = "json"
 schema = "json-lossless"
 forbid_parallel_token_files = true
 
-[paths]
-apple = "apps/apple"
-windows = "apps/windows"
-linux = "apps/linux"
-core = "core"
-
-[targets]
-linux = "go"
+[guards]
+ratchet_file = "spina.ratchet.json"
 
 [viewports]
 macos = ["desktop_compact", "desktop_regular", "desktop_wide"]
 windows = ["narrow_960", "regular_1280", "wide_1920"]
 linux = ["narrow_960", "regular_1280", "wide_1920"]
-
-[ownership]
-enabled = true
-surface_roots = ["apps/apple", "apps/windows", "apps/linux"]
-infra_file = "contracts/infra.json"
-routes_file = "contracts/routes.json"
-
-[journal]
-enabled = true
-dir = ".spina/journal"
-cache_dir = ".spina/cache"
-strict = false
 
 [renderers.macos]
 consumption_check = "enforce"
@@ -57,47 +39,20 @@ min_token_keys = 55
 [evidence]
 strict = false
 
+[ownership]
+enabled = true
+surface_roots = ["apps/apple", "apps/windows", "apps/linux"]
+infra_file = "contracts/infra.json"
+routes_file = "contracts/routes.json"
+
+[journal]
+enabled = true
+dir = ".spina/journal"
+cache_dir = ".spina/cache"
+strict = true
+
 [pr]
 allow_unprovisioned = ["windows"]
-
-[evidence_targets.macos_swift_tests]
-command = "./scripts/test.sh"
-platform = "macos"
-variant = "appkit-swiftui"
-scope = "native"
-os = ["darwin"]
-tool_probes = ["swift"]
-
-[evidence_targets.macos_core_tests]
-command = "cargo test --manifest-path core/Cargo.toml"
-platform = "macos"
-variant = "appkit-swiftui"
-scope = "native"
-os = ["darwin"]
-tool_probes = ["cargo"]
-
-[evidence_targets.windows_xunit_tests]
-command = "dotnet test apps/windows/Scena.Windows.Tests/Scena.Windows.Tests.csproj"
-platform = "windows"
-variant = "winui3"
-scope = "fixture"
-os = ["win32"]
-tool_probes = ["dotnet"]
-
-[evidence_targets.windows_native_build]
-command = "pwsh -NoProfile -File apps/windows/scripts/build-windows.ps1"
-platform = "windows"
-variant = "winui3"
-scope = "native"
-os = ["win32"]
-tool_probes = ["pwsh", "dotnet"]
-
-[evidence_targets.linux_go_tests]
-command = "cd apps/linux && CGO_ENABLED=0 go test ./..."
-platform = "linux"
-variant = "gtk4-go"
-scope = "native"
-os = ["linux"]
 
 [evidence_targets.linux_cef_tests]
 command = "cmake -S apps/linux/cef-helper -B apps/linux/build/cef-helper -DCMAKE_BUILD_TYPE=Release && cmake --build apps/linux/build/cef-helper && apps/linux/build/cef-helper/scena_cef_helper_tests"
@@ -114,3 +69,51 @@ variant = "gtk4-go"
 scope = "native"
 os = ["linux"]
 tool_probes = ["cargo"]
+
+[evidence_targets.linux_go_tests]
+command = "cd apps/linux && CGO_ENABLED=0 go test ./..."
+platform = "linux"
+variant = "gtk4-go"
+scope = "native"
+os = ["linux"]
+
+[evidence_targets.macos_core_tests]
+command = "cargo test --manifest-path core/Cargo.toml"
+platform = "macos"
+variant = "appkit-swiftui"
+scope = "native"
+os = ["darwin"]
+tool_probes = ["cargo"]
+
+[evidence_targets.macos_swift_tests]
+command = "./scripts/test.sh"
+platform = "macos"
+variant = "appkit-swiftui"
+scope = "native"
+os = ["darwin"]
+tool_probes = ["swift"]
+
+[evidence_targets.windows_native_build]
+command = "pwsh -NoProfile -File apps/windows/scripts/build-windows.ps1"
+platform = "windows"
+variant = "winui3"
+scope = "native"
+os = ["win32"]
+tool_probes = ["pwsh", "dotnet"]
+
+[evidence_targets.windows_xunit_tests]
+command = "dotnet test apps/windows/Scena.Windows.Tests/Scena.Windows.Tests.csproj"
+platform = "windows"
+variant = "winui3"
+scope = "fixture"
+os = ["win32"]
+tool_probes = ["dotnet"]
+
+[paths]
+apple = "apps/apple"
+windows = "apps/windows"
+linux = "apps/linux"
+core = "core"
+
+[targets]
+linux = "go"

@@ -80,13 +80,13 @@ internal static class MpvNative
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (!string.IsNullOrWhiteSpace(localAppData))
         {
-            candidates.Add(Path.Combine(localAppData, "Scena", "deps", "libmpv", "libmpv-2.dll"));
+            candidates.Add(Path.Combine(localAppData, "Scena", "deps", "libmpv", arch, "libmpv-2.dll"));
         }
 
         string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         if (!string.IsNullOrWhiteSpace(userProfile))
         {
-            candidates.Add(Path.Combine(userProfile, "scena-deps", "libmpv", "libmpv-2.dll"));
+            candidates.Add(Path.Combine(userProfile, "scena-deps", "libmpv", arch, "libmpv-2.dll"));
         }
 
         return candidates;

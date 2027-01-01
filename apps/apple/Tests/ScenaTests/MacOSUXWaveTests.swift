@@ -911,8 +911,12 @@ struct MacOSUXWaveTests {
         #expect(WebChannelNavigationPolicy.isAuthPathOrSubdomain(URL(string: "https://ptlogin2.qq.com/xlogin")!))
         #expect(WebChannelNavigationPolicy.isAuthPopupRequest(url: URL(string: "https://oauth2.googleapis.com/token")!, descriptor: desc))
 
-        // Subframe data: allowed; main-frame data: blocked.
-        #expect(WebChannelNavigationPolicy.decide(url: URL(string: "data:text/html,hi")!, descriptor: desc, isMainFrame: false) == .allow)
+        // Both subframe and main-frame data: navigations are blocked (Wave 1 security hardening).
+        if case .block = WebChannelNavigationPolicy.decide(url: URL(string: "data:text/html,hi")!, descriptor: desc, isMainFrame: false) {
+            // expected
+        } else {
+            Issue.record("Expected subframe data: navigation to be blocked")
+        }
         if case .block = WebChannelNavigationPolicy.decide(url: URL(string: "data:text/html,hi")!, descriptor: desc, isMainFrame: true) {
             // expected
         } else {

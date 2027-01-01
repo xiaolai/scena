@@ -24,6 +24,14 @@ public final class PodcastStore: NSObject {
     @ObservationIgnored
     public var onSyncEpisodeHistory: (@MainActor (PodcastEpisode, PodcastShow, Double, Double?, Bool) -> Void)?
 
+    public static let allowHttpFeedsDefaultsKey = "podcasts.allowHttpFeeds"
+    public var allowHttpPodcastFeeds: Bool = false {
+        didSet {
+            userDefaults.set(allowHttpPodcastFeeds, forKey: Self.allowHttpFeedsDefaultsKey)
+        }
+    }
+    @ObservationIgnored
+    private let userDefaults: UserDefaults
     @ObservationIgnored
     private let httpConfiguration: URLSessionConfiguration?
     @ObservationIgnored
@@ -50,12 +58,15 @@ public final class PodcastStore: NSObject {
 
     public init(
         storageDirectory: URL,
-        urlSession: URLSession = .shared
+        urlSession: URLSession = .shared,
+        userDefaults: UserDefaults = .standard
     ) {
         self.storageDirectory = storageDirectory
         self.stateFileURL = storageDirectory.appendingPathComponent("subscriptions.json")
         self.downloadsDirectory = storageDirectory.appendingPathComponent("downloads", isDirectory: true)
         self.httpConfiguration = (urlSession === URLSession.shared) ? nil : urlSession.configuration
+        self.userDefaults = userDefaults
+        self.allowHttpPodcastFeeds = userDefaults.bool(forKey: Self.allowHttpFeedsDefaultsKey)
         super.init()
         loadFromDisk()
     }
@@ -109,12 +120,13 @@ public final class PodcastStore: NSObject {
 
     @discardableResult
     public func subscribe(feedURL rawURL: String) async throws -> PodcastShow {
-        guard let url = PodcastFeedParser.validatedHTTPSURL(rawURL) else {
+        let allowHTTP = allowHttpPodcastFeeds
+        guard let url = PodcastFeedParser.validatedFeedURL(rawURL, allowHTTP: allowHTTP) else {
             throw PodcastFeedError.insecureScheme(rawURL)
         }
         lastError = nil
-        let data = try await PodcastHTTPClient.fetchData(from: url, configuration: httpConfiguration)
-        let parsed = try PodcastFeedParser.parse(data: data, feedURL: url.absoluteString)
+        let data = try await PodcastHTTPClient.fetchData(from: url, configuration: httpConfiguration, allowHTTP: allowHTTP)
+        let parsed = try PodcastFeedParser.parse(data: data, feedURL: url.absoluteString, allowHTTP: allowHTTP)
         previewShowIDs.remove(parsed.id)
         upsertShow(parsed)
         selectedShowID = parsed.id
@@ -201,20 +213,60 @@ public final class PodcastStore: NSObject {
         saveToDisk()
     }
 
+    private struct PodcastRefreshFailure: Error, Sendable {
+        let message: String
+    }
+
+    private struct SendableSessionConfig: @unchecked Sendable {
+        let configuration: URLSessionConfiguration?
+    }
+
     public func refreshAll() async {
         guard !shows.isEmpty, !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         lastError = nil
+        let allowHTTP = allowHttpPodcastFeeds
+        let configBox = SendableSessionConfig(configuration: httpConfiguration?.copy() as? URLSessionConfiguration)
+        let targets = shows.compactMap { show -> (title: String, url: URL)? in
+            guard let url = PodcastFeedParser.validatedFeedURL(show.feedURL, allowHTTP: allowHTTP) else {
+                return nil
+            }
+            return (show.title, url)
+        }
+        let outcomes = await withTaskGroup(of: Result<PodcastShow, PodcastRefreshFailure>.self) { group in
+            for target in targets {
+                group.addTask {
+                    do {
+                        let data = try await PodcastHTTPClient.fetchData(
+                            from: target.url,
+                            configuration: configBox.configuration,
+                            allowHTTP: allowHTTP
+                        )
+                        let updated = try PodcastFeedParser.parse(
+                            data: data,
+                            feedURL: target.url.absoluteString,
+                            allowHTTP: allowHTTP
+                        )
+                        return .success(updated)
+                    } catch {
+                        return .failure(PodcastRefreshFailure(message: "\(target.title): \(error.localizedDescription)"))
+                    }
+                }
+            }
+            var collected: [Result<PodcastShow, PodcastRefreshFailure>] = []
+            for await result in group {
+                collected.append(result)
+            }
+            return collected
+        }
         var failures: [String] = []
-        for show in shows {
-            guard let url = PodcastFeedParser.validatedHTTPSURL(show.feedURL) else { continue }
-            do {
-                let data = try await PodcastHTTPClient.fetchData(from: url, configuration: httpConfiguration)
-                let updated = try PodcastFeedParser.parse(data: data, feedURL: url.absoluteString)
+        for outcome in outcomes {
+            switch outcome {
+            case .success(let updated):
                 upsertShow(updated)
-            } catch {
-                failures.append("\(show.title): \(error.localizedDescription)")
+            case .failure(let failure):
+                failures.append(failure.message)
             }
         }
         if !failures.isEmpty {
@@ -224,15 +276,16 @@ public final class PodcastStore: NSObject {
     }
 
     public func refresh(showID: String) async {
+        let allowHTTP = allowHttpPodcastFeeds
         guard let show = shows.first(where: { $0.id == showID }),
-              let url = PodcastFeedParser.validatedHTTPSURL(show.feedURL) else {
+              let url = PodcastFeedParser.validatedFeedURL(show.feedURL, allowHTTP: allowHTTP) else {
             return
         }
         isRefreshing = true
         defer { isRefreshing = false }
         do {
-            let data = try await PodcastHTTPClient.fetchData(from: url, configuration: httpConfiguration)
-            let updated = try PodcastFeedParser.parse(data: data, feedURL: url.absoluteString)
+            let data = try await PodcastHTTPClient.fetchData(from: url, configuration: httpConfiguration, allowHTTP: allowHTTP)
+            let updated = try PodcastFeedParser.parse(data: data, feedURL: url.absoluteString, allowHTTP: allowHTTP)
             upsertShow(updated)
             lastError = nil
             saveToDisk()

@@ -518,6 +518,47 @@ private struct PodcastEpisodeRow: View {
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
 
+            VStack(alignment: .leading, spacing: ScenaTokens.Space.xs) {
+                Text(ScenaLocalized.podcastsChapters)
+                    .font(.system(size: ScenaTokens.FontSize.caption, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                if let chapters = episode.chapters, !chapters.isEmpty {
+                    ForEach(chapters) { chapter in
+                        HStack(spacing: ScenaTokens.Space.sm) {
+                            Text(chapter.startSeconds.map { PodcastTimeFormatter.formatDuration($0) } ?? chapter.start)
+                                .font(.system(size: ScenaTokens.FontSize.caption).monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .frame(width: ScenaTokens.Space.timeLabelWidth, alignment: .trailing)
+                            Text(chapter.title)
+                                .font(.system(size: ScenaTokens.FontSize.caption))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Spacer(minLength: ScenaTokens.Space.none)
+                            if let href = chapter.href,
+                               let validHref = PodcastFeedParser.validatedHTTPSURL(href) {
+                                Link(destination: validHref) {
+                                    Image(systemName: "arrow.up.right.square")
+                                        .font(.system(size: ScenaTokens.FontSize.caption))
+                                }
+                                .accessibilityLabel(chapter.title)
+                            }
+                        }
+                    }
+                } else if let chaptersURL = episode.chaptersURL,
+                          let validChaptersURL = PodcastFeedParser.validatedHTTPSURL(chaptersURL) {
+                    Link(destination: validChaptersURL) {
+                        Label(chaptersURL, systemImage: "list.bullet.rectangle")
+                            .font(.system(size: ScenaTokens.FontSize.caption))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                } else {
+                    Text(ScenaLocalized.podcastsNoChapters)
+                        .font(.system(size: ScenaTokens.FontSize.caption))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             HStack(spacing: ScenaTokens.Space.md) {
                 if !dateStr.isEmpty {
                     Label(dateStr, systemImage: "calendar")
@@ -704,6 +745,16 @@ private struct AddPodcastFeedSheet: View {
                 }
                 .disabled(feedURLDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmitting)
                 .adaptiveGlassButton(prominent: true)
+            }
+
+            Toggle(isOn: $store.allowHttpPodcastFeeds) {
+                VStack(alignment: .leading, spacing: ScenaTokens.Space.none) {
+                    Text(ScenaLocalized.podcastsAllowHttpFeeds)
+                        .font(.system(size: ScenaTokens.FontSize.footnote))
+                    Text(ScenaLocalized.podcastsAllowHttpFeedsDesc)
+                        .font(.system(size: ScenaTokens.FontSize.caption))
+                        .foregroundStyle(.secondary)
+                }
             }
 
             HStack(spacing: ScenaTokens.Space.sm) {

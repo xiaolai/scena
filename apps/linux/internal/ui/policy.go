@@ -454,7 +454,20 @@ func comparePrerelease(a, b []string) int {
 }
 
 // CompareSemver returns -1 if current < latest, 0 if equal (or invalid), and 1 if current > latest.
+// Delegates to Rust core update.compare_semver when libscena_core.so is available.
 func CompareSemver(current, latest string) int {
+	stripLinux := func(raw string) string {
+		s := strings.TrimSpace(raw)
+		if strings.HasSuffix(strings.ToLower(s), "-linux") {
+			return s[:len(s)-len("-linux")]
+		}
+		return s
+	}
+	if k := coreabi.Shared(); k != nil {
+		if ord, err := k.CompareSemver(stripLinux(current), stripLinux(latest)); err == nil {
+			return ord
+		}
+	}
 	a, preA, okA := parseSemver(current)
 	b, preB, okB := parseSemver(latest)
 	if !okA || !okB {
@@ -472,7 +485,13 @@ func CompareSemver(current, latest string) int {
 }
 
 // IsSafeReleaseURL validates that raw is an HTTPS URL pointing strictly inside Scena's GitHub Releases path.
+// Delegates to Rust core update.validate_release_url when libscena_core.so is available.
 func IsSafeReleaseURL(raw string) bool {
+	if k := coreabi.Shared(); k != nil {
+		if res, err := k.ValidateReleaseURL(raw); err == nil {
+			return res.Valid
+		}
+	}
 	trimmed := strings.TrimSpace(raw)
 	if !strings.HasPrefix(trimmed, ReleasesURLPrefix) {
 		return false

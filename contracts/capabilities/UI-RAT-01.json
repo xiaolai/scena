@@ -80,6 +80,7 @@
       "apps/apple/Sources/RatingsCore/RatingsService.swift",
       "apps/apple/Sources/RatingsCore/RatingsValidation.swift",
       "apps/apple/Sources/RatingsCore/ScenaCoreBridge.swift",
+      "apps/apple/Sources/RatingsCore/ScenaCoreBridge+Wave2.swift",
       "apps/apple/Sources/RatingsCore/TMDbClient.swift",
       "apps/apple/Sources/RatingsCore/TMDbModels.swift",
       "apps/apple/Sources/RatingsCore/WatchAvailability.swift",

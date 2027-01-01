@@ -2845,6 +2845,60 @@
         }
       }
     },
+    "cinema.hudSubtitleDelayEarlier": {
+      "comment": "Cinema HUD tooltip/label for shifting subtitles earlier by 0.1s",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtitle Delay −0.1s (G)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕提前 0.1 秒 (G)"
+          }
+        }
+      }
+    },
+    "cinema.hudSubtitleDelayFormat": {
+      "comment": "Cinema HUD toast showing active subtitle timing offset",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtitle Delay: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕延迟：%@"
+          }
+        }
+      }
+    },
+    "cinema.hudSubtitleDelayLater": {
+      "comment": "Cinema HUD tooltip/label for shifting subtitles later by 0.1s",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtitle Delay +0.1s (H)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕延后 0.1 秒 (H)"
+          }
+        }
+      }
+    },
     "cinema.libmpvUnavailablePrefix": {
       "comment": "Error prefix when libmpv cannot be initialized",
       "extractionState": "manual",
@@ -4033,6 +4087,276 @@
         }
       }
     },
+    "inspector.a11y.audioBoostSlider": {
+      "comment": "Accessibility label for Inspector audio boost slider",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio volume boost 0 to 200 percent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频音量增益 0% 至 200%"
+          }
+        }
+      }
+    },
+    "inspector.a11y.audioDelayMinus": {
+      "comment": "Accessibility label for Inspector decrease audio delay button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio delay minus 50 ms"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频延迟减少 50 毫秒"
+          }
+        }
+      }
+    },
+    "inspector.a11y.audioDelayPlus": {
+      "comment": "Accessibility label for Inspector increase audio delay button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio delay plus 50 ms"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频延迟增加 50 毫秒"
+          }
+        }
+      }
+    },
+    "inspector.a11y.clearLoop": {
+      "comment": "Accessibility label for Inspector clear A-B loop button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear A–B loop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除 A–B 循环"
+          }
+        }
+      }
+    },
+    "inspector.a11y.eqEnable": {
+      "comment": "Accessibility label for Inspector 10-band EQ toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable 10-band EQ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用 10 段均衡器"
+          }
+        }
+      }
+    },
+    "inspector.a11y.eqPreset": {
+      "comment": "Accessibility label for Inspector EQ preset picker",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EQ Preset"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "均衡器预设"
+          }
+        }
+      }
+    },
+    "inspector.a11y.flipHorizontal": {
+      "comment": "Accessibility label for Inspector flip horizontal toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flip video horizontally"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "水平翻转视频"
+          }
+        }
+      }
+    },
+    "inspector.a11y.flipVertical": {
+      "comment": "Accessibility label for Inspector flip vertical toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flip video vertically"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "垂直翻转视频"
+          }
+        }
+      }
+    },
+    "inspector.a11y.outputDevice": {
+      "comment": "Accessibility label for Inspector audio output device picker",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio output device"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频输出设备"
+          }
+        }
+      }
+    },
+    "inspector.a11y.rotate90": {
+      "comment": "Accessibility label for Inspector rotate 90 degrees button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotate video 90 degrees"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将视频旋转 90 度"
+          }
+        }
+      }
+    },
+    "inspector.a11y.setPointA": {
+      "comment": "Accessibility label for Inspector set A loop point button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set A loop point"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 A 循环点"
+          }
+        }
+      }
+    },
+    "inspector.a11y.setPointB": {
+      "comment": "Accessibility label for Inspector set B loop point button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set B loop point"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 B 循环点"
+          }
+        }
+      }
+    },
+    "inspector.a11y.takeScreenshot": {
+      "comment": "Accessibility label for Inspector take screenshot button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take screenshot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截取画面"
+          }
+        }
+      }
+    },
+    "inspector.a11y.videoAspectRatio": {
+      "comment": "Accessibility label for Inspector video aspect ratio picker",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video aspect ratio"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频宽高比"
+          }
+        }
+      }
+    },
+    "inspector.a11y.videoZoom": {
+      "comment": "Accessibility label for Inspector video zoom slider",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video zoom"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频缩放"
+          }
+        }
+      }
+    },
     "inspector.abLoopInactive": {
       "comment": "A-B loop status when inactive",
       "extractionState": "manual",
@@ -4101,6 +4425,60 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面比例"
+          }
+        }
+      }
+    },
+    "inspector.aspectRatioCinema219": {
+      "comment": "Cinema 21:9 aspect ratio option in Cinema Inspector",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "21:9 (2.39:1)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "21:9 (2.39:1)"
+          }
+        }
+      }
+    },
+    "inspector.audioDelayMinusShort": {
+      "comment": "Short button label for stepping audio delay down by 50ms",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-50"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-50"
+          }
+        }
+      }
+    },
+    "inspector.audioDelayPlusShort": {
+      "comment": "Short button label for stepping audio delay up by 50ms",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+50"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+50"
           }
         }
       }
@@ -4335,6 +4713,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "时长"
+          }
+        }
+      }
+    },
+    "inspector.flipHShort": {
+      "comment": "Short toggle label for horizontal video flip in Inspector",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "水平"
+          }
+        }
+      }
+    },
+    "inspector.flipVShort": {
+      "comment": "Short toggle label for vertical video flip in Inspector",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "垂直"
           }
         }
       }
@@ -4627,6 +5041,24 @@
         }
       }
     },
+    "inspector.rotate90Short": {
+      "comment": "Short button label for 90-degree video rotation in Inspector",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "90°"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "90°"
+          }
+        }
+      }
+    },
     "inspector.sectionPickerLabel": {
       "comment": "Segmented picker accessibility label in inspector",
       "extractionState": "manual",
@@ -4839,6 +5271,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "视频"
+          }
+        }
+      }
+    },
+    "inspector.takeScreenshot": {
+      "comment": "Tooltip for Inspector take screenshot button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take Screenshot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截取画面"
           }
         }
       }
@@ -8839,6 +9289,24 @@
         }
       }
     },
+    "playback.airplayRequiresAVFoundation": {
+      "comment": "Tooltip explaining why AirPlay is disabled during libmpv playback",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AirPlay requires AVFoundation playback and is unavailable while using libmpv."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隔空播放需要 AVFoundation 播放引擎，使用 libmpv 时不可用。"
+          }
+        }
+      }
+    },
     "playback.frameBack": {
       "comment": "Step backward one video frame",
       "extractionState": "manual",
@@ -9883,6 +10351,312 @@
         }
       }
     },
+    "podcasts.a11y.activeShowNotes": {
+      "comment": "Accessibility label for active episode show notes button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show active episode notes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示当前单集简介"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.deleteDownload": {
+      "comment": "Accessibility label for delete downloaded episode button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete downloaded episode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除已下载单集"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.downloadEpisode": {
+      "comment": "Accessibility label for download episode button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download episode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载单集"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.episodesList": {
+      "comment": "Accessibility label for podcast episodes list",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podcast episodes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播客单集列表"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.feedURL": {
+      "comment": "Accessibility label for podcast RSS feed URL input",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podcast RSS feed URL"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播客 RSS 订阅地址"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.importOpml": {
+      "comment": "Accessibility label for import OPML button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import OPML"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入 OPML"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.moreActions": {
+      "comment": "Accessibility label for more podcast actions button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More podcast actions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多播客操作"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.playEpisode": {
+      "comment": "Accessibility label for play episode button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play episode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放单集"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.playPause": {
+      "comment": "Accessibility label for podcast play/pause button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play or pause podcast"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放或暂停播客"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.searchEpisodes": {
+      "comment": "Accessibility label for search podcast episodes input",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search episodes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索单集"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.showSpeed": {
+      "comment": "Accessibility label for per-show podcast playback speed picker",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per-show playback speed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此节目播放速度"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.showsList": {
+      "comment": "Accessibility label for subscribed podcast shows list",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscribed podcast shows"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已订阅的播客节目"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.skipBack15": {
+      "comment": "Accessibility label for podcast skip back 15 seconds button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip back 15 seconds"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快退 15 秒"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.skipForward30": {
+      "comment": "Accessibility label for podcast skip forward 30 seconds button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip forward 30 seconds"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快进 30 秒"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.subscribe": {
+      "comment": "Accessibility label for subscribe podcast button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscribe to podcast feed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "订阅播客源"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.toggleShowNotes": {
+      "comment": "Accessibility label for toggle show notes button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle show notes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换单集简介"
+          }
+        }
+      }
+    },
+    "podcasts.a11y.unsubscribe": {
+      "comment": "Accessibility label for unsubscribe podcast button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsubscribe from show"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消订阅节目"
+          }
+        }
+      }
+    },
     "podcasts.addFeed": {
       "comment": "Open Add Podcast Feed sheet",
       "extractionState": "manual",
@@ -9937,6 +10711,42 @@
         }
       }
     },
+    "podcasts.allowHttpFeeds": {
+      "comment": "Toggle allowing opt-in http:// podcast RSS/Atom feeds",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow unencrypted HTTP feeds"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许未加密的 HTTP 订阅源"
+          }
+        }
+      }
+    },
+    "podcasts.allowHttpFeedsDesc": {
+      "comment": "Description for opt-in HTTP podcast feeds toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opt in to http:// RSS/Atom feeds when a podcast host does not support HTTPS."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当播客服务器不支持 HTTPS 时，允许订阅 http:// RSS/Atom 源。"
+          }
+        }
+      }
+    },
     "podcasts.backToShows": {
       "comment": "Accessibility label for podcast back button",
       "extractionState": "manual",
@@ -9969,6 +10779,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消"
+          }
+        }
+      }
+    },
+    "podcasts.chapters": {
+      "comment": "Podcast episode chapters heading",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "章节"
           }
         }
       }
@@ -10779,6 +11607,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "标记为未播放"
+          }
+        }
+      }
+    },
+    "podcasts.noChapters": {
+      "comment": "Empty state when a podcast episode has no chapters",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No chapters in this episode."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本集没有章节信息。"
           }
         }
       }
@@ -11643,6 +12489,96 @@
           "stringUnit": {
             "state": "translated",
             "value": "展开 / 收起简介"
+          }
+        }
+      }
+    },
+    "podcasts.tooltip.activeShowNotes": {
+      "comment": "Tooltip for active episode show notes button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active Episode Show Notes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前单集简介"
+          }
+        }
+      }
+    },
+    "podcasts.tooltip.deleteDownload": {
+      "comment": "Tooltip for delete downloaded podcast episode button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloaded (click to delete)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已下载（点击删除）"
+          }
+        }
+      }
+    },
+    "podcasts.tooltip.downloadOffline": {
+      "comment": "Tooltip for download podcast episode button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download for offline playback"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载以供离线播放"
+          }
+        }
+      }
+    },
+    "podcasts.tooltip.openLocalXml": {
+      "comment": "Tooltip for open local podcast XML file button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open local RSS/Atom XML file"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开本地 RSS/Atom XML 文件"
+          }
+        }
+      }
+    },
+    "podcasts.tooltip.playEpisode": {
+      "comment": "Tooltip for play podcast episode button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play episode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放单集"
           }
         }
       }
@@ -12795,6 +13731,672 @@
           "stringUnit": {
             "state": "translated",
             "value": "截取画面"
+          }
+        }
+      }
+    },
+    "settings.a11y.addHiddenFolder": {
+      "comment": "Accessibility label for add hidden folder button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add hidden folder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加隐藏文件夹"
+          }
+        }
+      }
+    },
+    "settings.a11y.autoCheckUpdates": {
+      "comment": "Accessibility label for auto check updates toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically check for updates"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动检查更新"
+          }
+        }
+      }
+    },
+    "settings.a11y.autoNextEpisode": {
+      "comment": "Accessibility label for auto-next episode toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-Next Episode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动播放下一集"
+          }
+        }
+      }
+    },
+    "settings.a11y.autoPauseAudioFocus": {
+      "comment": "Accessibility label for auto-pause audio focus toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause other sources when switching playback"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换播放时暂停其他音频源"
+          }
+        }
+      }
+    },
+    "settings.a11y.checkForUpdates": {
+      "comment": "Accessibility label for check for updates button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查更新"
+          }
+        }
+      }
+    },
+    "settings.a11y.chooseFavoritesFolder": {
+      "comment": "Accessibility label for choose Wall favorites folder button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose favorites folder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择收藏文件夹"
+          }
+        }
+      }
+    },
+    "settings.a11y.clearCacheKeepPins": {
+      "comment": "Accessibility label for clear ratings cache keeping pins button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear ratings cache keeping user pins"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除评分缓存（保留手动固定项）"
+          }
+        }
+      }
+    },
+    "settings.a11y.clearExpiredCache": {
+      "comment": "Accessibility label for clear expired ratings cache button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear expired ratings cache"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除已过期的评分缓存"
+          }
+        }
+      }
+    },
+    "settings.a11y.clearHistory": {
+      "comment": "Accessibility label for clear watch history button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear watch history"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除观看历史"
+          }
+        }
+      }
+    },
+    "settings.a11y.closeToTray": {
+      "comment": "Accessibility label for close to tray toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close window to system tray"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭窗口时最小化到系统托盘"
+          }
+        }
+      }
+    },
+    "settings.a11y.defaultVolume": {
+      "comment": "Accessibility label for default volume slider",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default Volume"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认音量"
+          }
+        }
+      }
+    },
+    "settings.a11y.directorCooldown": {
+      "comment": "Accessibility label for Wall director cooldown input",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Director cooldown seconds"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导演冷却时间（秒）"
+          }
+        }
+      }
+    },
+    "settings.a11y.doubanCustomEndpoint": {
+      "comment": "Accessibility label for custom Douban HTTPS endpoint input",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom Douban HTTPS endpoint"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义豆瓣 HTTPS 端点"
+          }
+        }
+      }
+    },
+    "settings.a11y.doubanEnable": {
+      "comment": "Accessibility label for opt-in Douban lookup toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable opt-in Douban lookup"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用豆瓣评分查询（可选）"
+          }
+        }
+      }
+    },
+    "settings.a11y.doubanResetBreaker": {
+      "comment": "Accessibility label for reset Douban circuit breaker button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset Douban circuit breaker"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重置豆瓣熔断器"
+          }
+        }
+      }
+    },
+    "settings.a11y.doubanShowInTitleBar": {
+      "comment": "Accessibility label for show Douban pill toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Douban pill in title bar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在标题栏显示豆瓣评分"
+          }
+        }
+      }
+    },
+    "settings.a11y.doubanToken": {
+      "comment": "Accessibility label for Douban Bearer token input",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Douban Bearer token"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "豆瓣 Bearer 令牌"
+          }
+        }
+      }
+    },
+    "settings.a11y.fetchWallFeeds": {
+      "comment": "Accessibility label for fetch Wall feeds now button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetch Wall feeds now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即获取视频墙订阅源"
+          }
+        }
+      }
+    },
+    "settings.a11y.imdbAutoRefresh": {
+      "comment": "Accessibility label for weekly IMDb auto-refresh toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-refresh IMDb index weekly"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每周自动刷新 IMDb 索引"
+          }
+        }
+      }
+    },
+    "settings.a11y.imdbDownload": {
+      "comment": "Accessibility label for download IMDb dataset button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download IMDb ratings dataset"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载 IMDb 评分数据集"
+          }
+        }
+      }
+    },
+    "settings.a11y.imdbImportGzip": {
+      "comment": "Accessibility label for import IMDb gzip file button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import IMDb ratings gzip file"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入 IMDb 评分 gzip 文件"
+          }
+        }
+      }
+    },
+    "settings.a11y.interfaceLanguage": {
+      "comment": "Accessibility label for interface language picker",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interface language"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "界面语言"
+          }
+        }
+      }
+    },
+    "settings.a11y.keepMiniOnTop": {
+      "comment": "Accessibility label for keep mini-player on top toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Mini-Player always on top"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "迷你播放器始终置顶"
+          }
+        }
+      }
+    },
+    "settings.a11y.loopPlayback": {
+      "comment": "Accessibility label for loop playback toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loop Playback"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "循环播放"
+          }
+        }
+      }
+    },
+    "settings.a11y.pauseHistory": {
+      "comment": "Accessibility label for pause watch history toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause watch history"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停记录观看历史"
+          }
+        }
+      }
+    },
+    "settings.a11y.playbackSpeed": {
+      "comment": "Accessibility label for playback speed control",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playback Speed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放速度"
+          }
+        }
+      }
+    },
+    "settings.a11y.resetTasteProfile": {
+      "comment": "Accessibility label for reset taste profile button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset taste profile"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重置偏好画像"
+          }
+        }
+      }
+    },
+    "settings.a11y.revealSupportFolder": {
+      "comment": "Accessibility label for reveal support folder button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveal support folder in Explorer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在文件资源管理器中显示支持文件夹"
+          }
+        }
+      }
+    },
+    "settings.a11y.scheduleWallFeeds": {
+      "comment": "Accessibility label for schedule Wall feeds button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Register scheduled daily Wall feed job"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "注册每日视频墙订阅更新任务"
+          }
+        }
+      }
+    },
+    "settings.a11y.showTrayIcon": {
+      "comment": "Accessibility label for show system tray icon toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show system tray icon"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示系统托盘图标"
+          }
+        }
+      }
+    },
+    "settings.a11y.singleClickPause": {
+      "comment": "Accessibility label for single-click pause toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Single-click video to play or pause"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单击视频播放或暂停"
+          }
+        }
+      }
+    },
+    "settings.a11y.tmdbApiKey": {
+      "comment": "Accessibility label for TMDb API key input",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TMDb API key or Bearer token"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TMDb API 密钥或 Bearer 令牌"
+          }
+        }
+      }
+    },
+    "settings.a11y.tmdbLanguage": {
+      "comment": "Accessibility label for TMDb language picker",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TMDb metadata language"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TMDb 元数据语言"
+          }
+        }
+      }
+    },
+    "settings.a11y.trayAnimationStyle": {
+      "comment": "Accessibility label for tray icon animation picker",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tray icon animation style"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "托盘图标动画样式"
+          }
+        }
+      }
+    },
+    "settings.a11y.unscheduleWallFeeds": {
+      "comment": "Accessibility label for unschedule Wall feeds button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove scheduled Wall feed job"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除视频墙定时订阅任务"
+          }
+        }
+      }
+    },
+    "settings.a11y.wallAudioCrossfade": {
+      "comment": "Accessibility label for Wall audio crossfade toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio crossfade"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频淡入淡出"
+          }
+        }
+      }
+    },
+    "settings.a11y.wallPreCue": {
+      "comment": "Accessibility label for Wall pre-cue highlights toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pre-cue highlights"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预加载精彩片段"
           }
         }
       }
@@ -17515,6 +19117,168 @@
         }
       }
     },
+    "settings.toolsHealthAvailable": {
+      "comment": "Status badge when a companion tool is installed and ready",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用"
+          }
+        }
+      }
+    },
+    "settings.toolsHealthCef": {
+      "comment": "Companion tool row label for CEF runtime",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CEF Runtime"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CEF 运行时"
+          }
+        }
+      }
+    },
+    "settings.toolsHealthFfmpeg": {
+      "comment": "Companion tool row label for ffmpeg",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ffmpeg"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ffmpeg"
+          }
+        }
+      }
+    },
+    "settings.toolsHealthImdb": {
+      "comment": "Companion tool row label for local IMDb ratings index",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IMDb Ratings Index"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IMDb 评分索引"
+          }
+        }
+      }
+    },
+    "settings.toolsHealthLibmpv": {
+      "comment": "Companion tool row label for libmpv",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "libmpv"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "libmpv"
+          }
+        }
+      }
+    },
+    "settings.toolsHealthMissing": {
+      "comment": "Status badge when a companion tool is missing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到"
+          }
+        }
+      }
+    },
+    "settings.toolsHealthRefresh": {
+      "comment": "Button to re-probe companion tool availability",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recheck"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新检测"
+          }
+        }
+      }
+    },
+    "settings.toolsHealthTitle": {
+      "comment": "Section title for companion tools health card in Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Companion Tools"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配套工具状态"
+          }
+        }
+      }
+    },
+    "settings.toolsHealthYtDlp": {
+      "comment": "Companion tool row label for yt-dlp",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp"
+          }
+        }
+      }
+    },
     "settings.trayAnimation.buildEcho": {
       "comment": "Tray icon playback animation style option: Build & Echo",
       "extractionState": "manual",
@@ -17781,6 +19545,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "TMDb 流媒体地区"
+          }
+        }
+      }
+    },
+    "settings.webChannelBackgroundAudio": {
+      "comment": "Toggle label allowing video web channels to continue playing audio in the background",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow background audio for video channels"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许视频频道在后台继续播放音频"
+          }
+        }
+      }
+    },
+    "settings.webChannelBackgroundAudioDesc": {
+      "comment": "Description for WebChannel background audio toggle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep audio playing when switching away from a video web channel or hiding the window."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换离开视频网页频道或隐藏窗口时保持音频播放。"
           }
         }
       }
@@ -19401,6 +21201,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示键盘快捷键"
+          }
+        }
+      }
+    },
+    "shortcuts.subtitleDelay": {
+      "comment": "Keyboard shortcut row for G/H subtitle delay adjustment",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust Subtitle Delay (−0.1s / +0.1s)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调整字幕延迟（−0.1 秒 / +0.1 秒）"
           }
         }
       }
@@ -25863,6 +27681,708 @@
           "stringUnit": {
             "state": "translated",
             "value": "从首个高潮开始"
+          }
+        }
+      }
+    },
+    "wall.status.bookmarkFailedFormat": {
+      "comment": "Wall toast when bookmarking a moment fails",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bookmark failed: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加书签失败：%@"
+          }
+        }
+      }
+    },
+    "wall.status.bookmarkedMomentFormat": {
+      "comment": "Wall toast when a moment is bookmarked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bookmarked moment at %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在 %@ 添加书签"
+          }
+        }
+      }
+    },
+    "wall.status.collectionFailedFormat": {
+      "comment": "Wall toast when updating a collection fails",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collection failed: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新合集失败：%@"
+          }
+        }
+      }
+    },
+    "wall.status.favoriteFailedFormat": {
+      "comment": "Wall toast when favoriting a tile fails",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorite failed: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏失败：%@"
+          }
+        }
+      }
+    },
+    "wall.status.feedFetchFinishedFormat": {
+      "comment": "Wall toast summarizing offline feed fetch completion",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feed fetch finished (%d/%d offline feeds succeeded)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "订阅源抓取完成（%d/%d 个离线订阅成功）"
+          }
+        }
+      }
+    },
+    "wall.status.feedSaveFailedFormat": {
+      "comment": "Wall toast when saving feeds configuration fails",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to save feeds: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存订阅源失败：%@"
+          }
+        }
+      }
+    },
+    "wall.status.feedSaved": {
+      "comment": "Wall toast when feed configuration is saved",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved feed configuration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存订阅源配置"
+          }
+        }
+      }
+    },
+    "wall.status.fetchingFeedsFormat": {
+      "comment": "Wall toast while fetching offline feeds",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetching %d feed(s)…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在抓取 %d 个订阅源…"
+          }
+        }
+      }
+    },
+    "wall.status.ffmpegNotFound": {
+      "comment": "Wall toast when ffmpeg is unavailable for highlight trimming",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ffmpeg not found in /opt/homebrew/bin/ffmpeg or /usr/local/bin/ffmpeg"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未在 /opt/homebrew/bin/ffmpeg 或 /usr/local/bin/ffmpeg 找到 ffmpeg"
+          }
+        }
+      }
+    },
+    "wall.status.invalidFeedFormat": {
+      "comment": "Wall toast when a feed definition is invalid",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid feed '%@': %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "订阅源“%@”无效：%@"
+          }
+        }
+      }
+    },
+    "wall.status.launchAgentLoadFailedFormat": {
+      "comment": "Wall toast when loading the feed schedule LaunchAgent fails",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to load LaunchAgent (launchctl exit %d)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载 LaunchAgent 失败（launchctl 退出码 %d）"
+          }
+        }
+      }
+    },
+    "wall.status.launchAgentRecoveryFailedFormat": {
+      "comment": "Wall toast when LaunchAgent load and recovery both fail",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to load LaunchAgent (exit %d) and recovery failed (exit %d); schedule disabled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载 LaunchAgent 失败（退出码 %d）且恢复失败（退出码 %d）；已禁用计划任务"
+          }
+        }
+      }
+    },
+    "wall.status.launchAgentRemoveFailedFormat": {
+      "comment": "Wall toast when removing the LaunchAgent plist fails",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to remove LaunchAgent: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除 LaunchAgent 失败：%@"
+          }
+        }
+      }
+    },
+    "wall.status.launchAgentScheduledFormat": {
+      "comment": "Wall toast confirming LaunchAgent schedule time",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LaunchAgent scheduled for %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已将 LaunchAgent 计划于 %@ 运行"
+          }
+        }
+      }
+    },
+    "wall.status.launchAgentUnloadFailedFormat": {
+      "comment": "Wall toast when unloading the LaunchAgent fails",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to unload LaunchAgent (launchctl exit %d)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卸载 LaunchAgent 失败（launchctl 退出码 %d）"
+          }
+        }
+      }
+    },
+    "wall.status.launchAgentWriteFailedFormat": {
+      "comment": "Wall toast when writing the LaunchAgent plist fails",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to write LaunchAgent: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写入 LaunchAgent 失败：%@"
+          }
+        }
+      }
+    },
+    "wall.status.moveToTrashFailedFormat": {
+      "comment": "Wall toast when moving a tile to Trash fails",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Trash failed: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到废纸篓失败：%@"
+          }
+        }
+      }
+    },
+    "wall.status.needTwoTilesToRandomize": {
+      "comment": "Wall toast when randomizing with fewer than 2 tiles",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Need at least 2 tiles to randomize"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至少需要 2 个画面才能随机排序"
+          }
+        }
+      }
+    },
+    "wall.status.noActiveTileToSeek": {
+      "comment": "Wall toast when seeking with no active tile",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No active tile to seek"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前没有可跳转的活动画面"
+          }
+        }
+      }
+    },
+    "wall.status.noEnabledOfflineFeeds": {
+      "comment": "Wall toast when fetching with no enabled offline feeds",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No enabled offline feeds to fetch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有已启用的离线订阅源可抓取"
+          }
+        }
+      }
+    },
+    "wall.status.noHeatmapPeaks": {
+      "comment": "Wall toast when heatmap peaks are unavailable for active tile",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No heatmap peaks loaded for current tile"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前画面尚未加载热度峰值"
+          }
+        }
+      }
+    },
+    "wall.status.randomizedTileOrder": {
+      "comment": "Wall toast after randomizing tile order",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Randomized tile order"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已随机排列画面顺序"
+          }
+        }
+      }
+    },
+    "wall.status.removedFromFavorites": {
+      "comment": "Wall toast when a tile is removed from Favorites",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed from Favorites"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已从收藏中移除"
+          }
+        }
+      }
+    },
+    "wall.status.restoredFileFormat": {
+      "comment": "Wall toast when undoing Trash restores a file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restored %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已恢复 %@"
+          }
+        }
+      }
+    },
+    "wall.status.savedHighlightClipFormat": {
+      "comment": "Wall toast after saving a trimmed highlight clip",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved highlight clip: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存精彩片段：%@"
+          }
+        }
+      }
+    },
+    "wall.status.savedToFavoritesClone": {
+      "comment": "Wall toast after APFS-cloning a file into Favorites",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to Favorites (APFS Clone)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存到收藏（APFS 克隆）"
+          }
+        }
+      }
+    },
+    "wall.status.scheduleInvalidQueryFormat": {
+      "comment": "Wall toast when feed schedule is blocked by an invalid query",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot enable schedule: invalid query in '%@'"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法启用计划任务：“%@”中的查询无效"
+          }
+        }
+      }
+    },
+    "wall.status.scheduledFeedsDisabled": {
+      "comment": "Wall toast when scheduled feed fetching is disabled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduled feeds disabled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已禁用定时订阅抓取"
+          }
+        }
+      }
+    },
+    "wall.status.streamCloneUnsupported": {
+      "comment": "Wall toast when attempting to clone a stream URL into Favorites",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream URLs cannot be cloned offline yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不支持将流媒体链接克隆到离线收藏"
+          }
+        }
+      }
+    },
+    "wall.status.trimFailedExitFormat": {
+      "comment": "Wall toast when ffmpeg highlight trim exits non-zero",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trim failed (ffmpeg exit %d)%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪辑失败（ffmpeg 退出码 %d）%@"
+          }
+        }
+      }
+    },
+    "wall.status.trimFailedFormat": {
+      "comment": "Wall toast when highlight trimming fails",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trim failed: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪辑失败：%@"
+          }
+        }
+      }
+    },
+    "wall.status.trimRequiresLocalFile": {
+      "comment": "Wall toast when attempting to trim a non-local stream",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trim requires a local file"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪辑仅支持本地文件"
+          }
+        }
+      }
+    },
+    "wall.status.trimTimedOut": {
+      "comment": "Wall toast when ffmpeg highlight trim times out",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trim timed out"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪辑超时"
+          }
+        }
+      }
+    },
+    "wall.status.trimmingHighlight": {
+      "comment": "Wall toast while ffmpeg trims a highlight clip",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trimming highlight clip…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在剪辑精彩片段…"
+          }
+        }
+      }
+    },
+    "wall.status.undoFailedFormat": {
+      "comment": "Wall toast when undoing a Trash action fails",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo failed: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销失败：%@"
+          }
+        }
+      }
+    },
+    "wall.status.updateFailedFormat": {
+      "comment": "Wall toast when updating Super Favorite fails",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update failed: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新失败：%@"
+          }
+        }
+      }
+    },
+    "wall.status.updatedCollectionFormat": {
+      "comment": "Wall toast when a collection is updated",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated collection: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已更新合集：%@"
+          }
+        }
+      }
+    },
+    "wall.status.updatedSuperFavorite": {
+      "comment": "Wall toast when Super Favorite status changes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated Super Favorite"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已更新特别收藏"
+          }
+        }
+      }
+    },
+    "wall.status.ytDlpNotInstalled": {
+      "comment": "Wall toast when yt-dlp is not installed for feed fetching",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yt-dlp not installed; add feeds or install yt-dlp via Homebrew"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未安装 yt-dlp；请添加订阅源或通过 Homebrew 安装 yt-dlp"
           }
         }
       }

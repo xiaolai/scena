@@ -33,6 +33,7 @@ const AppID = "com.scenaplayer.app"
 type LaunchOptions struct {
 	InitialRoute    string
 	Theme           string
+	Language        string
 	MediaPath       string
 	SubtitlePath    string
 	Width           int
@@ -57,12 +58,16 @@ func ParseLaunchOptions(args []string) (LaunchOptions, []string) {
 	fs.SetOutput(os.Stderr)
 	route := fs.String("route", "", "Initial route")
 	theme := fs.String("theme", "", "Override color scheme: system|light|dark")
+	appearance := fs.String("appearance", "", "Alias for --theme: system|light|dark")
+	language := fs.String("language", "", "Override UI language: en|zh-Hans")
 	media := fs.String("media", "", "Open local media file in Cinema Player")
 	sub := fs.String("subtitle", "", "Optional subtitle file for Cinema Player")
 	width := fs.Int("width", 0, "Initial window width")
 	height := fs.Int("height", 0, "Initial window height")
 	openPrefs := fs.Bool("open-preferences", false, "Open Preferences dialog")
 	prefsPage := fs.String("prefs-page", "", "Open specific Preferences page: general|playback|channels|plugins|videowall|ratings")
+	openSettings := fs.String("open-settings", "", "Open Preferences dialog on tab")
+	settingsTab := fs.String("settings-tab", "", "Open Preferences dialog on tab")
 	openInsp := fs.Bool("open-inspector", false, "Open Cinema sliding Inspector")
 	inspTab := fs.String("inspector-tab", "", "Select Cinema Inspector tab: audio|video|subs|queue|info")
 	openShortcuts := fs.Bool("open-shortcuts", false, "Open Keyboard Shortcuts dialog")
@@ -73,15 +78,30 @@ func ParseLaunchOptions(args []string) (LaunchOptions, []string) {
 	snapshotDelay := fs.Int("snapshot-delay-ms", 1800, "Delay before capturing --snapshot (ms)")
 	channelURL := fs.String("channel-url", "", "Optional initial URL override for WebChannel")
 	_ = fs.Parse(args)
+	resolvedTheme := *theme
+	if resolvedTheme == "" {
+		resolvedTheme = *appearance
+	}
+	resolvedOpenPrefs := *openPrefs
+	resolvedPrefsPage := *prefsPage
+	if *openSettings != "" {
+		resolvedOpenPrefs = true
+		resolvedPrefsPage = *openSettings
+	}
+	if *settingsTab != "" {
+		resolvedOpenPrefs = true
+		resolvedPrefsPage = *settingsTab
+	}
 	return LaunchOptions{
 		InitialRoute:    *route,
-		Theme:           *theme,
+		Theme:           resolvedTheme,
+		Language:        strings.TrimSpace(*language),
 		MediaPath:       *media,
 		SubtitlePath:    *sub,
 		Width:           *width,
 		Height:          *height,
-		OpenPrefs:       *openPrefs,
-		PrefsPage:       *prefsPage,
+		OpenPrefs:       resolvedOpenPrefs,
+		PrefsPage:       resolvedPrefsPage,
 		OpenInspector:   *openInsp,
 		InspectorTab:    *inspTab,
 		OpenShortcuts:   *openShortcuts,
@@ -161,7 +181,11 @@ type AppController struct {
 func NewAppController(opts LaunchOptions) *AppController {
 	cfgDir, dataDir := state.XDGDirs()
 	prefs := state.NewPreferencesStore(cfgDir, dataDir)
-	state.SetLanguageOverride(prefs.Snapshot().UILanguage)
+	lang := prefs.Snapshot().UILanguage
+	if opts.Language != "" {
+		lang = state.NormalizeUILanguage(opts.Language)
+	}
+	state.SetLanguageOverride(lang)
 	if opts.Theme == "light" || opts.Theme == "dark" || opts.Theme == "system" {
 		_ = prefs.Update(func(p *models.Preferences) { p.Theme = opts.Theme })
 	}
@@ -360,6 +384,9 @@ func (a *AppController) Run(args []string) int {
 						if err := a.Prefs.Update(func(p *models.Preferences) { p.Theme = parsed.Theme }); err == nil {
 							a.ApplyTheme(parsed.Theme)
 						}
+					}
+					if parsed.Language != "" {
+						a.ApplyLanguage(state.NormalizeUILanguage(parsed.Language))
 					}
 					if parsed.DemoMode && a.History != nil {
 						a.History.SeedDemoIfEmpty()

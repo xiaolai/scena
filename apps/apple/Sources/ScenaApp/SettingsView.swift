@@ -41,6 +41,7 @@ public struct SettingsView: View {
     @State var selectedChannelCategory: WebChannelCategory?
     @State var pendingRemoval: PendingRemovalTarget?
     @State var feedbackBanner: PluginFeedbackBanner?
+    @State private var toolStatuses: [CompanionToolStatus] = []
 
     public init(app: AppModel, updater: SparkleUpdaterController = SparkleUpdaterController()) {
         self.app = app
@@ -385,9 +386,39 @@ public struct SettingsView: View {
                     }
                 }
             }
+            Section(ScenaLocalized.settingsToolsHealthTitle) {
+                ForEach(toolStatuses) { status in
+                    LabeledContent(toolDisplayName(for: status.id)) {
+                        Text(status.available ? (status.version.map { "\(ScenaLocalized.settingsToolsHealthAvailable) (\($0))" } ?? ScenaLocalized.settingsToolsHealthAvailable) : ScenaLocalized.settingsToolsHealthMissing)
+                            .foregroundStyle(status.available ? Color.secondary : Color.orange)
+                    }
+                }
+                HStack {
+                    Spacer()
+                    Button(ScenaLocalized.settingsToolsHealthRefresh) {
+                        toolStatuses = CompanionToolsHealth.probeAll(supportDirectory: app.pluginManager.appSupportDir)
+                    }
+                    .controlSize(.small)
+                }
+            }
         }
         .formStyle(.grouped)
         .contentMargins(.bottom, ScenaTokens.Space.lg, for: .scrollContent)
+        .onAppear {
+            if toolStatuses.isEmpty {
+                toolStatuses = CompanionToolsHealth.probeAll(supportDirectory: app.pluginManager.appSupportDir)
+            }
+        }
+    }
+
+    private func toolDisplayName(for id: String) -> String {
+        switch id {
+        case "libmpv": return ScenaLocalized.settingsToolsHealthLibmpv
+        case "ffmpeg": return ScenaLocalized.settingsToolsHealthFfmpeg
+        case "yt-dlp": return ScenaLocalized.settingsToolsHealthYtDlp
+        case "imdb": return ScenaLocalized.settingsToolsHealthImdb
+        default: return id
+        }
     }
 
     private var subtitleStudioSection: some View {

@@ -379,6 +379,16 @@ public sealed partial class CinemaStagePage
                 ShowOsd($"Loop {ViewModel.AbLoopBadge}");
                 e.Handled = true;
                 break;
+            case VirtualKey.G:
+                ViewModel.PrimarySubOffsetSeconds -= 0.1;
+                ShowOsd(LocalizedStrings.Format("cinema_hudSubtitleDelayFormat", "Subtitle Delay: {0}", ViewModel.PrimarySubOffsetLabel));
+                e.Handled = true;
+                break;
+            case VirtualKey.H:
+                ViewModel.PrimarySubOffsetSeconds += 0.1;
+                ShowOsd(LocalizedStrings.Format("cinema_hudSubtitleDelayFormat", "Subtitle Delay: {0}", ViewModel.PrimarySubOffsetLabel));
+                e.Handled = true;
+                break;
             case VirtualKey.X:
                 ViewModel.ClearAbLoop();
                 RenderScrubberOverlay();

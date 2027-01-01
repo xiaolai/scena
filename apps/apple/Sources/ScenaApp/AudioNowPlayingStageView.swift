@@ -154,7 +154,9 @@ public struct AudioNowPlayingStageView: View {
                     AirPlayRoutePickerButton(
                         player: app.session.avPlayer,
                         isAudioOnly: true,
-                        controlSize: ScenaTokens.Space.wallDualBadgeHeight
+                        controlSize: ScenaTokens.Space.wallDualBadgeHeight,
+                        isEnabled: app.session.backendKind != .libmpv,
+                        disabledTooltip: ScenaLocalized.playbackAirplayRequiresAVFoundation
                     )
                 }
             }

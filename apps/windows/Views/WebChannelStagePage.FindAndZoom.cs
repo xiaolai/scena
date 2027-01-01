@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.Web.WebView2.Core;
 using Scena.Windows.Models;
 using Scena.Windows.Services;
 using Scena.Windows.ViewModels;
@@ -125,16 +126,33 @@ public sealed partial class WebChannelStagePage
     private void ApplyZoomToSession(WebChannelSessionState session)
     {
         if (!session.Initialized || session.TornDown || !TryGetHost(session, out var host) || host.WebView.CoreWebView2 is not { } core) return;
+        ApplyZoomFactorToCore(core, session.ZoomFactor);
+    }
+
+    // Windows App SDK 1.8 WinUI 3 WebView2 does not expose CoreWebView2Controller.ZoomFactor
+    // (microsoft/microsoft-ui-xaml#5772); Chromium's standard CSS zoom property supports both <1.0 and >1.0.
+    private static void ApplyZoomFactorToCore(CoreWebView2 core, double zoomFactor)
+    {
         try
         {
-            string factor = session.ZoomFactor.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-            _ = core.ExecuteScriptAsync($"document.documentElement.style.zoom='{factor}';");
+            double clamped = double.IsFinite(zoomFactor) ? Math.Clamp(zoomFactor, 0.5, 3.0) : 1.0;
+            string factor = clamped.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            _ = core.ExecuteScriptAsync($"if (document.documentElement) document.documentElement.style.zoom='{factor}';");
         }
         catch { }
     }
 
     // Floating Ctrl+F Find-in-Page
-    private void FindTextBox_TextChanged(object sender, TextChangedEventArgs e) => ExecuteFind(backwards: false);
+    private void FindTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(FindTextBox.Text))
+        {
+            FindStatusText.Text = string.Empty;
+            FindStatusText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        _ = ExecuteFindAsync(backwards: false);
+    }
 
     private void FindTextBox_KeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -142,29 +160,62 @@ public sealed partial class WebChannelStagePage
         {
             bool shift = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift)
                 .HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down);
-            ExecuteFind(backwards: shift);
+            _ = ExecuteFindAsync(backwards: shift);
             e.Handled = true;
         }
         else if (e.Key == VirtualKey.Escape)
         {
             FindBar.Visibility = Visibility.Collapsed;
+            FindStatusText.Text = string.Empty;
+            FindStatusText.Visibility = Visibility.Collapsed;
             e.Handled = true;
         }
     }
 
-    private void FindPrevButton_Click(object sender, RoutedEventArgs e) => ExecuteFind(backwards: true);
-    private void FindNextButton_Click(object sender, RoutedEventArgs e) => ExecuteFind(backwards: false);
-    private void FindCloseButton_Click(object sender, RoutedEventArgs e) => FindBar.Visibility = Visibility.Collapsed;
+    private void FindPrevButton_Click(object sender, RoutedEventArgs e) => _ = ExecuteFindAsync(backwards: true);
+    private void FindNextButton_Click(object sender, RoutedEventArgs e) => _ = ExecuteFindAsync(backwards: false);
+    private void FindCloseButton_Click(object sender, RoutedEventArgs e)
+    {
+        FindBar.Visibility = Visibility.Collapsed;
+        FindStatusText.Text = string.Empty;
+        FindStatusText.Visibility = Visibility.Collapsed;
+    }
 
-    private void ExecuteFind(bool backwards)
+    private async Task ExecuteFindAsync(bool backwards)
     {
         if (ViewModel.ActiveSession is not { Initialized: true, TornDown: false } s
             || !TryGetHost(s, out var host)
             || host.WebView.CoreWebView2 is not { } core) return;
         string q = FindTextBox.Text;
-        if (string.IsNullOrEmpty(q)) return;
-        string encoded = JsonSerializer.Serialize(q);
-        _ = core.ExecuteScriptAsync($"window.find({encoded}, false, {(backwards ? "true" : "false")}, true, false, false, false);");
+        if (string.IsNullOrEmpty(q))
+        {
+            FindStatusText.Text = string.Empty;
+            FindStatusText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        try
+        {
+            string encoded = JsonSerializer.Serialize(q);
+            string raw = await core.ExecuteScriptAsync(
+                $"window.find({encoded}, false, {(backwards ? "true" : "false")}, true, false, false, false);");
+            if (!string.Equals(FindTextBox.Text, q, StringComparison.Ordinal)) return;
+            bool found = string.Equals(raw?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+            FindStatusText.Text = found ? "✓" : "0";
+            FindStatusText.Foreground = found
+                ? (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                : (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+            FindStatusText.Visibility = Visibility.Visible;
+            string statusTooltip = found
+                ? LocalizedStrings.Get("webChannel_findMatchFound", "Match found")
+                : LocalizedStrings.Get("webChannel_findNoMatches", "No matches");
+            ToolTipService.SetToolTip(FindStatusText, statusTooltip);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FindStatusText, statusTooltip);
+        }
+        catch
+        {
+            FindStatusText.Text = string.Empty;
+            FindStatusText.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void UpdateNavButtons()

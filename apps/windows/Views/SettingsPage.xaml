@@ -62,8 +62,7 @@
                             <ComboBox x:Name="UiLanguageCombo"
                                       MinWidth="{StaticResource ScenaSpaceRegionMinWidth}"
                                       SelectionChanged="UiLanguageCombo_SelectionChanged"
-                                      AutomationProperties.AutomationId="SettingsUiLanguageCombo"
-                                      AutomationProperties.Name="Interface language">
+                                      AutomationProperties.AutomationId="SettingsUiLanguageCombo">
                                 <ComboBoxItem x:Name="LangSystemItem" Content="" Tag="system" />
                                 <ComboBoxItem x:Name="LangEnglishItem" Content="English" Tag="en" />
                                 <ComboBoxItem x:Name="LangZhHansItem" Content="简体中文" Tag="zh-Hans" />
@@ -80,22 +79,20 @@
                         <ctk:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE7F4;" />
                         </ctk:SettingsCard.HeaderIcon>
-                        <ToggleSwitch IsOn="{x:Bind ViewModel.ShowTrayIcon, Mode=TwoWay}"
+                        <ToggleSwitch x:Name="ShowTrayIconToggle" IsOn="{x:Bind ViewModel.ShowTrayIcon, Mode=TwoWay}"
                                       OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
                                       OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
-                                      AutomationProperties.AutomationId="SettingsShowTrayIconToggle"
-                                      AutomationProperties.Name="Show system tray icon" />
+                                      AutomationProperties.AutomationId="SettingsShowTrayIconToggle" />
                     </ctk:SettingsCard>
 
                     <ctk:SettingsCard x:Name="CloseToTrayCard" Header="" Description="">
                         <ctk:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE737;" />
                         </ctk:SettingsCard.HeaderIcon>
-                        <ToggleSwitch IsOn="{x:Bind ViewModel.CloseToTray, Mode=TwoWay}"
+                        <ToggleSwitch x:Name="CloseToTrayToggle" IsOn="{x:Bind ViewModel.CloseToTray, Mode=TwoWay}"
                                       OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
                                       OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
-                                      AutomationProperties.AutomationId="SettingsCloseToTrayToggle"
-                                      AutomationProperties.Name="Close window to system tray" />
+                                      AutomationProperties.AutomationId="SettingsCloseToTrayToggle" />
                     </ctk:SettingsCard>
 
                     <ctk:SettingsCard x:Name="DockAnimationCard" Header="" Description="">
@@ -105,8 +102,7 @@
                         <ComboBox x:Name="TrayAnimationStyleCombo"
                                   MinWidth="{StaticResource ScenaSpaceRegionMinWidth}"
                                   SelectionChanged="TrayAnimationStyleCombo_SelectionChanged"
-                                  AutomationProperties.AutomationId="SettingsTrayAnimationStyleCombo"
-                                  AutomationProperties.Name="Tray icon animation style">
+                                  AutomationProperties.AutomationId="SettingsTrayAnimationStyleCombo">
                             <ComboBoxItem x:Name="TrayAnimBuildEchoItem" Content="" Tag="build_echo" />
                             <ComboBoxItem x:Name="TrayAnimDepthShimmerItem" Content="" Tag="depth_shimmer" />
                             <ComboBoxItem x:Name="TrayAnimOffItem" Content="" Tag="off" />
@@ -119,25 +115,22 @@
                         </ctk:SettingsExpander.HeaderIcon>
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="PauseHistoryCard" Header="" Description="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.IsHistoryPaused, Mode=TwoWay}"
+                                <ToggleSwitch x:Name="PauseHistoryToggle" IsOn="{x:Bind ViewModel.IsHistoryPaused, Mode=TwoWay}"
                                               OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
                                               OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
-                                              AutomationProperties.AutomationId="SettingsPauseHistoryToggle"
-                                              AutomationProperties.Name="Pause watch history" />
+                                              AutomationProperties.AutomationId="SettingsPauseHistoryToggle" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="ClearHistoryCard" Header="" Description="">
                                 <Button x:Name="SettingsClearHistoryButton"
                                         Click="ClearHistoryButton_Click"
                                         Content=""
-                                        AutomationProperties.AutomationId="SettingsClearHistoryButton"
-                                        AutomationProperties.Name="Clear watch history" />
+                                        AutomationProperties.AutomationId="SettingsClearHistoryButton" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="HiddenFoldersCard" Header="" Description="">
                                 <Button x:Name="AddHiddenFolderButton"
                                         Click="AddHiddenFolderButton_Click"
                                         Content=""
-                                        AutomationProperties.AutomationId="SettingsAddHiddenFolderButton"
-                                        AutomationProperties.Name="Add hidden folder" />
+                                        AutomationProperties.AutomationId="SettingsAddHiddenFolderButton" />
                             </ctk:SettingsCard>
                         </ctk:SettingsExpander.Items>
                     </ctk:SettingsExpander>
@@ -175,15 +168,21 @@
                         </ctk:SettingsCard.HeaderIcon>
                     </ctk:SettingsCard>
 
+                    <ctk:SettingsCard x:Name="CompanionToolsCard" Header="" Description="" AutomationProperties.AutomationId="CompanionToolsSettingsCard">
+                        <ctk:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE90F;" />
+                        </ctk:SettingsCard.HeaderIcon>
+                        <Button x:Name="RecheckToolsButton" Click="RecheckToolsButton_Click" Content="" AutomationProperties.AutomationId="RecheckCompanionToolsButton" />
+                    </ctk:SettingsCard>
+
                     <ctk:SettingsCard x:Name="AutoCheckUpdatesCard" Header="" Description="" AutomationProperties.AutomationId="AutoCheckUpdatesSettingsCard">
                         <ctk:SettingsCard.HeaderIcon>
                             <FontIcon Glyph="&#xE777;" />
                         </ctk:SettingsCard.HeaderIcon>
-                        <ToggleSwitch IsOn="{x:Bind ViewModel.AutoCheckUpdates, Mode=TwoWay}"
+                        <ToggleSwitch x:Name="AutoCheckUpdatesToggle" IsOn="{x:Bind ViewModel.AutoCheckUpdates, Mode=TwoWay}"
                                       OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
                                       OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
-                                      AutomationProperties.AutomationId="SettingsAutoCheckUpdatesToggle"
-                                      AutomationProperties.Name="Automatically check for updates" />
+                                      AutomationProperties.AutomationId="SettingsAutoCheckUpdatesToggle" />
                     </ctk:SettingsCard>
 
                     <ctk:SettingsCard x:Name="UpdatesCard" Header="" Description="" AutomationProperties.AutomationId="SoftwareUpdatesSettingsCard">
@@ -195,13 +194,11 @@
                                     Click="OpenReleaseButton_Click"
                                     Visibility="Collapsed"
                                     Content=""
-                                    AutomationProperties.AutomationId="OpenReleaseButton"
-                                    AutomationProperties.Name="View Release" />
+                                    AutomationProperties.AutomationId="OpenReleaseButton" />
                             <Button x:Name="CheckUpdatesButton"
                                     Click="CheckUpdatesButton_Click"
                                     Content=""
-                                    AutomationProperties.AutomationId="CheckUpdatesButton"
-                                    AutomationProperties.Name="Check for Updates" />
+                                    AutomationProperties.AutomationId="CheckUpdatesButton" />
                         </StackPanel>
                     </ctk:SettingsCard>
 
@@ -212,8 +209,7 @@
                         <Button x:Name="RevealSupportFolderButton"
                                 Click="RevealSupportFolderButton_Click"
                                 Content=""
-                                AutomationProperties.AutomationId="RevealSupportFolderButton"
-                                AutomationProperties.Name="Reveal support folder in Explorer" />
+                                AutomationProperties.AutomationId="RevealSupportFolderButton" />
                     </ctk:SettingsCard>
                 </StackPanel>
             </ScrollViewer>
@@ -222,31 +218,31 @@
             <ScrollViewer x:Name="PlaybackPanel" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                 <StackPanel Spacing="{StaticResource ScenaSpaceWallGutter}">
                     <ctk:SettingsCard x:Name="DefaultVolumeCard" Header="" Description="">
-                        <Slider Width="{StaticResource ScenaSpaceSliderWidth}" Minimum="0" Maximum="200" StepFrequency="5"
+                        <Slider x:Name="DefaultVolumeSlider" Width="{StaticResource ScenaSpaceSliderWidth}" Minimum="0" Maximum="200" StepFrequency="5"
                                 Value="{x:Bind ViewModel.VolumePercent, Mode=TwoWay}"
-                                AutomationProperties.AutomationId="DefaultVolumeSlider" AutomationProperties.Name="Default Volume" />
+                                AutomationProperties.AutomationId="DefaultVolumeSlider" />
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="PlaybackSpeedCard" Header="" Description="">
-                        <NumberBox Minimum="0.25" Maximum="4.0" SmallChange="0.25" LargeChange="0.5" SpinButtonPlacementMode="Compact"
+                        <NumberBox x:Name="PlaybackSpeedBox" Minimum="0.25" Maximum="4.0" SmallChange="0.25" LargeChange="0.5" SpinButtonPlacementMode="Compact"
                                    Value="{x:Bind ViewModel.PlaybackSpeed, Mode=TwoWay}"
-                                   AutomationProperties.AutomationId="PlaybackSpeedNumberBox" AutomationProperties.Name="Playback Speed" />
+                                   AutomationProperties.AutomationId="PlaybackSpeedNumberBox" />
                     </ctk:SettingsCard>
                     <ctk:SettingsExpander x:Name="QueueLoopExpander" Header="" Description="" IsExpanded="True">
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="AutoNextCard" Header="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.AutoNextEpisode, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="AutoNextToggle" AutomationProperties.Name="Auto-Next Episode" />
+                                <ToggleSwitch x:Name="AutoNextToggle" IsOn="{x:Bind ViewModel.AutoNextEpisode, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="AutoNextToggle" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="LoopCard" Header="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.LoopEnabled, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="LoopPlaybackToggle" AutomationProperties.Name="Loop Playback" />
+                                <ToggleSwitch x:Name="LoopPlaybackToggle" IsOn="{x:Bind ViewModel.LoopEnabled, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="LoopPlaybackToggle" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="KeepMiniOnTopCard" Header="" Description="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.KeepMiniOnTop, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SettingsKeepMiniOnTopToggle" AutomationProperties.Name="Keep Mini-Player always on top" />
+                                <ToggleSwitch x:Name="KeepMiniOnTopToggle" IsOn="{x:Bind ViewModel.KeepMiniOnTop, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SettingsKeepMiniOnTopToggle" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="AutoPauseAudioFocusCard" Header="" Description="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.AutoPauseAudioFocus, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SettingsAutoPauseAudioFocusToggle" AutomationProperties.Name="Pause other sources when switching playback" />
+                                <ToggleSwitch x:Name="AutoPauseAudioFocusToggle" IsOn="{x:Bind ViewModel.AutoPauseAudioFocus, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SettingsAutoPauseAudioFocusToggle" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SingleClickPauseCard" Header="" Description="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.SingleClickPause, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SettingsSingleClickPauseToggle" AutomationProperties.Name="Single-click video to play or pause" />
+                                <ToggleSwitch x:Name="SingleClickPauseToggle" IsOn="{x:Bind ViewModel.SingleClickPause, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SettingsSingleClickPauseToggle" />
                             </ctk:SettingsCard>
                         </ctk:SettingsExpander.Items>
                     </ctk:SettingsExpander>
@@ -257,10 +253,10 @@
                         </ctk:SettingsExpander.HeaderIcon>
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="AudioEqEnableCard" Header="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.AudioEQEnabled, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="AudioEqEnableToggle" AutomationProperties.Name="Enable 10-band EQ" />
+                                <ToggleSwitch x:Name="AudioEqEnableToggle" IsOn="{x:Bind ViewModel.AudioEQEnabled, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="AudioEqEnableToggle" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="AudioEqPresetCard" Header="">
-                                <ComboBox x:Name="AudioEqPresetCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="AudioEqPresetCombo_SelectionChanged" AutomationProperties.AutomationId="AudioEqPresetCombo" AutomationProperties.Name="Audio EQ preset">
+                                <ComboBox x:Name="AudioEqPresetCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="AudioEqPresetCombo_SelectionChanged" AutomationProperties.AutomationId="AudioEqPresetCombo">
                                     <ComboBoxItem x:Name="EqFlatItem" Content="" Tag="flat" />
                                     <ComboBoxItem x:Name="EqDialogueItem" Content="" Tag="dialogue" />
                                     <ComboBoxItem x:Name="EqBassItem" Content="" Tag="bassBoost" />
@@ -271,9 +267,9 @@
                                 </ComboBox>
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="AudioDelayCard" Header="">
-                                <NumberBox Minimum="-5000" Maximum="5000" SmallChange="25" LargeChange="100" SpinButtonPlacementMode="Compact"
+                                <NumberBox x:Name="AudioDelayNumberBox" Minimum="-5000" Maximum="5000" SmallChange="25" LargeChange="100" SpinButtonPlacementMode="Compact"
                                            Value="{x:Bind ViewModel.AudioDelayMs, Mode=TwoWay}"
-                                           AutomationProperties.AutomationId="AudioDelayNumberBox" AutomationProperties.Name="Audio delay in milliseconds" />
+                                           AutomationProperties.AutomationId="AudioDelayNumberBox" />
                             </ctk:SettingsCard>
                         </ctk:SettingsExpander.Items>
                     </ctk:SettingsExpander>
@@ -335,12 +331,12 @@
                                 </local:WrapPanel>
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SubFontSizeCard" Header="">
-                                <Slider Width="{StaticResource ScenaSpaceSliderWidth}" Minimum="14" Maximum="72" StepFrequency="2"
+                                <Slider x:Name="SubFontSizeSlider" Width="{StaticResource ScenaSpaceSliderWidth}" Minimum="14" Maximum="72" StepFrequency="2"
                                         Value="{x:Bind ViewModel.SubtitleFontSize, Mode=TwoWay}"
-                                        AutomationProperties.AutomationId="SubFontSizeSlider" AutomationProperties.Name="Subtitle font size" />
+                                        AutomationProperties.AutomationId="SubFontSizeSlider" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SubFontFamilyCard" Header="">
-                                <ComboBox x:Name="SubFontFamilyCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="SubFontFamilyCombo_SelectionChanged" AutomationProperties.AutomationId="SubFontFamilyCombo" AutomationProperties.Name="Subtitle font family">
+                                <ComboBox x:Name="SubFontFamilyCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="SubFontFamilyCombo_SelectionChanged" AutomationProperties.AutomationId="SubFontFamilyCombo">
                                     <ComboBoxItem x:Name="SubFontSystemItem" Content="System" Tag="system" />
                                     <ComboBoxItem Content="Microsoft YaHei UI" Tag="Microsoft YaHei UI" />
                                     <ComboBoxItem Content="Segoe UI" Tag="Segoe UI" />
@@ -348,7 +344,7 @@
                                 </ComboBox>
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SubFontWeightCard" Header="">
-                                <ComboBox x:Name="SubFontWeightCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="SubFontWeightCombo_SelectionChanged" AutomationProperties.AutomationId="SubFontWeightCombo" AutomationProperties.Name="Subtitle font weight">
+                                <ComboBox x:Name="SubFontWeightCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="SubFontWeightCombo_SelectionChanged" AutomationProperties.AutomationId="SubFontWeightCombo">
                                     <ComboBoxItem x:Name="SubWeightRegularItem" Content="" Tag="regular" />
                                     <ComboBoxItem x:Name="SubWeightMediumItem" Content="" Tag="medium" />
                                     <ComboBoxItem x:Name="SubWeightSemiboldItem" Content="" Tag="semibold" />
@@ -356,7 +352,7 @@
                                 </ComboBox>
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SubTextColorCard" Header="">
-                                <ComboBox x:Name="SubTextColorCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="SubTextColorCombo_SelectionChanged" AutomationProperties.AutomationId="SubTextColorCombo" AutomationProperties.Name="Subtitle text color">
+                                <ComboBox x:Name="SubTextColorCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="SubTextColorCombo_SelectionChanged" AutomationProperties.AutomationId="SubTextColorCombo">
                                     <ComboBoxItem x:Name="SubColorWhiteItem" Content="" Tag="white" />
                                     <ComboBoxItem x:Name="SubColorYellowItem" Content="" Tag="yellow" />
                                     <ComboBoxItem x:Name="SubColorCyanItem" Content="" Tag="cyan" />
@@ -364,32 +360,32 @@
                                 </ComboBox>
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SubBackdropCard" Header="">
-                                <ComboBox x:Name="SubBackdropCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="SubBackdropCombo_SelectionChanged" AutomationProperties.AutomationId="SubBackdropCombo" AutomationProperties.Name="Subtitle backdrop style">
+                                <ComboBox x:Name="SubBackdropCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="SubBackdropCombo_SelectionChanged" AutomationProperties.AutomationId="SubBackdropCombo">
                                     <ComboBoxItem x:Name="SubShadowItem" Content="" Tag="cinemaShadow" />
                                     <ComboBoxItem x:Name="SubPillItem" Content="" Tag="translucentPill" />
                                     <ComboBoxItem x:Name="SubHighContrastItem" Content="" Tag="highContrastBox" />
                                 </ComboBox>
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SubPositionCard" Header="">
-                                <ComboBox x:Name="SubPositionCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="SubPositionCombo_SelectionChanged" AutomationProperties.AutomationId="SubPositionCombo" AutomationProperties.Name="Subtitle vertical position">
+                                <ComboBox x:Name="SubPositionCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="SubPositionCombo_SelectionChanged" AutomationProperties.AutomationId="SubPositionCombo">
                                     <ComboBoxItem x:Name="SubPosBottomItem" Content="" Tag="bottom" />
                                     <ComboBoxItem x:Name="SubPosLowerItem" Content="" Tag="lower" />
                                     <ComboBoxItem x:Name="SubPosTopItem" Content="" Tag="top" />
                                 </ComboBox>
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SubMarginCard" Header="">
-                                <Slider Width="{StaticResource ScenaSpaceSliderWidth}" Minimum="0" Maximum="30" StepFrequency="1"
+                                <Slider x:Name="SubMarginSlider" Width="{StaticResource ScenaSpaceSliderWidth}" Minimum="0" Maximum="30" StepFrequency="1"
                                         Value="{x:Bind ViewModel.SubtitleVerticalMarginPercent, Mode=TwoWay}"
-                                        AutomationProperties.AutomationId="SubMarginSlider" AutomationProperties.Name="Subtitle vertical margin percent" />
+                                        AutomationProperties.AutomationId="SubMarginSlider" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SubSecondaryTopCard" Header="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.SecondarySubtitleTopAnchored, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SubSecondaryTopToggle" AutomationProperties.Name="Anchor secondary subtitle at top" />
+                                <ToggleSwitch x:Name="SubSecondaryTopToggle" IsOn="{x:Bind ViewModel.SecondarySubtitleTopAnchored, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="SubSecondaryTopToggle" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="ScreenshotSubsCard" Header="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.ScreenshotIncludeSubtitles, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="ScreenshotSubsToggle" AutomationProperties.Name="Include subtitles in screenshots" />
+                                <ToggleSwitch x:Name="ScreenshotSubsToggle" IsOn="{x:Bind ViewModel.ScreenshotIncludeSubtitles, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="ScreenshotSubsToggle" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="SubResetStyleCard" Header="">
-                                <Button x:Name="SubResetStyleButton" Click="SubResetStyleButton_Click" Content="" AutomationProperties.AutomationId="SubResetStyleButton" AutomationProperties.Name="Reset subtitle style" />
+                                <Button x:Name="SubResetStyleButton" Click="SubResetStyleButton_Click" Content="" AutomationProperties.AutomationId="SubResetStyleButton" />
                             </ctk:SettingsCard>
                         </ctk:SettingsExpander.Items>
                     </ctk:SettingsExpander>
@@ -398,7 +394,7 @@
 
             <!-- Tab 2: Channels (Master toggle, custom channel import, pin/reorder/secret/isolate/enable, extra hosts) -->
             <Grid x:Name="ChannelsPanel"
-                  RowDefinitions="Auto,Auto,Auto,*"
+                  RowDefinitions="Auto,Auto,Auto,Auto,*"
                   RowSpacing="{StaticResource ScenaSpaceWallGutter}"
                   Visibility="Collapsed">
                 <InfoBar x:Name="LegacyProfileInfoBar"
@@ -419,11 +415,21 @@
                                   IsOn="{x:Bind ViewModel.MasterChannelsEnabled, Mode=TwoWay}"
                                   OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
                                   OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
-                                  AutomationProperties.AutomationId="MasterWebChannelsToggle"
-                                  AutomationProperties.Name="Enable Web Channels master switch" />
+                                  AutomationProperties.AutomationId="MasterWebChannelsToggle" />
                 </ctk:SettingsCard>
 
-                <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceSm}">
+                <ctk:SettingsCard x:Name="WebChannelBackgroundAudioCard" Grid.Row="2" Header="" Description="">
+                    <ctk:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE8D6;" />
+                    </ctk:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="WebChannelBackgroundAudioToggle"
+                                  IsOn="{x:Bind ViewModel.WebChannelBackgroundAudio, Mode=TwoWay}"
+                                  OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
+                                  OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
+                                  AutomationProperties.AutomationId="SettingsWebChannelBackgroundAudioToggle" />
+                </ctk:SettingsCard>
+
+                <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceSm}">
                     <TextBlock x:Name="ChannelsHintText"
                                Text=""
                                Style="{StaticResource BodyTextBlockStyle}"
@@ -435,22 +441,19 @@
                             Click="ImportChannelButton_Click"
                             Content=""
                             Style="{StaticResource AccentButtonStyle}"
-                            AutomationProperties.AutomationId="ImportCustomChannelButton"
-                            AutomationProperties.Name="Import custom channel JSON" />
+                            AutomationProperties.AutomationId="ImportCustomChannelButton" />
                     <Button x:Name="ResetSharedProfileButton"
                             Grid.Column="2"
                             Click="ResetSharedProfileButton_Click"
                             Content=""
-                            AutomationProperties.AutomationId="ResetSharedProfileButton"
-                            AutomationProperties.Name="Reset shared WebView2 profile" />
+                            AutomationProperties.AutomationId="ResetSharedProfileButton" />
                 </Grid>
 
                 <ListView x:Name="ChannelsListView"
-                          Grid.Row="3"
+                          Grid.Row="4"
                           ItemsSource="{x:Bind ViewModel.ChannelRows, Mode=OneWay}"
                           SelectionMode="None"
-                          AutomationProperties.AutomationId="SettingsChannelsListView"
-                          AutomationProperties.Name="Streaming channels">
+                          AutomationProperties.AutomationId="SettingsChannelsListView">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:ChannelToggleRow">
                             <Border Padding="{StaticResource ScenaThicknessPadRow}"
@@ -556,8 +559,8 @@
                     </ctk:SettingsCard>
                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource ScenaSpaceSm}">
                         <TextBlock x:Name="ExternalPluginsHeadingText" Text="" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
-                        <Button x:Name="RefreshPluginsButton" Grid.Column="1" Click="RefreshPluginsButton_Click" Content="" AutomationProperties.AutomationId="RefreshPluginsButton" AutomationProperties.Name="Refresh external plugins" />
-                        <Button x:Name="ImportPluginButton" Grid.Column="2" Click="ImportPluginButton_Click" Style="{StaticResource AccentButtonStyle}" Content="" AutomationProperties.AutomationId="ImportPluginButton" AutomationProperties.Name="Import external plugin manifest" />
+                        <Button x:Name="RefreshPluginsButton" Grid.Column="1" Click="RefreshPluginsButton_Click" Content="" AutomationProperties.AutomationId="RefreshPluginsButton" />
+                        <Button x:Name="ImportPluginButton" Grid.Column="2" Click="ImportPluginButton_Click" Style="{StaticResource AccentButtonStyle}" Content="" AutomationProperties.AutomationId="ImportPluginButton" />
                     </Grid>
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExternalPluginRows, Mode=OneWay}" Visibility="{x:Bind BoolToVisibility(ViewModel.HasExternalPlugins), Mode=OneWay}">
                         <ItemsRepeater.Layout>
@@ -596,7 +599,7 @@
             <ScrollViewer x:Name="VideoWallSettingsPanel" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                 <StackPanel Spacing="{StaticResource ScenaSpaceWallGutter}">
                     <ctk:SettingsCard x:Name="WallLayoutCard" Header="">
-                        <ComboBox x:Name="WallLayoutPrefCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="WallLayoutPrefCombo_SelectionChanged" AutomationProperties.AutomationId="WallLayoutPrefCombo" AutomationProperties.Name="Default wall layout">
+                        <ComboBox x:Name="WallLayoutPrefCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="WallLayoutPrefCombo_SelectionChanged" AutomationProperties.AutomationId="WallLayoutPrefCombo">
                             <ComboBoxItem x:Name="WallStageRailItem" Content="" Tag="stageRail" />
                             <ComboBoxItem x:Name="WallSpotlightItem" Content="" Tag="spotlight" />
                             <ComboBoxItem Content="1×2" Tag="1x2" />
@@ -605,46 +608,44 @@
                         </ComboBox>
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="WallDirectorCard" Header="" Description="">
-                        <ComboBox x:Name="WallDirectorCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="WallDirectorCombo_SelectionChanged" AutomationProperties.AutomationId="WallDirectorCombo" AutomationProperties.Name="Wall director mode">
+                        <ComboBox x:Name="WallDirectorCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="WallDirectorCombo_SelectionChanged" AutomationProperties.AutomationId="WallDirectorCombo">
                             <ComboBoxItem x:Name="WallDirectorHeatItem" Content="" Tag="smartHeat" />
                             <ComboBoxItem x:Name="WallDirectorRandomItem" Content="" Tag="randomCruise" />
                             <ComboBoxItem x:Name="WallDirectorOffItem" Content="" Tag="off" />
                         </ComboBox>
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="WallPacingCard" Header="">
-                        <ComboBox x:Name="WallPacingCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="WallPacingCombo_SelectionChanged" AutomationProperties.AutomationId="WallPacingCombo" AutomationProperties.Name="Director pacing preset">
+                        <ComboBox x:Name="WallPacingCombo" MinWidth="{StaticResource ScenaSpaceRegionMinWidth}" SelectionChanged="WallPacingCombo_SelectionChanged" AutomationProperties.AutomationId="WallPacingCombo">
                             <ComboBoxItem x:Name="WallPacingCalmItem" Content="" Tag="calm" />
                             <ComboBoxItem x:Name="WallPacingBalancedItem" Content="" Tag="balanced" />
                             <ComboBoxItem x:Name="WallPacingEnergeticItem" Content="" Tag="energetic" />
                         </ComboBox>
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="WallMinHoldCard" Header="">
-                        <NumberBox Minimum="4" Maximum="120" SmallChange="2" SpinButtonPlacementMode="Compact" Value="{x:Bind ViewModel.WallMinHoldSec, Mode=TwoWay}" AutomationProperties.AutomationId="WallMinHoldBox" AutomationProperties.Name="Director minimum hold seconds" />
+                        <NumberBox x:Name="WallMinHoldBox" Minimum="4" Maximum="120" SmallChange="2" SpinButtonPlacementMode="Compact" Value="{x:Bind ViewModel.WallMinHoldSec, Mode=TwoWay}" AutomationProperties.AutomationId="WallMinHoldBox" />
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="WallMaxHoldCard" Header="">
-                        <NumberBox Minimum="5" Maximum="300" SmallChange="5" SpinButtonPlacementMode="Compact" Value="{x:Bind ViewModel.WallMaxHoldSec, Mode=TwoWay}" AutomationProperties.AutomationId="WallMaxHoldBox" AutomationProperties.Name="Director maximum hold seconds" />
+                        <NumberBox x:Name="WallMaxHoldBox" Minimum="5" Maximum="300" SmallChange="5" SpinButtonPlacementMode="Compact" Value="{x:Bind ViewModel.WallMaxHoldSec, Mode=TwoWay}" AutomationProperties.AutomationId="WallMaxHoldBox" />
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="WallCooldownCard" Header="">
-                        <NumberBox Minimum="0" Maximum="300" SmallChange="5" SpinButtonPlacementMode="Compact" Value="{x:Bind ViewModel.WallCooldownSec, Mode=TwoWay}" AutomationProperties.AutomationId="WallCooldownBox" AutomationProperties.Name="Director cooldown seconds" />
+                        <NumberBox x:Name="WallCooldownBox" Minimum="0" Maximum="300" SmallChange="5" SpinButtonPlacementMode="Compact" Value="{x:Bind ViewModel.WallCooldownSec, Mode=TwoWay}" AutomationProperties.AutomationId="WallCooldownBox" />
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="WallPreCueCard" Header="">
-                        <ToggleSwitch IsOn="{x:Bind ViewModel.WallPreCueEnabled, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="WallPreCueToggle" AutomationProperties.Name="Pre-cue highlights" />
+                        <ToggleSwitch x:Name="WallPreCueToggle" IsOn="{x:Bind ViewModel.WallPreCueEnabled, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="WallPreCueToggle" />
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="WallCrossfadeCard" Header="">
-                        <ToggleSwitch IsOn="{x:Bind ViewModel.WallAudioCrossfade, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="WallCrossfadeToggle" AutomationProperties.Name="Audio crossfade" />
+                        <ToggleSwitch x:Name="WallCrossfadeToggle" IsOn="{x:Bind ViewModel.WallAudioCrossfade, Mode=TwoWay}" OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}" OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}" AutomationProperties.AutomationId="WallCrossfadeToggle" />
                     </ctk:SettingsCard>
                     <ctk:SettingsCard x:Name="WallFavoritesCard" Header="">
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}">
                             <Button x:Name="ChooseFavoritesFolderButton"
                                     Click="ChooseFavoritesFolderButton_Click"
                                     Content=""
-                                    AutomationProperties.AutomationId="ChooseFavoritesFolderButton"
-                                    AutomationProperties.Name="Choose favorites folder" />
+                                    AutomationProperties.AutomationId="ChooseFavoritesFolderButton" />
                             <Button x:Name="ResetTasteProfileButton"
                                     Click="ResetTasteProfileButton_Click"
                                     Content=""
-                                    AutomationProperties.AutomationId="ResetTasteProfileButton"
-                                    AutomationProperties.Name="Reset taste profile" />
+                                    AutomationProperties.AutomationId="ResetTasteProfileButton" />
                         </StackPanel>
                     </ctk:SettingsCard>
 
@@ -653,9 +654,9 @@
                             <FontIcon Glyph="&#xE774;" />
                         </ctk:SettingsExpander.HeaderIcon>
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceXs}">
-                            <Button x:Name="ScheduleWallFeedsButton" Click="ScheduleWallFeedsButton_Click" Content="" AutomationProperties.AutomationId="ScheduleWallFeedsButton" AutomationProperties.Name="Register Windows Task Scheduler daily Wall feed job" />
-                            <Button x:Name="UnscheduleWallFeedsButton" Click="UnscheduleWallFeedsButton_Click" Content="" AutomationProperties.AutomationId="UnscheduleWallFeedsButton" AutomationProperties.Name="Remove scheduled Wall feed job" />
-                            <Button x:Name="FetchWallFeedsButton" Click="FetchWallFeedsButton_Click" Content="" AutomationProperties.AutomationId="FetchWallFeedsButton" AutomationProperties.Name="Fetch Wall feeds now" />
+                            <Button x:Name="ScheduleWallFeedsButton" Click="ScheduleWallFeedsButton_Click" Content="" AutomationProperties.AutomationId="ScheduleWallFeedsButton" />
+                            <Button x:Name="UnscheduleWallFeedsButton" Click="UnscheduleWallFeedsButton_Click" Content="" AutomationProperties.AutomationId="UnscheduleWallFeedsButton" />
+                            <Button x:Name="FetchWallFeedsButton" Click="FetchWallFeedsButton_Click" Content="" AutomationProperties.AutomationId="FetchWallFeedsButton" />
                         </StackPanel>
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="AddWallFeedCard" Header="">
@@ -730,14 +731,12 @@
                                     Content=""
                                     IsEnabled="{x:Bind InvertBool(ViewModel.IsImportingImdb), Mode=OneWay}"
                                     Style="{StaticResource AccentButtonStyle}"
-                                    AutomationProperties.AutomationId="DownloadImdbDatasetButton"
-                                    AutomationProperties.Name="Download IMDb ratings dataset" />
+                                    AutomationProperties.AutomationId="DownloadImdbDatasetButton" />
                             <Button x:Name="ImportImdbButton"
                                     Click="ImportImdbButton_Click"
                                     Content=""
                                     IsEnabled="{x:Bind InvertBool(ViewModel.IsImportingImdb), Mode=OneWay}"
-                                    AutomationProperties.AutomationId="ImportImdbGzipButton"
-                                    AutomationProperties.Name="Import IMDb ratings gzip file" />
+                                    AutomationProperties.AutomationId="ImportImdbGzipButton" />
                         </StackPanel>
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="ImdbProgressCard" Visibility="{x:Bind BoolToVisibility(ViewModel.IsImportingImdb), Mode=OneWay}" Header="">
@@ -748,11 +747,10 @@
                                              AutomationProperties.AutomationId="ImdbDownloadProgressBar" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="ImdbWeeklyRefreshCard" Header="" Description="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.ImdbAutoRefreshWeekly, Mode=TwoWay}"
+                                <ToggleSwitch x:Name="ImdbWeeklyRefreshToggle" IsOn="{x:Bind ViewModel.ImdbAutoRefreshWeekly, Mode=TwoWay}"
                                               OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
                                               OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
-                                              AutomationProperties.AutomationId="ImdbWeeklyRefreshToggle"
-                                              AutomationProperties.Name="Auto-refresh IMDb index weekly" />
+                                              AutomationProperties.AutomationId="ImdbWeeklyRefreshToggle" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="ImdbPathCard" Header="" Description="{x:Bind ViewModel.ImdbPathText, Mode=OneWay}" />
                         </ctk:SettingsExpander.Items>
@@ -768,28 +766,24 @@
                                     <PasswordBox x:Name="TmdbApiKeyBox"
                                                  Width="{StaticResource ScenaSpaceSettingsKeyInputWidth}"
                                                  PlaceholderText=""
-                                                 AutomationProperties.AutomationId="TmdbApiKeyPasswordBox"
-                                                 AutomationProperties.Name="TMDb API key or Bearer token" />
+                                                 AutomationProperties.AutomationId="TmdbApiKeyPasswordBox" />
                                     <Button x:Name="SaveTmdbKeyButton"
                                             Click="SaveTmdbKeyButton_Click"
                                             Style="{StaticResource AccentButtonStyle}"
                                             Content=""
-                                            AutomationProperties.AutomationId="SaveTmdbKeyButton"
-                                            AutomationProperties.Name="Save TMDb key" />
+                                            AutomationProperties.AutomationId="SaveTmdbKeyButton" />
                                     <Button x:Name="ClearTmdbKeyButton"
                                             Click="ClearTmdbKeyButton_Click"
                                             IsEnabled="{x:Bind ViewModel.HasTmdbKey, Mode=OneWay}"
                                             Content=""
-                                            AutomationProperties.AutomationId="ClearTmdbKeyButton"
-                                            AutomationProperties.Name="Clear TMDb key" />
+                                            AutomationProperties.AutomationId="ClearTmdbKeyButton" />
                                 </StackPanel>
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="TmdbLanguageCard" Header="">
                                 <ComboBox x:Name="TmdbLanguageCombo"
                                           MinWidth="{StaticResource ScenaSpaceRegionMinWidth}"
                                           SelectionChanged="TmdbLanguageCombo_SelectionChanged"
-                                          AutomationProperties.AutomationId="TmdbLanguageCombo"
-                                          AutomationProperties.Name="TMDb metadata language">
+                                          AutomationProperties.AutomationId="TmdbLanguageCombo">
                                     <ComboBoxItem x:Name="TmdbLangAutoItem" Content="Auto" Tag="auto" />
                                     <ComboBoxItem Content="English (en-US)" Tag="en-US" />
                                     <ComboBoxItem Content="简体中文 (zh-CN)" Tag="zh-CN" />
@@ -808,49 +802,42 @@
                                 Click="ResetDoubanBreakerButton_Click"
                                 Visibility="{x:Bind BoolToVisibility(ViewModel.IsDoubanBreakerTripped), Mode=OneWay}"
                                 Content=""
-                                AutomationProperties.AutomationId="ResetDoubanBreakerButton"
-                                AutomationProperties.Name="Reset Douban circuit breaker" />
+                                AutomationProperties.AutomationId="ResetDoubanBreakerButton" />
                         <ctk:SettingsExpander.Items>
                             <ctk:SettingsCard x:Name="DoubanPillCard" Header="" Description="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.DoubanEnabled, Mode=TwoWay}"
+                                <ToggleSwitch x:Name="DoubanRatingsToggle" IsOn="{x:Bind ViewModel.DoubanEnabled, Mode=TwoWay}"
                                               OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
                                               OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
-                                              AutomationProperties.AutomationId="DoubanRatingsToggle"
-                                              AutomationProperties.Name="Show Douban pill in title bar" />
+                                              AutomationProperties.AutomationId="DoubanRatingsToggle" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="DoubanLookupCard" Header="" Description="">
-                                <ToggleSwitch IsOn="{x:Bind ViewModel.DoubanLookupEnabled, Mode=TwoWay}"
+                                <ToggleSwitch x:Name="DoubanLookupToggle" IsOn="{x:Bind ViewModel.DoubanLookupEnabled, Mode=TwoWay}"
                                               OnContent="{x:Bind ViewModel.ToggleOnLabel, Mode=OneWay}"
                                               OffContent="{x:Bind ViewModel.ToggleOffLabel, Mode=OneWay}"
-                                              AutomationProperties.AutomationId="DoubanLookupToggle"
-                                              AutomationProperties.Name="Enable opt-in Douban lookup" />
+                                              AutomationProperties.AutomationId="DoubanLookupToggle" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="DoubanEndpointCard" Header="" Description="">
                                 <TextBox x:Name="DoubanEndpointBox"
                                          Width="{StaticResource ScenaSpaceChipMaxWidth}"
                                          PlaceholderText=""
                                          Text="{x:Bind ViewModel.DoubanCustomEndpoint, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.AutomationId="DoubanEndpointTextBox"
-                                         AutomationProperties.Name="Custom Douban HTTPS endpoint" />
+                                         AutomationProperties.AutomationId="DoubanEndpointTextBox" />
                             </ctk:SettingsCard>
                             <ctk:SettingsCard x:Name="DoubanTokenCard" Header="" Description="">
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}">
                                     <PasswordBox x:Name="DoubanTokenBox"
                                                  Width="{StaticResource ScenaSpaceSliderWidth}"
                                                  PlaceholderText=""
-                                                 AutomationProperties.AutomationId="DoubanTokenPasswordBox"
-                                                 AutomationProperties.Name="Douban Bearer token" />
+                                                 AutomationProperties.AutomationId="DoubanTokenPasswordBox" />
                                     <Button x:Name="SaveDoubanTokenButton"
                                             Click="SaveDoubanTokenButton_Click"
                                             Content=""
-                                            AutomationProperties.AutomationId="SaveDoubanTokenButton"
-                                            AutomationProperties.Name="Save Douban token" />
+                                            AutomationProperties.AutomationId="SaveDoubanTokenButton" />
                                     <Button x:Name="ClearDoubanTokenButton"
                                             Click="ClearDoubanTokenButton_Click"
                                             IsEnabled="{x:Bind ViewModel.HasDoubanToken, Mode=OneWay}"
                                             Content=""
-                                            AutomationProperties.AutomationId="ClearDoubanTokenButton"
-                                            AutomationProperties.Name="Clear Douban token" />
+                                            AutomationProperties.AutomationId="ClearDoubanTokenButton" />
                                 </StackPanel>
                             </ctk:SettingsCard>
                         </ctk:SettingsExpander.Items>
@@ -858,8 +845,8 @@
 
                     <ctk:SettingsCard x:Name="RatingsCacheMaintCard" Header="" Description="">
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}">
-                            <Button x:Name="ClearExpiredCacheButton" Click="ClearExpiredCacheButton_Click" Content="" AutomationProperties.AutomationId="ClearExpiredCacheButton" AutomationProperties.Name="Clear expired ratings cache" />
-                            <Button x:Name="ClearCacheKeepPinsButton" Click="ClearCacheKeepPinsButton_Click" Content="" AutomationProperties.AutomationId="ClearCacheKeepPinsButton" AutomationProperties.Name="Clear ratings cache keeping user pins" />
+                            <Button x:Name="ClearExpiredCacheButton" Click="ClearExpiredCacheButton_Click" Content="" AutomationProperties.AutomationId="ClearExpiredCacheButton" />
+                            <Button x:Name="ClearCacheKeepPinsButton" Click="ClearCacheKeepPinsButton_Click" Content="" AutomationProperties.AutomationId="ClearCacheKeepPinsButton" />
                         </StackPanel>
                     </ctk:SettingsCard>
                 </StackPanel>

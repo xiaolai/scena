@@ -158,12 +158,18 @@ public sealed class SmtcService : IDisposable
             if (snapshot.SourceKind != PlaybackSourceKind.None
                 && !string.Equals(snapshot.ArtworkUri, _lastThumbnailUri, StringComparison.OrdinalIgnoreCase))
             {
-                _lastThumbnailUri = snapshot.ArtworkUri;
-                if (!string.IsNullOrWhiteSpace(snapshot.ArtworkUri)
-                    && Uri.TryCreate(snapshot.ArtworkUri, UriKind.Absolute, out var artUri)
+                string? art = snapshot.ArtworkUri;
+                _lastThumbnailUri = art;
+                if (!string.IsNullOrWhiteSpace(art)
+                    && Uri.TryCreate(art, UriKind.Absolute, out var artUri)
                     && string.Equals(artUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
                 {
                     updater.Thumbnail = global::Windows.Storage.Streams.RandomAccessStreamReference.CreateFromUri(artUri);
+                }
+                else if (!string.IsNullOrWhiteSpace(art) && File.Exists(art))
+                {
+                    updater.Thumbnail = null;
+                    _ = ApplyLocalThumbnailAsync(art);
                 }
                 else
                 {
@@ -188,6 +194,37 @@ public sealed class SmtcService : IDisposable
         catch
         {
             // Ignore transient WinRT media metadata update errors during shutdown.
+        }
+    }
+
+    private async Task ApplyLocalThumbnailAsync(string filePath)
+    {
+        try
+        {
+            string fullPath = Path.GetFullPath(filePath);
+            var file = await global::Windows.Storage.StorageFile.GetFileFromPathAsync(fullPath);
+            var thumb = global::Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(file);
+
+            void Apply()
+            {
+                if (_disposed || _controls is null) return;
+                if (!string.Equals(_lastThumbnailUri, filePath, StringComparison.OrdinalIgnoreCase)) return;
+                try
+                {
+                    _controls.DisplayUpdater.Thumbnail = thumb;
+                    _controls.DisplayUpdater.Update();
+                }
+                catch { }
+            }
+
+            if (_dispatcherQueue is not null && !_dispatcherQueue.HasThreadAccess)
+                _dispatcherQueue.TryEnqueue(Apply);
+            else
+                Apply();
+        }
+        catch
+        {
+            // Ignore unreadable or transient local artwork files.
         }
     }
 

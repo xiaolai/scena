@@ -1,10 +1,16 @@
 #include "scena_app.hpp"
 #include "policy.hpp"
 
+#include <cerrno>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sched.h>
 #include <string>
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include <utility>
 
 namespace fs = std::filesystem;
@@ -38,6 +44,31 @@ bool has_suid_sandbox() {
     return (st.st_uid == 0) && ((st.st_mode & S_ISUID) != 0);
 }
 
+bool has_userns_sandbox() {
+    std::ifstream clone_flag("/proc/sys/kernel/unprivileged_userns_clone");
+    if (clone_flag.is_open()) {
+        int val = 1;
+        if ((clone_flag >> val) && val == 0) {
+            return false;
+        }
+    }
+    pid_t pid = ::fork();
+    if (pid < 0) {
+        return false;
+    }
+    if (pid == 0) {
+        int rc = ::unshare(CLONE_NEWUSER);
+        ::_exit(rc == 0 ? 0 : 1);
+    }
+    int status = 0;
+    while (::waitpid(pid, &status, 0) < 0) {
+        if (errno != EINTR) {
+            return false;
+        }
+    }
+    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
 ScenaV8Handler::ScenaV8Handler(CefRefPtr<CefBrowser> browser)
     : browser_(std::move(browser)) {}
 
@@ -47,15 +78,25 @@ bool ScenaV8Handler::Execute(const CefString& name,
                              CefRefPtr<CefV8Value>& retval,
                              CefString& /*exception*/) {
     if (name == "scenaMediaReport" && !arguments.empty() && arguments[0]->IsString() && browser_) {
+        std::string payload = arguments[0]->GetStringValue().ToString();
+        if (payload.size() > scena::policy::kMaxMediaPayloadBytes) {
+            retval = CefV8Value::CreateBool(false);
+            return true;
+        }
         auto msg = CefProcessMessage::Create("scenaMediaReport");
-        msg->GetArgumentList()->SetString(0, arguments[0]->GetStringValue());
+        msg->GetArgumentList()->SetString(0, payload);
         browser_->GetMainFrame()->SendProcessMessage(PID_BROWSER, msg);
         retval = CefV8Value::CreateBool(true);
         return true;
     }
     if (name == "scenaMediaIdentity" && !arguments.empty() && arguments[0]->IsString() && browser_) {
+        std::string payload = arguments[0]->GetStringValue().ToString();
+        if (payload.size() > scena::policy::kMaxMediaPayloadBytes) {
+            retval = CefV8Value::CreateBool(false);
+            return true;
+        }
         auto msg = CefProcessMessage::Create("scenaMediaIdentity");
-        msg->GetArgumentList()->SetString(0, arguments[0]->GetStringValue());
+        msg->GetArgumentList()->SetString(0, payload);
         browser_->GetMainFrame()->SendProcessMessage(PID_BROWSER, msg);
         retval = CefV8Value::CreateBool(true);
         return true;
@@ -91,7 +132,8 @@ void ScenaApp::OnBeforeCommandLineProcessing(const CefString& /*process_type*/,
         command_line->AppendSwitchWithValue("use-angle", "gl-egl");
         command_line->AppendSwitch("ignore-gpu-blocklist");
     }
-    if (!has_suid_sandbox()) {
+    if (!has_suid_sandbox() && !has_userns_sandbox()) {
+        std::cerr << "[scena-cef-helper] WARNING: neither SUID chrome-sandbox nor unprivileged user namespaces are available; falling back to --no-sandbox\n";
         command_line->AppendSwitch("no-sandbox");
     }
     command_line->AppendSwitch("disable-dev-shm-usage");

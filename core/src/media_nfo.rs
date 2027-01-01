@@ -279,7 +279,7 @@ pub fn parse_nfo(data: &[u8]) -> Result<NFOMetadata, CoreError> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) => {
-                let lower = String::from_utf8_lossy(e.name().as_ref()).to_ascii_lowercase();
+                let lower = e.name().as_ref().to_ascii_lowercase();
                 if st.stack.is_empty() {
                     if st.root_name.is_some() {
                         return Err(CoreError::new(
@@ -298,22 +298,22 @@ pub fn parse_nfo(data: &[u8]) -> Result<NFOMetadata, CoreError> {
                 };
                 if lower == "rating" && parent == Some("ratings") {
                     st.cur_rating_name =
-                        attr_value(&e, b"name").map(|s| s.trim().to_ascii_lowercase());
-                    st.cur_rating_default = attr_value(&e, b"default")
+                        attr_value(&e, "name").map(|s| s.trim().to_ascii_lowercase());
+                    st.cur_rating_default = attr_value(&e, "default")
                         .map(|s| s.eq_ignore_ascii_case("true"))
                         .unwrap_or(false);
                     st.cur_rating_value = None;
                     st.cur_rating_votes = None;
                 } else if lower == "uniqueid" && st.stack.len() == 2 {
                     st.cur_unique_id_type =
-                        attr_value(&e, b"type").map(|s| s.trim().to_ascii_lowercase());
+                        attr_value(&e, "type").map(|s| s.trim().to_ascii_lowercase());
                 } else if lower == "actor" && st.stack.len() == 2 {
                     st.cur_actor_name = None;
                     st.cur_actor_role = None;
                 }
             }
             Ok(Event::Empty(e)) => {
-                let lower = String::from_utf8_lossy(e.name().as_ref()).to_ascii_lowercase();
+                let lower = e.name().as_ref().to_ascii_lowercase();
                 if st.stack.is_empty() {
                     if st.root_name.is_some() {
                         return Err(CoreError::new(
@@ -328,15 +328,17 @@ pub fn parse_nfo(data: &[u8]) -> Result<NFOMetadata, CoreError> {
                 st.close_tag(&lower);
             }
             Ok(Event::Text(t)) => {
-                if let Ok(s) = t.unescape() {
-                    st.text_buf.push_str(&s);
-                }
+                st.text_buf
+                    .push_str(&t.xml_content(quick_xml::XmlVersion::Implicit1_0));
+            }
+            Ok(Event::GeneralRef(r)) => {
+                crate::append_xml_general_ref(&mut st.text_buf, &r);
             }
             Ok(Event::CData(c)) => {
-                st.text_buf.push_str(&String::from_utf8_lossy(c.as_ref()));
+                st.text_buf.push_str(c.as_ref());
             }
             Ok(Event::End(e)) => {
-                let lower = String::from_utf8_lossy(e.name().as_ref()).to_ascii_lowercase();
+                let lower = e.name().as_ref().to_ascii_lowercase();
                 st.close_tag(&lower);
             }
             Ok(Event::DocType(_)) => {
@@ -395,10 +397,13 @@ pub fn parse_nfo(data: &[u8]) -> Result<NFOMetadata, CoreError> {
     })
 }
 
-fn attr_value(e: &quick_xml::events::BytesStart<'_>, key: &[u8]) -> Option<String> {
+fn attr_value(e: &quick_xml::events::BytesStart<'_>, key: &str) -> Option<String> {
     for attr in e.attributes().flatten() {
         if attr.key.as_ref().eq_ignore_ascii_case(key) {
-            return attr.unescape_value().ok().map(|s| s.into_owned());
+            return attr
+                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .ok()
+                .map(|s| s.into_owned());
         }
     }
     None

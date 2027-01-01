@@ -39,18 +39,19 @@ func (e *KernelError) Error() string {
 }
 
 type apiFuncs struct {
-	abiVersion  func() uint32
-	open        func(cfgPtr *byte, cfgLen uintptr, outHandle *uintptr, outBuf *SpinaBuf) int32
-	dispatch    func(handle uintptr, cmdPtr *byte, cmdLen uintptr, outBuf *SpinaBuf) int32
-	snapshot    func(handle uintptr, outBuf *SpinaBuf) int32
-	pollEffects func(handle uintptr, maxItems uint32, outBuf *SpinaBuf) int32
-	close       func(handle uintptr)
-	bufFreeSym  uintptr
+	abiVersion   func() uint32
+	open         func(cfgPtr *byte, cfgLen uintptr, outHandle *uintptr, outBuf *SpinaBuf) int32
+	dispatch     func(handle uintptr, cmdPtr *byte, cmdLen uintptr, outBuf *SpinaBuf) int32
+	snapshot     func(handle uintptr, outBuf *SpinaBuf) int32
+	pollEffects  func(handle uintptr, maxItems uint32, outBuf *SpinaBuf) int32
+	close        func(handle uintptr)
+	bufFreeParts func(ptr uintptr, len uintptr, cap uintptr)
+	bufFreeSym   uintptr
 }
 
-// Kernel wraps the 7 flat C ABI symbols exported by libscena_core.so via purego (CGO_ENABLED=0).
+// Kernel wraps the flat C ABI symbols exported by libscena_core.so via purego (CGO_ENABLED=0).
 type Kernel struct {
-	mu           sync.Mutex
+	mu           sync.RWMutex
 	libHandle    uintptr
 	resolvedPath string
 	fn           apiFuncs
@@ -59,11 +60,15 @@ type Kernel struct {
 	closed       bool
 }
 
-// ResolveLibraryPath searches standard locations and SCENA_CORE_SO for libscena_core.so.
+// ResolveLibraryPath searches executable-adjacent bundle paths and standard system directories
+// for libscena_core.so. SCENA_CORE_SO and CWD parent walks are gated to dev builds and go test.
 func ResolveLibraryPath() string {
-	if env := os.Getenv("SCENA_CORE_SO"); env != "" {
-		if st, err := os.Stat(env); err == nil && !st.IsDir() {
-			return env
+	allowDev := devOverridesAllowed()
+	if allowDev {
+		if env := os.Getenv("SCENA_CORE_SO"); env != "" {
+			if st, err := os.Stat(env); err == nil && !st.IsDir() {
+				return env
+			}
 		}
 	}
 
@@ -76,19 +81,21 @@ func ResolveLibraryPath() string {
 			filepath.Join(dir, "..", "lib", "scena", "libscena_core.so"),
 		)
 	}
-	if wd, err := os.Getwd(); err == nil {
-		cur := wd
-		for i := 0; i < 6; i++ {
-			candidates = append(candidates,
-				filepath.Join(cur, "core", "target", "release", "libscena_core.so"),
-				filepath.Join(cur, "core", "target", "debug", "libscena_core.so"),
-				filepath.Join(cur, "apps", "linux", "build", "libscena_core.so"),
-			)
-			parent := filepath.Dir(cur)
-			if parent == cur {
-				break
+	if allowDev {
+		if wd, err := os.Getwd(); err == nil {
+			cur := wd
+			for i := 0; i < 6; i++ {
+				candidates = append(candidates,
+					filepath.Join(cur, "core", "target", "release", "libscena_core.so"),
+					filepath.Join(cur, "core", "target", "debug", "libscena_core.so"),
+					filepath.Join(cur, "apps", "linux", "build", "libscena_core.so"),
+				)
+				parent := filepath.Dir(cur)
+				if parent == cur {
+					break
+				}
+				cur = parent
 			}
-			cur = parent
 		}
 	}
 	candidates = append(candidates,
@@ -170,6 +177,9 @@ func Open(libPath string, configJSON string) (*Kernel, error) {
 	purego.RegisterFunc(&k.fn.pollEffects, syms["spina_kernel_poll_effects"])
 	purego.RegisterFunc(&k.fn.close, syms["spina_kernel_close"])
 	k.fn.bufFreeSym = syms["spina_buf_free"]
+	if partsSym, pErr := purego.Dlsym(lib, "spina_buf_free_parts"); pErr == nil && partsSym != 0 {
+		purego.RegisterFunc(&k.fn.bufFreeParts, partsSym)
+	}
 
 	abi := k.fn.abiVersion()
 	if !generated.VerifyABIVersion(abi) {
@@ -202,15 +212,26 @@ func (k *Kernel) copyAndFree(buf SpinaBuf) []byte {
 	if buf.Ptr == 0 {
 		return nil
 	}
-	defer freeSpinaBuf(k.fn.bufFreeSym, buf)
+	defer func() {
+		if k.fn.bufFreeParts != nil {
+			k.fn.bufFreeParts(buf.Ptr, buf.Len, buf.Cap)
+			return
+		}
+		freeSpinaBuf(k.fn.bufFreeSym, buf)
+	}()
 	if buf.Len == 0 {
 		return nil
 	}
-	// nolint:unsafeptr // C ABI buffer allocated by Rust and copied immediately before spina_buf_free.
+	// nolint:unsafeptr // C ABI buffer allocated by Rust and copied immediately before spina_buf_free_parts.
 	src := unsafe.Slice((*byte)(unsafe.Pointer(buf.Ptr)), int(buf.Len))
 	out := make([]byte, len(src))
 	copy(out, src)
 	return out
+}
+
+// HasBufFreeParts reports whether the flat-scalar spina_buf_free_parts ABI symbol was resolved.
+func (k *Kernel) HasBufFreeParts() bool {
+	return k != nil && k.fn.bufFreeParts != nil
 }
 
 func (k *Kernel) ABIVersion() uint32 {
@@ -223,8 +244,8 @@ func (k *Kernel) ResolvedPath() string {
 
 // Snapshot invokes spina_kernel_snapshot.
 func (k *Kernel) Snapshot() (KernelSnapshot, error) {
-	k.mu.Lock()
-	defer k.mu.Unlock()
+	k.mu.RLock()
+	defer k.mu.RUnlock()
 	if k.closed || k.handle == 0 {
 		return KernelSnapshot{}, errors.New("kernel closed")
 	}
@@ -243,8 +264,8 @@ func (k *Kernel) Snapshot() (KernelSnapshot, error) {
 
 // PollEffects invokes spina_kernel_poll_effects.
 func (k *Kernel) PollEffects(maxItems uint32) ([]json.RawMessage, error) {
-	k.mu.Lock()
-	defer k.mu.Unlock()
+	k.mu.RLock()
+	defer k.mu.RUnlock()
 	if k.closed || k.handle == 0 {
 		return nil, errors.New("kernel closed")
 	}
@@ -279,8 +300,8 @@ func (k *Kernel) Dispatch(op string, payload any, out any) error {
 		return err
 	}
 
-	k.mu.Lock()
-	defer k.mu.Unlock()
+	k.mu.RLock()
+	defer k.mu.RUnlock()
 	if k.closed || k.handle == 0 {
 		return errors.New("kernel closed")
 	}

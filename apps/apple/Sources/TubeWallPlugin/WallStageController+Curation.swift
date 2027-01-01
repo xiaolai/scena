@@ -39,11 +39,11 @@ extension WallStageController {
 
     public func seekHeroToFirstPeak() {
         guard let tile = visibleTiles.first(where: { $0.id == heroTileID }) ?? visibleTiles.first else {
-            showStatus("No active tile to seek")
+            showStatus(ScenaLocalized.wallStatusNoActiveTileToSeek)
             return
         }
         guard let target = Self.heatmapPeakTimes(for: tile).first else {
-            showStatus("No heatmap peaks loaded for current tile")
+            showStatus(ScenaLocalized.wallStatusNoHeatmapPeaks)
             return
         }
         tile.seek(to: target)
@@ -52,12 +52,12 @@ extension WallStageController {
 
     public func seekHeroToRandomHeatPoint() {
         guard let tile = visibleTiles.first(where: { $0.id == heroTileID }) ?? visibleTiles.first else {
-            showStatus("No active tile to seek")
+            showStatus(ScenaLocalized.wallStatusNoActiveTileToSeek)
             return
         }
         let peaks = Self.heatmapPeakTimes(for: tile)
         guard !peaks.isEmpty else {
-            showStatus("No heatmap peaks loaded for current tile")
+            showStatus(ScenaLocalized.wallStatusNoHeatmapPeaks)
             return
         }
         let currentTime = tile.latestPlaybackTime()
@@ -113,17 +113,17 @@ extension WallStageController {
         do {
             if favoritesStore.isFavorite(url: tile.url) {
                 try favoritesStore.removeFavorite(url: tile.url, removeClonedFile: false)
-                showStatus("Removed from Favorites")
+                showStatus(ScenaLocalized.wallStatusRemovedFromFavorites)
             } else if tile.url.isFileURL {
                 try favoritesStore.addFavorite(videoURL: tile.url)
                 tasteProfileStore.recordFavorite(tags: tile.metadata.tags, channel: tile.metadata.uploader)
-                showStatus("Saved to Favorites (APFS Clone)")
+                showStatus(ScenaLocalized.wallStatusSavedToFavoritesClone)
             } else {
-                showStatus("Stream URLs cannot be cloned offline yet")
+                showStatus(ScenaLocalized.wallStatusStreamCloneUnsupported)
             }
             favoritesRevision += 1
         } catch {
-            showStatus("Favorite failed: \(error.localizedDescription)")
+            showStatus(ScenaLocalized.wallStatusFavoriteFailed(error.localizedDescription))
         }
     }
 
@@ -136,9 +136,9 @@ extension WallStageController {
                 try favoritesStore.toggleSuperFavorite(url: tile.url)
             }
             favoritesRevision += 1
-            showStatus("Updated Super Favorite")
+            showStatus(ScenaLocalized.wallStatusUpdatedSuperFavorite)
         } catch {
-            showStatus("Update failed: \(error.localizedDescription)")
+            showStatus(ScenaLocalized.wallStatusUpdateFailed(error.localizedDescription))
         }
     }
 
@@ -156,9 +156,9 @@ extension WallStageController {
                 persistSettings()
             }
             favoritesRevision += 1
-            showStatus("Updated collection: \(name)")
+            showStatus(ScenaLocalized.wallStatusUpdatedCollection(name))
         } catch {
-            showStatus("Collection failed: \(error.localizedDescription)")
+            showStatus(ScenaLocalized.wallStatusCollectionFailed(error.localizedDescription))
         }
     }
 
@@ -169,21 +169,21 @@ extension WallStageController {
             try favoritesStore.addBookmark(url: tile.url, time: seconds, label: label)
             tasteProfileStore.recordBookmark(tags: tile.metadata.tags, channel: tile.metadata.uploader)
             favoritesRevision += 1
-            showStatus("Bookmarked moment at \(label)")
+            showStatus(ScenaLocalized.wallStatusBookmarkedMoment(label))
         } catch {
-            showStatus("Bookmark failed: \(error.localizedDescription)")
+            showStatus(ScenaLocalized.wallStatusBookmarkFailed(error.localizedDescription))
         }
     }
 
     public func trimHighlightClip(tile: WallTileController) {
         guard tile.url.isFileURL else {
-            showStatus("Trim requires a local file")
+            showStatus(ScenaLocalized.wallStatusTrimRequiresLocalFile)
             return
         }
         guard let ffmpegPath = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"].first(where: {
             FileManager.default.isExecutableFile(atPath: $0)
         }) else {
-            showStatus("ffmpeg not found in /opt/homebrew/bin/ffmpeg or /usr/local/bin/ffmpeg")
+            showStatus(ScenaLocalized.wallStatusFfmpegNotFound)
             return
         }
         let halfWindow = Double(max(15, feedsDoc.trimWindowSeconds))
@@ -197,7 +197,7 @@ extension WallStageController {
         let baseName = "\(stem)-clip-\(Int(startSec))s"
         let inputPath = tile.url.path
 
-        showStatus("Trimming highlight clip…")
+        showStatus(ScenaLocalized.wallStatusTrimmingHighlight)
         Task { @MainActor [weak self] in
             let result = await withCheckedContinuation { continuation in
                 Self.subprocessQueue.async {
@@ -231,17 +231,17 @@ extension WallStageController {
             switch result {
             case .success(let (outURL, exitCode, timedOut, stderrTail)):
                 if timedOut {
-                    self.showStatus("Trim timed out")
+                    self.showStatus(ScenaLocalized.wallStatusTrimTimedOut)
                 } else if exitCode == 0 {
                     self.favoritesRevision += 1
                     self.refreshSourcesInBackground()
-                    self.showStatus("Saved highlight clip: \(outURL.lastPathComponent)")
+                    self.showStatus(ScenaLocalized.wallStatusSavedHighlightClip(outURL.lastPathComponent))
                 } else {
                     let detail = stderrTail.isEmpty ? "" : ": \(stderrTail)"
-                    self.showStatus("Trim failed (ffmpeg exit \(exitCode))\(detail)")
+                    self.showStatus(ScenaLocalized.wallStatusTrimFailedExit(exitCode, detail))
                 }
             case .failure(let error):
-                self.showStatus("Trim failed: \(error.localizedDescription)")
+                self.showStatus(ScenaLocalized.wallStatusTrimFailed(error.localizedDescription))
             }
         }
     }
@@ -260,7 +260,7 @@ extension WallStageController {
             refreshSources()
             scheduleUndoToastExpiry()
         } catch {
-            showStatus("Move to Trash failed: \(error.localizedDescription)")
+            showStatus(ScenaLocalized.wallStatusMoveToTrashFailed(error.localizedDescription))
         }
     }
 
@@ -273,9 +273,9 @@ extension WallStageController {
             undoRecord = nil
             favoritesRevision += 1
             refreshSources()
-            showStatus("Restored \(record.originalURL.lastPathComponent)")
+            showStatus(ScenaLocalized.wallStatusRestoredFile(record.originalURL.lastPathComponent))
         } catch {
-            showStatus("Undo failed: \(error.localizedDescription)")
+            showStatus(ScenaLocalized.wallStatusUndoFailed(error.localizedDescription))
         }
     }
 

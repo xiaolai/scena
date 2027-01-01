@@ -74,8 +74,7 @@
                      PlaceholderText=""
                      Text="{x:Bind ViewModel.FeedInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                      KeyDown="FeedUrlBox_KeyDown"
-                     AutomationProperties.AutomationId="PodcastFeedUrlBox"
-                     AutomationProperties.Name="Podcast RSS feed URL" />
+                     AutomationProperties.AutomationId="PodcastFeedUrlBox" />
 
             <Button x:Name="SubscribeButton"
                     Grid.Column="2"
@@ -83,27 +82,26 @@
                     Style="{StaticResource AccentButtonStyle}"
                     Click="SubscribeButton_Click"
                     IsEnabled="{x:Bind InvertBool(ViewModel.IsBusy), Mode=OneWay}"
-                    AutomationProperties.AutomationId="PodcastSubscribeButton"
-                    AutomationProperties.Name="Subscribe to podcast feed">
+                    AutomationProperties.AutomationId="PodcastSubscribeButton">
                 <TextBlock x:Name="SubscribeLabel" Text="" />
             </Button>
 
             <StackPanel x:Name="PodcastsSecondaryInlineActions" Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}" VerticalAlignment="Center">
-                <Button x:Name="ImportOpmlButton" Click="ImportOpmlButton_Click" AutomationProperties.AutomationId="PodcastImportOpmlButton" AutomationProperties.Name="Import OPML">
+                <Button x:Name="ImportOpmlButton" Click="ImportOpmlButton_Click" AutomationProperties.AutomationId="PodcastImportOpmlButton">
                     <TextBlock x:Name="ImportLabel" Text="" />
                 </Button>
-                <Button x:Name="ExportOpmlButton" Click="ExportOpmlButton_Click" AutomationProperties.AutomationId="PodcastExportOpmlButton" AutomationProperties.Name="Export OPML">
+                <Button x:Name="ExportOpmlButton" Click="ExportOpmlButton_Click" AutomationProperties.AutomationId="PodcastExportOpmlButton">
                     <TextBlock x:Name="ExportLabel" Text="" />
                 </Button>
-                <Button x:Name="SearchPodcastsButton" Click="SearchPodcastsButton_Click" AutomationProperties.AutomationId="PodcastSearchButton" AutomationProperties.Name="Search iTunes podcasts">
+                <Button x:Name="SearchPodcastsButton" Click="SearchPodcastsButton_Click" AutomationProperties.AutomationId="PodcastSearchButton">
                     <FontIcon Glyph="&#xE721;" FontSize="{StaticResource ScenaSpaceGlyphMd}" />
                 </Button>
-                <Button x:Name="RefreshButton" Click="RefreshButton_Click" AutomationProperties.AutomationId="PodcastRefreshButton" AutomationProperties.Name="Refresh all feeds">
+                <Button x:Name="RefreshButton" Click="RefreshButton_Click" AutomationProperties.AutomationId="PodcastRefreshButton">
                     <FontIcon Glyph="&#xE72C;" FontSize="{StaticResource ScenaSpaceGlyphMd}" />
                 </Button>
             </StackPanel>
 
-            <Button x:Name="PodcastsOverflowButton" Grid.Column="4" Visibility="Collapsed" VerticalAlignment="Center" Padding="{StaticResource ScenaThicknessPadIconButton}" Flyout="{StaticResource PodcastsOverflowMenuFlyout}" AutomationProperties.AutomationId="PodcastOverflowButton" AutomationProperties.Name="More podcast actions">
+            <Button x:Name="PodcastsOverflowButton" Grid.Column="4" Visibility="Collapsed" VerticalAlignment="Center" Padding="{StaticResource ScenaThicknessPadIconButton}" Flyout="{StaticResource PodcastsOverflowMenuFlyout}" AutomationProperties.AutomationId="PodcastOverflowButton">
                 <FontIcon Glyph="&#xE712;" FontSize="{StaticResource ScenaSpaceGlyphMd}" />
             </Button>
         </Grid>
@@ -113,7 +111,7 @@
         <!-- Two-Pane Shows + Virtualized Episodes ListView -->
         <Grid x:Name="PodcastSplitGrid" Grid.Row="2" ColumnSpacing="{StaticResource ScenaSpaceBase}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="ShowsCol" Width="260" />
+                <ColumnDefinition x:Name="ShowsCol" Width="{StaticResource ScenaGridLengthPodcastShowCol}" />
                 <ColumnDefinition x:Name="EpisodesCol" Width="*" />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
@@ -126,7 +124,7 @@
                 <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource ScenaSpaceSm}">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock x:Name="ShowsHeaderText" Text="" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Click="LoadFeedFileButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" ToolTipService.ToolTip="Open local RSS/Atom XML file" AutomationProperties.AutomationId="PodcastOpenXmlButton" AutomationProperties.Name="Open local feed XML">
+                        <Button x:Name="OpenXmlButton" Grid.Column="1" Click="LoadFeedFileButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" AutomationProperties.AutomationId="PodcastOpenXmlButton">
                             <FontIcon Glyph="&#xE8E5;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                         </Button>
                     </Grid>
@@ -137,8 +135,7 @@
                               SelectedItem="{x:Bind ViewModel.SelectedShowItem, Mode=TwoWay}"
                               SelectionMode="Single"
                               Visibility="{x:Bind BoolToVisibility(ViewModel.HasShows), Mode=OneWay}"
-                              AutomationProperties.AutomationId="PodcastShowsListView"
-                              AutomationProperties.Name="Subscribed podcast shows">
+                              AutomationProperties.AutomationId="PodcastShowsListView">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:PodcastShowItemVm">
                                 <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="{StaticResource ScenaSpaceSm}" Padding="{StaticResource ScenaThicknessPadCardSm}">
@@ -190,8 +187,7 @@
                                   MinWidth="{StaticResource ScenaSpacePodcastSpeedMinWidth}"
                                   VerticalAlignment="Center"
                                   SelectionChanged="PodcastSpeedComboBox_SelectionChanged"
-                                  AutomationProperties.AutomationId="PodcastShowSpeedComboBox"
-                                  AutomationProperties.Name="Per-show playback speed">
+                                  AutomationProperties.AutomationId="PodcastShowSpeedComboBox">
                             <ComboBoxItem Content="0.25×" Tag="0.25" />
                             <ComboBoxItem Content="0.5×" Tag="0.5" />
                             <ComboBoxItem Content="0.75×" Tag="0.75" />
@@ -208,15 +204,14 @@
                                       IsChecked="{x:Bind ViewModel.VoiceClarityEnabled, Mode=TwoWay}"
                                       VerticalAlignment="Center"
                                       Padding="{StaticResource ScenaThicknessPadIconButton}"
-                                      AutomationProperties.AutomationId="PodcastHeaderVoiceClarityToggle"
-                                      AutomationProperties.Name="Voice Clarity EQ">
+                                      AutomationProperties.AutomationId="PodcastHeaderVoiceClarityToggle">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceXs}">
                                 <FontIcon Glyph="&#xE9E9;" FontSize="{StaticResource ScenaFontSizeFootnote}" />
                                 <TextBlock x:Name="VoiceClarityLabel" Text="Voice" Style="{StaticResource CaptionTextBlockStyle}" />
                             </StackPanel>
                         </ToggleButton>
 
-                        <Button x:Name="UnsubscribeButton" Grid.Column="4" Click="UnsubscribeButton_Click" VerticalAlignment="Center" AutomationProperties.AutomationId="PodcastUnsubscribeButton" AutomationProperties.Name="Unsubscribe from show">
+                        <Button x:Name="UnsubscribeButton" Grid.Column="4" Click="UnsubscribeButton_Click" VerticalAlignment="Center" AutomationProperties.AutomationId="PodcastUnsubscribeButton">
                             <FontIcon Glyph="&#xE74D;" FontSize="{StaticResource ScenaSpaceGlyphMd}" />
                         </Button>
                     </Grid>
@@ -234,10 +229,9 @@
                                         Width="{StaticResource ScenaSpaceWallFeedUrlWidth}"
                                         VerticalAlignment="Center"
                                         QueryIcon="Find"
-                                        PlaceholderText="Search episodes…"
+                                        PlaceholderText=""
                                         Text="{x:Bind ViewModel.EpisodeSearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                        AutomationProperties.AutomationId="PodcastEpisodeSearchBox"
-                                        AutomationProperties.Name="Search episodes" />
+                                        AutomationProperties.AutomationId="PodcastEpisodeSearchBox" />
                     </Grid>
 
                     <!-- Rich Episodes ListView -->
@@ -248,8 +242,7 @@
                               IsItemClickEnabled="True"
                               ItemClick="EpisodesListView_ItemClick"
                               Visibility="{x:Bind BoolToVisibility(ViewModel.HasSelectedShow), Mode=OneWay}"
-                              AutomationProperties.AutomationId="PodcastEpisodesListView"
-                              AutomationProperties.Name="Podcast episodes">
+                              AutomationProperties.AutomationId="PodcastEpisodesListView">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:PodcastEpisodeItemVm">
                                 <Border CornerRadius="{StaticResource ControlCornerRadius}"
@@ -305,19 +298,19 @@
                                                     Padding="{StaticResource ScenaThicknessPadIconButton}"
                                                     VerticalAlignment="Center"
                                                     Visibility="{x:Bind local:PodcastsPage.BoolToVis(HasShowNotes)}"
-                                                    ToolTipService.ToolTip="Show Notes"
+                                                    ToolTipService.ToolTip="{x:Bind local:PodcastsPage.ToggleShowNotesTooltip}"
                                                     AutomationProperties.AutomationId="PodcastShowNotesButton"
-                                                    AutomationProperties.Name="Toggle show notes">
+                                                    AutomationProperties.Name="{x:Bind local:PodcastsPage.ToggleShowNotesA11y}">
                                                 <FontIcon Glyph="&#xE8A5;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                                             </Button>
 
                                             <!-- Download / Progress / Delete -->
                                             <Grid Grid.Column="4" VerticalAlignment="Center">
                                                 <ProgressRing Width="{StaticResource ScenaSpaceDimRing}" Height="{StaticResource ScenaSpaceDimRing}" IsActive="{x:Bind IsDownloading, Mode=OneWay}" Visibility="{x:Bind local:PodcastsPage.BoolToVis(IsDownloading), Mode=OneWay}" />
-                                                <Button Tag="{x:Bind}" Click="DownloadEpisodeButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" Visibility="{x:Bind local:PodcastsPage.BoolToVis(ShowDownloadButton), Mode=OneWay}" ToolTipService.ToolTip="Download for offline playback" AutomationProperties.AutomationId="PodcastDownloadEpisodeButton" AutomationProperties.Name="Download episode">
+                                                <Button Tag="{x:Bind}" Click="DownloadEpisodeButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" Visibility="{x:Bind local:PodcastsPage.BoolToVis(ShowDownloadButton), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind local:PodcastsPage.DownloadOfflineTooltip}" AutomationProperties.AutomationId="PodcastDownloadEpisodeButton" AutomationProperties.Name="{x:Bind local:PodcastsPage.DownloadEpisodeA11y}">
                                                     <FontIcon Glyph="&#xE896;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                                                 </Button>
-                                                <Button Tag="{x:Bind}" Click="DeleteDownloadButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" Visibility="{x:Bind local:PodcastsPage.BoolToVis(ShowDeleteDownloadButton), Mode=OneWay}" ToolTipService.ToolTip="Downloaded (click to delete)" AutomationProperties.AutomationId="PodcastDeleteDownloadButton" AutomationProperties.Name="Delete downloaded episode">
+                                                <Button Tag="{x:Bind}" Click="DeleteDownloadButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" Visibility="{x:Bind local:PodcastsPage.BoolToVis(ShowDeleteDownloadButton), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind local:PodcastsPage.DeleteDownloadTooltip}" AutomationProperties.AutomationId="PodcastDeleteDownloadButton" AutomationProperties.Name="{x:Bind local:PodcastsPage.DeleteDownloadA11y}">
                                                     <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource ScenaSpaceGlyphSm}" Foreground="{ThemeResource ScenaBrushPrimary}" />
                                                 </Button>
                                             </Grid>
@@ -329,9 +322,9 @@
                                                     Style="{StaticResource AccentButtonStyle}"
                                                     Padding="{StaticResource ScenaThicknessPadIconButton}"
                                                     VerticalAlignment="Center"
-                                                    ToolTipService.ToolTip="Play episode"
+                                                    ToolTipService.ToolTip="{x:Bind local:PodcastsPage.PlayEpisodeTooltip}"
                                                     AutomationProperties.AutomationId="PodcastPlayEpisodeButton"
-                                                    AutomationProperties.Name="Play episode">
+                                                    AutomationProperties.Name="{x:Bind local:PodcastsPage.PlayEpisodeA11y}">
                                                 <FontIcon Glyph="&#xE768;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                                             </Button>
                                         </Grid>
@@ -377,21 +370,21 @@
                     <TextBlock Text="{x:Bind ViewModel.ActiveEpisode.Title, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" MaxLines="1" />
                     <TextBlock Text="{x:Bind ViewModel.ActiveShowTitle, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
                 </StackPanel>
-                <Button x:Name="PodcastBack15Button" Grid.Column="2" Click="SkipBackButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" AutomationProperties.AutomationId="PodcastBack15Button" AutomationProperties.Name="Skip back 15 seconds">
+                <Button x:Name="PodcastBack15Button" Grid.Column="2" Click="SkipBackButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" AutomationProperties.AutomationId="PodcastBack15Button">
                     <TextBlock x:Name="PodcastBack15Text" Text="-15s" Style="{StaticResource CaptionTextBlockStyle}" />
                 </Button>
-                <Button x:Name="PodcastPlayPauseButton" Grid.Column="3" Click="TogglePlayPauseButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="{StaticResource ScenaThicknessPadButton}" AutomationProperties.AutomationId="PodcastPlayPauseButton" AutomationProperties.Name="Play or pause podcast">
+                <Button x:Name="PodcastPlayPauseButton" Grid.Column="3" Click="TogglePlayPauseButton_Click" Style="{StaticResource AccentButtonStyle}" Padding="{StaticResource ScenaThicknessPadButton}" AutomationProperties.AutomationId="PodcastPlayPauseButton">
                     <FontIcon Glyph="{x:Bind ViewModel.PlayPauseGlyph, Mode=OneWay}" FontSize="{StaticResource ScenaSpaceGlyphMd}" />
                 </Button>
-                <Button x:Name="PodcastFwd30Button" Grid.Column="4" Click="SkipForwardButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" AutomationProperties.AutomationId="PodcastFwd30Button" AutomationProperties.Name="Skip forward 30 seconds">
+                <Button x:Name="PodcastFwd30Button" Grid.Column="4" Click="SkipForwardButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" AutomationProperties.AutomationId="PodcastFwd30Button">
                     <TextBlock x:Name="PodcastFwd30Text" Text="+30s" Style="{StaticResource CaptionTextBlockStyle}" />
                 </Button>
                 <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="{StaticResource ScenaSpaceSm}" VerticalAlignment="Center">
                     <TextBlock Text="{x:Bind ViewModel.PositionLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                    <Slider x:Name="PodcastSeekSlider" Width="{StaticResource ScenaSpaceSliderWidth}" Minimum="0" Maximum="{x:Bind ViewModel.SeekMaximum, Mode=OneWay}" Value="{x:Bind ViewModel.PositionSeconds, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.HasActiveEpisode, Mode=OneWay}" ValueChanged="PodcastSeekSlider_ValueChanged" AutomationProperties.AutomationId="PodcastSeekSlider" AutomationProperties.Name="Podcast seek bar" />
+                    <Slider x:Name="PodcastSeekSlider" Width="{StaticResource ScenaSpaceSliderWidth}" Minimum="0" Maximum="{x:Bind ViewModel.SeekMaximum, Mode=OneWay}" Value="{x:Bind ViewModel.PositionSeconds, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.HasActiveEpisode, Mode=OneWay}" ValueChanged="PodcastSeekSlider_ValueChanged" AutomationProperties.AutomationId="PodcastSeekSlider" />
                     <TextBlock Text="{x:Bind ViewModel.DurationLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                 </StackPanel>
-                <Button Grid.Column="6" Click="ActiveShowNotesButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" ToolTipService.ToolTip="Active Episode Show Notes" AutomationProperties.AutomationId="PodcastMiniNotesButton" AutomationProperties.Name="Show active episode notes">
+                <Button x:Name="ActiveShowNotesButton" Grid.Column="6" Click="ActiveShowNotesButton_Click" Padding="{StaticResource ScenaThicknessPadIconButton}" AutomationProperties.AutomationId="PodcastMiniNotesButton">
                     <FontIcon Glyph="&#xE8A5;" FontSize="{StaticResource ScenaSpaceGlyphSm}" />
                 </Button>
             </Grid>

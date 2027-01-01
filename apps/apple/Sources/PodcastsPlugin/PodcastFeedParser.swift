@@ -32,11 +32,16 @@ public enum PodcastFeedParser {
 
     /// Validates an HTTPS feed URL (rejects `http://`, `file://`, and empty hosts).
     public static func validatedHTTPSURL(_ raw: String) -> URL? {
+        validatedFeedURL(raw, allowHTTP: false)
+    }
+
+    /// Validates a podcast feed URL, optionally allowing unencrypted `http://` when the user opts in.
+    public static func validatedFeedURL(_ raw: String, allowHTTP: Bool) -> URL? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
               let components = URLComponents(string: trimmed),
               let scheme = components.scheme?.lowercased(),
-              scheme == "https",
+              scheme == "https" || (allowHTTP && scheme == "http"),
               let host = components.host,
               !host.isEmpty,
               let url = components.url else {
@@ -46,12 +51,13 @@ public enum PodcastFeedParser {
     }
 
     /// Parses RSS 2.0 + `itunes:*` podcast feed XML with strict XXE protection and a 5 MB cap.
-    /// Production feeds enforce HTTPS-only enclosure/artwork URLs; local fixture loading explicitly
-    /// opts into `allowLocalFileURLs: true` for deterministic offline testing.
+    /// Production feeds enforce HTTPS-only enclosure/artwork URLs unless `allowHTTP` is opted in;
+    /// local fixture loading explicitly opts into `allowLocalFileURLs: true` for deterministic offline testing.
     public static func parse(
         data: Data,
         feedURL: String,
-        allowLocalFileURLs: Bool = false
+        allowLocalFileURLs: Bool = false,
+        allowHTTP: Bool = false
     ) throws -> PodcastShow {
         guard data.count <= maxFeedBytes else {
             throw PodcastFeedError.payloadTooLarge(data.count)
@@ -64,7 +70,8 @@ public enum PodcastFeedParser {
                 payload: [
                     "dataBase64": data.base64EncodedString(),
                     "feedURL": feedURL,
-                    "allowLocalFileURLs": allowLocalFileURLs
+                    "allowLocalFileURLs": allowLocalFileURLs,
+                    "allowHttpFeeds": allowHTTP
                 ]
             )
         } catch let err as ScenaCoreError {
@@ -99,6 +106,20 @@ public enum PodcastFeedParser {
             }
             let pubDate = (ep["pubDateEpoch"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) }
             let duration = (ep["duration"] as? NSNumber)?.doubleValue
+            let rawChapters = ep["chapters"] as? [[String: Any]]
+            let parsedChapters: [PodcastChapter]? = rawChapters?.compactMap { ch in
+                guard let start = ch["start"] as? String,
+                      let chTitle = ch["title"] as? String else {
+                    return nil
+                }
+                return PodcastChapter(
+                    start: start,
+                    startSeconds: (ch["startSeconds"] as? NSNumber)?.doubleValue,
+                    title: chTitle,
+                    href: ch["href"] as? String,
+                    image: ch["image"] as? String
+                )
+            }
             return PodcastEpisode(
                 id: epID,
                 showID: showID,
@@ -110,7 +131,10 @@ public enum PodcastFeedParser {
                 audioURL: audioURL,
                 artworkURL: ep["artworkURL"] as? String,
                 showNotes: ep["showNotes"] as? String,
-                linkURL: ep["linkURL"] as? String
+                linkURL: ep["linkURL"] as? String,
+                chapters: (parsedChapters?.isEmpty == false) ? parsedChapters : nil,
+                chaptersURL: ep["chaptersURL"] as? String,
+                chaptersType: ep["chaptersType"] as? String
             )
         }
         return PodcastShow(
@@ -135,192 +159,5 @@ public enum PodcastFeedParser {
         }
         let data = try Data(contentsOf: fileURL)
         return try parse(data: data, feedURL: fileURL.absoluteString, allowLocalFileURLs: true)
-    }
-
-    private static let dateFormatterLock = NSLock()
-    private static let rfc2822Formatters: [DateFormatter] = {
-        let formats = [
-            "EEE, dd MMM yyyy HH:mm:ss Z",
-            "EEE, d MMM yyyy HH:mm:ss Z",
-            "EEE, dd MMM yyyy HH:mm:ss zzz",
-            "EEE, d MMM yyyy HH:mm:ss zzz",
-            "dd MMM yyyy HH:mm:ss Z",
-            "yyyy-MM-dd'T'HH:mm:ssZ",
-            "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
-        ]
-        return formats.map { format in
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.timeZone = TimeZone(secondsFromGMT: 0)
-            formatter.dateFormat = format
-            return formatter
-        }
-    }()
-    private nonisolated(unsafe) static let isoFractionalFormatter: ISO8601DateFormatter = {
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return iso
-    }()
-    private nonisolated(unsafe) static let isoBasicFormatter: ISO8601DateFormatter = {
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime]
-        return iso
-    }()
-
-    public static func parseDuration(_ raw: String?) -> Double? {
-        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
-            return nil
-        }
-        if let direct = Double(trimmed), direct.isFinite, direct >= 0 {
-            return direct
-        }
-        let parts = trimmed.split(separator: ":").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
-        guard !parts.isEmpty, parts.count <= 3, parts.allSatisfy({ $0.isFinite && $0 >= 0 }) else {
-            return nil
-        }
-        switch parts.count {
-        case 1:
-            return parts[0]
-        case 2:
-            return parts[0] * 60 + parts[1]
-        case 3:
-            return parts[0] * 3600 + parts[1] * 60 + parts[2]
-        default:
-            return nil
-        }
-    }
-
-    public static func parseRFC2822Date(_ raw: String?) -> Date? {
-        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
-            return nil
-        }
-        dateFormatterLock.lock()
-        defer { dateFormatterLock.unlock() }
-        for formatter in rfc2822Formatters {
-            if let date = formatter.date(from: trimmed) {
-                return date
-            }
-        }
-        if let date = isoFractionalFormatter.date(from: trimmed) { return date }
-        return isoBasicFormatter.date(from: trimmed)
-    }
-
-    private static let scriptStyleRegex = try? NSRegularExpression(
-        pattern: "<(script|style)\\b[^>]*>[\\s\\S]*?</\\1>",
-        options: [.caseInsensitive]
-    )
-    private static let breakTagRegex = try? NSRegularExpression(
-        pattern: "<br\\s*/?>|</(?:p|div|li|h[1-6]|tr)>",
-        options: [.caseInsensitive]
-    )
-    private static let listItemTagRegex = try? NSRegularExpression(
-        pattern: "<li\\b[^>]*>",
-        options: [.caseInsensitive]
-    )
-    private static let htmlTagRegex = try? NSRegularExpression(pattern: "<[^>]+>", options: [])
-    private static let numericEntityRegex = try? NSRegularExpression(pattern: "&#(x?[0-9A-Fa-f]+);", options: [])
-    private static let whitespaceRegex = try? NSRegularExpression(pattern: "\\s+", options: [])
-
-    public static func stripHTML(_ raw: String) -> String {
-        guard !raw.isEmpty else { return "" }
-        var output = removeScriptsAndTags(raw, preserveBreaks: false)
-        output = decodeHTMLEntities(output)
-        if let wsRegex = whitespaceRegex {
-            output = wsRegex.stringByReplacingMatches(
-                in: output,
-                range: NSRange(output.startIndex..., in: output),
-                withTemplate: " "
-            )
-        }
-        return output.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    public static func stripHTMLPreservingParagraphs(_ raw: String) -> String {
-        guard !raw.isEmpty else { return "" }
-        var output = removeScriptsAndTags(raw, preserveBreaks: true)
-        output = decodeHTMLEntities(output)
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n")
-        let lines = output.components(separatedBy: "\n").map { line -> String in
-            let collapsed = line.replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
-            return collapsed.trimmingCharacters(in: .whitespaces)
-        }
-        var result: [String] = []
-        var emptyStreak = 0
-        for line in lines {
-            if line.isEmpty {
-                emptyStreak += 1
-                if !result.isEmpty && emptyStreak <= 1 {
-                    result.append("")
-                }
-            } else {
-                emptyStreak = 0
-                result.append(line)
-            }
-        }
-        return result.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func removeScriptsAndTags(_ raw: String, preserveBreaks: Bool) -> String {
-        var output = raw
-        if let scriptStyleRegex {
-            output = scriptStyleRegex.stringByReplacingMatches(
-                in: output,
-                range: NSRange(output.startIndex..., in: output),
-                withTemplate: ""
-            )
-        }
-        if preserveBreaks {
-            if let listItemTagRegex {
-                output = listItemTagRegex.stringByReplacingMatches(
-                    in: output,
-                    range: NSRange(output.startIndex..., in: output),
-                    withTemplate: "• "
-                )
-            }
-            if let breakTagRegex {
-                output = breakTagRegex.stringByReplacingMatches(
-                    in: output,
-                    range: NSRange(output.startIndex..., in: output),
-                    withTemplate: "\n"
-                )
-            }
-        }
-        if let htmlTagRegex {
-            output = htmlTagRegex.stringByReplacingMatches(
-                in: output,
-                range: NSRange(output.startIndex..., in: output),
-                withTemplate: preserveBreaks ? "" : " "
-            )
-        }
-        return output
-    }
-
-    private static func decodeHTMLEntities(_ raw: String) -> String {
-        var output = raw
-            .replacingOccurrences(of: "&nbsp;", with: " ")
-            .replacingOccurrences(of: "&lt;", with: "<")
-            .replacingOccurrences(of: "&gt;", with: ">")
-            .replacingOccurrences(of: "&quot;", with: "\"")
-            .replacingOccurrences(of: "&#39;", with: "'")
-            .replacingOccurrences(of: "&apos;", with: "'")
-        if let numericEntityRegex {
-            let matches = numericEntityRegex.matches(in: output, range: NSRange(output.startIndex..., in: output)).reversed()
-            for match in matches {
-                guard let fullRange = Range(match.range, in: output),
-                      let codeRange = Range(match.range(at: 1), in: output) else { continue }
-                let token = String(output[codeRange])
-                let scalarValue: UInt32?
-                if token.lowercased().hasPrefix("x") {
-                    scalarValue = UInt32(token.dropFirst(), radix: 16)
-                } else {
-                    scalarValue = UInt32(token, radix: 10)
-                }
-                if let scalarValue, let scalar = UnicodeScalar(scalarValue) {
-                    output.replaceSubrange(fullRange, with: String(Character(scalar)))
-                }
-            }
-        }
-        return output.replacingOccurrences(of: "&amp;", with: "&")
     }
 }

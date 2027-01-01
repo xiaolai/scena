@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"log/slog"
 	"math"
 	"os"
 	"strings"
@@ -22,7 +23,7 @@ import (
 const (
 	sniReelFrameCount = 24
 	sniReelFrameSize  = 32
-	sniAnimInterval   = 120 * time.Millisecond
+	sniAnimInterval   = 80 * time.Millisecond
 )
 
 // SNIChannelItem describes a quick-switch channel surfaced inside the tray menu.
@@ -600,7 +601,11 @@ func (s *SNIService) watchWatcherLoop() {
 }
 
 func (s *SNIService) safeSetProp(iface, name string, val any) {
-	defer func() { _ = recover() }()
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Warn("dbus property update panic", "service", "sni", "iface", iface, "prop", name, "err", r)
+		}
+	}()
 	s.props.SetMust(iface, name, val)
 }
 

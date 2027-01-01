@@ -713,6 +713,9 @@ public struct MainShellView: View {
         case .adjustSpeed(let delta):
             app.adjustSpeedWithOSD(by: delta)
             return true
+        case .adjustSubtitleDelay(let delta):
+            app.adjustSubtitleOffsetWithOSD(by: delta)
+            return true
         case .stepFrame(let count):
             app.stepFrameWithOSD(by: count)
             return true

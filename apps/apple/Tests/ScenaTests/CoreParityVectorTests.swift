@@ -55,7 +55,9 @@ struct CoreParityVectorTests {
 
         let invalid = try #require(json["invalidTimestamps"] as? [String])
         for ts in invalid {
-            #expect(SubtitleParser.parseTimestamp(ts) == nil, "Swift should reject timestamp '\(ts)'")
+            let malformedSRT = "1\n\(ts) --> 00:00:05,000\nHello\n"
+            let parsed = try SubtitleParser.parse(text: malformedSRT, format: .srt)
+            #expect(parsed.isEmpty, "Rust core should reject timestamp '\(ts)'")
         }
     }
 
@@ -157,7 +159,15 @@ struct CoreParityVectorTests {
         for entry in entities {
             let input = try #require(entry["input"] as? String)
             let expected = try #require(entry["expected"] as? String)
-            #expect(PodcastFeedParser.stripHTML(input) == expected)
+            let rssXML = """
+            <rss version="2.0"><channel><title>Entity Show</title><item>
+              <guid>e1</guid><title>Ep</title>
+              <description><![CDATA[\(input)]]></description>
+              <enclosure url="https://cdn.example.com/e1.mp3" type="audio/mpeg" />
+            </item></channel></rss>
+            """
+            let parsed = try PodcastFeedParser.parse(data: Data(rssXML.utf8), feedURL: "https://cdn.example.com/feed.xml")
+            #expect(parsed.episodes.first?.summary == expected)
         }
     }
 

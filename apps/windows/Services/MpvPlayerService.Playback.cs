@@ -479,6 +479,28 @@ public sealed unsafe partial class MpvPlayerService
         }
     }
 
+    public void SetSubtitleDelay(double seconds)
+    {
+        if (!double.IsFinite(seconds)) return;
+        double clamped = Math.Clamp(seconds, -30.0, 30.0);
+        lock (_handleLock)
+        {
+            if (_mpv == IntPtr.Zero || _disposed) return;
+            MpvNative.SetPropertyDouble(_mpv, "sub-delay", clamped);
+        }
+    }
+
+    public void SetSecondarySubtitleDelay(double seconds)
+    {
+        if (!double.IsFinite(seconds)) return;
+        double clamped = Math.Clamp(seconds, -30.0, 30.0);
+        lock (_handleLock)
+        {
+            if (_mpv == IntPtr.Zero || _disposed) return;
+            MpvNative.SetPropertyDouble(_mpv, "secondary-sub-delay", clamped);
+        }
+    }
+
     public void SetAbLoop(double? aSeconds, double? bSeconds)
     {
         lock (_handleLock)

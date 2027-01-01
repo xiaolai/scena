@@ -631,6 +631,18 @@
     "value": "Fullscreen (Double-click video)",
     "description": "Tooltip for fullscreen button"
   },
+  "cinema.hudSubtitleDelayEarlier": {
+    "value": "Subtitle Delay −0.1s (G)",
+    "description": "Cinema HUD tooltip/label for shifting subtitles earlier by 0.1s"
+  },
+  "cinema.hudSubtitleDelayFormat": {
+    "value": "Subtitle Delay: %@",
+    "description": "Cinema HUD toast showing active subtitle timing offset"
+  },
+  "cinema.hudSubtitleDelayLater": {
+    "value": "Subtitle Delay +0.1s (H)",
+    "description": "Cinema HUD tooltip/label for shifting subtitles later by 0.1s"
+  },
   "cinema.libmpvUnavailablePrefix": {
     "value": "libmpv unavailable: ",
     "description": "Error prefix when libmpv cannot be initialized"
@@ -895,6 +907,66 @@
     "value": "Hidden folder: {0}",
     "description": "Windows UI string from ViewModels/RecentlyEnjoyedViewModel.cs"
   },
+  "inspector.a11y.audioBoostSlider": {
+    "value": "Audio volume boost 0 to 200 percent",
+    "description": "Accessibility label for Inspector audio boost slider"
+  },
+  "inspector.a11y.audioDelayMinus": {
+    "value": "Audio delay minus 50 ms",
+    "description": "Accessibility label for Inspector decrease audio delay button"
+  },
+  "inspector.a11y.audioDelayPlus": {
+    "value": "Audio delay plus 50 ms",
+    "description": "Accessibility label for Inspector increase audio delay button"
+  },
+  "inspector.a11y.clearLoop": {
+    "value": "Clear A–B loop",
+    "description": "Accessibility label for Inspector clear A-B loop button"
+  },
+  "inspector.a11y.eqEnable": {
+    "value": "Enable 10-band EQ",
+    "description": "Accessibility label for Inspector 10-band EQ toggle"
+  },
+  "inspector.a11y.eqPreset": {
+    "value": "EQ Preset",
+    "description": "Accessibility label for Inspector EQ preset picker"
+  },
+  "inspector.a11y.flipHorizontal": {
+    "value": "Flip video horizontally",
+    "description": "Accessibility label for Inspector flip horizontal toggle"
+  },
+  "inspector.a11y.flipVertical": {
+    "value": "Flip video vertically",
+    "description": "Accessibility label for Inspector flip vertical toggle"
+  },
+  "inspector.a11y.outputDevice": {
+    "value": "Audio output device",
+    "description": "Accessibility label for Inspector audio output device picker"
+  },
+  "inspector.a11y.rotate90": {
+    "value": "Rotate video 90 degrees",
+    "description": "Accessibility label for Inspector rotate 90 degrees button"
+  },
+  "inspector.a11y.setPointA": {
+    "value": "Set A loop point",
+    "description": "Accessibility label for Inspector set A loop point button"
+  },
+  "inspector.a11y.setPointB": {
+    "value": "Set B loop point",
+    "description": "Accessibility label for Inspector set B loop point button"
+  },
+  "inspector.a11y.takeScreenshot": {
+    "value": "Take screenshot",
+    "description": "Accessibility label for Inspector take screenshot button"
+  },
+  "inspector.a11y.videoAspectRatio": {
+    "value": "Video aspect ratio",
+    "description": "Accessibility label for Inspector video aspect ratio picker"
+  },
+  "inspector.a11y.videoZoom": {
+    "value": "Video zoom",
+    "description": "Accessibility label for Inspector video zoom slider"
+  },
   "inspector.abLoopInactive": {
     "value": "Inactive",
     "description": "A-B loop status when inactive"
@@ -910,6 +982,18 @@
   "inspector.aspectRatio": {
     "value": "Aspect Ratio",
     "description": "Inspector aspect ratio label"
+  },
+  "inspector.aspectRatioCinema219": {
+    "value": "21:9 (2.39:1)",
+    "description": "Cinema 21:9 aspect ratio option in Cinema Inspector"
+  },
+  "inspector.audioDelayMinusShort": {
+    "value": "-50",
+    "description": "Short button label for stepping audio delay down by 50ms"
+  },
+  "inspector.audioDelayPlusShort": {
+    "value": "+50",
+    "description": "Short button label for stepping audio delay up by 50ms"
   },
   "inspector.audioTrack": {
     "value": "Audio",
@@ -962,6 +1046,14 @@
   "inspector.duration": {
     "value": "Duration",
     "description": "Inspector media duration label"
+  },
+  "inspector.flipHShort": {
+    "value": "H",
+    "description": "Short toggle label for horizontal video flip in Inspector"
+  },
+  "inspector.flipVShort": {
+    "value": "V",
+    "description": "Short toggle label for vertical video flip in Inspector"
   },
   "inspector.hero": {
     "value": "Hero",
@@ -1027,6 +1119,10 @@
     "value": "Resolution",
     "description": "Media resolution row label"
   },
+  "inspector.rotate90Short": {
+    "value": "90°",
+    "description": "Short button label for 90-degree video rotation in Inspector"
+  },
   "inspector.sectionPickerLabel": {
     "value": "Inspector Section",
     "description": "Segmented picker accessibility label in inspector"
@@ -1074,6 +1170,10 @@
   "inspector.tabVideo": {
     "value": "Video",
     "description": "Cinema inspector Video tab"
+  },
+  "inspector.takeScreenshot": {
+    "value": "Take Screenshot",
+    "description": "Tooltip for Inspector take screenshot button"
   },
   "inspector.tiles": {
     "value": "Tiles",
@@ -1963,6 +2063,10 @@
     "value": "OK",
     "description": "Standard alert OK button"
   },
+  "playback.airplayRequiresAVFoundation": {
+    "value": "AirPlay requires AVFoundation playback and is unavailable while using libmpv.",
+    "description": "Tooltip explaining why AirPlay is disabled during libmpv playback"
+  },
   "playback.frameBack": {
     "value": "Previous Frame",
     "description": "Step backward one video frame"
@@ -2195,6 +2299,74 @@
     "value": "Core & Extension Plugins",
     "description": "Settings Plugins core and extension plugins section title"
   },
+  "podcasts.a11y.activeShowNotes": {
+    "value": "Show active episode notes",
+    "description": "Accessibility label for active episode show notes button"
+  },
+  "podcasts.a11y.deleteDownload": {
+    "value": "Delete downloaded episode",
+    "description": "Accessibility label for delete downloaded episode button"
+  },
+  "podcasts.a11y.downloadEpisode": {
+    "value": "Download episode",
+    "description": "Accessibility label for download episode button"
+  },
+  "podcasts.a11y.episodesList": {
+    "value": "Podcast episodes",
+    "description": "Accessibility label for podcast episodes list"
+  },
+  "podcasts.a11y.feedURL": {
+    "value": "Podcast RSS feed URL",
+    "description": "Accessibility label for podcast RSS feed URL input"
+  },
+  "podcasts.a11y.importOpml": {
+    "value": "Import OPML",
+    "description": "Accessibility label for import OPML button"
+  },
+  "podcasts.a11y.moreActions": {
+    "value": "More podcast actions",
+    "description": "Accessibility label for more podcast actions button"
+  },
+  "podcasts.a11y.playEpisode": {
+    "value": "Play episode",
+    "description": "Accessibility label for play episode button"
+  },
+  "podcasts.a11y.playPause": {
+    "value": "Play or pause podcast",
+    "description": "Accessibility label for podcast play/pause button"
+  },
+  "podcasts.a11y.searchEpisodes": {
+    "value": "Search episodes",
+    "description": "Accessibility label for search podcast episodes input"
+  },
+  "podcasts.a11y.showSpeed": {
+    "value": "Per-show playback speed",
+    "description": "Accessibility label for per-show podcast playback speed picker"
+  },
+  "podcasts.a11y.showsList": {
+    "value": "Subscribed podcast shows",
+    "description": "Accessibility label for subscribed podcast shows list"
+  },
+  "podcasts.a11y.skipBack15": {
+    "value": "Skip back 15 seconds",
+    "description": "Accessibility label for podcast skip back 15 seconds button"
+  },
+  "podcasts.a11y.skipForward30": {
+    "value": "Skip forward 30 seconds",
+    "description": "Accessibility label for podcast skip forward 30 seconds button"
+  },
+  "podcasts.a11y.subscribe": {
+    "value": "Subscribe to podcast feed",
+    "description": "Accessibility label for subscribe podcast button"
+  },
+  "podcasts.a11y.toggleShowNotes": {
+    "value": "Toggle show notes",
+    "description": "Accessibility label for toggle show notes button"
+  },
+  "podcasts.a11y.unsubscribe": {
+    "value": "Unsubscribe from show",
+    "description": "Accessibility label for unsubscribe podcast button"
+  },
   "podcasts.addFeed": {
     "value": "Add Feed",
     "description": "Open Add Podcast Feed sheet"
@@ -2207,6 +2379,14 @@
     "value": "Add Podcast Feed",
     "description": "Add Podcast Feed sheet heading"
   },
+  "podcasts.allowHttpFeeds": {
+    "value": "Allow unencrypted HTTP feeds",
+    "description": "Toggle allowing opt-in http:// podcast RSS/Atom feeds"
+  },
+  "podcasts.allowHttpFeedsDesc": {
+    "value": "Opt in to http:// RSS/Atom feeds when a podcast host does not support HTTPS.",
+    "description": "Description for opt-in HTTP podcast feeds toggle"
+  },
   "podcasts.backToShows": {
     "value": "Back to subscribed shows",
     "description": "Accessibility label for podcast back button"
@@ -2214,6 +2394,10 @@
   "podcasts.cancelDownload": {
     "value": "Cancel",
     "description": "Cancel active podcast download"
+  },
+  "podcasts.chapters": {
+    "value": "Chapters",
+    "description": "Podcast episode chapters heading"
   },
   "podcasts.copiedEpisodeLink": {
     "value": "Copied episode link.",
@@ -2394,6 +2578,10 @@
   "podcasts.markUnplayed": {
     "value": "Mark Unplayed",
     "description": "Mark podcast episode as unplayed"
+  },
+  "podcasts.noChapters": {
+    "value": "No chapters in this episode.",
+    "description": "Empty state when a podcast episode has no chapters"
   },
   "podcasts.noDownloadsYet": {
     "value": "No episodes downloaded yet",
@@ -2586,6 +2774,26 @@
   "podcasts.toggleShowNotes": {
     "value": "Toggle Show Notes",
     "description": "Context menu item for episode show notes"
+  },
+  "podcasts.tooltip.activeShowNotes": {
+    "value": "Active Episode Show Notes",
+    "description": "Tooltip for active episode show notes button"
+  },
+  "podcasts.tooltip.deleteDownload": {
+    "value": "Downloaded (click to delete)",
+    "description": "Tooltip for delete downloaded podcast episode button"
+  },
+  "podcasts.tooltip.downloadOffline": {
+    "value": "Download for offline playback",
+    "description": "Tooltip for download podcast episode button"
+  },
+  "podcasts.tooltip.openLocalXml": {
+    "value": "Open local RSS/Atom XML file",
+    "description": "Tooltip for open local podcast XML file button"
+  },
+  "podcasts.tooltip.playEpisode": {
+    "value": "Play episode",
+    "description": "Tooltip for play podcast episode button"
   },
   "podcasts.unsubscribe": {
     "value": "Unsubscribe",
@@ -2842,6 +3050,154 @@
   "screenshot.take": {
     "value": "Take Screenshot",
     "description": "Action label to capture a frame screenshot"
+  },
+  "settings.a11y.addHiddenFolder": {
+    "value": "Add hidden folder",
+    "description": "Accessibility label for add hidden folder button"
+  },
+  "settings.a11y.autoCheckUpdates": {
+    "value": "Automatically check for updates",
+    "description": "Accessibility label for auto check updates toggle"
+  },
+  "settings.a11y.autoNextEpisode": {
+    "value": "Auto-Next Episode",
+    "description": "Accessibility label for auto-next episode toggle"
+  },
+  "settings.a11y.autoPauseAudioFocus": {
+    "value": "Pause other sources when switching playback",
+    "description": "Accessibility label for auto-pause audio focus toggle"
+  },
+  "settings.a11y.checkForUpdates": {
+    "value": "Check for Updates",
+    "description": "Accessibility label for check for updates button"
+  },
+  "settings.a11y.chooseFavoritesFolder": {
+    "value": "Choose favorites folder",
+    "description": "Accessibility label for choose Wall favorites folder button"
+  },
+  "settings.a11y.clearCacheKeepPins": {
+    "value": "Clear ratings cache keeping user pins",
+    "description": "Accessibility label for clear ratings cache keeping pins button"
+  },
+  "settings.a11y.clearExpiredCache": {
+    "value": "Clear expired ratings cache",
+    "description": "Accessibility label for clear expired ratings cache button"
+  },
+  "settings.a11y.clearHistory": {
+    "value": "Clear watch history",
+    "description": "Accessibility label for clear watch history button"
+  },
+  "settings.a11y.closeToTray": {
+    "value": "Close window to system tray",
+    "description": "Accessibility label for close to tray toggle"
+  },
+  "settings.a11y.defaultVolume": {
+    "value": "Default Volume",
+    "description": "Accessibility label for default volume slider"
+  },
+  "settings.a11y.directorCooldown": {
+    "value": "Director cooldown seconds",
+    "description": "Accessibility label for Wall director cooldown input"
+  },
+  "settings.a11y.doubanCustomEndpoint": {
+    "value": "Custom Douban HTTPS endpoint",
+    "description": "Accessibility label for custom Douban HTTPS endpoint input"
+  },
+  "settings.a11y.doubanEnable": {
+    "value": "Enable opt-in Douban lookup",
+    "description": "Accessibility label for opt-in Douban lookup toggle"
+  },
+  "settings.a11y.doubanResetBreaker": {
+    "value": "Reset Douban circuit breaker",
+    "description": "Accessibility label for reset Douban circuit breaker button"
+  },
+  "settings.a11y.doubanShowInTitleBar": {
+    "value": "Show Douban pill in title bar",
+    "description": "Accessibility label for show Douban pill toggle"
+  },
+  "settings.a11y.doubanToken": {
+    "value": "Douban Bearer token",
+    "description": "Accessibility label for Douban Bearer token input"
+  },
+  "settings.a11y.fetchWallFeeds": {
+    "value": "Fetch Wall feeds now",
+    "description": "Accessibility label for fetch Wall feeds now button"
+  },
+  "settings.a11y.imdbAutoRefresh": {
+    "value": "Auto-refresh IMDb index weekly",
+    "description": "Accessibility label for weekly IMDb auto-refresh toggle"
+  },
+  "settings.a11y.imdbDownload": {
+    "value": "Download IMDb ratings dataset",
+    "description": "Accessibility label for download IMDb dataset button"
+  },
+  "settings.a11y.imdbImportGzip": {
+    "value": "Import IMDb ratings gzip file",
+    "description": "Accessibility label for import IMDb gzip file button"
+  },
+  "settings.a11y.interfaceLanguage": {
+    "value": "Interface language",
+    "description": "Accessibility label for interface language picker"
+  },
+  "settings.a11y.keepMiniOnTop": {
+    "value": "Keep Mini-Player always on top",
+    "description": "Accessibility label for keep mini-player on top toggle"
+  },
+  "settings.a11y.loopPlayback": {
+    "value": "Loop Playback",
+    "description": "Accessibility label for loop playback toggle"
+  },
+  "settings.a11y.pauseHistory": {
+    "value": "Pause watch history",
+    "description": "Accessibility label for pause watch history toggle"
+  },
+  "settings.a11y.playbackSpeed": {
+    "value": "Playback Speed",
+    "description": "Accessibility label for playback speed control"
+  },
+  "settings.a11y.resetTasteProfile": {
+    "value": "Reset taste profile",
+    "description": "Accessibility label for reset taste profile button"
+  },
+  "settings.a11y.revealSupportFolder": {
+    "value": "Reveal support folder in Explorer",
+    "description": "Accessibility label for reveal support folder button"
+  },
+  "settings.a11y.scheduleWallFeeds": {
+    "value": "Register scheduled daily Wall feed job",
+    "description": "Accessibility label for schedule Wall feeds button"
+  },
+  "settings.a11y.showTrayIcon": {
+    "value": "Show system tray icon",
+    "description": "Accessibility label for show system tray icon toggle"
+  },
+  "settings.a11y.singleClickPause": {
+    "value": "Single-click video to play or pause",
+    "description": "Accessibility label for single-click pause toggle"
+  },
+  "settings.a11y.tmdbApiKey": {
+    "value": "TMDb API key or Bearer token",
+    "description": "Accessibility label for TMDb API key input"
+  },
+  "settings.a11y.tmdbLanguage": {
+    "value": "TMDb metadata language",
+    "description": "Accessibility label for TMDb language picker"
+  },
+  "settings.a11y.trayAnimationStyle": {
+    "value": "Tray icon animation style",
+    "description": "Accessibility label for tray icon animation picker"
+  },
+  "settings.a11y.unscheduleWallFeeds": {
+    "value": "Remove scheduled Wall feed job",
+    "description": "Accessibility label for unschedule Wall feeds button"
+  },
+  "settings.a11y.wallAudioCrossfade": {
+    "value": "Audio crossfade",
+    "description": "Accessibility label for Wall audio crossfade toggle"
+  },
+  "settings.a11y.wallPreCue": {
+    "value": "Pre-cue highlights",
+    "description": "Accessibility label for Wall pre-cue highlights toggle"
   },
   "settings.addHiddenFolder": {
     "value": "Add Folder…",
@@ -3891,6 +4247,42 @@
     "value": "Rate limited by TMDb",
     "description": "Status when TMDb returns 429"
   },
+  "settings.toolsHealthAvailable": {
+    "value": "Available",
+    "description": "Status badge when a companion tool is installed and ready"
+  },
+  "settings.toolsHealthCef": {
+    "value": "CEF Runtime",
+    "description": "Companion tool row label for CEF runtime"
+  },
+  "settings.toolsHealthFfmpeg": {
+    "value": "ffmpeg",
+    "description": "Companion tool row label for ffmpeg"
+  },
+  "settings.toolsHealthImdb": {
+    "value": "IMDb Ratings Index",
+    "description": "Companion tool row label for local IMDb ratings index"
+  },
+  "settings.toolsHealthLibmpv": {
+    "value": "libmpv",
+    "description": "Companion tool row label for libmpv"
+  },
+  "settings.toolsHealthMissing": {
+    "value": "Not Found",
+    "description": "Status badge when a companion tool is missing"
+  },
+  "settings.toolsHealthRefresh": {
+    "value": "Recheck",
+    "description": "Button to re-probe companion tool availability"
+  },
+  "settings.toolsHealthTitle": {
+    "value": "Companion Tools",
+    "description": "Section title for companion tools health card in Settings"
+  },
+  "settings.toolsHealthYtDlp": {
+    "value": "yt-dlp",
+    "description": "Companion tool row label for yt-dlp"
+  },
   "settings.trayAnimation.buildEcho": {
     "value": "Build & Echo",
     "description": "Tray icon playback animation style option: Build & Echo"
@@ -3950,6 +4342,14 @@
   "settings.watchProviderRegionA11y": {
     "value": "TMDb Watch Provider Region",
     "description": "Accessibility label for watch provider region"
+  },
+  "settings.webChannelBackgroundAudio": {
+    "value": "Allow background audio for video channels",
+    "description": "Toggle label allowing video web channels to continue playing audio in the background"
+  },
+  "settings.webChannelBackgroundAudioDesc": {
+    "value": "Keep audio playing when switching away from a video web channel or hiding the window.",
+    "description": "Description for WebChannel background audio toggle"
   },
   "settings.webChannelsDisabledBanner": {
     "value": "Web Channels are turned off. All active sessions were released; logins, order, and per-channel settings are preserved.",
@@ -4310,6 +4710,10 @@
   "shortcuts.showDialog": {
     "value": "Show Keyboard Shortcuts",
     "description": "Shortcuts row for Ctrl+/"
+  },
+  "shortcuts.subtitleDelay": {
+    "value": "Adjust Subtitle Delay (−0.1s / +0.1s)",
+    "description": "Keyboard shortcut row for G/H subtitle delay adjustment"
   },
   "shortcuts.title": {
     "value": "Keyboard Shortcuts",
@@ -5746,6 +6150,162 @@
   "wall.startFirstPeak": {
     "value": "Start at First Peak",
     "description": "Toggle to start TubeWall playback at the first heat peak"
+  },
+  "wall.status.bookmarkFailedFormat": {
+    "value": "Bookmark failed: %@",
+    "description": "Wall toast when bookmarking a moment fails"
+  },
+  "wall.status.bookmarkedMomentFormat": {
+    "value": "Bookmarked moment at %@",
+    "description": "Wall toast when a moment is bookmarked"
+  },
+  "wall.status.collectionFailedFormat": {
+    "value": "Collection failed: %@",
+    "description": "Wall toast when updating a collection fails"
+  },
+  "wall.status.favoriteFailedFormat": {
+    "value": "Favorite failed: %@",
+    "description": "Wall toast when favoriting a tile fails"
+  },
+  "wall.status.feedFetchFinishedFormat": {
+    "value": "Feed fetch finished (%d/%d offline feeds succeeded)",
+    "description": "Wall toast summarizing offline feed fetch completion"
+  },
+  "wall.status.feedSaveFailedFormat": {
+    "value": "Failed to save feeds: %@",
+    "description": "Wall toast when saving feeds configuration fails"
+  },
+  "wall.status.feedSaved": {
+    "value": "Saved feed configuration",
+    "description": "Wall toast when feed configuration is saved"
+  },
+  "wall.status.fetchingFeedsFormat": {
+    "value": "Fetching %d feed(s)…",
+    "description": "Wall toast while fetching offline feeds"
+  },
+  "wall.status.ffmpegNotFound": {
+    "value": "ffmpeg not found in /opt/homebrew/bin/ffmpeg or /usr/local/bin/ffmpeg",
+    "description": "Wall toast when ffmpeg is unavailable for highlight trimming"
+  },
+  "wall.status.invalidFeedFormat": {
+    "value": "Invalid feed '%@': %@",
+    "description": "Wall toast when a feed definition is invalid"
+  },
+  "wall.status.launchAgentLoadFailedFormat": {
+    "value": "Failed to load LaunchAgent (launchctl exit %d)",
+    "description": "Wall toast when loading the feed schedule LaunchAgent fails"
+  },
+  "wall.status.launchAgentRecoveryFailedFormat": {
+    "value": "Failed to load LaunchAgent (exit %d) and recovery failed (exit %d); schedule disabled",
+    "description": "Wall toast when LaunchAgent load and recovery both fail"
+  },
+  "wall.status.launchAgentRemoveFailedFormat": {
+    "value": "Failed to remove LaunchAgent: %@",
+    "description": "Wall toast when removing the LaunchAgent plist fails"
+  },
+  "wall.status.launchAgentScheduledFormat": {
+    "value": "LaunchAgent scheduled for %@",
+    "description": "Wall toast confirming LaunchAgent schedule time"
+  },
+  "wall.status.launchAgentUnloadFailedFormat": {
+    "value": "Failed to unload LaunchAgent (launchctl exit %d)",
+    "description": "Wall toast when unloading the LaunchAgent fails"
+  },
+  "wall.status.launchAgentWriteFailedFormat": {
+    "value": "Failed to write LaunchAgent: %@",
+    "description": "Wall toast when writing the LaunchAgent plist fails"
+  },
+  "wall.status.moveToTrashFailedFormat": {
+    "value": "Move to Trash failed: %@",
+    "description": "Wall toast when moving a tile to Trash fails"
+  },
+  "wall.status.needTwoTilesToRandomize": {
+    "value": "Need at least 2 tiles to randomize",
+    "description": "Wall toast when randomizing with fewer than 2 tiles"
+  },
+  "wall.status.noActiveTileToSeek": {
+    "value": "No active tile to seek",
+    "description": "Wall toast when seeking with no active tile"
+  },
+  "wall.status.noEnabledOfflineFeeds": {
+    "value": "No enabled offline feeds to fetch",
+    "description": "Wall toast when fetching with no enabled offline feeds"
+  },
+  "wall.status.noHeatmapPeaks": {
+    "value": "No heatmap peaks loaded for current tile",
+    "description": "Wall toast when heatmap peaks are unavailable for active tile"
+  },
+  "wall.status.randomizedTileOrder": {
+    "value": "Randomized tile order",
+    "description": "Wall toast after randomizing tile order"
+  },
+  "wall.status.removedFromFavorites": {
+    "value": "Removed from Favorites",
+    "description": "Wall toast when a tile is removed from Favorites"
+  },
+  "wall.status.restoredFileFormat": {
+    "value": "Restored %@",
+    "description": "Wall toast when undoing Trash restores a file"
+  },
+  "wall.status.savedHighlightClipFormat": {
+    "value": "Saved highlight clip: %@",
+    "description": "Wall toast after saving a trimmed highlight clip"
+  },
+  "wall.status.savedToFavoritesClone": {
+    "value": "Saved to Favorites (APFS Clone)",
+    "description": "Wall toast after APFS-cloning a file into Favorites"
+  },
+  "wall.status.scheduleInvalidQueryFormat": {
+    "value": "Cannot enable schedule: invalid query in '%@'",
+    "description": "Wall toast when feed schedule is blocked by an invalid query"
+  },
+  "wall.status.scheduledFeedsDisabled": {
+    "value": "Scheduled feeds disabled",
+    "description": "Wall toast when scheduled feed fetching is disabled"
+  },
+  "wall.status.streamCloneUnsupported": {
+    "value": "Stream URLs cannot be cloned offline yet",
+    "description": "Wall toast when attempting to clone a stream URL into Favorites"
+  },
+  "wall.status.trimFailedExitFormat": {
+    "value": "Trim failed (ffmpeg exit %d)%@",
+    "description": "Wall toast when ffmpeg highlight trim exits non-zero"
+  },
+  "wall.status.trimFailedFormat": {
+    "value": "Trim failed: %@",
+    "description": "Wall toast when highlight trimming fails"
+  },
+  "wall.status.trimRequiresLocalFile": {
+    "value": "Trim requires a local file",
+    "description": "Wall toast when attempting to trim a non-local stream"
+  },
+  "wall.status.trimTimedOut": {
+    "value": "Trim timed out",
+    "description": "Wall toast when ffmpeg highlight trim times out"
+  },
+  "wall.status.trimmingHighlight": {
+    "value": "Trimming highlight clip…",
+    "description": "Wall toast while ffmpeg trims a highlight clip"
+  },
+  "wall.status.undoFailedFormat": {
+    "value": "Undo failed: %@",
+    "description": "Wall toast when undoing a Trash action fails"
+  },
+  "wall.status.updateFailedFormat": {
+    "value": "Update failed: %@",
+    "description": "Wall toast when updating Super Favorite fails"
+  },
+  "wall.status.updatedCollectionFormat": {
+    "value": "Updated collection: %@",
+    "description": "Wall toast when a collection is updated"
+  },
+  "wall.status.updatedSuperFavorite": {
+    "value": "Updated Super Favorite",
+    "description": "Wall toast when Super Favorite status changes"
+  },
+  "wall.status.ytDlpNotInstalled": {
+    "value": "yt-dlp not installed; add feeds or install yt-dlp via Homebrew",
+    "description": "Wall toast when yt-dlp is not installed for feed fetching"
   },
   "wall.storesSummaryFormat": {
     "value": "{0} feeds · {1} taste signals · {2} favorites",

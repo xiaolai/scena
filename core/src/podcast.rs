@@ -16,6 +16,20 @@ pub use crate::podcast_xiaoyuzhou::{
 use crate::{reject_forbidden_xml_directives, validated_https_url, CoreError};
 
 pub const MAX_FEED_BYTES: usize = 5 * 1024 * 1024;
+const MAX_CHAPTERS_PER_EPISODE: usize = 500;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PodcastChapter {
+    pub start: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_seconds: Option<f64>,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub href: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +51,16 @@ pub struct PodcastEpisode {
     pub show_notes: Option<String>,
     #[serde(rename = "linkURL")]
     pub link_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chapters: Option<Vec<PodcastChapter>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        rename = "chaptersURL"
+    )]
+    pub chapters_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chapters_type: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -76,6 +100,9 @@ struct DraftEpisode {
     audio_url: String,
     artwork_url: Option<String>,
     link_url: Option<String>,
+    chapters: Vec<PodcastChapter>,
+    chapters_url: Option<String>,
+    chapters_type: Option<String>,
 }
 
 #[derive(Default)]
@@ -86,6 +113,7 @@ struct FeedState {
     in_channel: bool,
     in_atom_feed: bool,
     in_item: bool,
+    in_psc_chapters: bool,
     item_depth: usize,
     in_image: bool,
     in_author: bool,
@@ -102,7 +130,7 @@ struct FeedState {
 
 impl FeedState {
     fn handle_start(&mut self, e: &BytesStart<'_>, is_empty: bool) -> Result<(), CoreError> {
-        let name = String::from_utf8_lossy(e.name().as_ref()).to_ascii_lowercase();
+        let name = e.name().as_ref().to_ascii_lowercase();
         if !is_empty {
             self.open_stack.push(name.clone());
             self.cur_text.clear();
@@ -133,20 +161,34 @@ impl FeedState {
         if self.in_item {
             if self.item_depth == 0 {
                 if name == "enclosure" {
-                    if let Some(u) = attr_value(e, b"url")? {
+                    if let Some(u) = attr_value(e, "url")? {
                         if let Some(valid) = allowed_media_url(&u, self.allow_local_file_urls) {
                             self.cur_item.audio_url = valid;
                         }
                     }
                 } else if name == "itunes:image" {
-                    if let Some(href) = attr_value(e, b"href")? {
+                    if let Some(href) = attr_value(e, "href")? {
                         if let Some(valid) = allowed_media_url(&href, self.allow_local_file_urls) {
                             self.cur_item.artwork_url = Some(valid);
                         }
                     }
+                } else if name == "psc:chapters" {
+                    if !is_empty {
+                        self.in_psc_chapters = true;
+                    }
+                } else if name == "podcast:chapters" {
+                    if let Some(raw_url) = attr_value(e, "url")? {
+                        if let Some(valid) = allowed_media_url(&raw_url, self.allow_local_file_urls)
+                        {
+                            self.cur_item.chapters_url = Some(valid);
+                            self.cur_item.chapters_type = attr_value(e, "type")?
+                                .map(|s| s.trim().to_string())
+                                .filter(|s| !s.is_empty());
+                        }
+                    }
                 } else if self.in_atom_feed && name == "link" {
-                    let rel = attr_value(e, b"rel")?.unwrap_or_else(|| "alternate".to_string());
-                    if let Some(href) = attr_value(e, b"href")? {
+                    let rel = attr_value(e, "rel")?.unwrap_or_else(|| "alternate".to_string());
+                    if let Some(href) = attr_value(e, "href")? {
                         if rel.eq_ignore_ascii_case("enclosure") {
                             if let Some(valid) =
                                 allowed_media_url(&href, self.allow_local_file_urls)
@@ -159,6 +201,31 @@ impl FeedState {
                             self.cur_item.link_url =
                                 allowed_media_url(&href, self.allow_local_file_urls);
                         }
+                    }
+                }
+            } else if self.item_depth == 1
+                && self.in_psc_chapters
+                && name == "psc:chapter"
+                && self.cur_item.chapters.len() < MAX_CHAPTERS_PER_EPISODE
+            {
+                if let Some(raw_start) = attr_value(e, "start")? {
+                    let start = raw_start.trim().to_string();
+                    if !start.is_empty() {
+                        let start_seconds = parse_duration(&start);
+                        let title = attr_value(e, "title")?
+                            .map(|s| s.trim().to_string())
+                            .unwrap_or_default();
+                        let href = attr_value(e, "href")?
+                            .and_then(|u| allowed_media_url(&u, self.allow_local_file_urls));
+                        let image = attr_value(e, "image")?
+                            .and_then(|u| allowed_media_url(&u, self.allow_local_file_urls));
+                        self.cur_item.chapters.push(PodcastChapter {
+                            start,
+                            start_seconds,
+                            title,
+                            href,
+                            image,
+                        });
                     }
                 }
             }
@@ -174,15 +241,15 @@ impl FeedState {
                 self.in_author = true;
             }
         } else if name == "itunes:image" {
-            if let Some(href) = attr_value(e, b"href")? {
+            if let Some(href) = attr_value(e, "href")? {
                 if let Some(valid) = allowed_media_url(&href, self.allow_local_file_urls) {
                     self.show_artwork = Some(valid);
                 }
             }
         } else if self.in_atom_feed && name == "link" {
-            let rel = attr_value(e, b"rel")?.unwrap_or_else(|| "alternate".to_string());
+            let rel = attr_value(e, "rel")?.unwrap_or_else(|| "alternate".to_string());
             if rel.eq_ignore_ascii_case("alternate") && self.show_website.is_none() {
-                if let Some(href) = attr_value(e, b"href")? {
+                if let Some(href) = attr_value(e, "href")? {
                     self.show_website = validated_https_url(&href).map(|u| u.to_string());
                 }
             }
@@ -190,8 +257,8 @@ impl FeedState {
         Ok(())
     }
 
-    fn handle_end(&mut self, name_raw: &[u8]) {
-        let name = String::from_utf8_lossy(name_raw).to_ascii_lowercase();
+    fn handle_end(&mut self, name_raw: &str) {
+        let name = name_raw.to_ascii_lowercase();
         if self.open_stack.last().map(String::as_str) == Some(name.as_str()) {
             self.open_stack.pop();
         }
@@ -207,6 +274,7 @@ impl FeedState {
                 self.cur_item = DraftEpisode::default();
             }
             self.in_item = false;
+            self.in_psc_chapters = false;
             self.cur_text.clear();
             return;
         }
@@ -251,6 +319,9 @@ impl FeedState {
                     "link" if self.cur_item.link_url.is_none() && !self.in_atom_feed => {
                         self.cur_item.link_url =
                             allowed_media_url(&trimmed, self.allow_local_file_urls);
+                    }
+                    "psc:chapters" => {
+                        self.in_psc_chapters = false;
                     }
                     _ => {}
                 }
@@ -347,12 +418,14 @@ pub fn parse_feed(
             Ok(Event::Start(e)) => st.handle_start(&e, false)?,
             Ok(Event::Empty(e)) => st.handle_start(&e, true)?,
             Ok(Event::Text(t)) => {
-                if let Ok(s) = t.unescape() {
-                    st.cur_text.push_str(&s);
-                }
+                st.cur_text
+                    .push_str(&t.xml_content(quick_xml::XmlVersion::Implicit1_0));
+            }
+            Ok(Event::GeneralRef(r)) => {
+                crate::append_xml_general_ref(&mut st.cur_text, &r);
             }
             Ok(Event::CData(c)) => {
-                st.cur_text.push_str(&String::from_utf8_lossy(c.as_ref()));
+                st.cur_text.push_str(c.as_ref());
             }
             Ok(Event::End(e)) => st.handle_end(e.name().as_ref()),
             Ok(Event::DocType(_)) => {
@@ -447,6 +520,13 @@ pub fn parse_feed(
             artwork_url: draft.artwork_url.or_else(|| st.show_artwork.clone()),
             show_notes,
             link_url: draft.link_url,
+            chapters: if draft.chapters.is_empty() {
+                None
+            } else {
+                Some(draft.chapters)
+            },
+            chapters_url: draft.chapters_url,
+            chapters_type: draft.chapters_type,
         });
     }
 
@@ -469,18 +549,20 @@ pub fn parse_feed(
     })
 }
 
-pub(crate) fn attr_value(e: &BytesStart<'_>, key: &[u8]) -> Result<Option<String>, CoreError> {
+pub(crate) fn attr_value(e: &BytesStart<'_>, key: &str) -> Result<Option<String>, CoreError> {
     for attr_res in e.attributes() {
         let attr = attr_res.map_err(|err| {
             CoreError::new("malformedXML", format!("Malformed XML attribute: {err}."))
         })?;
         if attr.key.as_ref().eq_ignore_ascii_case(key) {
-            let val = attr.unescape_value().map_err(|err| {
-                CoreError::new(
-                    "malformedXML",
-                    format!("Invalid XML attribute value: {err}."),
-                )
-            })?;
+            let val = attr
+                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .map_err(|err| {
+                    CoreError::new(
+                        "malformedXML",
+                        format!("Invalid XML attribute value: {err}."),
+                    )
+                })?;
             return Ok(Some(val.into_owned()));
         }
     }
@@ -549,5 +631,62 @@ mod tests {
             Some("2026-12-28T14:30:15Z".to_string())
         );
         assert_eq!(parse_date("Mon, 28 Dec 2026 25:05:00 +0000"), None);
+    }
+
+    #[test]
+    fn parses_podlove_and_podcasting20_chapters_safely() {
+        let xml = r#"<rss version="2.0" xmlns:psc="http://podlove.org/simple-chapters" xmlns:podcast="https://podcastindex.org/namespace/1.0">
+            <channel>
+                <title>Chapters Show</title>
+                <item>
+                    <guid>ep-ch</guid>
+                    <title>With Chapters</title>
+                    <enclosure url="https://cdn.example.com/ep.mp3" type="audio/mpeg" />
+                    <podcast:chapters url="https://cdn.example.com/ep.chapters.json" type="application/json+chapters" />
+                    <psc:chapters version="1.2">
+                        <psc:chapter start="00:00:00.000" title="Intro" href="https://example.com/intro" image="http://insecure.example.com/bad.jpg" />
+                        <psc:chapter start="00:02:30" title="Deep Dive" image="https://cdn.example.com/ch2.png"></psc:chapter>
+                    </psc:chapters>
+                </item>
+                <item>
+                    <guid>ep-plain</guid>
+                    <title>Plain</title>
+                    <enclosure url="https://cdn.example.com/plain.mp3" type="audio/mpeg" />
+                    <podcast:chapters url="http://insecure.example.com/ch.json" type="application/json+chapters" />
+                </item>
+            </channel>
+        </rss>"#;
+        let show = parse_feed(xml.as_bytes(), "https://example.com/feed.xml", false).unwrap();
+        assert_eq!(show.episodes.len(), 2);
+
+        let ch_ep = show.episodes.iter().find(|e| e.guid == "ep-ch").unwrap();
+        assert_eq!(
+            ch_ep.chapters_url.as_deref(),
+            Some("https://cdn.example.com/ep.chapters.json")
+        );
+        assert_eq!(
+            ch_ep.chapters_type.as_deref(),
+            Some("application/json+chapters")
+        );
+        let chapters = ch_ep.chapters.as_ref().expect("chapters present");
+        assert_eq!(chapters.len(), 2);
+        assert_eq!(chapters[0].start, "00:00:00.000");
+        assert_eq!(chapters[0].start_seconds, Some(0.0));
+        assert_eq!(chapters[0].title, "Intro");
+        assert_eq!(
+            chapters[0].href.as_deref(),
+            Some("https://example.com/intro")
+        );
+        assert!(chapters[0].image.is_none());
+        assert_eq!(chapters[1].start_seconds, Some(150.0));
+        assert_eq!(
+            chapters[1].image.as_deref(),
+            Some("https://cdn.example.com/ch2.png")
+        );
+
+        let plain = show.episodes.iter().find(|e| e.guid == "ep-plain").unwrap();
+        assert!(plain.chapters.is_none());
+        assert!(plain.chapters_url.is_none());
+        assert!(plain.chapters_type.is_none());
     }
 }

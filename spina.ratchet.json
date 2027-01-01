@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "store_files": {
+    "apps/apple/Sources/LibraryPlugin/LibraryStore.swift": 504,
+    "apps/apple/Sources/PodcastsPlugin/PodcastStore.swift": 529
+  },
+  "store_aggregates": {},
+  "go_files": {}
+}

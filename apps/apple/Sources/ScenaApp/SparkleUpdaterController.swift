@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import RatingsCore
 import Sparkle
 
 /// Validated Sparkle feed configuration extracted from the app bundle Info.plist.
@@ -183,5 +184,23 @@ public final class SparkleUpdaterController: NSObject, SPUUpdaterDelegate, SPUSt
 
     public func updaterWillRelaunchApplication(_ updater: SPUUpdater) {
         ScenaAppDelegate.cancelQuitProtectionArm()
+    }
+
+    public static func isNewerVersion(_ candidate: String, than current: String) -> Bool {
+        guard let bridge = ScenaCoreBridge.shared,
+              let order = try? bridge.compareSemver(lhs: candidate, rhs: current) else {
+            return false
+        }
+        return order > 0
+    }
+
+    public static func validatedReleasePageURL(_ rawURL: String) -> URL? {
+        guard let bridge = ScenaCoreBridge.shared,
+              let res = try? bridge.validateReleaseURL(rawURL),
+              res.valid,
+              let normalized = res.normalizedURL else {
+            return nil
+        }
+        return URL(string: normalized)
     }
 }

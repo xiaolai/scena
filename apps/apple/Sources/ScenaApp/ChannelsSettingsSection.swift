@@ -96,6 +96,20 @@ extension SettingsView {
                             set: { app.preferDarkThemeOnWebChannels = $0 }
                         )
                     )
+                    Toggle(
+                        isOn: Binding(
+                            get: { app.allowBackgroundVideoAudio },
+                            set: { app.allowBackgroundVideoAudio = $0 }
+                        )
+                    ) {
+                        VStack(alignment: .leading, spacing: ScenaTokens.Space.badgePadV) {
+                            Text(ScenaLocalized.settingsWebChannelBackgroundAudio)
+                            Text(ScenaLocalized.settingsWebChannelBackgroundAudioDesc)
+                                .font(.system(size: ScenaTokens.FontSize.caption))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     if app.hasLegacyChannelProfiles {
                         Label(ScenaLocalized.settingsLegacyProfilesNotice, systemImage: "info.circle")
                             .font(.system(size: ScenaTokens.FontSize.caption))

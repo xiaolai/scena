@@ -370,6 +370,8 @@ public sealed partial class CinemaStageViewModel
         if (anyEmbedded)
         {
             _services.CinemaPlayer.ApplyEmbeddedSubtitleStyle(SubtitleStyle);
+            if (priSid > 0) _services.CinemaPlayer.SetSubtitleDelay(PrimarySubOffsetSeconds);
+            if (secSid > 0) _services.CinemaPlayer.SetSecondarySubtitleDelay(SecondarySubOffsetSeconds);
         }
     }
 

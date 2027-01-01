@@ -80,6 +80,14 @@ public enum CLIRunner {
         if let subcommandExit = handleSubcommandIfRequested(args: args, wantsJSON: wantsJSON) {
             return subcommandExit
         }
+        if let diagnosticsExit = CLIDiagnosticsRunner.handleIfRequested(
+            args: args,
+            wantsJSON: wantsJSON,
+            makeManager: { makeBootstrapPluginManager() },
+            architecture: currentArch()
+        ) {
+            return diagnosticsExit
+        }
         if let ratingsExit = CLIRatingsRunner.handleIfRequested(args: args, wantsJSON: wantsJSON) {
             return ratingsExit
         }
@@ -698,6 +706,8 @@ public enum CLIRunner {
           --remove-plugin <id> [--json]
                                     Remove an external plugin or user web channel safely
           --doctor [--json]         Print playback backend & plugin diagnostics
+          diagnostics export [--out <path>] [--json]
+                                    Export redacted diagnostics bundle with companion tool health
           --library-scan <dir> [--json]
                                     Scan media filenames, .nfo metadata, and sidecars headlessly
           --ratings <title> [--year <y>] [--type movie|tv] [--imdb-id <tt...>] [--json]

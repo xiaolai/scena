@@ -5,6 +5,7 @@
 pub mod spina_defaults;
 
 pub mod audio_dsp;
+pub mod bandwidth;
 pub mod channels_state;
 pub mod cli;
 pub mod deeplink;
@@ -33,6 +34,7 @@ pub mod ratings_http;
 pub mod ratings_match;
 pub mod subtitle;
 mod subtitle_decode;
+pub mod update_policy;
 pub mod wall;
 mod wall_feeds;
 mod wall_stores;
@@ -132,6 +134,21 @@ pub(crate) fn decode_xml_to_utf8(data: &[u8]) -> Result<std::borrow::Cow<'_, str
     let s = std::str::from_utf8(slice)
         .map_err(|_| CoreError::new("malformedXML", "XML payload is not valid UTF-8 or UTF-16."))?;
     Ok(std::borrow::Cow::Borrowed(s))
+}
+
+pub(crate) fn append_xml_general_ref(out: &mut String, r: &quick_xml::events::BytesRef<'_>) {
+    if let Ok(Some(ch)) = r.resolve_char_ref() {
+        out.push(ch);
+        return;
+    }
+    match r.as_ref() {
+        "amp" => out.push('&'),
+        "lt" => out.push('<'),
+        "gt" => out.push('>'),
+        "quot" => out.push('"'),
+        "apos" => out.push('\''),
+        _ => {}
+    }
 }
 
 pub(crate) fn decode_utf32_bytes(bytes: &[u8], little_endian: bool) -> Option<String> {

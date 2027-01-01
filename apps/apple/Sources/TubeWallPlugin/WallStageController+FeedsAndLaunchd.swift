@@ -18,7 +18,7 @@ extension WallStageController {
         do {
             try feedConfigStore.save(feedsDoc)
         } catch {
-            showStatus("Failed to save feeds: \(error.localizedDescription)")
+            showStatus(ScenaLocalized.wallStatusFeedSaveFailed(error.localizedDescription))
             return
         }
         if feedsDoc.scheduleEnabled {
@@ -46,12 +46,12 @@ extension WallStageController {
                     targetDoc: feedsDoc,
                     previousDoc: previousDoc,
                     shouldRebootstrapPreviousOnFailure: previousDoc.scheduleEnabled,
-                    showSuccessMessage: "Saved feed configuration"
+                    showSuccessMessage: ScenaLocalized.wallStatusFeedSaved
                 )
                 return
             }
         }
-        showStatus("Saved feed configuration")
+        showStatus(ScenaLocalized.wallStatusFeedSaved)
     }
 
     public func addFeed(name: String = "New Topic Bucket", queryOrURL: String = "", tags: [String] = []) {
@@ -74,7 +74,7 @@ extension WallStageController {
                 do {
                     _ = try LaunchdPlistGenerator.validateQueryOrURL(feed.queryOrURL)
                 } catch {
-                    showStatus("Invalid feed '\(feed.name)': \(error.localizedDescription)")
+                    showStatus(ScenaLocalized.wallStatusInvalidFeed(feed.name, error.localizedDescription))
                     return
                 }
             }
@@ -85,7 +85,7 @@ extension WallStageController {
             try feedConfigStore.save(feedsDoc)
         } catch {
             feedsDoc = previousDoc
-            showStatus("Failed to save feeds: \(error.localizedDescription)")
+            showStatus(ScenaLocalized.wallStatusFeedSaveFailed(error.localizedDescription))
             return
         }
         if launchctlRunner != nil || !allowLaunchctl {
@@ -184,7 +184,7 @@ extension WallStageController {
             let offlineEnabled = targetDoc.feeds.filter { $0.enabled && $0.deliveryMode == .offlineNightly }
             for feed in offlineEnabled {
                 if (try? LaunchdPlistGenerator.validateQueryOrURL(feed.queryOrURL)) == nil {
-                    return (.failedRolledBack, "Cannot enable schedule: invalid query in '\(feed.name)'")
+                    return (.failedRolledBack, ScenaLocalized.wallStatusScheduleInvalidQuery(feed.name))
                 }
             }
             let xml = LaunchdPlistGenerator.generatePlistXML(
@@ -216,27 +216,27 @@ extension WallStageController {
                         try? fm.removeItem(at: plistURL)
                     }
                     if recoveryFailed {
-                        return (.failedUnloaded, "Failed to load LaunchAgent (exit \(bootstrapStatus)) and recovery failed (exit \(recoveryStatus)); schedule disabled")
+                        return (.failedUnloaded, ScenaLocalized.wallStatusLaunchAgentRecoveryFailed(bootstrapStatus, recoveryStatus))
                     }
-                    return (.failedRolledBack, "Failed to load LaunchAgent (launchctl exit \(bootstrapStatus))")
+                    return (.failedRolledBack, ScenaLocalized.wallStatusLaunchAgentLoadFailed(bootstrapStatus))
                 }
-                return (.succeeded, "LaunchAgent scheduled for \(String(format: "%02d:%02d", targetDoc.scheduleHour, targetDoc.scheduleMinute))")
+                return (.succeeded, ScenaLocalized.wallStatusLaunchAgentScheduled(String(format: "%02d:%02d", targetDoc.scheduleHour, targetDoc.scheduleMinute)))
             } catch {
-                return (.failedRolledBack, "Failed to write LaunchAgent: \(error.localizedDescription)")
+                return (.failedRolledBack, ScenaLocalized.wallStatusLaunchAgentWriteFailed(error.localizedDescription))
             }
         } else {
             let bootoutStatus = runLaunchctl(arguments: ["bootout", serviceTarget])
             if bootoutStatus != 0 && bootoutStatus != 3 && bootoutStatus != 113 {
-                return (.failedRolledBack, "Failed to unload LaunchAgent (launchctl exit \(bootoutStatus))")
+                return (.failedRolledBack, ScenaLocalized.wallStatusLaunchAgentUnloadFailed(bootoutStatus))
             }
             if fm.fileExists(atPath: plistURL.path) {
                 do {
                     try fm.removeItem(at: plistURL)
                 } catch {
-                    return (.failedRolledBack, "Failed to remove LaunchAgent: \(error.localizedDescription)")
+                    return (.failedRolledBack, ScenaLocalized.wallStatusLaunchAgentRemoveFailed(error.localizedDescription))
                 }
             }
-            return (.succeeded, "Scheduled feeds disabled")
+            return (.succeeded, ScenaLocalized.wallStatusScheduledFeedsDisabled)
         }
     }
 
@@ -257,7 +257,7 @@ extension WallStageController {
             for feed in offlineEnabled {
                 if (try? LaunchdPlistGenerator.validateQueryOrURL(feed.queryOrURL)) == nil {
                     if showFeedback {
-                        showStatus("Cannot enable schedule: invalid query in '\(feed.name)'")
+                        showStatus(ScenaLocalized.wallStatusScheduleInvalidQuery(feed.name))
                     }
                     return .failedRolledBack
                 }
@@ -304,20 +304,20 @@ extension WallStageController {
                     }
                     if showFeedback {
                         if recoveryFailed {
-                            showStatus("Failed to load LaunchAgent (exit \(bootstrapStatus)) and recovery failed (exit \(recoveryStatus)); schedule disabled")
+                            showStatus(ScenaLocalized.wallStatusLaunchAgentRecoveryFailed(bootstrapStatus, recoveryStatus))
                         } else {
-                            showStatus("Failed to load LaunchAgent (launchctl exit \(bootstrapStatus))")
+                            showStatus(ScenaLocalized.wallStatusLaunchAgentLoadFailed(bootstrapStatus))
                         }
                     }
                     return recoveryFailed ? .failedUnloaded : .failedRolledBack
                 }
                 if showFeedback {
-                    showStatus("LaunchAgent scheduled for \(String(format: "%02d:%02d", feedsDoc.scheduleHour, feedsDoc.scheduleMinute))")
+                    showStatus(ScenaLocalized.wallStatusLaunchAgentScheduled(String(format: "%02d:%02d", feedsDoc.scheduleHour, feedsDoc.scheduleMinute)))
                 }
                 return .succeeded
             } catch {
                 if showFeedback {
-                    showStatus("Failed to write LaunchAgent: \(error.localizedDescription)")
+                    showStatus(ScenaLocalized.wallStatusLaunchAgentWriteFailed(error.localizedDescription))
                 }
                 return .failedRolledBack
             }
@@ -331,7 +331,7 @@ extension WallStageController {
             // launchctl returns 3 (ESRCH) or 113 when the service is already unloaded.
             if bootoutStatus != 0 && bootoutStatus != 3 && bootoutStatus != 113 {
                 if showFeedback {
-                    showStatus("Failed to unload LaunchAgent (launchctl exit \(bootoutStatus))")
+                    showStatus(ScenaLocalized.wallStatusLaunchAgentUnloadFailed(bootoutStatus))
                 }
                 return .failedRolledBack
             }
@@ -340,13 +340,13 @@ extension WallStageController {
                     try fm.removeItem(at: plistURL)
                 } catch {
                     if showFeedback {
-                        showStatus("Failed to remove LaunchAgent: \(error.localizedDescription)")
+                        showStatus(ScenaLocalized.wallStatusLaunchAgentRemoveFailed(error.localizedDescription))
                     }
                     return .failedRolledBack
                 }
             }
             if showFeedback {
-                showStatus("Scheduled feeds disabled")
+                showStatus(ScenaLocalized.wallStatusScheduledFeedsDisabled)
             }
             return .succeeded
         }
@@ -364,8 +364,8 @@ extension WallStageController {
     public func fetchFeedsNow() {
         let enabledFeeds = feedsDoc.feeds.filter { $0.enabled && $0.deliveryMode == .offlineNightly }
         guard !enabledFeeds.isEmpty else {
-            lastFeedError = "No enabled offline feeds to fetch."
-            showStatus("No enabled offline feeds to fetch")
+            lastFeedError = ScenaLocalized.wallStatusNoEnabledOfflineFeeds
+            showStatus(ScenaLocalized.wallStatusNoEnabledOfflineFeeds)
             return
         }
         var validatedFeedArgs: [(id: UUID, args: [String])] = []
@@ -375,8 +375,9 @@ extension WallStageController {
                 let args = try LaunchdPlistGenerator.ytDlpArguments(for: feed, outputDirectoryPath: outDir.path)
                 validatedFeedArgs.append((feed.id, args))
             } catch {
-                lastFeedError = "Invalid feed '\(feed.name)': \(error.localizedDescription)"
-                showStatus("Invalid feed '\(feed.name)': \(error.localizedDescription)")
+                let msg = ScenaLocalized.wallStatusInvalidFeed(feed.name, error.localizedDescription)
+                lastFeedError = msg
+                showStatus(msg)
                 return
             }
         }
@@ -384,8 +385,8 @@ extension WallStageController {
             FileManager.default.isExecutableFile(atPath: $0)
         }
         guard let ytdlpPath else {
-            lastFeedError = "yt-dlp not found. Install yt-dlp via Homebrew to fetch offline feeds."
-            showStatus("yt-dlp not installed; add feeds or install yt-dlp via Homebrew")
+            lastFeedError = ScenaLocalized.wallStatusYtDlpNotInstalled
+            showStatus(ScenaLocalized.wallStatusYtDlpNotInstalled)
             return
         }
         lastFeedError = nil
@@ -393,7 +394,7 @@ extension WallStageController {
         let feedArgsSnapshot = validatedFeedArgs
         let keepDays = enabledFeeds.map(\.keepDays).min() ?? 7
         let store = feedConfigStore
-        showStatus("Fetching \(feedArgsSnapshot.count) feed(s)…")
+        showStatus(ScenaLocalized.wallStatusFetchingFeeds(feedArgsSnapshot.count))
 
         Task { @MainActor [weak self] in
             let succeeded = await withCheckedContinuation { continuation in
@@ -429,7 +430,7 @@ extension WallStageController {
             if succeeded > 0 {
                 await self.addManualFolderAsync(outDir)
             }
-            self.showStatus("Feed fetch finished (\(succeeded)/\(feedArgsSnapshot.count) offline feeds succeeded)")
+            self.showStatus(ScenaLocalized.wallStatusFeedFetchFinished(succeeded, feedArgsSnapshot.count))
         }
     }
 

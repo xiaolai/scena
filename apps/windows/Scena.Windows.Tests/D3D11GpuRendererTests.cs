@@ -155,8 +155,13 @@ public sealed class D3D11GpuRendererTests
             Assert.Contains("\"renderBackend\"", json);
             if (OperatingSystem.IsWindows())
             {
-                Assert.Contains("\"d3d11RenderApiAvailable\": true", json);
-                Assert.Contains("\"renderBackend\": \"d3d11-gpu-next\"", json);
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
+                var pb = doc.RootElement.GetProperty("playbackBackend");
+                Assert.True(pb.GetProperty("d3d11RenderApiAvailable").GetBoolean());
+                bool mpvAvailable = pb.GetProperty("mpvAvailable").GetBoolean();
+                string? backend = pb.GetProperty("renderBackend").GetString();
+                Assert.Equal(mpvAvailable ? "d3d11-available" : "none", backend);
+                Assert.Equal(System.Text.Json.JsonValueKind.Null, pb.GetProperty("activeMpvRenderer").ValueKind);
             }
         }
         finally

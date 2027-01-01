@@ -25,6 +25,7 @@ public struct WebChannelPreference: Codable, Sendable, Equatable {
 private struct PersistedWebChannelsEnvelope: Codable {
     var channels: [String: WebChannelPreference]
     var preferDarkThemeOnWebChannels: Bool?
+    var allowBackgroundVideoAudio: Bool?
 }
 
 /// JSON-backed preferences store persisted at `~/Library/Application Support/Scena/web-channels.json`.
@@ -34,6 +35,7 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
     private let lock = NSLock()
     private var entries: [String: WebChannelPreference] = [:]
     private var _preferDarkThemeOnWebChannels: Bool = true
+    private var _allowBackgroundVideoAudio: Bool = false
     private var didFailCorruptLoadWithoutBackup: Bool = false
 
     public var preferDarkThemeOnWebChannels: Bool {
@@ -46,6 +48,20 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
             lock.lock()
             defer { lock.unlock() }
             _preferDarkThemeOnWebChannels = newValue
+            saveLocked()
+        }
+    }
+
+    public var allowBackgroundVideoAudio: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _allowBackgroundVideoAudio
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            _allowBackgroundVideoAudio = newValue
             saveLocked()
         }
     }
@@ -194,6 +210,7 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             entries = [:]
             _preferDarkThemeOnWebChannels = true
+            _allowBackgroundVideoAudio = false
             didFailCorruptLoadWithoutBackup = false
             return
         }
@@ -202,24 +219,28 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
             didFailCorruptLoadWithoutBackup = !backedUp
             entries = [:]
             _preferDarkThemeOnWebChannels = true
+            _allowBackgroundVideoAudio = false
             return
         }
         if let envelope = try? JSONDecoder().decode(PersistedWebChannelsEnvelope.self, from: data) {
             didFailCorruptLoadWithoutBackup = false
             entries = envelope.channels
             _preferDarkThemeOnWebChannels = envelope.preferDarkThemeOnWebChannels ?? true
+            _allowBackgroundVideoAudio = envelope.allowBackgroundVideoAudio ?? false
             return
         }
         if let legacy = try? JSONDecoder().decode([String: WebChannelPreference].self, from: data) {
             didFailCorruptLoadWithoutBackup = false
             entries = legacy
             _preferDarkThemeOnWebChannels = true
+            _allowBackgroundVideoAudio = false
             return
         }
         let backedUp = CorruptFileBackup.preserve(at: fileURL) != nil
         didFailCorruptLoadWithoutBackup = !backedUp
         entries = [:]
         _preferDarkThemeOnWebChannels = true
+        _allowBackgroundVideoAudio = false
     }
 
     @discardableResult
@@ -232,7 +253,8 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let payload = PersistedWebChannelsEnvelope(
                 channels: entries,
-                preferDarkThemeOnWebChannels: _preferDarkThemeOnWebChannels
+                preferDarkThemeOnWebChannels: _preferDarkThemeOnWebChannels,
+                allowBackgroundVideoAudio: _allowBackgroundVideoAudio
             )
             let data = try encoder.encode(payload)
             try data.write(to: fileURL, options: .atomic)

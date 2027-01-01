@@ -8,10 +8,21 @@ import RatingsCore
 import ScenaEngine
 
 extension LibraryStore {
-    struct DurationCacheKey: Hashable, Sendable {
+    struct DurationCacheKey: Hashable, Sendable, Codable {
         let path: String
         let fileSize: Int64
         let modifiedAt: Date
+    }
+
+    private struct DurationCacheEntry: Codable, Sendable {
+        let key: DurationCacheKey
+        let duration: Double
+    }
+
+    private struct DurationCacheState: Sendable {
+        var fileURL: URL?
+        var entries: [DurationCacheKey: Double] = [:]
+        var loaded: Bool = false
     }
 
     struct ScannedFileCandidate: Sendable {
@@ -22,8 +33,51 @@ extension LibraryStore {
         let modifiedAt: Date
     }
 
-    nonisolated private static let durationCache = OSAllocatedUnfairLock<[DurationCacheKey: Double]>(initialState: [:])
+    nonisolated private static let durationCache = OSAllocatedUnfairLock<DurationCacheState>(initialState: DurationCacheState())
     nonisolated private static let maxDurationCacheEntries = 1024
+    nonisolated public static let durationCacheFileName = "library-duration-cache.json"
+
+    nonisolated public static func configureDurationCache(supportDirectory: URL) {
+        let targetURL = supportDirectory.appendingPathComponent(durationCacheFileName)
+        let shouldLoad = durationCache.withLock { state -> Bool in
+            if state.fileURL == targetURL && state.loaded {
+                return false
+            }
+            state.fileURL = targetURL
+            state.loaded = true
+            return true
+        }
+        guard shouldLoad else { return }
+        guard let data = try? Data(contentsOf: targetURL),
+              let decoded = try? JSONDecoder().decode([DurationCacheEntry].self, from: data) else {
+            return
+        }
+        durationCache.withLock { state in
+            guard state.fileURL == targetURL else { return }
+            state.entries.removeAll(keepingCapacity: true)
+            for entry in decoded.prefix(maxDurationCacheEntries) where entry.duration.isFinite && entry.duration >= 0 {
+                state.entries[entry.key] = entry.duration
+            }
+        }
+    }
+
+    nonisolated static func cachedDuration(for key: DurationCacheKey) -> Double? {
+        durationCache.withLock { $0.entries[key] }
+    }
+
+    nonisolated public static func persistDurationCache() {
+        let snapshot: (url: URL, entries: [DurationCacheEntry])? = durationCache.withLock { state in
+            guard let url = state.fileURL else { return nil }
+            let rows = state.entries.map { DurationCacheEntry(key: $0.key, duration: $0.value) }
+            return (url, rows)
+        }
+        guard let snapshot,
+              let data = try? JSONEncoder().encode(snapshot.entries) else {
+            return
+        }
+        try? FileManager.default.createDirectory(at: snapshot.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: snapshot.url, options: .atomic)
+    }
 
     public static func estimatedImageByteCost(_ image: NSImage) -> Int {
         if let rep = image.representations.first, rep.pixelsWide > 0, rep.pixelsHigh > 0 {
@@ -120,9 +174,13 @@ extension LibraryStore {
     ) async -> [LibraryVideoItem] {
         var found: [LibraryVideoItem] = []
         found.reserveCapacity(candidates.count)
+        var didUpdateDurationCache = false
 
         for candidate in candidates {
-            if Task.isCancelled { return found }
+            if Task.isCancelled {
+                if didUpdateDurationCache { persistDurationCache() }
+                return found
+            }
             let path = candidate.url.path
             let cacheKey = DurationCacheKey(
                 path: path,
@@ -131,19 +189,20 @@ extension LibraryStore {
             )
             var duration = durations[path] ?? 0
             if duration <= 0 {
-                if let cached = durationCache.withLock({ $0[cacheKey] }) {
+                if let cached = durationCache.withLock({ $0.entries[cacheKey] }) {
                     duration = cached
                 } else {
                     let asset = ScenaAVAssetFactory.makeAsset(url: candidate.url)
                     if let d = try? await asset.load(.duration), d.seconds.isFinite {
                         let resolved = max(0, d.seconds)
                         duration = resolved
-                        durationCache.withLock { map in
-                            if map.count >= maxDurationCacheEntries {
-                                map.removeAll(keepingCapacity: true)
+                        durationCache.withLock { state in
+                            if state.entries.count >= maxDurationCacheEntries {
+                                state.entries.removeAll(keepingCapacity: true)
                             }
-                            map[cacheKey] = resolved
+                            state.entries[cacheKey] = resolved
                         }
+                        didUpdateDurationCache = true
                     }
                 }
             }
@@ -216,6 +275,9 @@ extension LibraryStore {
                     album: embedded.album
                 )
             )
+        }
+        if didUpdateDurationCache {
+            persistDurationCache()
         }
         return found.sorted { $0.displayTitle.localizedStandardCompare($1.displayTitle) == .orderedAscending }
     }

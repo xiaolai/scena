@@ -1,84 +1,19 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-use crate::{current_utc_iso8601, unique_id_hex, CoreError};
+use crate::fs_atomic::{preserve_corrupt_file as preserve_corrupt_file_atomic, write_bytes_atomic};
+use crate::{current_utc_iso8601, CoreError};
 
 fn preserve_corrupt_file(file_path: &Path) -> Option<PathBuf> {
-    if !file_path.exists() {
-        return None;
-    }
-    let stamp = current_utc_iso8601().replace(':', "-");
-    let parent = file_path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let stem = file_path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("wall-store");
-    let ext = file_path
-        .extension()
-        .and_then(|s| s.to_str())
-        .unwrap_or("json");
-    let mut candidate = parent.join(format!("{stem}.corrupt.{stamp}.{ext}"));
-    let mut counter = 2u32;
-    while candidate.exists() {
-        candidate = parent.join(format!("{stem}.corrupt.{stamp}-{counter}.{ext}"));
-        counter += 1;
-    }
-    fs::copy(file_path, &candidate).ok().map(|_| candidate)
+    preserve_corrupt_file_atomic(file_path, "wall-store")
 }
 
 fn write_json_atomic(file_path: &str, bytes: &[u8]) -> Result<(), CoreError> {
-    let target = Path::new(file_path);
-    let parent = target
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    fs::create_dir_all(parent)
-        .map_err(|e| CoreError::new("ioError", format!("Failed creating parent dir: {e}")))?;
-
-    let tmp_path = parent.join(format!(
-        ".{}.{}.tmp",
-        target
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("wall-store"),
-        unique_id_hex()
-    ));
-    let res: std::io::Result<()> = (|| {
-        let mut opts = OpenOptions::new();
-        opts.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            opts.mode(0o600);
-        }
-        let mut f = opts.open(&tmp_path)?;
-        f.write_all(bytes)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            f.set_permissions(fs::Permissions::from_mode(0o600))?;
-        }
-        f.sync_all()?;
-        drop(f);
-        fs::rename(&tmp_path, target)?;
-        Ok(())
-    })();
-    if let Err(err) = res {
-        let _ = fs::remove_file(&tmp_path);
-        return Err(CoreError::new(
-            "ioError",
-            format!("Atomic save failed: {err}"),
-        ));
-    }
-    Ok(())
+    write_bytes_atomic(Path::new(file_path), bytes)
 }
 
 // --- Taste Profile (macOS: version/tagScores/channelScores, Windows: PascalCase, Linux: schemaVersion/tagWeights/channelBoosts) ---
@@ -845,6 +780,7 @@ pub fn handle_favorites_save(payload: Value) -> Result<Value, CoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::unique_id_hex;
 
     fn temp_dir(label: &str) -> PathBuf {
         let p = std::env::temp_dir().join(format!("scena-wall-{label}-{}", unique_id_hex()));

@@ -1,4 +1,5 @@
-use std::sync::OnceLock;
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Mutex, OnceLock};
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -9,6 +10,106 @@ use crate::webchannel::{
     WebChannelCoverStrategy, WebChannelCoverURLTemplate, WebChannelDescriptor,
     MAX_HISTORY_PATTERN_LENGTH, MAX_HISTORY_REGEX_LENGTH,
 };
+
+const MAX_REGEX_CACHE_ENTRIES: usize = 128;
+
+#[derive(Default)]
+struct RegexCache {
+    map: HashMap<String, Option<Regex>>,
+    order: VecDeque<String>,
+}
+
+impl RegexCache {
+    fn get_or_compile(&mut self, key: &str) -> Option<Regex> {
+        if let Some(entry) = self.map.get(key) {
+            if let Some(pos) = self.order.iter().position(|k| k == key) {
+                let moved = self.order.remove(pos).expect("pos in bounds");
+                self.order.push_back(moved);
+            }
+            return entry.clone();
+        }
+        let compiled = Regex::new(key).ok();
+        if self.map.len() >= MAX_REGEX_CACHE_ENTRIES {
+            if let Some(oldest) = self.order.pop_front() {
+                self.map.remove(&oldest);
+            }
+        }
+        let k = key.to_string();
+        self.order.push_back(k.clone());
+        self.map.insert(k, compiled.clone());
+        compiled
+    }
+}
+
+fn cached_regex(pattern: &str) -> Option<Regex> {
+    static CACHE: OnceLock<Mutex<RegexCache>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(RegexCache::default()));
+    match cache.lock() {
+        Ok(mut guard) => guard.get_or_compile(pattern),
+        Err(_) => Regex::new(pattern).ok(),
+    }
+}
+
+fn is_valid_cover_template(entry: &WebChannelCoverURLTemplate) -> bool {
+    let pattern = entry.url_regex.trim();
+    let template = entry.template.trim();
+    if pattern.is_empty()
+        || pattern.chars().count() > MAX_HISTORY_REGEX_LENGTH
+        || has_catastrophic_quantifier(pattern)
+        || !template.starts_with("https://")
+    {
+        return false;
+    }
+    let after_scheme = &template["https://".len()..];
+    let authority = after_scheme.split('/').next().unwrap_or("");
+    !authority.is_empty() && !authority.contains('$')
+}
+
+pub struct CompiledWebChannel {
+    pub descriptor: WebChannelDescriptor,
+    pub(crate) compiled_history: Vec<Option<Regex>>,
+    pub(crate) compiled_templates: Vec<(WebChannelCoverURLTemplate, Regex)>,
+}
+
+impl CompiledWebChannel {
+    pub fn new(descriptor: WebChannelDescriptor) -> Self {
+        let compiled_history = descriptor
+            .history_patterns
+            .iter()
+            .map(|raw| {
+                let pat = raw.trim();
+                if pat.is_empty()
+                    || pat.starts_with('/')
+                    || pat.chars().count() > MAX_HISTORY_REGEX_LENGTH
+                    || has_catastrophic_quantifier(pat)
+                {
+                    None
+                } else {
+                    Regex::new(&format!("(?i){pat}")).ok()
+                }
+            })
+            .collect();
+        let compiled_templates = descriptor
+            .recently_enjoyed
+            .as_ref()
+            .map(|cfg| {
+                cfg.cover_url_templates
+                    .iter()
+                    .filter(|entry| is_valid_cover_template(entry))
+                    .filter_map(|entry| {
+                        let re = Regex::new(entry.url_regex.trim()).ok()?;
+                        Some((entry.clone(), re))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self {
+            descriptor,
+            compiled_history,
+            compiled_templates,
+        }
+    }
+}
 
 const NETFLIX_ID: &str = "com.scenaplayer.plugin.netflix";
 const PRIME_VIDEO_ID: &str = "com.scenaplayer.plugin.primevideo";
@@ -171,6 +272,45 @@ pub fn parse_watch_url(
     subtitle: Option<&str>,
     artwork_strategy: Option<&str>,
 ) -> Option<ParsedWebChannelWatchItem> {
+    parse_watch_url_inner(
+        raw_url,
+        page_title,
+        og_image_url,
+        descriptor,
+        subtitle,
+        artwork_strategy,
+        None,
+    )
+}
+
+pub fn parse_watch_url_compiled(
+    raw_url: &str,
+    page_title: &str,
+    og_image_url: Option<&str>,
+    compiled: &CompiledWebChannel,
+    subtitle: Option<&str>,
+    artwork_strategy: Option<&str>,
+) -> Option<ParsedWebChannelWatchItem> {
+    parse_watch_url_inner(
+        raw_url,
+        page_title,
+        og_image_url,
+        &compiled.descriptor,
+        subtitle,
+        artwork_strategy,
+        Some(&compiled.compiled_history),
+    )
+}
+
+fn parse_watch_url_inner(
+    raw_url: &str,
+    page_title: &str,
+    og_image_url: Option<&str>,
+    descriptor: &WebChannelDescriptor,
+    subtitle: Option<&str>,
+    artwork_strategy: Option<&str>,
+    compiled_history: Option<&[Option<Regex>]>,
+) -> Option<ParsedWebChannelWatchItem> {
     let parsed = validated_https_url(raw_url)?;
     let host = parsed.host_str()?.to_ascii_lowercase();
     let path = parsed.path();
@@ -290,9 +430,17 @@ pub fn parse_watch_url(
         None
     };
 
-    if !path_matches_any_pattern(effective_path, &descriptor.history_patterns, false)
-        && !path_matches_any_pattern(&match_target, &descriptor.history_patterns, true)
-    {
+    if !path_matches_any_pattern_inner(
+        effective_path,
+        &descriptor.history_patterns,
+        compiled_history,
+        false,
+    ) && !path_matches_any_pattern_inner(
+        &match_target,
+        &descriptor.history_patterns,
+        compiled_history,
+        true,
+    ) {
         return None;
     }
 
@@ -466,12 +614,22 @@ fn segment_pattern_matches(lower_path: &str, lower_pat: &str) -> bool {
     false
 }
 
+#[cfg(test)]
 pub fn path_matches_any_pattern(path: &str, patterns: &[String], regex_only: bool) -> bool {
+    path_matches_any_pattern_inner(path, patterns, None, regex_only)
+}
+
+fn path_matches_any_pattern_inner(
+    path: &str,
+    patterns: &[String],
+    compiled_history: Option<&[Option<Regex>]>,
+    regex_only: bool,
+) -> bool {
     if path.len() > MAX_PATH_LENGTH {
         return false;
     }
     let lower_path = path.to_ascii_lowercase();
-    for raw in patterns {
+    for (idx, raw) in patterns.iter().enumerate() {
         let pat = raw.trim();
         if pat.is_empty() || pat.chars().count() > MAX_HISTORY_PATTERN_LENGTH {
             continue;
@@ -483,7 +641,11 @@ pub fn path_matches_any_pattern(path: &str, patterns: &[String], regex_only: boo
         } else if pat.chars().count() <= MAX_HISTORY_REGEX_LENGTH
             && !has_catastrophic_quantifier(pat)
         {
-            if let Ok(re) = Regex::new(&format!("(?i){pat}")) {
+            if let Some(Some(re)) = compiled_history.and_then(|slice| slice.get(idx)) {
+                if re.is_match(path) {
+                    return true;
+                }
+            } else if let Some(re) = cached_regex(&format!("(?i){pat}")) {
                 if re.is_match(path) {
                     return true;
                 }
@@ -601,6 +763,41 @@ pub fn resolve_cover(
     selected_region_id: Option<&str>,
     templates: &[WebChannelCoverURLTemplate],
 ) -> ResolvedCover {
+    resolve_cover_inner(
+        descriptor,
+        raw_url,
+        policy,
+        selected_region_id,
+        templates,
+        None,
+    )
+}
+
+pub fn resolve_cover_compiled(
+    compiled: Option<&CompiledWebChannel>,
+    raw_url: &str,
+    policy: WebChannelCoverRefererPolicy,
+    selected_region_id: Option<&str>,
+    templates: &[WebChannelCoverURLTemplate],
+) -> ResolvedCover {
+    resolve_cover_inner(
+        compiled.map(|c| &c.descriptor),
+        raw_url,
+        policy,
+        selected_region_id,
+        templates,
+        compiled.map(|c| c.compiled_templates.as_slice()),
+    )
+}
+
+fn resolve_cover_inner(
+    descriptor: Option<&WebChannelDescriptor>,
+    raw_url: &str,
+    policy: WebChannelCoverRefererPolicy,
+    selected_region_id: Option<&str>,
+    templates: &[WebChannelCoverURLTemplate],
+    precompiled_templates: Option<&[(WebChannelCoverURLTemplate, Regex)]>,
+) -> ResolvedCover {
     let is_drm = is_known_drm_host_str(raw_url);
     let allows_snapshot = if is_drm {
         false
@@ -627,18 +824,20 @@ pub fn resolve_cover(
         Some(format!("https://{host}{port_part}/"))
     });
 
-    let effective_templates: &[WebChannelCoverURLTemplate] = if !templates.is_empty() {
-        templates
+    let template_cover_url = if !templates.is_empty() {
+        resolve_template_cover_url(raw_url, templates)
+    } else if let Some(precompiled) = precompiled_templates {
+        resolve_template_cover_url_compiled(raw_url, precompiled)
     } else if let Some(desc) = descriptor {
-        desc.recently_enjoyed
+        let desc_templates = desc
+            .recently_enjoyed
             .as_ref()
             .map(|c| c.cover_url_templates.as_slice())
-            .unwrap_or(&[])
+            .unwrap_or(&[]);
+        resolve_template_cover_url(raw_url, desc_templates)
     } else {
-        &[]
+        None
     };
-
-    let template_cover_url = resolve_template_cover_url(raw_url, effective_templates);
 
     ResolvedCover {
         is_known_drm_host: is_drm,
@@ -646,6 +845,29 @@ pub fn resolve_cover(
         referer_url,
         template_cover_url,
     }
+}
+
+fn resolve_template_cover_url_compiled(
+    raw_url: &str,
+    templates: &[(WebChannelCoverURLTemplate, Regex)],
+) -> Option<String> {
+    let parsed = validated_https_url(raw_url)?;
+    if templates.is_empty() {
+        return None;
+    }
+    let source = parsed.as_str();
+    for (entry, re) in templates {
+        let template = entry.template.trim();
+        let Some(caps) = re.captures(source) else {
+            continue;
+        };
+        if let Some(expanded) = expand_template(template, &caps) {
+            if let Some(valid) = validated_https_url(&expanded) {
+                return Some(valid.to_string());
+            }
+        }
+    }
+    None
 }
 
 pub fn resolve_template_cover_url(
@@ -658,21 +880,12 @@ pub fn resolve_template_cover_url(
     }
     let source = parsed.as_str();
     for entry in templates {
+        if !is_valid_cover_template(entry) {
+            continue;
+        }
         let pattern = entry.url_regex.trim();
         let template = entry.template.trim();
-        if pattern.is_empty()
-            || pattern.chars().count() > MAX_HISTORY_REGEX_LENGTH
-            || has_catastrophic_quantifier(pattern)
-            || !template.starts_with("https://")
-        {
-            continue;
-        }
-        let after_scheme = &template["https://".len()..];
-        let authority = after_scheme.split('/').next().unwrap_or("");
-        if authority.is_empty() || authority.contains('$') {
-            continue;
-        }
-        let Ok(re) = Regex::new(pattern) else {
+        let Some(re) = cached_regex(pattern) else {
             continue;
         };
         let Some(caps) = re.captures(source) else {

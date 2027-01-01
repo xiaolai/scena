@@ -133,10 +133,10 @@ public struct MiniPlayerView: View {
         .background(
             WindowGeometryBridge(
                 store: app.windowGeometryStore,
-                kind: .miniPlayer(
-                    fixedSize: NSSize(
-                        width: ScenaTokens.Space.miniDefaultWidth,
-                        height: ScenaTokens.Space.miniDefaultHeight
+                kind: .miniPlayerResizable(
+                    minSize: NSSize(
+                        width: ScenaTokens.Space.miniMinWidth,
+                        height: ScenaTokens.Space.miniMinHeight
                     )
                 )
             )
@@ -168,8 +168,12 @@ public struct MiniPlayerView: View {
             }
         }
         .frame(
-            width: ScenaTokens.Space.miniDefaultWidth,
-            height: resolvedWindowHeight
+            minWidth: ScenaTokens.Space.miniMinWidth,
+            idealWidth: ScenaTokens.Space.miniDefaultWidth,
+            maxWidth: ScenaTokens.Space.hudMaxWidth,
+            minHeight: ScenaTokens.Space.miniMinHeight,
+            idealHeight: resolvedWindowHeight,
+            maxHeight: ScenaTokens.Space.settingsMinHeight
         )
     }
 

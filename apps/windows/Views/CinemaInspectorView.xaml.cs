@@ -26,20 +26,68 @@ public sealed partial class CinemaInspectorView : UserControl
     private void ApplyLocalization()
     {
         InspectorHeaderText.Text = LocalizedStrings.Get("nav_inspector", "Inspector");
+        string closeLabel = LocalizedStrings.Get("inspector_close", "Close Inspector");
+        ToolTipService.SetToolTip(InspectorCloseButton, closeLabel);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(InspectorCloseButton, closeLabel);
+
         MediaInfoHeader.Text = LocalizedStrings.Get("inspector_mediaInfo", "Media Info");
         AudioHeader.Text = LocalizedStrings.Get("inspector_winCinemainspectorviewAudio10BandEq", "Audio & 10-Band EQ");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(EqEnableToggle, LocalizedStrings.Get("inspector_a11y_eqEnable", "Enable 10-band EQ"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(EqPresetCombo, LocalizedStrings.Get("inspector_a11y_eqPreset", "EQ Preset"));
+
         AudioBoostLabel.Text = LocalizedStrings.Get("inspector_winCinemainspectorviewAudioBoost0200", "Audio Boost (0–200%)");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(AudioBoostSlider, LocalizedStrings.Get("inspector_a11y_audioBoostSlider", "Audio volume boost 0 to 200 percent"));
         AudioDelayLabel.Text = LocalizedStrings.Get("audio_delay", "Audio Delay");
+        DelayMinus50Button.Content = LocalizedStrings.Get("inspector_audioDelayMinusShort", "-50");
+        DelayPlus50Button.Content = LocalizedStrings.Get("inspector_audioDelayPlusShort", "+50");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(DelayMinus50Button, LocalizedStrings.Get("inspector_a11y_audioDelayMinus", "Audio delay minus 50 ms"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(DelayPlus50Button, LocalizedStrings.Get("inspector_a11y_audioDelayPlus", "Audio delay plus 50 ms"));
+
         OutputDeviceCombo.Header = LocalizedStrings.Get("audio_outputDevice", "Output Device");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(OutputDeviceCombo, LocalizedStrings.Get("inspector_a11y_outputDevice", "Audio output device"));
+
         VideoHeader.Text = LocalizedStrings.Get("inspector_winCinemainspectorviewVideoTransform", "Video Transform");
-        AspectCombo.Header = LocalizedStrings.Get("transform_aspectRatio", "Aspect Ratio");
+        AspectCombo.Header = LocalizedStrings.Get("inspector_aspectRatio", "Aspect Ratio");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(AspectCombo, LocalizedStrings.Get("inspector_a11y_videoAspectRatio", "Video aspect ratio"));
         if (AspectCombo.Items.Count > 0 && AspectCombo.Items[0] is ComboBoxItem autoItem)
         {
             autoItem.Content = LocalizedStrings.Get("aspect_auto", "Auto");
         }
+        if (AspectCombo.Items.Count > 3 && AspectCombo.Items[3] is ComboBoxItem cinemaItem)
+        {
+            cinemaItem.Content = LocalizedStrings.Get("inspector_aspectRatioCinema219", "21:9 (2.39:1)");
+        }
         LocalizeEqPresetItems();
         ZoomLabel.Text = LocalizedStrings.Get("transform_zoom", "Zoom");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ZoomSlider, LocalizedStrings.Get("inspector_a11y_videoZoom", "Video zoom"));
+
+        RotateButton.Content = LocalizedStrings.Get("inspector_rotate90Short", "90°");
+        string rotA11y = LocalizedStrings.Get("inspector_a11y_rotate90", "Rotate video 90 degrees");
+        ToolTipService.SetToolTip(RotateButton, rotA11y);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(RotateButton, rotA11y);
+
+        FlipHToggle.Content = LocalizedStrings.Get("inspector_flipHShort", "H");
+        string flipHA11y = LocalizedStrings.Get("inspector_a11y_flipHorizontal", "Flip video horizontally");
+        ToolTipService.SetToolTip(FlipHToggle, flipHA11y);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FlipHToggle, flipHA11y);
+
+        FlipVToggle.Content = LocalizedStrings.Get("inspector_flipVShort", "V");
+        string flipVA11y = LocalizedStrings.Get("inspector_a11y_flipVertical", "Flip video vertically");
+        ToolTipService.SetToolTip(FlipVToggle, flipVA11y);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FlipVToggle, flipVA11y);
+
+        string shotLabel = LocalizedStrings.Get("inspector_takeScreenshot", "Take Screenshot");
+        ToolTipService.SetToolTip(InspectorScreenshotButton, shotLabel);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(InspectorScreenshotButton, LocalizedStrings.Get("inspector_a11y_takeScreenshot", "Take screenshot"));
+
         AbHeader.Text = LocalizedStrings.Get("abLoop_sectionTitle", "A–B Loop");
+        SetAButton.Content = LocalizedStrings.Get("abLoop_setA", "Set A");
+        SetBButton.Content = LocalizedStrings.Get("abLoop_setB", "Set B");
+        ClearAbButton.Content = LocalizedStrings.Get("abLoop_clear", "Clear");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SetAButton, LocalizedStrings.Get("inspector_a11y_setPointA", "Set A loop point"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SetBButton, LocalizedStrings.Get("inspector_a11y_setPointB", "Set B loop point"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ClearAbButton, LocalizedStrings.Get("inspector_a11y_clearLoop", "Clear A–B loop"));
+
         ChaptersHeader.Text = LocalizedStrings.Get("chapters_sectionTitle", "Chapters");
         QueueHeader.Text = LocalizedStrings.Get("queue_sectionTitle", "Up Next");
     }

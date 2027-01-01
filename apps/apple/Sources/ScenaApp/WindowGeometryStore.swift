@@ -112,6 +112,20 @@ public final class WindowGeometryStore: @unchecked Sendable {
             fixedSize: fixedSize
         )
     }
+
+    public func loadMiniPlayerResizableFrame(visibleScreens: [NSRect], mainScreenVisible: NSRect?, minSize: NSSize) -> NSRect? {
+        guard let data = defaults.data(forKey: Self.miniPlayerKey),
+              let saved = try? JSONDecoder().decode(PersistedWindowRect.self, from: data) else {
+            return nil
+        }
+        return Self.clampedFrame(
+            saved.nsRect,
+            visibleScreens: visibleScreens,
+            mainScreenVisible: mainScreenVisible,
+            minSize: minSize,
+            fixedSize: nil
+        )
+    }
 }
 
 /// Zero-visual-footprint SwiftUI bridge observing window move/resize via `NotificationCenter`
@@ -120,6 +134,7 @@ struct WindowGeometryBridge: NSViewRepresentable {
     enum Kind {
         case main(minSize: NSSize)
         case miniPlayer(fixedSize: NSSize)
+        case miniPlayerResizable(minSize: NSSize)
     }
 
     let store: WindowGeometryStore
@@ -191,6 +206,10 @@ struct WindowGeometryBridge: NSViewRepresentable {
                 if let frame = store.loadMiniPlayerFrame(visibleScreens: screens, mainScreenVisible: mainVisible, fixedSize: fixedSize) {
                     window.setFrameOrigin(frame.origin)
                 }
+            case .miniPlayerResizable(let minSize):
+                if let frame = store.loadMiniPlayerResizableFrame(visibleScreens: screens, mainScreenVisible: mainVisible, minSize: minSize) {
+                    window.setFrame(frame, display: true)
+                }
             }
         }
 
@@ -224,6 +243,8 @@ struct WindowGeometryBridge: NSViewRepresentable {
                 store.saveMainFrame(window.frame)
             case .miniPlayer(let fixedSize):
                 store.saveMiniPlayerOrigin(window.frame.origin, size: fixedSize)
+            case .miniPlayerResizable:
+                store.saveMiniPlayerOrigin(window.frame.origin, size: window.frame.size)
             }
         }
     }

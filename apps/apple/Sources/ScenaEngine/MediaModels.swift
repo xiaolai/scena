@@ -1,5 +1,6 @@
 import Foundation
 import QuartzCore
+import RatingsCore
 
 public enum BackendKind: String, Sendable, Codable, CaseIterable {
     case avFoundation = "AVFoundation"
@@ -589,7 +590,23 @@ public final class BandwidthMemoryStore: @unchecked Sendable {
 
     private func updateEntryLocked(key: String, sampleBps: Double, now: TimeInterval) {
         let nextEWMA: Double
-        if let existing = samples[key], Self.isFresh(existing, now: now) {
+        let existing = samples[key].flatMap { Self.isFresh($0, now: now) ? $0 : nil }
+        let previousBps = existing?.ewmaBps ?? 0
+        let sampleBytes = UInt64(max(0, (sampleBps / 8.0).rounded()))
+        // Match StreamStartupPolicy.ewmaAlpha exactly on a 1s step through Rust bandwidth.estimate_bps.
+        let halfLifeSeconds = -1.0 / log2(1.0 - StreamStartupPolicy.ewmaAlpha)
+        if let bridge = ScenaCoreBridge.shared,
+           let estimate = try? bridge.estimateBandwidthBps(
+               previousBps: previousBps,
+               elapsedSeconds: 1.0,
+               halfLifeSeconds: halfLifeSeconds,
+               sampleBytes: sampleBytes,
+               sampleDurationSeconds: 1.0
+           ),
+           estimate.estimatedBps.isFinite,
+           estimate.estimatedBps > 0 {
+            nextEWMA = estimate.estimatedBps
+        } else if let existing {
             let alpha = StreamStartupPolicy.ewmaAlpha
             nextEWMA = alpha * sampleBps + (1.0 - alpha) * existing.ewmaBps
         } else {

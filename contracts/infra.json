@@ -507,6 +507,21 @@
       "reason": "Purego runtime loader and dispatcher for libscena_core.so."
     },
     {
+      "path": "apps/linux/internal/coreabi/kernel_wave2.go",
+      "kind": "native_glue",
+      "reason": "Purego wrappers for update semver/URL policy and bandwidth EWMA Rust ops."
+    },
+    {
+      "path": "apps/linux/internal/coreabi/paths_dev.go",
+      "kind": "native_glue",
+      "reason": "Build-tag gated dev override flag for Linux core library resolution."
+    },
+    {
+      "path": "apps/linux/internal/coreabi/paths_release.go",
+      "kind": "native_glue",
+      "reason": "Release-mode lock disabling env/CWD core library overrides on Linux."
+    },
+    {
       "path": "apps/linux/internal/coreabi/types.go",
       "kind": "native_glue",
       "reason": "Go wire DTOs for Rust C-ABI kernel requests and responses."
@@ -960,6 +975,11 @@
       "path": "apps/windows/scripts/build-windows.ps1",
       "kind": "tooling",
       "reason": "PowerShell build script for the Windows WinUI 3 application."
+    },
+    {
+      "path": "apps/windows/scripts/package-windows-release.ps1",
+      "kind": "tooling",
+      "reason": "Reproducible Windows release packaging and Authenticode signing script."
     },
     {
       "path": "apps/windows/scripts/register-protocol.ps1",

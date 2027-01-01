@@ -473,7 +473,9 @@ public struct TrayPopoverView: View {
                         player: app.session.avPlayer,
                         isAudioOnly: app.session.isAudioOnly,
                         controlSize: ScenaTokens.Space.miniControlSize,
-                        normalColor: .secondaryLabelColor
+                        normalColor: .secondaryLabelColor,
+                        isEnabled: app.session.backendKind != .libmpv,
+                        disabledTooltip: ScenaLocalized.playbackAirplayRequiresAVFoundation
                     )
                 }
             }

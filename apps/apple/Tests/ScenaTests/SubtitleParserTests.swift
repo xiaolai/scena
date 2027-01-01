@@ -82,16 +82,16 @@ struct SubtitleParserTests {
     func rejectsBinaryData() {
         let pngHeader = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D])
         #expect(throws: SubtitleParserError.binaryOrCorruptData) {
-            _ = try SubtitleParser.decodeText(from: pngHeader)
+            _ = try SubtitleParser.parse(data: pngHeader, format: .srt)
         }
 
         let controlJunk = Data([0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08])
         #expect(throws: SubtitleParserError.binaryOrCorruptData) {
-            _ = try SubtitleParser.decodeText(from: controlJunk)
+            _ = try SubtitleParser.parse(data: controlJunk, format: .srt)
         }
 
         #expect(throws: SubtitleParserError.noCuesFound) {
-            _ = try SubtitleParser.decodeText(from: Data())
+            _ = try SubtitleParser.parse(data: Data(), format: .srt)
         }
     }
 

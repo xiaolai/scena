@@ -103,7 +103,7 @@ extension AppModel {
         session.adjustSubtitleOffset(by: delta)
         showOSD(
             systemImage: "captions.bubble.fill",
-            text: "\(ScenaLocalized.subtitleOffsetLabel) \(session.formattedSubtitleOffset)"
+            text: ScenaLocalized.cinemaHudSubtitleDelayFormat(session.formattedSubtitleOffset)
         )
     }
 
@@ -128,6 +128,7 @@ extension AppModel {
     }
 
     func persistSubtitleAppearance() {
+        session.applySubtitleAppearance(subtitleAppearance, secondaryTopAnchored: secondarySubtitleTopAnchored)
         if let data = try? JSONEncoder().encode(subtitleAppearance) {
             userDefaults.set(data, forKey: Self.subtitleAppearanceDefaultsKey)
         }

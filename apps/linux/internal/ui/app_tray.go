@@ -43,7 +43,7 @@ func (a *AppController) startDBusServices() {
 				switch a.Window.activeMediaStage {
 				case "videowall":
 					a.Window.VideoWall.PromoteNextToStage()
-				case "cinema":
+				case "cinema", "podcasts":
 					a.Window.Cinema.NextTrackInQueue()
 				}
 			})
@@ -53,7 +53,8 @@ func (a *AppController) startDBusServices() {
 				if a.Window == nil {
 					return
 				}
-				if a.Window.activeMediaStage == "cinema" {
+				switch a.Window.activeMediaStage {
+				case "cinema", "podcasts":
 					a.Window.Cinema.PrevTrackInQueue()
 				}
 			})
@@ -75,14 +76,14 @@ func (a *AppController) startDBusServices() {
 		},
 		OnSeek: func(offsetUsec int64) {
 			a.dispatchUI(func() {
-				if a.Window != nil && a.Window.activeMediaStage == "cinema" {
+				if a.Window != nil && (a.Window.activeMediaStage == "cinema" || a.Window.activeMediaStage == "podcasts") {
 					a.Window.Cinema.SeekRelative(float64(offsetUsec) / 1_000_000.0)
 				}
 			})
 		},
 		OnSetPosition: func(posUsec int64) {
 			a.dispatchUI(func() {
-				if a.Window != nil && a.Window.activeMediaStage == "cinema" {
+				if a.Window != nil && (a.Window.activeMediaStage == "cinema" || a.Window.activeMediaStage == "podcasts") {
 					a.Window.Cinema.SeekAbsolute(float64(posUsec) / 1_000_000.0)
 				}
 			})
@@ -134,7 +135,7 @@ func (a *AppController) startDBusServices() {
 		},
 		OnPrev: func() {
 			a.dispatchUI(func() {
-				if a.Window != nil && a.Window.activeMediaStage == "cinema" {
+				if a.Window != nil && (a.Window.activeMediaStage == "cinema" || a.Window.activeMediaStage == "podcasts") {
 					a.Window.Cinema.PrevTrackInQueue()
 				}
 			})
@@ -153,7 +154,7 @@ func (a *AppController) startDBusServices() {
 				}
 				if a.Window.activeMediaStage == "videowall" {
 					a.Window.VideoWall.PromoteNextToStage()
-				} else if a.Window.activeMediaStage == "cinema" {
+				} else if a.Window.activeMediaStage == "cinema" || a.Window.activeMediaStage == "podcasts" {
 					a.Window.Cinema.NextTrackInQueue()
 				}
 			})

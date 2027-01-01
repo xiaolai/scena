@@ -25,6 +25,7 @@ final class TheaterKeyboardMonitor {
         case toggleFullScreen
         case escape
         case adjustSpeed(Double)
+        case adjustSubtitleDelay(Double)
         case stepFrame(Int)
         case seekFraction(Double)
         case toggleSubtitles
@@ -199,9 +200,9 @@ final class TheaterKeyboardMonitor {
         case 124: // Right Arrow
             return scope == .tubeWall ? nil : .skip(10)
         case 126: // Up Arrow
-            return scope == .cinema ? .adjustVolume(0.05) : nil
+            return scope == .tubeWall ? nil : .adjustVolume(0.05)
         case 125: // Down Arrow
-            return scope == .cinema ? .adjustVolume(-0.05) : nil
+            return scope == .tubeWall ? nil : .adjustVolume(-0.05)
         case 53: // Escape
             return scope == .tubeWall ? nil : .escape
         default:
@@ -218,6 +219,14 @@ final class TheaterKeyboardMonitor {
         case .miniPlayer:
             switch chars {
             case "m": return .toggleMute
+            case "[": return .adjustSpeed(-0.25)
+            case "]": return .adjustSpeed(0.25)
+            case "s": return .toggleSubtitles
+            case "0", "1", "2", "3", "4", "5", "6", "7", "8", "9":
+                if let digit = Int(chars) {
+                    return .seekFraction(Double(digit) * 0.1)
+                }
+                return nil
             default: return nil
             }
         case .tubeWall:
@@ -239,6 +248,8 @@ final class TheaterKeyboardMonitor {
             case ",": return .stepFrame(-1)
             case ".": return .stepFrame(1)
             case "s": return .toggleSubtitles
+            case "g": return .adjustSubtitleDelay(-0.1)
+            case "h": return .adjustSubtitleDelay(0.1)
             case "0", "1", "2", "3", "4", "5", "6", "7", "8", "9":
                 if let digit = Int(chars) {
                     return .seekFraction(Double(digit) * 0.1)

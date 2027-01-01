@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import plistlib
 import re
+import shutil
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -79,7 +80,35 @@ def write_feed(path, info, url, length, signature, digest, notes=None):
     ET.ElementTree(rss).write(path, encoding="utf-8", xml_declaration=True)
 
 
-def package(app, output, notes=None, require_notarized=True):
+def _sha256_file(path):
+    sha = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            sha.update(chunk)
+    return sha.hexdigest()
+
+
+def _collect_previous_archives(previous_dir, current_archive_name):
+    resolved_dir = previous_dir.resolve()
+    if not resolved_dir.is_dir():
+        raise ValueError(f"--previous-dir is not a directory: {previous_dir}")
+    archives = []
+    for entry in sorted(resolved_dir.iterdir()):
+        if not re.fullmatch(r"Scena-[0-9]+\.[0-9]+\.[0-9]+-macos-arm64\.zip", entry.name):
+            continue
+        if entry.name == current_archive_name:
+            continue
+        if entry.is_symlink() or not entry.is_file():
+            raise ValueError(f"refusing non-regular archive in --previous-dir: {entry}")
+        if entry.resolve().parent != resolved_dir:
+            raise ValueError(f"refusing escaping archive path in --previous-dir: {entry}")
+        archives.append(entry)
+    if not archives:
+        raise ValueError(f"no previous Scena-*-macos-arm64.zip archives found in {previous_dir}")
+    return archives
+
+
+def package(app, output, notes=None, require_notarized=True, previous_dir=None):
     if output == app or app in output.parents:
         raise ValueError("--output must be outside Scena.app")
     info = validate_app(app, require_notarized=require_notarized)
@@ -100,15 +129,56 @@ def package(app, output, notes=None, require_notarized=True):
         length = archive.stat().st_size
         if not length:
             raise ValueError("empty ZIP")
+        digest = _sha256_file(archive)
+        delta_paths = []
+        if previous_dir is not None:
+            previous_archives = _collect_previous_archives(previous_dir, archive.name)
+            feed_stage = Path(stage) / "feed"
+            feed_stage.mkdir()
+            for prev in previous_archives:
+                shutil.copy2(prev, feed_stage / prev.name)
+            staged_archive = feed_stage / archive.name
+            shutil.copy2(archive, staged_archive)
+            if notes:
+                (feed_stage / f"{archive.stem}.txt").write_text(notes + "\n", encoding="utf-8")
+            run(
+                tools / "generate_appcast",
+                "--account", ACCOUNT,
+                "--download-url-prefix", f"{RELEASES}/download/{tag}/",
+                "--link", RELEASES,
+                "--versions", info["CFBundleVersion"],
+                "--maximum-versions", "1",
+                "--embed-release-notes",
+                "-o", feed,
+                feed_stage,
+            )
+            if not feed.is_file():
+                raise ValueError("generate_appcast did not emit appcast.xml")
+            run(*signer, "--verify", feed)
+            for candidate in sorted(feed_stage.glob("*.delta")):
+                if candidate.is_symlink() or not candidate.is_file():
+                    continue
+                delta_paths.append(candidate)
+            delta_names = [p.name for p in delta_paths]
+            for delta in delta_paths:
+                delta.replace(output / delta.name)
+            archive.replace(output / archive.name)
+            feed.replace(output / feed.name)
+            return {
+                "tag": tag,
+                "archive": archive.name,
+                "appcast": feed.name,
+                "length": length,
+                "sha256": digest,
+                "url": url,
+                "deltas": delta_names,
+            }
+
         signature = run(*signer, "-p", archive)
         if len(base64.b64decode(signature, validate=True)) != 64:
             raise ValueError("unexpected archive signature from sign_update")
         run(*signer, "--verify", archive, signature)
-        sha = hashlib.sha256()
-        with archive.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                sha.update(chunk)
-        write_feed(feed, info, url, length, signature, sha.hexdigest(), notes)
+        write_feed(feed, info, url, length, signature, digest, notes)
         run(*signer, "-p", feed)
         run(*signer, "--verify", feed)
         archive.replace(output / archive.name)
@@ -118,7 +188,7 @@ def package(app, output, notes=None, require_notarized=True):
             "archive": archive.name,
             "appcast": feed.name,
             "length": length,
-            "sha256": sha.hexdigest(),
+            "sha256": digest,
             "url": url,
         }
 
@@ -128,6 +198,11 @@ def main():
     parser.add_argument("app", type=Path, help="path to the signed Scena.app")
     parser.add_argument("--output", required=True, type=Path, help="directory for the ZIP and appcast.xml")
     parser.add_argument("--notes-file", type=Path, help="plain text for in-app release notes")
+    parser.add_argument(
+        "--previous-dir",
+        type=Path,
+        help="directory of previous Scena-*-macos-arm64.zip archives for Sparkle generate_appcast delta generation",
+    )
     notarize_group = parser.add_mutually_exclusive_group()
     notarize_group.add_argument(
         "--require-notarized",
@@ -145,7 +220,13 @@ def main():
     args = parser.parse_args()
     try:
         notes = args.notes_file.read_text(encoding="utf-8").strip() if args.notes_file else None
-        result = package(args.app.resolve(), args.output.resolve(), notes, require_notarized=args.require_notarized)
+        result = package(
+            args.app.resolve(),
+            args.output.resolve(),
+            notes,
+            require_notarized=args.require_notarized,
+            previous_dir=args.previous_dir.resolve() if args.previous_dir else None,
+        )
     except (OSError, ValueError, plistlib.InvalidFileException, subprocess.CalledProcessError) as error:
         parser.exit(1, f"sign-appcast: {error}\n")
     print(json.dumps(result, sort_keys=True))

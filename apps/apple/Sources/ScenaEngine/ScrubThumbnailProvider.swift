@@ -148,8 +148,17 @@ public actor ScrubThumbnailProvider {
         let produced: CGImage?
         if let customGenerator {
             produced = await customGenerator(targetSeconds)
+        } else if let avImage = await generatorBox.image(at: targetSeconds) {
+            produced = avImage
+        } else if let url = currentURL, url.isFileURL {
+            // Fall back to bounded local-file-only ffmpeg (-protocol_whitelist file) for MKV/WebM.
+            produced = await FFmpegFrameExtractor.extractCGImage(
+                fileURL: url,
+                atSeconds: targetSeconds,
+                maxWidth: Int(Self.maxPixelSize.width)
+            )
         } else {
-            produced = await generatorBox.image(at: targetSeconds)
+            produced = nil
         }
 
         guard let image = produced, !Task.isCancelled, generation == activeGen else {

@@ -497,12 +497,12 @@ public sealed class WebChannelStageViewModel : ObservableObject
         return userDataDir;
     }
 
-    public NavigationDecisionResult DecideNavigation(WebChannelSessionState session, string url)
+    public NavigationDecisionResult DecideNavigation(WebChannelSessionState session, string url, bool isMainFrame = true)
     {
         var extraHosts = _services!.ChannelsState.GetExtraAllowedHosts(session.Channel.PluginId);
         return _services.Kernel.DecideNavigation(
             url, session.Channel.Descriptor, session.RegionId,
-            isMainFrame: true, allowCommonAuthHosts: true, extraAllowedHosts: extraHosts);
+            isMainFrame: isMainFrame, allowCommonAuthHosts: true, extraAllowedHosts: extraHosts);
     }
 
     public ChannelInfo? FindCrossPluginTarget(WebChannelSessionState session, string url) =>

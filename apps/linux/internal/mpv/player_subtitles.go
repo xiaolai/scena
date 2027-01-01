@@ -28,6 +28,25 @@ func (p *Player) SecondarySubtitleTrack() int64 {
 	return p.getInt64Locked("secondary-sid")
 }
 
+// SetSubtitleDelay sets mpv's sub-delay property (seconds) for embedded subtitle sync.
+func (p *Player) SetSubtitleDelay(sec float64) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.closed && p.ctx != 0 {
+		p.setDoubleLocked("sub-delay", sec)
+	}
+}
+
+// SubtitleDelay returns mpv's active sub-delay property in seconds.
+func (p *Player) SubtitleDelay() float64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed || p.ctx == 0 {
+		return 0
+	}
+	return p.getDoubleLocked("sub-delay")
+}
+
 // SubtitleStyleSpec holds normalized embedded subtitle styling parameters mapped to libmpv properties.
 type SubtitleStyleSpec struct {
 	Font      string

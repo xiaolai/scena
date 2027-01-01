@@ -50,6 +50,7 @@ public struct KeyboardShortcutsSheetView: View {
                 systemImage: "captions.bubble",
                 entries: [
                     ShortcutEntry(keys: "S", label: ScenaLocalized.shortcutsToggleSubtitles),
+                    ShortcutEntry(keys: "G / H", label: ScenaLocalized.shortcutsSubtitleDelay),
                     ShortcutEntry(keys: "⇧⌘T", label: ScenaLocalized.subtitleLoadFile),
                     ShortcutEntry(keys: "⌥⌘−", label: ScenaLocalized.subtitleSmallerText),
                     ShortcutEntry(keys: "⌥⌘+", label: ScenaLocalized.subtitleLargerText)

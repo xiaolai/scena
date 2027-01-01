@@ -30,7 +30,7 @@ public enum WindowAspectFitMode: String, CaseIterable, Codable, Sendable, Identi
 /// aspect-locked live resize clamping (`windowWillResize`) and manual-resize detection.
 @MainActor
 private final class WindowResizeDelegateProxy: NSObject, NSWindowDelegate {
-    weak var previousDelegate: (any NSWindowDelegate)?
+    nonisolated(unsafe) weak var previousDelegate: (any NSWindowDelegate)?
     weak var controller: CinemaWindowAspectController?
 
     init(previousDelegate: (any NSWindowDelegate)?, controller: CinemaWindowAspectController) {
@@ -39,14 +39,14 @@ private final class WindowResizeDelegateProxy: NSObject, NSWindowDelegate {
         super.init()
     }
 
-    override func responds(to aSelector: Selector!) -> Bool {
+    nonisolated override func responds(to aSelector: Selector!) -> Bool {
         if super.responds(to: aSelector) {
             return true
         }
         return previousDelegate?.responds(to: aSelector) ?? false
     }
 
-    override func forwardingTarget(for aSelector: Selector!) -> Any? {
+    nonisolated override func forwardingTarget(for aSelector: Selector!) -> Any? {
         if let previousDelegate, previousDelegate.responds(to: aSelector) {
             return previousDelegate
         }

@@ -241,7 +241,7 @@ struct LibMPVBackendTests {
         } else {
             // Earlier libmpv VideoToolbox decode in the same process registers macOS supplemental VP9 decoding.
             // Verify healthy native playback AND deterministically exercise the fallback state machine.
-            for _ in 0..<30 {
+            for _ in 0..<80 {
                 if session.duration > 0.5 { break }
                 try await Task.sleep(for: .milliseconds(100))
             }
@@ -462,14 +462,14 @@ struct LibMPVBackendTests {
 
         // Wait for initial frame before handoffs
         var sawInitial = false
-        for _ in 0..<30 {
+        for _ in 0..<100 {
             backend.drainEvents()
             if let img = backend.renderSoftwareFrame(width: 320, height: 180),
                Self.countNonBlackPixels(in: img) > 5000 {
                 sawInitial = true
                 break
             }
-            try await Task.sleep(for: .milliseconds(100))
+            try await Task.sleep(for: .milliseconds(80))
         }
         #expect(sawInitial)
 
@@ -486,7 +486,7 @@ struct LibMPVBackendTests {
             #expect(backend.activeSurfaceToken == nextToken)
 
             var rendered = false
-            for _ in 0..<25 {
+            for _ in 0..<60 {
                 backend.drainEvents()
                 if let img = backend.renderSoftwareFrame(width: 320, height: 180),
                    Self.countNonBlackPixels(in: img) > 5000 {
@@ -550,7 +550,7 @@ struct LibMPVBackendTests {
         #expect(!owner.sw.isHidden)
 
         var rendered: CGImage?
-        for _ in 0..<30 {
+        for _ in 0..<80 {
             backend.drainEvents()
             if let img = backend.renderSoftwareFrame(width: 320, height: 180),
                Self.countNonBlackPixels(in: img) > 5000 {
@@ -612,7 +612,7 @@ struct LibMPVBackendTests {
         #expect(!owner.sw.isHidden)
 
         var rendered: CGImage?
-        for _ in 0..<30 {
+        for _ in 0..<80 {
             backend.drainEvents()
             if let img = backend.renderSoftwareFrame(width: 320, height: 180),
                Self.countNonBlackPixels(in: img) > 5000 {

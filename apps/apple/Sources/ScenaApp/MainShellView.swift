@@ -451,6 +451,27 @@ public struct MainShellView: View {
             }
 
             if app.session.currentURL != nil {
+                if chrome.showsTopToolbarContent && !app.session.isAudioOnly {
+                    VStack(spacing: ScenaTokens.Space.none) {
+                        LinearGradient(
+                            colors: [
+                                ScenaTokens.Palette.cinemaStage.opacity(ScenaTokens.Opacity.hudScrimBottom),
+                                ScenaTokens.Palette.cinemaStage.opacity(ScenaTokens.Opacity.miniScrimTop),
+                                .clear
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: ScenaTokens.Space.toolbarHeight + ScenaTokens.Space.toolbarHeight)
+                        .frame(maxWidth: .infinity)
+                        Spacer(minLength: ScenaTokens.Space.none)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .allowsHitTesting(false)
+                    .ignoresSafeArea(edges: .top)
+                    .transition(.opacity)
+                }
+
                 if isHUDShown {
                     LinearGradient(
                         colors: [

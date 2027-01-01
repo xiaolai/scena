@@ -157,6 +157,7 @@ func NewCinemaInspector(c *CinemaView) *CinemaInspector {
 
 	stack := gtk.NewStack()
 	stack.SetVexpand(true)
+	stack.SetHhomogeneous(false)
 	ins.tabStack = stack
 	stack.AddNamed(&ins.buildAudioTab().Widget, "audio")
 	stack.AddNamed(&ins.buildVideoTab().Widget, "video")
@@ -167,7 +168,8 @@ func NewCinemaInspector(c *CinemaView) *CinemaInspector {
 
 	scroll := gtk.NewScrolledWindow()
 	scroll.SetVexpand(true)
-	scroll.SetPolicy(gtk.PolicyNeverValue, gtk.PolicyAutomaticValue)
+	scroll.SetPolicy(gtk.PolicyAutomaticValue, gtk.PolicyAutomaticValue)
+	scroll.SetPropagateNaturalWidth(false)
 	scroll.SetChild(&stack.Widget)
 	root.Append(&scroll.Widget)
 

@@ -835,4 +835,59 @@ struct LibMPVBackendTests {
         backend.detachSurface(owner: owner, token: token)
         backend.stop()
     }
+
+    @Test("PlaybackSession auto-crop resizes letterboxed 16:9 MKV to 1280x536 without stalling")
+    @MainActor
+    func playbackSessionAutoCropResizesLetterboxedMKVWithoutStall() async throws {
+        guard LibMPVLoader.probe().available, let ffmpeg = Self.findFFmpeg() else {
+            return
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("scena-autocrop-e2e-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let mkv = dir.appendingPathComponent("letterboxed.mkv")
+        try Self.runFFmpeg(ffmpeg, args: [
+            "-f", "lavfi", "-i", "smptebars=size=1280x536:rate=24:duration=4.0",
+            "-vf", "pad=1280:720:0:92:black",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            mkv.path
+        ])
+
+        final class Owner {
+            let gl = MPVVideoLayer()
+            let sw = CALayer()
+        }
+
+        let session = PlaybackSession()
+        session.setAutoCropBlackBars(true)
+        let owner = Owner()
+        owner.sw.bounds = CGRect(x: 0, y: 0, width: 640, height: 360)
+        let token = session.mpvBackend.attachSurface(
+            glLayer: owner.gl,
+            softwareLayer: owner.sw,
+            owner: owner,
+            forceSoftware: true
+        )
+        session.open(url: mkv, autoPlay: true)
+        var matchedCrop = false
+        for _ in 0..<40 {
+            session.mpvBackend.drainEvents()
+            if let dims = session.effectiveDisplayDimensions,
+               dims.width == 1280,
+               dims.height == 536,
+               session.currentTime > 1.2 {
+                matchedCrop = true
+                break
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(matchedCrop)
+        #expect(session.effectiveDisplayDimensions?.width == 1280)
+        #expect(session.effectiveDisplayDimensions?.height == 536)
+        #expect(session.currentTime > 1.2)
+
+        session.mpvBackend.detachSurface(owner: owner, token: token)
+        session.mpvBackend.stop()
+    }
 }

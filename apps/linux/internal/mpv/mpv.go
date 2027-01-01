@@ -364,6 +364,7 @@ type apiFuncs struct {
 	renderSetUpdateCB func(ctx uintptr, cb uintptr, cbCtx uintptr)
 	renderUpdate      func(ctx uintptr) uint64
 	renderRender      func(ctx uintptr, params *renderParam) int32
+	renderReportSwap  func(ctx uintptr)
 	renderDestroy     func(ctx uintptr)
 }
 
@@ -425,6 +426,7 @@ func openLibMPV() (*apiFuncs, uintptr, error) {
 	purego.RegisterLibFunc(&fn.renderSetUpdateCB, lib, "mpv_render_context_set_update_callback")
 	purego.RegisterLibFunc(&fn.renderUpdate, lib, "mpv_render_context_update")
 	purego.RegisterLibFunc(&fn.renderRender, lib, "mpv_render_context_render")
+	purego.RegisterLibFunc(&fn.renderReportSwap, lib, "mpv_render_context_report_swap")
 	purego.RegisterLibFunc(&fn.renderDestroy, lib, "mpv_render_context_free")
 	return fn, lib, nil
 }

@@ -94,9 +94,10 @@ type CinemaView struct {
 	lastHistorySec  float64
 	abLoopA         float64
 	abLoopB         float64
-	aspectOverride  string
-	lastCropPollAt  time.Time
-	lastFitDims     [2]float64
+	aspectOverride        string
+	lastCropPollAt        time.Time
+	cropReconfigPumpUntil time.Time
+	lastFitDims           [2]float64
 	sleepDeadline   time.Time
 	sleepEndOfTrack bool
 	miniWin         *adw.Window
@@ -205,6 +206,8 @@ func NewCinemaView(app *AppController, mw *MainWindow) *CinemaView {
 	stageStack := gtk.NewStack()
 	stageStack.SetVexpand(true)
 	stageStack.SetHexpand(true)
+	stageStack.SetHhomogeneous(false)
+	stageStack.SetVhomogeneous(false)
 	v.stageStack = stageStack
 
 	surface := NewLabeledVideoSurface("cinema", v.player)

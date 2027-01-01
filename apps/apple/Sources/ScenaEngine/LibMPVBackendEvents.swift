@@ -1,4 +1,5 @@
 import Foundation
+import QuartzCore
 
 extension LibMPVBackend {
     // MARK: - Helpers & Pure Builders (Unit-Testable)
@@ -626,6 +627,7 @@ extension LibMPVBackend {
                 cropDetectFilter.reset()
                 autoCropActiveRect = nil
                 isCropDetectFilterAttached = false
+                isApplyCropFilterAttached = false
             }
             return
         }
@@ -634,10 +636,12 @@ extension LibMPVBackend {
                 attachCropDetectFilterIfNeeded(loader: loader, handle: handle)
             }
         } else {
-            detachCropDetectFilterAndClearCrop(loader: loader, handle: handle)
+            detachCropDetectFilterAndClearCrop(loader: loader, handle: handle, pumpReconfig: true)
             refreshVideoOutDimensions(loader: loader, handle: handle)
         }
     }
+
+    static let applyCropFilterLabel = "scena_apply_crop"
 
     func attachCropDetectFilterIfNeeded(loader: LibMPVLoader, handle: OpaquePointer) {
         guard autoCropBlackBarsEnabled, !isCropDetectFilterAttached else { return }
@@ -649,7 +653,11 @@ extension LibMPVBackend {
         }
     }
 
-    func detachCropDetectFilterAndClearCrop(loader: LibMPVLoader, handle: OpaquePointer) {
+    func detachCropDetectFilterAndClearCrop(loader: LibMPVLoader, handle: OpaquePointer, pumpReconfig: Bool = true) {
+        if isApplyCropFilterAttached {
+            _ = loader.command(handle, ["vf", "remove", "@\(Self.applyCropFilterLabel)"])
+            isApplyCropFilterAttached = false
+        }
         if isCropDetectFilterAttached {
             _ = loader.command(handle, ["vf", "remove", "@\(CropDetectStabilityFilter.filterLabel)"])
             isCropDetectFilterAttached = false
@@ -658,27 +666,82 @@ extension LibMPVBackend {
         cropDetectFilter.reset()
         autoCropActiveRect = nil
         lastCropPollUptime = 0
-        nudgeRenderAfterVideoCropChange()
+        if pumpReconfig {
+            startCropReconfigPump(expectedDimensions: nil)
+        }
     }
 
-    func nudgeRenderAfterVideoCropChange() {
-        renderBridge.markNeedsRedraw()
-        if let glLayer = attachedGLLayer, !isUsingSoftwareFallback {
+    func pumpSingleCropReconfigFrame() {
+        if !isUsingSoftwareFallback, let glLayer = attachedGLLayer {
+            renderBridge.markNeedsRedraw()
             glLayer.setNeedsDisplay()
+            glLayer.display()
             return
         }
         if isUsingSoftwareFallback {
             let scale = max(1.0, attachedSWLayer?.contentsScale ?? 1.0)
             let w = Int(((attachedSWLayer?.bounds.width ?? 0) * scale).rounded())
             let h = Int(((attachedSWLayer?.bounds.height ?? 0) * scale).rounded())
-            let targetW = w > 0 ? w : max(1, currentVideoWidth ?? 640)
-            let targetH = h > 0 ? h : max(1, currentVideoHeight ?? 360)
-            _ = renderBridge.renderSoftwareFrame(
+            let targetW = max(64, min(3840, w > 0 ? w : (currentVideoWidth ?? 640)))
+            let targetH = max(64, min(2160, h > 0 ? h : (currentVideoHeight ?? 360)))
+            let img = renderBridge.renderSoftwareFrame(
                 width: targetW,
                 height: targetH,
-                drainUpdate: false,
+                drainUpdate: true,
                 requireUpdateFrame: false
             )
+            if let img, let swLayer = attachedSWLayer {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                swLayer.contentsGravity = lastVideoAspectFitMode ? .resizeAspect : .resizeAspectFill
+                swLayer.contents = img
+                CATransaction.commit()
+            }
+        }
+    }
+
+    func startCropReconfigPump(expectedDimensions: (width: Int, height: Int)?) {
+        cropReconfigPumpTask?.cancel()
+        cropReconfigPumpTask = nil
+        guard let loader, let handle = mpvHandle, hasFileLoaded, renderBridge.isRenderReady else {
+            return
+        }
+        let expectedGen = loadGeneration
+        pumpSingleCropReconfigFrame()
+        refreshVideoOutDimensions(loader: loader, handle: handle)
+        if let expected = expectedDimensions,
+           let cur = effectiveDisplayDimensions,
+           abs(cur.width - expected.width) <= 2,
+           abs(cur.height - expected.height) <= 2 {
+            return
+        }
+        cropReconfigPumpTask = Task { @MainActor [weak self] in
+            for _ in 0..<20 {
+                do {
+                    try await Task.sleep(for: .milliseconds(80))
+                } catch {
+                    return
+                }
+                guard let self,
+                      !Task.isCancelled,
+                      self.loadGeneration == expectedGen,
+                      self.hasFileLoaded,
+                      self.renderBridge.isRenderReady,
+                      let liveLoader = self.loader,
+                      let liveHandle = self.mpvHandle else {
+                    return
+                }
+                self.pumpSingleCropReconfigFrame()
+                self.refreshVideoOutDimensions(loader: liveLoader, handle: liveHandle)
+                if let expected = expectedDimensions,
+                   let cur = self.effectiveDisplayDimensions,
+                   abs(cur.width - expected.width) <= 2,
+                   abs(cur.height - expected.height) <= 2 {
+                    self.cropReconfigPumpTask = nil
+                    return
+                }
+            }
+            self?.cropReconfigPumpTask = nil
         }
     }
 
@@ -697,15 +760,31 @@ extension LibMPVBackend {
         guard let stabilized = cropDetectFilter.ingest(rect: detected, frameWidth: frameW, frameHeight: frameH) else {
             return
         }
-        if stabilized.isFullFrame(frameWidth: frameW, frameHeight: frameH) {
-            _ = loader.setPropertyString(handle, name: "video-crop", value: "")
-            autoCropActiveRect = nil
-        } else {
-            _ = loader.setPropertyString(handle, name: "video-crop", value: stabilized.mpvCropString)
-            autoCropActiveRect = stabilized
+        let isFull = stabilized.isFullFrame(frameWidth: frameW, frameHeight: frameH)
+        autoCropActiveRect = isFull ? nil : stabilized
+        let expectedDims: (width: Int, height: Int)? = isFull ? nil : (width: stabilized.width, height: stabilized.height)
+        let expectedGen = loadGeneration
+        // Apply crop via a labeled lavfi filter placed downstream of cropdetect rather than
+        // mutating `video-crop` directly (which stalls vo/libmpv reconfig under videotoolbox-copy
+        // in libmpv 0.42), and defer off drainEvents() so mpv finishes event dispatch cleanly.
+        DispatchQueue.main.async { [weak self] in
+            guard let self,
+                  self.loadGeneration == expectedGen,
+                  self.hasFileLoaded,
+                  let liveLoader = self.loader,
+                  let liveHandle = self.mpvHandle else { return }
+            if self.isApplyCropFilterAttached {
+                _ = liveLoader.command(liveHandle, ["vf", "remove", "@\(Self.applyCropFilterLabel)"])
+                self.isApplyCropFilterAttached = false
+            }
+            if !isFull {
+                let spec = "@\(Self.applyCropFilterLabel):\(stabilized.lavfiCropFilterSpec)"
+                if liveLoader.command(liveHandle, ["vf", "add", spec]) >= 0 {
+                    self.isApplyCropFilterAttached = true
+                }
+            }
+            self.startCropReconfigPump(expectedDimensions: expectedDims)
         }
-        nudgeRenderAfterVideoCropChange()
-        refreshVideoOutDimensions(loader: loader, handle: handle)
     }
 
     func refreshVideoOutDimensions(loader: LibMPVLoader, handle: OpaquePointer) {

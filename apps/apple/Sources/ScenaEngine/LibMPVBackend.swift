@@ -139,7 +139,9 @@ public final class LibMPVBackend: MediaEngine {
     var sourceDemuxHeight: Int?
     var cropDetectFilter = CropDetectStabilityFilter()
     var isCropDetectFilterAttached: Bool = false
+    var isApplyCropFilterAttached: Bool = false
     var lastCropPollUptime: TimeInterval = 0
+    var cropReconfigPumpTask: Task<Void, Never>?
     var lastEmittedDisplayDimensions: (width: Int, height: Int)?
     var isRestoringVideoOutput: Bool = false
     var videoRestoreAttempts: Int = 0
@@ -336,6 +338,7 @@ public final class LibMPVBackend: MediaEngine {
         sourceDemuxHeight = nil
         cropDetectFilter.reset()
         isCropDetectFilterAttached = false
+        isApplyCropFilterAttached = false
         lastCropPollUptime = 0
         lastEmittedDisplayDimensions = nil
         currentAudioSampleRate = nil
@@ -676,6 +679,8 @@ public final class LibMPVBackend: MediaEngine {
         startupDeadlineTask = nil
         pendingLoadFallbackTask?.cancel()
         pendingLoadFallbackTask = nil
+        cropReconfigPumpTask?.cancel()
+        cropReconfigPumpTask = nil
         pendingLoad = nil
 
         // Order invariant (render.h): ALWAYS free render context before mpv_terminate_destroy.
@@ -686,7 +691,7 @@ public final class LibMPVBackend: MediaEngine {
             wakeupBox = nil
         }
         if let loader, let handle = mpvHandle {
-            detachCropDetectFilterAndClearCrop(loader: loader, handle: handle)
+            detachCropDetectFilterAndClearCrop(loader: loader, handle: handle, pumpReconfig: false)
             loader.setWakeupCallbackFn(handle, nil, nil)
             loader.terminateDestroyFn(handle)
             mpvHandle = nil
@@ -722,6 +727,7 @@ public final class LibMPVBackend: MediaEngine {
         sourceDemuxHeight = nil
         cropDetectFilter.reset()
         isCropDetectFilterAttached = false
+        isApplyCropFilterAttached = false
         lastCropPollUptime = 0
         lastEmittedDisplayDimensions = nil
         artworkData = nil

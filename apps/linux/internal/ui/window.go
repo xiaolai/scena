@@ -8,7 +8,9 @@ import (
 	"codeberg.org/puregotk/puregotk/v4/adw"
 	"codeberg.org/puregotk/puregotk/v4/gdk"
 	"codeberg.org/puregotk/puregotk/v4/gio"
+	"codeberg.org/puregotk/puregotk/v4/glib"
 	"codeberg.org/puregotk/puregotk/v4/gtk"
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 	"github.com/xiaolai/scena/apps/linux/internal/state"
 )
@@ -74,6 +76,7 @@ type MainWindow struct {
 	onCloseRequest      func(gtk.Window) bool
 	onBreakpointApply   func(adw.Breakpoint)
 	onBreakpointUnapply func(adw.Breakpoint)
+	onBreakpointRefit   glib.SourceFunc
 	onSidebarToggle     func(gtk.Button)
 	onOpenPrefs         func(gtk.Button)
 	onOpenFile          func(gtk.Button)
@@ -130,11 +133,18 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 	// Adaptive breakpoint: collapse sidebar smoothly at <= 760sp while tracking narrowMode (P0-6).
 	cond := adw.BreakpointConditionParse("max-width: 760sp")
 	bp := adw.NewBreakpoint(cond)
+	mw.onBreakpointRefit = func(_ uintptr) bool {
+		mw.fitCinemaWindow(coreabi.SizingPolicyPreserveArea, true, false)
+		return false
+	}
 	mw.onBreakpointApply = func(_ adw.Breakpoint) {
 		mw.narrowMode = true
 		mw.SplitView.SetCollapsed(true)
 		mw.SplitView.SetShowContent(true)
 		mw.updateCinemaMinSize()
+		if mw.activeRoute.Kind == "cinema" && mw.cinemaHasActiveVideo() {
+			glib.IdleAdd(&mw.onBreakpointRefit, 0)
+		}
 	}
 	mw.onBreakpointUnapply = func(_ adw.Breakpoint) {
 		mw.narrowMode = false
@@ -143,6 +153,9 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 		}
 		mw.SplitView.SetShowContent(true)
 		mw.updateCinemaMinSize()
+		if mw.activeRoute.Kind == "cinema" && mw.cinemaHasActiveVideo() {
+			glib.IdleAdd(&mw.onBreakpointRefit, 0)
+		}
 	}
 	bp.ConnectApply(&mw.onBreakpointApply)
 	bp.ConnectUnapply(&mw.onBreakpointUnapply)
@@ -282,6 +295,8 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 	stack := gtk.NewStack()
 	stack.SetVexpand(true)
 	stack.SetHexpand(true)
+	stack.SetHhomogeneous(false)
+	stack.SetVhomogeneous(false)
 	if appCtrl.isSnapshotMode {
 		stack.SetTransitionType(gtk.StackTransitionTypeNoneValue)
 	} else {

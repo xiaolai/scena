@@ -19,6 +19,11 @@ public struct VideoCropRect: Codable, Equatable, Sendable {
         "\(width)x\(height)+\(x)+\(y)"
     }
 
+    /// Formats as FFmpeg `lavfi` crop filter spec (`lavfi=[crop=W:H:X:Y]`).
+    public var lavfiCropFilterSpec: String {
+        "lavfi=[crop=\(width):\(height):\(x):\(y)]"
+    }
+
     public func isApproximatelyEqual(to other: VideoCropRect, tolerance: Int) -> Bool {
         abs(x - other.x) <= tolerance
             && abs(y - other.y) <= tolerance

@@ -549,7 +549,12 @@ func (v *CinemaView) pollWindowFitAndCrop() {
 		v.lastCropPollAt = time.Now()
 		if _, changed := v.player.PollCropDetect(); changed {
 			v.lastFitDims = [2]float64{}
+			v.cropReconfigPumpUntil = time.Now().Add(1500 * time.Millisecond)
 		}
+	}
+	if v.player.AutoCropBlackBars() && v.isPlaying && v.surface != nil && v.surface.GLArea != nil &&
+		(time.Now().Before(v.cropReconfigPumpUntil) || v.player.FramesRendered() < 10) {
+		v.surface.GLArea.QueueRender()
 	}
 	dims := v.player.VideoDisplayDims()
 	if dims.DW > 0 && dims.DH > 0 {

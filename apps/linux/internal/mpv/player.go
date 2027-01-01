@@ -455,6 +455,9 @@ func (p *Player) RenderGL(fbo int32, width, height int) bool {
 		p.lastErr = fmt.Sprintf("mpv_render_context_render(opengl): %s (%d)", p.fn.errorString(rc), rc)
 		return false
 	}
+	if p.fn.renderReportSwap != nil {
+		p.fn.renderReportSwap(p.renderCtx)
+	}
 	if hasNewFrame {
 		p.framesRendered.Add(1)
 	}
@@ -548,6 +551,9 @@ func (p *Player) LoadAt(uriOrPath string, startSec float64) error {
 	p.startupWaitReleased = false
 	p.videoRestoreGuard.reset()
 	p.clearCropDetectStateLocked()
+	if p.autoCropEnabled {
+		p.applyVideoFilterLocked()
+	}
 	p.audioDisconnectFired = false
 	p.lastResolvedAudioDevice = ""
 	p.lastAudioDevices = nil

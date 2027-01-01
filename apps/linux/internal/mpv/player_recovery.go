@@ -115,7 +115,7 @@ func (p *Player) PollEvents() EventOutcome {
 				if msg == "" {
 					msg = fmt.Sprintf("mpv error %d", ef.Error)
 				}
-				if shouldSuppressReparentVOError(p.reparentURI != "", time.Now().Before(p.suppressVOErrorUntil), ef.Error, msg) {
+				if shouldSuppressReparentVOError(!p.suppressVOErrorUntil.IsZero(), time.Now().Before(p.suppressVOErrorUntil), ef.Error, msg) {
 					continue
 				}
 				p.mediaURI = ""

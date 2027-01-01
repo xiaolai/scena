@@ -287,11 +287,11 @@ public sealed partial class MainWindow
                 try { _miniPlayerWindow.Activate(); } catch { }
                 return;
             }
+            var win = new MiniPlayerWindow(_services, ActiveTheme, OnMiniPlayerExpandRequested);
             if (ContentFrame.Content is CinemaStagePage cinema)
             {
                 cinema.NotifyMiniPlayerOpened();
             }
-            var win = new MiniPlayerWindow(_services, ActiveTheme, OnMiniPlayerExpandRequested);
             win.Closed += (_, _) =>
             {
                 if (ReferenceEquals(_miniPlayerWindow, win))

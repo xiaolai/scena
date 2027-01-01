@@ -65,10 +65,13 @@ public:
     }
 
     // Inserts or updates channel_id's handle and optionally makes it active.
+    // If replacing an existing handle for channel_id, stores the old handle in *displaced
+    // (without adding it to evicted, since the slot remains alive for channel_id).
     // Returns any LRU non-active entries evicted to keep size() <= max_capacity().
     std::vector<PooledBrowserEntry<Handle>> insert_or_activate(const std::string& channel_id,
                                                                Handle h,
-                                                               bool make_active = true) {
+                                                               bool make_active = true,
+                                                               Handle* displaced = nullptr) {
         if (channel_id.empty()) {
             return {};
         }
@@ -76,6 +79,9 @@ public:
         bool updated = false;
         for (auto& entry : entries_) {
             if (entry.channel_id == channel_id) {
+                if (displaced) {
+                    *displaced = std::move(entry.browser);
+                }
                 entry.browser = std::move(h);
                 entry.last_used_seq = next_seq;
                 updated = true;

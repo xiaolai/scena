@@ -55,6 +55,7 @@ void ScenaClient::PreparePendingChannel(ChannelPolicy policy, bool make_active) 
     if (make_active) {
         desired_active_channel_id_ = ch_id;
     }
+    CancelPendingChannelLocked(ch_id);
     PendingCreate pending;
     pending.channel_id = ch_id;
     pending.policy = std::move(policy);
@@ -219,6 +220,7 @@ void ScenaClient::OnPooledBrowserCreated(CefRefPtr<CefBrowser> browser) {
     std::string ch_id;
     std::string active_ch_id;
     CefRefPtr<CefBrowser> prev_active;
+    CefRefPtr<CefBrowser> displaced;
     std::vector<scena::pool::PooledBrowserEntry<CefRefPtr<CefBrowser>>> evicted;
     {
         std::lock_guard<std::mutex> lock(mu_);
@@ -253,7 +255,10 @@ void ScenaClient::OnPooledBrowserCreated(CefRefPtr<CefBrowser> browser) {
                 slot.devtools_reg = nullptr;
                 slot.docstart_tracker.reset();
 
-                evicted = pool_.insert_or_activate(ch_id, browser, make_active);
+                evicted = pool_.insert_or_activate(ch_id, browser, make_active, &displaced);
+                if (displaced && !CefBrowserEq{}(displaced, browser)) {
+                    closing_browsers_.push_back(displaced);
+                }
                 for (auto& ev : evicted) {
                     slots_.erase(ev.channel_id);
                     if (ev.browser) {
@@ -297,6 +302,9 @@ void ScenaClient::OnPooledBrowserCreated(CefRefPtr<CefBrowser> browser) {
     }
     if (!make_active && browser->GetHost()) {
         browser->GetHost()->WasHidden(true);
+    }
+    if (displaced && !CefBrowserEq{}(displaced, browser) && displaced->GetHost()) {
+        displaced->GetHost()->CloseBrowser(true);
     }
     for (auto& ev : evicted) {
         if (emit_) {

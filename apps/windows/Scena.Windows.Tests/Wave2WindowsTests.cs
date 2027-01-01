@@ -236,10 +236,19 @@ public sealed class Wave2WindowsTests : IDisposable
     [Fact]
     public void Libmpv_SyntheticMp4_SoftwareRender_WhenEnvConfigured()
     {
+        bool requireRun = string.Equals(
+            Environment.GetEnvironmentVariable("SCENA_REQUIRE_LIBMPV_PIXEL_TEST"),
+            "1",
+            StringComparison.Ordinal);
         string localDll = Path.Combine(AppContext.BaseDirectory, "libmpv-2.dll");
         string? envDll = Environment.GetEnvironmentVariable("SCENA_LIBMPV_DLL");
         if (!File.Exists(localDll) && (string.IsNullOrWhiteSpace(envDll) || !File.Exists(envDll)))
         {
+            if (requireRun)
+            {
+                Assert.Fail("SCENA_REQUIRE_LIBMPV_PIXEL_TEST=1 but libmpv-2.dll was not found.");
+            }
+            Console.WriteLine("[LIBMPV_PIXEL_SKIP] libmpv-2.dll not found");
             return;
         }
 
@@ -254,6 +263,11 @@ public sealed class Wave2WindowsTests : IDisposable
             string? ffmpeg = ExternalStdioPluginService.LocateBinary("ffmpeg");
             if (ffmpeg is null)
             {
+                if (requireRun)
+                {
+                    Assert.Fail("SCENA_REQUIRE_LIBMPV_PIXEL_TEST=1 but neither SCENA_TEST_MP4 nor ffmpeg was found.");
+                }
+                Console.WriteLine("[LIBMPV_PIXEL_SKIP] SCENA_TEST_MP4 and ffmpeg not found");
                 return;
             }
 
@@ -342,6 +356,7 @@ public sealed class Wave2WindowsTests : IDisposable
             double variance = ((double)sumLumSq / sampled) - (meanLum * meanLum);
             Assert.True(nonBlackPixels > sampled / 4, $"Expected substantial non-black decoded pixels, got {nonBlackPixels}/{sampled}.");
             Assert.True(variance > 1.0, $"Expected non-uniform pixels (variance > 1.0), got {variance:F2} (meanLum={meanLum:F2}).");
+            Console.WriteLine($"[LIBMPV_PIXEL_PASS] {capW}x{capH} nonBlack={nonBlackPixels}/{sampled} variance={variance:F2}");
         }
         finally
         {

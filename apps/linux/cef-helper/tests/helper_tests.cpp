@@ -369,6 +369,15 @@ int main() {
         CHECK(scena::pool::should_navigate_on_switch(sw_keep, false));
         std::string sw_nav = R"({"type":"switch_channel","channelID":"ch-a","navigate":true})";
         CHECK(scena::pool::should_navigate_on_switch(sw_nav, true));
+
+        // Duplicate insert for an existing channel returns the displaced handle without evicting the slot.
+        scena::pool::BrowserPool<int, std::equal_to<int>> dup_pool(4);
+        int displaced = 0;
+        CHECK(dup_pool.insert_or_activate("netflix", 201, true, &displaced).empty() && displaced == 0);
+        auto dup_ev = dup_pool.insert_or_activate("netflix", 202, true, &displaced);
+        CHECK(dup_ev.empty());
+        CHECK(displaced == 201);
+        CHECK(dup_pool.size() == 1 && dup_pool.active_channel_id() == "netflix" && dup_pool.active_handle() == 202);
     }
 
     std::cout << "OK: scena_cef_helper_tests passed (21/21 CHECK groups, NDEBUG-safe)." << std::endl;

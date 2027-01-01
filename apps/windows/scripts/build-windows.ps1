@@ -156,6 +156,13 @@ if (-not $SkipTests -and (Test-Path $testProj)) {
         $testArgs = @("test", $testProj, "-c", $Configuration, "-r", $Runtime, "-p:ScenaKernelDir=$coreDirForTests")
         if ($LibmpvDir -ne "") {
             $testArgs += "-p:ScenaLibmpvDir=$LibmpvDir"
+        } elseif ($resolvedLibmpvDll) {
+            $testArgs += "-p:ScenaLibmpvDir=$(Split-Path -Parent $resolvedLibmpvDll)"
+        }
+        $prevRequirePixelTest = $env:SCENA_REQUIRE_LIBMPV_PIXEL_TEST
+        if ($RequireLibmpv) {
+            $env:SCENA_REQUIRE_LIBMPV_PIXEL_TEST = "1"
+            $testArgs += @("--logger", "console;verbosity=normal")
         }
         if ($Configuration -eq "Debug") {
             $env:SCENA_CORE_DLL = $resolvedCoreDll
@@ -164,8 +171,12 @@ if (-not $SkipTests -and (Test-Path $testProj)) {
             }
         }
         Write-Host "==> Testing Scena.Windows.Tests ($Configuration, $Runtime) with core from $coreDirForTests"
-        & dotnet @testArgs
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        try {
+            & dotnet @testArgs
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        } finally {
+            $env:SCENA_REQUIRE_LIBMPV_PIXEL_TEST = $prevRequirePixelTest
+        }
     } elseif ($AllowMissingCore) {
         Write-Warning "==> Skipping Scena.Windows.Tests because no native core DLL was found and -AllowMissingCore was specified."
     } else {

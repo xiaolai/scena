@@ -136,38 +136,49 @@ public sealed class BandwidthMemoryStore
         bool hasFresh = _samples.TryGetValue(key, out Sample? existing) && IsFresh(existing, now);
         if (kernel.IsAvailable)
         {
-            if (hasFresh && (existing!.Samples is null || existing.Samples.Count == 0))
+            try
             {
-                // Migrate legacy persisted EWMA caches that predate rolling sample history.
-                var est = kernel.EstimateBandwidthBps(
-                    previousBps: existing.EwmaBps,
-                    elapsedSeconds: 1.0,
-                    halfLifeSeconds: FixedAlphaHalfLifeSeconds,
-                    sampleBytes: sampleBytes,
-                    sampleDurationSeconds: 8.0);
-                next = est.EstimatedBps;
-                var seeded = kernel.RecordBandwidthSample(
-                    samples: [],
-                    newSample: new BandwidthSampleInput((ulong)Math.Round(next), 8.0, 0.0),
-                    maxSamples: 32,
-                    halfLifeSeconds: FixedAlphaHalfLifeSeconds);
-                updatedSamples = seeded.Samples;
+                if (hasFresh && (existing!.Samples is null || existing.Samples.Count == 0))
+                {
+                    // Migrate legacy persisted EWMA caches that predate rolling sample history.
+                    var est = kernel.EstimateBandwidthBps(
+                        previousBps: existing.EwmaBps,
+                        elapsedSeconds: 1.0,
+                        halfLifeSeconds: FixedAlphaHalfLifeSeconds,
+                        sampleBytes: sampleBytes,
+                        sampleDurationSeconds: 8.0);
+                    next = est.EstimatedBps;
+                    var seeded = kernel.RecordBandwidthSample(
+                        samples: [],
+                        newSample: new BandwidthSampleInput((ulong)Math.Round(next), 8.0, 0.0),
+                        maxSamples: 32,
+                        halfLifeSeconds: FixedAlphaHalfLifeSeconds);
+                    updatedSamples = seeded.Samples;
+                }
+                else
+                {
+                    IReadOnlyList<BandwidthSampleInput> prior = hasFresh && existing!.Samples is not null
+                        ? existing.Samples
+                        : [];
+                    // Advance per-sample index by 1.0s so record_sample applies exact fixed-alpha (0.30) EWMA
+                    // while UpdatedAtEpochSec tracks wall-clock TTL expiry.
+                    double stepTs = prior.Count > 0 ? prior[^1].TimestampEpochSeconds + 1.0 : 0.0;
+                    var recorded = kernel.RecordBandwidthSample(
+                        samples: prior,
+                        newSample: new BandwidthSampleInput(sampleBytes, 8.0, stepTs),
+                        maxSamples: 32,
+                        halfLifeSeconds: FixedAlphaHalfLifeSeconds);
+                    next = recorded.EwmaBps;
+                    updatedSamples = recorded.Samples;
+                }
             }
-            else
+            catch (CoreKernelException)
             {
-                IReadOnlyList<BandwidthSampleInput> prior = hasFresh && existing!.Samples is not null
-                    ? existing.Samples
-                    : [];
-                // Advance per-sample index by 1.0s so record_sample applies exact fixed-alpha (0.30) EWMA
-                // while UpdatedAtEpochSec tracks wall-clock TTL expiry.
-                double stepTs = prior.Count > 0 ? prior[^1].TimestampEpochSeconds + 1.0 : 0.0;
-                var recorded = kernel.RecordBandwidthSample(
-                    samples: prior,
-                    newSample: new BandwidthSampleInput(sampleBytes, 8.0, stepTs),
-                    maxSamples: 32,
-                    halfLifeSeconds: FixedAlphaHalfLifeSeconds);
-                next = recorded.EwmaBps;
-                updatedSamples = recorded.Samples;
+                // Persisted disk samples can contain corrupt fields; reset to a clean single-sample EWMA.
+                next = hasFresh
+                    ? (StreamStartupPolicy.EwmaAlpha * sampleBps) + ((1.0 - StreamStartupPolicy.EwmaAlpha) * existing!.EwmaBps)
+                    : sampleBps;
+                updatedSamples = null;
             }
         }
         else if (hasFresh)

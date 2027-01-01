@@ -645,8 +645,30 @@ pub fn constrain_resize(
         }
     };
 
-    let hard_avail_w = (req.work_area_rect.width - overhead_w).max(1.0);
-    let hard_avail_h = (req.work_area_rect.height - overhead_h).max(1.0);
+    let work_left = req.work_area_rect.x;
+    let work_top = req.work_area_rect.y;
+    let work_right = req.work_area_rect.x + req.work_area_rect.width;
+    let work_bottom = req.work_area_rect.y + req.work_area_rect.height;
+    let edge_avail_win_w = match req.dragged_edge {
+        DraggedEdge::Right | DraggedEdge::TopRight | DraggedEdge::BottomRight => {
+            (work_right - anchor.x).clamp(0.0, req.work_area_rect.width)
+        }
+        DraggedEdge::Left | DraggedEdge::TopLeft | DraggedEdge::BottomLeft => {
+            ((anchor.x + anchor.width) - work_left).clamp(0.0, req.work_area_rect.width)
+        }
+        DraggedEdge::Top | DraggedEdge::Bottom | DraggedEdge::Auto => req.work_area_rect.width,
+    };
+    let edge_avail_win_h = match req.dragged_edge {
+        DraggedEdge::Bottom | DraggedEdge::BottomLeft | DraggedEdge::BottomRight => {
+            (work_bottom - anchor.y).clamp(0.0, req.work_area_rect.height)
+        }
+        DraggedEdge::Top | DraggedEdge::TopLeft | DraggedEdge::TopRight => {
+            ((anchor.y + anchor.height) - work_top).clamp(0.0, req.work_area_rect.height)
+        }
+        DraggedEdge::Left | DraggedEdge::Right | DraggedEdge::Auto => req.work_area_rect.height,
+    };
+    let hard_avail_w = (edge_avail_win_w - overhead_w).max(1.0);
+    let hard_avail_h = (edge_avail_win_h - overhead_h).max(1.0);
     let (max_w, max_h) = match req.max_stage_size {
         Some(max_s) => (
             hard_avail_w.min(max_s.width),
@@ -1421,5 +1443,105 @@ mod tests {
         let res = fit_video_aspect(&req).unwrap();
         assert_eq!(res.target_stage_size.width, 1920.0);
         assert_eq!(res.target_stage_size.height, 1080.0);
+    }
+
+    #[test]
+    fn constrain_resize_bottom_right_preserves_top_left_anchor_at_taskbar() {
+        let req = ConstrainResizeRequest {
+            proposed_window_rect: Rect {
+                x: 618.0,
+                y: 103.0,
+                width: 664.0,
+                height: 769.0,
+            },
+            dragged_edge: DraggedEdge::BottomRight,
+            effective_ratio: 9.0 / 16.0,
+            chrome_insets: Insets {
+                left: 0.0,
+                right: 0.0,
+                top: 44.0,
+                bottom: 0.0,
+            },
+            os_border_insets: Size {
+                width: 16.0,
+                height: 8.0,
+            },
+            work_area_rect: Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 1440.0,
+                height: 852.0,
+            },
+            min_stage_size: Size {
+                width: 380.0,
+                height: 240.0,
+            },
+            max_stage_size: None,
+            anchor_window_rect: Some(Rect {
+                x: 618.0,
+                y: 103.0,
+                width: 444.0,
+                height: 749.0,
+            }),
+        };
+        let res = constrain_resize(&req).unwrap();
+        assert_eq!(res.constrained_window_rect.x, 618.0);
+        assert_eq!(res.constrained_window_rect.y, 103.0);
+        assert!(res.constrained_window_rect.y + res.constrained_window_rect.height <= 852.0);
+        assert!(res.clamped_by_screen);
+        let stage_ratio = res.stage_size.width / res.stage_size.height;
+        assert!((stage_ratio - 9.0 / 16.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn constrain_resize_top_left_preserves_bottom_right_anchor_at_work_edge() {
+        let req = ConstrainResizeRequest {
+            proposed_window_rect: Rect {
+                x: 10.0,
+                y: -40.0,
+                width: 900.0,
+                height: 600.0,
+            },
+            dragged_edge: DraggedEdge::TopLeft,
+            effective_ratio: 16.0 / 9.0,
+            chrome_insets: Insets {
+                left: 0.0,
+                right: 0.0,
+                top: 44.0,
+                bottom: 0.0,
+            },
+            os_border_insets: Size {
+                width: 16.0,
+                height: 8.0,
+            },
+            work_area_rect: Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 1440.0,
+                height: 852.0,
+            },
+            min_stage_size: Size {
+                width: 380.0,
+                height: 240.0,
+            },
+            max_stage_size: None,
+            anchor_window_rect: Some(Rect {
+                x: 300.0,
+                y: 120.0,
+                width: 640.0,
+                height: 400.0,
+            }),
+        };
+        let res = constrain_resize(&req).unwrap();
+        assert_eq!(
+            res.constrained_window_rect.x + res.constrained_window_rect.width,
+            940.0
+        );
+        assert_eq!(
+            res.constrained_window_rect.y + res.constrained_window_rect.height,
+            520.0
+        );
+        assert!(res.constrained_window_rect.y >= 0.0);
+        assert!(res.clamped_by_screen);
     }
 }

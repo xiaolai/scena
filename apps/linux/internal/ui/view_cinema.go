@@ -356,6 +356,7 @@ func NewCinemaView(app *AppController, mw *MainWindow) *CinemaView {
 	titleLbl := gtk.NewLabel(state.Tr("cinema.stageReady", "Cinema Stage Ready"))
 	titleLbl.SetXalign(0)
 	titleLbl.SetEllipsize(pango.EllipsizeEndValue)
+	titleLbl.SetWidthChars(1)
 	titleLbl.SetHexpand(true)
 	titleLbl.AddCssClass("heading")
 	v.titleLabel = titleLbl

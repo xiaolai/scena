@@ -187,3 +187,18 @@ func TestWindowFitShortcutsAndMiniPlayerSizing(t *testing.T) {
 		t.Fatalf("invalid mini-player video width: %d", videoW)
 	}
 }
+
+func TestShouldUseCompactCinemaHUD(t *testing.T) {
+	if !shouldUseCompactCinemaHUD(420, false) {
+		t.Fatal("expected compact HUD for narrow 420px portrait stage")
+	}
+	if !shouldUseCompactCinemaHUD(900, true) {
+		t.Fatal("expected compact HUD when narrowMode breakpoint is active")
+	}
+	if shouldUseCompactCinemaHUD(900, false) {
+		t.Fatal("expected full HUD for wide 900px stage")
+	}
+	if shouldUseCompactCinemaHUD(0, false) {
+		t.Fatal("expected full HUD when stage width is unknown and not narrowMode")
+	}
+}

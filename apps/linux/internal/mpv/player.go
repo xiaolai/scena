@@ -83,6 +83,10 @@ type Player struct {
 	baseVideoFilter         string
 	autoCropEnabled         bool
 	cropFilter              *CropDetectStabilityFilter
+	reparentURI             string
+	reparentPos             float64
+	reparentPaused          bool
+	suppressVOErrorUntil    time.Time
 }
 
 type eofEdgeTracker struct {
@@ -143,7 +147,7 @@ func NewCore(width, height int) (*Player, error) {
 	// GL contexts with hybrid Intel/NVIDIA ICDs) with automatic SW decode fallback, quiet terminal, PipeWire/Pulse audio.
 	opts := [][2]string{
 		{"vo", "libmpv"},
-		{"hwdec", "vaapi,nvdec,vaapi-copy,nvdec-copy"},
+		{"hwdec", defaultLinuxHWDec},
 		{"tone-mapping", "bt.2446a"},
 		{"target-colorspace-hint", "yes"},
 		{"hdr-compute-peak", "yes"},
@@ -346,6 +350,13 @@ func (p *Player) EnsureSW() error {
 func (p *Player) DestroyRenderContext() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if !p.closed && p.ctx != 0 && p.mediaURI != "" {
+		p.reparentURI = p.mediaURI
+		p.reparentPos = p.getDoubleLocked("time-pos")
+		p.reparentPaused = p.getFlagLocked("pause")
+		p.suppressVOErrorUntil = time.Now().Add(3 * time.Second)
+		p.setFlagLocked("pause", true)
+	}
 	p.destroyRenderContextLocked()
 }
 

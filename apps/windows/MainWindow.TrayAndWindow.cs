@@ -159,7 +159,10 @@ public sealed partial class MainWindow
     {
         CancelQuitArm(hideBanner: true);
         IntPtr hwnd = WindowNative.GetWindowHandle(this);
-        ShowWindow(hwnd, 9); // SW_RESTORE
+        if (WindowGeometryTracker.ShouldRestoreWindowBeforeForeground(IsWindowVisible(hwnd), IsIconic(hwnd)))
+        {
+            ShowWindow(hwnd, 9); // SW_RESTORE
+        }
         SetForegroundWindow(hwnd);
         Activate();
     }

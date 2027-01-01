@@ -658,6 +658,28 @@ extension LibMPVBackend {
         cropDetectFilter.reset()
         autoCropActiveRect = nil
         lastCropPollUptime = 0
+        nudgeRenderAfterVideoCropChange()
+    }
+
+    func nudgeRenderAfterVideoCropChange() {
+        renderBridge.markNeedsRedraw()
+        if let glLayer = attachedGLLayer, !isUsingSoftwareFallback {
+            glLayer.setNeedsDisplay()
+            return
+        }
+        if isUsingSoftwareFallback {
+            let scale = max(1.0, attachedSWLayer?.contentsScale ?? 1.0)
+            let w = Int(((attachedSWLayer?.bounds.width ?? 0) * scale).rounded())
+            let h = Int(((attachedSWLayer?.bounds.height ?? 0) * scale).rounded())
+            let targetW = w > 0 ? w : max(1, currentVideoWidth ?? 640)
+            let targetH = h > 0 ? h : max(1, currentVideoHeight ?? 360)
+            _ = renderBridge.renderSoftwareFrame(
+                width: targetW,
+                height: targetH,
+                drainUpdate: false,
+                requireUpdateFrame: false
+            )
+        }
     }
 
     func pollCropDetectMetadata(loader: LibMPVLoader, handle: OpaquePointer) {
@@ -682,6 +704,7 @@ extension LibMPVBackend {
             _ = loader.setPropertyString(handle, name: "video-crop", value: stabilized.mpvCropString)
             autoCropActiveRect = stabilized
         }
+        nudgeRenderAfterVideoCropChange()
         refreshVideoOutDimensions(loader: loader, handle: handle)
     }
 

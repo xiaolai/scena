@@ -37,18 +37,37 @@ func (p *Player) restoreVideoTrackLocked() error {
 	if p.closed || p.ctx == 0 {
 		return nil
 	}
+	reparentURI := p.reparentURI
+	reparentPos := p.reparentPos
+	reparentPaused := p.reparentPaused
+	if reparentURI != "" {
+		if p.mediaURI == "" {
+			p.mediaURI = reparentURI
+		}
+		p.reparentURI = ""
+	}
 	vid := p.getInt64Locked("vid")
 	voConfigured := p.getFlagLocked("vo-configured")
 	if !p.videoRestoreGuard.shouldRestore(p.mediaURI != "", p.renderCtx != 0, vid, voConfigured) {
+		if reparentURI != "" {
+			p.setFlagLocked("pause", reparentPaused)
+		}
 		return nil
 	}
 	p.videoRestoreGuard.recordAttempt()
 	paused := p.getFlagLocked("pause")
 	pos := p.getDoubleLocked("time-pos")
+	if reparentURI != "" {
+		paused = reparentPaused
+		if reparentPos > pos {
+			pos = reparentPos
+		}
+	}
 	// Re-cycle vid track first; if VO stays detached on this libmpv build, reload at saved timestamp.
 	p.setStringLocked("vid", "no")
 	p.setStringLocked("vid", "auto")
 	if p.getInt64Locked("vid") > 0 && p.getFlagLocked("vo-configured") {
+		p.setFlagLocked("pause", paused)
 		return nil
 	}
 	args := loadFileCommandArgs(p.fn.clientAPIVersion(), p.mediaURI, pos)
@@ -58,6 +77,17 @@ func (p *Player) restoreVideoTrackLocked() error {
 	}
 	p.setFlagLocked("pause", paused)
 	return nil
+}
+
+func shouldSuppressReparentVOError(reparentActive bool, withinWindow bool, errCode int32, msg string) bool {
+	if !reparentActive || !withinWindow {
+		return false
+	}
+	if errCode == -15 {
+		return true
+	}
+	lower := strings.ToLower(msg)
+	return strings.Contains(lower, "video output") || strings.Contains(lower, "vo")
 }
 
 // PollEvents drains non-blocking libmpv events so failed opens clear Loaded/MediaURI and EOF is surfaced.
@@ -84,6 +114,9 @@ func (p *Player) PollEvents() EventOutcome {
 				msg := p.fn.errorString(ef.Error)
 				if msg == "" {
 					msg = fmt.Sprintf("mpv error %d", ef.Error)
+				}
+				if shouldSuppressReparentVOError(p.reparentURI != "", time.Now().Before(p.suppressVOErrorUntil), ef.Error, msg) {
+					continue
 				}
 				p.mediaURI = ""
 				p.lastErr = msg

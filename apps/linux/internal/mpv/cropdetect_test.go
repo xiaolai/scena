@@ -111,3 +111,24 @@ func TestBuildVideoFilterChainPreservesFlipAndCropDetect(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
+
+func TestEffectiveLinuxHWDecAndReparentVOErrorGuard(t *testing.T) {
+	if got := EffectiveLinuxHWDec(false); got != defaultLinuxHWDec {
+		t.Fatalf("autoCrop=false got %q, want %q", got, defaultLinuxHWDec)
+	}
+	if got := EffectiveLinuxHWDec(true); got != cropDetectLinuxHWDec {
+		t.Fatalf("autoCrop=true got %q, want %q", got, cropDetectLinuxHWDec)
+	}
+	if !shouldSuppressReparentVOError(true, true, -15, "video output initialization failed") {
+		t.Fatal("expected VO init error suppressed during reparent window")
+	}
+	if shouldSuppressReparentVOError(false, true, -15, "video output initialization failed") {
+		t.Fatal("must not suppress VO init error when not reparenting")
+	}
+	if shouldSuppressReparentVOError(true, false, -15, "video output initialization failed") {
+		t.Fatal("must not suppress VO init error after reparent window expires")
+	}
+	if shouldSuppressReparentVOError(true, true, -2, "file not found") {
+		t.Fatal("must not suppress non-VO errors during reparent window")
+	}
+}

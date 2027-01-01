@@ -347,4 +347,13 @@ public sealed class WindowAspectFitTests : IDisposable
         Assert.Equal(browse, restored);
         Assert.False(tracker.IsVideoFitActive);
     }
+
+    [Fact]
+    public void ShouldRestoreWindowBeforeForeground_PreservesVisibleSnappedWindow()
+    {
+        Assert.False(WindowGeometryTracker.ShouldRestoreWindowBeforeForeground(isVisible: true, isIconic: false));
+        Assert.True(WindowGeometryTracker.ShouldRestoreWindowBeforeForeground(isVisible: false, isIconic: false));
+        Assert.True(WindowGeometryTracker.ShouldRestoreWindowBeforeForeground(isVisible: true, isIconic: true));
+        Assert.True(WindowGeometryTracker.ShouldRestoreWindowBeforeForeground(isVisible: false, isIconic: true));
+    }
 }

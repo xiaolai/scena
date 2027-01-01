@@ -265,11 +265,57 @@ func (mw *MainWindow) updateCinemaMinSize() {
 	collapsed := mw.SplitView == nil || mw.SplitView.GetCollapsed()
 	hasVideo := mw.cinemaHasActiveVideo()
 	relaxed := mw.windowFit.ShouldRelaxMinSize(mw.activeRoute.Kind, hasVideo, collapsed)
-	if !mw.windowFit.SetRelaxedMinSize(relaxed) {
+	if mw.windowFit.SetRelaxedMinSize(relaxed) {
+		minW, minH := mw.windowFit.TargetMinSize(mw.activeRoute.Kind, hasVideo, collapsed)
+		mw.Win.SetSizeRequest(int32(minW), int32(minH))
+	}
+	if mw.Cinema != nil {
+		stageW := int(mw.Win.GetWidth())
+		if !collapsed {
+			stageW -= int(SpinaSpacePx("sidebarMinWidth", 220))
+		}
+		mw.Cinema.SetCompactHUD(shouldUseCompactCinemaHUD(stageW, mw.narrowMode))
+	}
+}
+
+func shouldUseCompactCinemaHUD(stageWidth int, narrowMode bool) bool {
+	breakpoint := int(SpinaSpacePx("cinemaCompactHudBreakpoint", 560))
+	return narrowMode || (stageWidth > 0 && stageWidth < breakpoint)
+}
+
+// SetCompactHUD hides secondary Cinema HUD controls when narrow/portrait so GTK min width drops below 380px.
+func (v *CinemaView) SetCompactHUD(compact bool) {
+	if v == nil {
 		return
 	}
-	minW, minH := mw.windowFit.TargetMinSize(mw.activeRoute.Kind, hasVideo, collapsed)
-	mw.Win.SetSizeRequest(int32(minW), int32(minH))
+	showFull := !compact
+	if v.sourcePill != nil {
+		v.sourcePill.SetVisible(showFull)
+	}
+	if v.audioDrop != nil {
+		v.audioDrop.SetVisible(showFull)
+	}
+	if v.subDrop != nil {
+		v.subDrop.SetVisible(showFull)
+	}
+	if v.sleepDrop != nil {
+		v.sleepDrop.SetVisible(showFull)
+	}
+	if v.prevBtn != nil {
+		v.prevBtn.SetVisible(showFull)
+	}
+	if v.nextBtn != nil {
+		v.nextBtn.SetVisible(showFull)
+	}
+	if v.loopBtn != nil {
+		v.loopBtn.SetVisible(showFull)
+	}
+	if v.speedDrop != nil {
+		v.speedDrop.SetVisible(showFull)
+	}
+	if v.volScale != nil {
+		v.volScale.SetVisible(showFull)
+	}
 }
 
 func (mw *MainWindow) readMonitorWorkArea() coreabi.WindowRect {
@@ -367,6 +413,7 @@ func (mw *MainWindow) fitCinemaWindow(policy coreabi.WindowSizingPolicy, force b
 		w := int32(math.Round(resp.TargetWindowRect.Width))
 		h := int32(math.Round(resp.TargetWindowRect.Height))
 		if w > 0 && h > 0 {
+			mw.Cinema.SetCompactHUD(shouldUseCompactCinemaHUD(int(math.Round(resp.TargetStageSize.Width)), mw.narrowMode))
 			mw.Win.SetDefaultSize(w, h)
 		}
 		if showOSD {

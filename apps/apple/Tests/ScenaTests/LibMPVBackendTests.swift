@@ -783,4 +783,56 @@ struct LibMPVBackendTests {
         #expect(!backend.isExtendedDynamicRangeEnabled)
         #expect(!backend.isHDRFloatContext)
     }
+
+    @Test("Crop reconfig nudge forces one unconditional SW render pass even without MPV_RENDER_UPDATE_FRAME")
+    @MainActor
+    func markNeedsRedrawForcesSingleSoftwareReconfigPass() async throws {
+        guard LibMPVLoader.probe().available, let ffmpeg = Self.findFFmpeg() else {
+            return
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("scena-crop-nudge-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let mkv = dir.appendingPathComponent("crop.mkv")
+        try Self.runFFmpeg(ffmpeg, args: [
+            "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24:duration=2.0",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            mkv.path
+        ])
+
+        final class Owner {
+            let gl = MPVVideoLayer()
+            let sw = CALayer()
+        }
+
+        let backend = LibMPVBackend()
+        let owner = Owner()
+        let token = backend.attachSurface(glLayer: owner.gl, softwareLayer: owner.sw, owner: owner, forceSoftware: true)
+        backend.load(url: mkv, autoPlay: false, rate: 1.0, volume: 0.0, isMuted: true)
+
+        var sawInitial = false
+        for _ in 0..<80 {
+            backend.drainEvents()
+            if let img = backend.renderSoftwareFrame(width: 320, height: 180),
+               Self.countNonBlackPixels(in: img) > 5000 {
+                sawInitial = true
+                break
+            }
+            try await Task.sleep(for: .milliseconds(80))
+        }
+        #expect(sawInitial)
+
+        // Drain any trailing update flag so requireUpdateFrame: true returns nil.
+        _ = backend.renderBridge.renderSoftwareFrame(width: 320, height: 180, drainUpdate: true, requireUpdateFrame: true)
+        backend.renderBridge.markNeedsRedraw()
+        let nudged = backend.renderBridge.renderSoftwareFrame(width: 320, height: 180, drainUpdate: false, requireUpdateFrame: true)
+        #expect(nudged != nil)
+        // Flag is one-shot; subsequent drainUpdate: false with requireUpdateFrame: true skips cleanly.
+        let skipped = backend.renderBridge.renderSoftwareFrame(width: 320, height: 180, drainUpdate: false, requireUpdateFrame: true)
+        #expect(skipped == nil)
+
+        backend.detachSurface(owner: owner, token: token)
+        backend.stop()
+    }
 }

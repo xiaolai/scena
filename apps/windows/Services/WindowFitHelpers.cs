@@ -319,4 +319,9 @@ public sealed class WindowGeometryTracker
         IsVideoFitActive = false;
         VideoFittedRect = null;
     }
+
+    /// Returns true only when the window is hidden or minimized and needs SW_RESTORE before foregrounding.
+    /// Avoids calling SW_RESTORE on already-visible Aero-snapped or maximized windows (which unsnaps them).
+    public static bool ShouldRestoreWindowBeforeForeground(bool isVisible, bool isIconic) =>
+        !isVisible || isIconic;
 }

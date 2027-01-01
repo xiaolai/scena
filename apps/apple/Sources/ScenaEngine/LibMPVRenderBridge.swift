@@ -129,6 +129,7 @@ public final class MPVRenderBridge: @unchecked Sendable {
         var didScheduleUpdate: Bool = false
         var pendingOpenGLFrame: Bool = false
         var pendingOpenGLRedraw: Bool = false
+        var pendingSWRedraw: Bool = false
     }
 
     private let lock = NSRecursiveLock()
@@ -253,6 +254,8 @@ public final class MPVRenderBridge: @unchecked Sendable {
 
     public func markNeedsRedraw() {
         lock.lock()
+        state.pendingOpenGLRedraw = true
+        state.pendingSWRedraw = true
         state.callbackBox?.markPendingFrame()
         lock.unlock()
     }
@@ -297,6 +300,7 @@ public final class MPVRenderBridge: @unchecked Sendable {
         let latchedFrame = state.pendingOpenGLFrame
         state.pendingOpenGLFrame = false
         state.pendingOpenGLRedraw = false
+        state.pendingSWRedraw = false
         let hasNewFrame = latchedFrame || (updateFlags & MPVRenderUpdateFlag.frame) != 0
         let currentFBO = MPVGLProcLoader.currentDrawFramebuffer()
         let vp = MPVGLProcLoader.currentViewportSize()
@@ -463,14 +467,16 @@ public final class MPVRenderBridge: @unchecked Sendable {
         }
 
         var hasNewFrame = false
+        let forcedSWRedraw = state.pendingSWRedraw
+        state.pendingSWRedraw = false
         if drainUpdate {
-            _ = state.callbackBox?.consumePendingFrame()
+            let callbackPending = state.callbackBox?.consumePendingFrame() == true
             let updateFlags = loader.renderContextUpdateFn(renderCtx)
             hasNewFrame = (updateFlags & MPVRenderUpdateFlag.frame) != 0
-            if requireUpdateFrame && !hasNewFrame {
+            if requireUpdateFrame && !hasNewFrame && !forcedSWRedraw && !callbackPending {
                 return nil
             }
-        } else if requireUpdateFrame {
+        } else if requireUpdateFrame && !forcedSWRedraw {
             return nil
         }
 
@@ -601,6 +607,7 @@ public final class MPVRenderBridge: @unchecked Sendable {
         state.callbackOpaque = nil
         state.pendingOpenGLFrame = false
         state.pendingOpenGLRedraw = false
+        state.pendingSWRedraw = false
 
         box?.deactivate()
 

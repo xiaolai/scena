@@ -16,10 +16,22 @@ const (
 	// CropDetectLabeledFilter attaches CropDetectFilterLabel so vf-metadata reads stay isolated.
 	CropDetectLabeledFilter = "@" + CropDetectFilterLabel + ":" + CropDetectFilterExpr
 
+	defaultLinuxHWDec    = "vaapi,nvdec,vaapi-copy,nvdec-copy"
+	cropDetectLinuxHWDec = "vaapi-copy,nvdec-copy,no"
+
 	CropDetectRequiredFrames  = 5
 	CropDetectTolerancePx     = 2
 	CropDetectMinAreaFraction = 0.40
 )
+
+// EffectiveLinuxHWDec selects copy-back hardware decode while cropdetect is active because
+// FFmpeg lavfi=cropdetect rejects zero-copy vaapi/nvdec GPU surfaces.
+func EffectiveLinuxHWDec(autoCropEnabled bool) string {
+	if autoCropEnabled {
+		return cropDetectLinuxHWDec
+	}
+	return defaultLinuxHWDec
+}
 
 var cropLineRE = regexp.MustCompile(`crop=(-?\d+):(-?\d+):(-?\d+):(-?\d+)`)
 
@@ -233,10 +245,20 @@ type VideoDisplayDims struct {
 	AppliedCrop  *CropRect
 }
 
+func (p *Player) triggerUpdateCallbackLocked() {
+	if p.updateSlot == nil || !p.updateSlot.active.Load() {
+		return
+	}
+	if fnPtr := p.updateSlot.fn.Load(); fnPtr != nil && *fnPtr != nil {
+		(*fnPtr)()
+	}
+}
+
 func (p *Player) clearCropDetectStateLocked() {
 	p.cropFilter.Reset()
 	if p.ctx != 0 && !p.closed {
 		p.setStringLocked("video-crop", "")
+		p.triggerUpdateCallbackLocked()
 	}
 }
 
@@ -244,6 +266,7 @@ func (p *Player) applyVideoFilterLocked() {
 	if p.ctx == 0 || p.closed {
 		return
 	}
+	p.setStringLocked("hwdec", EffectiveLinuxHWDec(p.autoCropEnabled))
 	p.setStringLocked("vf", BuildVideoFilterChain(p.baseVideoFilter, p.autoCropEnabled))
 }
 
@@ -296,9 +319,11 @@ func (p *Player) PollCropDetect() (*CropRect, bool) {
 	}
 	if next == nil {
 		p.setStringLocked("video-crop", "")
+		p.triggerUpdateCallbackLocked()
 		return nil, true
 	}
 	p.setStringLocked("video-crop", next.MPVCropString())
+	p.triggerUpdateCallbackLocked()
 	cp := *next
 	return &cp, true
 }

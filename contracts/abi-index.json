@@ -4,11 +4,11 @@
   "abi_version": 1,
   "abi_sha256": "3764f8c0cd995303990293b8339bdfc7002dfe2754c37d9c00c34b48eb2f4804",
   "schema_sha256": "16726e318f1f565f431de1bb6dd9d09cc8f729d3f2f379dea145b6f9c6c4fb05",
-  "abi_surface_sha256": "2dbe067e3faa7ce235e0c57e735b214baf398433dec524c9636d1359a293236c",
+  "abi_surface_sha256": "6a874063b901cb5cae7d7734691ae9faf4c9741f30d13a05d885fe5d07072371",
   "platforms": {
     "linux": {
       "target": "x86_64-unknown-linux-gnu",
-      "artifact_sha256": "99902767754b201b95bfeff991e2b5cdb73acf8adb3cea13a73c26c5ee291e2e",
+      "artifact_sha256": "dc51f39dd4e3700eebc30657fb67cea92bf6fb90c871fa3f889a1c9d83370540",
       "symbols": [
         "spina_kernel_abi_version",
         "spina_kernel_open",
@@ -23,7 +23,7 @@
     "macos": {
       "mode": "cabi-bytes",
       "target": "aarch64-apple-darwin",
-      "artifact_sha256": "8cda5a6b4843e75fb428e5ab72dc06acb70c328a108368440d0a1d50353aabee",
+      "artifact_sha256": "0b73aa8e58f96a171ba0eece16a64c97fb01584fd158194f0df5877eb3e6e437",
       "symbols": [
         "spina_kernel_abi_version",
         "spina_kernel_open",
@@ -37,7 +37,7 @@
     "windows": {
       "mode": "cabi-bytes",
       "target": "aarch64-pc-windows-msvc",
-      "artifact_sha256": "3f296e45992124005f6a46ffa85b26952a75e9285912e7fd8b5621329fdaee68",
+      "artifact_sha256": "2b11c4ba59fbb326c969710407683a3dd481078303dc371f1dcd3c39e1e27bc6",
       "symbols": [
         "spina_kernel_abi_version",
         "spina_kernel_open",

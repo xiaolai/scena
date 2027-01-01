@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "event_id": "20270101T103645Z-KB56BEC9WKG9MHEG",
+  "idempotency_key": "sha256:0f1d6bbfe444a160e68922d902a1caadfce5c2f5dd5bacd2e8e3a371dbe101a6",
+  "kind": "ui_change",
+  "created_at": "2027-01-01T10:36:45.239Z",
+  "origin_tree_sha": "e137b1bf89bd81711e5d746b056c4627fef2739b",
+  "origin_platforms": [
+    "linux",
+    "windows"
+  ],
+  "capability_ids": [
+    "UI-SYS-01"
+  ],
+  "summary": "Fix MpvStateSnapshot namespace typo and gate Linux inspector inset on non-collapsed docked mode (#4177)",
+  "taxonomy": [
+    "flow_interaction"
+  ],
+  "spec_refs": [],
+  "required_platforms": [
+    "macos"
+  ],
+  "required_by_capability": {
+    "UI-SYS-01": [
+      "macos"
+    ]
+  },
+  "auto_exempt_platforms": {},
+  "input_blobs": {
+    "apps/linux/internal/ui/window_fit.go": "b0072e59a8cad8a8a8e31c2e0cb79c37867fb956ee459eff155963cce2ebe962",
+    "apps/windows/MainWindow.WindowFit.cs": "1ffea14d184126fdf6742bf604b1cad7b8d1c382efd4f759832b070807fbd641"
+  },
+  "sla_tier": "P0-MVP",
+  "due_at": "2027-01-08T10:36:45.239Z"
+}

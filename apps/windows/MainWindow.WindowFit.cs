@@ -276,7 +276,7 @@ public sealed partial class MainWindow
         });
     }
 
-    private void OnCinemaPlayerStateChangedForWindowFit(object? sender, Scena.Windows.Models.MpvStateSnapshot snapshot)
+    private void OnCinemaPlayerStateChangedForWindowFit(object? sender, MpvStateSnapshot snapshot)
     {
         if (_isClosed)
         {

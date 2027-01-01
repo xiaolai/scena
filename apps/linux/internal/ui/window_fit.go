@@ -317,7 +317,7 @@ func (mw *MainWindow) computeCurrentChromeInsets() coreabi.WindowInsets {
 	if headerVisible {
 		headerHeight = int(SpinaSpacePx("toolbarHeight", 44))
 	}
-	inspectorVisible := mw.Cinema != nil && mw.Cinema.splitView != nil && mw.Cinema.splitView.GetShowSidebar()
+	inspectorVisible := mw.Cinema != nil && mw.Cinema.splitView != nil && !mw.Cinema.splitView.GetCollapsed() && mw.Cinema.splitView.GetShowSidebar()
 	inspectorWidth := 0
 	if inspectorVisible {
 		inspectorWidth = int(sizeInspectorPaneWidth)

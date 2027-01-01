@@ -6,6 +6,7 @@ import (
 
 	"codeberg.org/puregotk/puregotk/v4/adw"
 	"codeberg.org/puregotk/puregotk/v4/gtk"
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 	"github.com/xiaolai/scena/apps/linux/internal/mpv"
 	"github.com/xiaolai/scena/apps/linux/internal/state"

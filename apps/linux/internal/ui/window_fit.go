@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"codeberg.org/puregotk/puregotk/v4/gdk"
+	"codeberg.org/puregotk/puregotk/v4/glib"
 	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 	"github.com/xiaolai/scena/apps/linux/internal/mpv"
@@ -371,6 +372,37 @@ func (mw *MainWindow) computeCurrentChromeInsets() coreabi.WindowInsets {
 	return computeWindowChromeInsets(sidebarVisible, sidebarWidth, headerVisible, headerHeight, inspectorVisible, inspectorWidth)
 }
 
+func abs32(v int32) int32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+// applyWindowTargetSize sets default size before mapping and pulses fixed bounds briefly after mapping
+// so Wayland/xdg_toplevel compositors apply programmatic aspect-ratio resizes while keeping the window resizable.
+func (mw *MainWindow) applyWindowTargetSize(w, h int32) {
+	if mw == nil || mw.Win == nil || w <= 0 || h <= 0 {
+		return
+	}
+	mw.Win.SetDefaultSize(w, h)
+	if !mw.Win.GetMapped() {
+		return
+	}
+	curW := mw.Win.GetWidth()
+	curH := mw.Win.GetHeight()
+	if curW <= 0 || curH <= 0 || (abs32(curW-w) <= 1 && abs32(curH-h) <= 1) {
+		return
+	}
+	if mw.restoreResizableID != 0 {
+		glib.SourceRemove(mw.restoreResizableID)
+		mw.restoreResizableID = 0
+	}
+	mw.Win.SetSizeRequest(w, h)
+	mw.Win.SetResizable(false)
+	mw.restoreResizableID = glib.TimeoutAdd(150, &mw.onRestoreResizable, 0)
+}
+
 func (mw *MainWindow) fitCinemaWindow(policy coreabi.WindowSizingPolicy, force bool, showOSD bool) {
 	if mw == nil || mw.Win == nil || mw.Cinema == nil || mw.windowFit == nil || mw.App == nil || mw.App.Kernel == nil {
 		return
@@ -429,7 +461,7 @@ func (mw *MainWindow) fitCinemaWindow(policy coreabi.WindowSizingPolicy, force b
 		h := int32(math.Round(resp.TargetWindowRect.Height))
 		if w > 0 && h > 0 {
 			mw.Cinema.SetCompactHUD(shouldUseCompactCinemaHUD(int(math.Round(resp.TargetStageSize.Width)), mw.narrowMode))
-			mw.Win.SetDefaultSize(w, h)
+			mw.applyWindowTargetSize(w, h)
 		}
 		if showOSD {
 			mw.Cinema.ShowOSD(windowFitOSDText(policy))
@@ -458,7 +490,7 @@ func (mw *MainWindow) onLeaveCinemaForWindowFit() {
 	if rw, rh, shouldRestore := mw.windowFit.PrepareLeaveVideo(restorePref); shouldRestore {
 		mw.updateCinemaMinSize()
 		if !mw.Win.IsFullscreen() && !mw.Win.IsMaximized() {
-			mw.Win.SetDefaultSize(int32(rw), int32(rh))
+			mw.applyWindowTargetSize(int32(rw), int32(rh))
 		}
 		return
 	}

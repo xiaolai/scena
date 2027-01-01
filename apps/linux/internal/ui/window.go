@@ -77,6 +77,8 @@ type MainWindow struct {
 	onBreakpointApply   func(adw.Breakpoint)
 	onBreakpointUnapply func(adw.Breakpoint)
 	onBreakpointRefit   glib.SourceFunc
+	restoreResizableID  uint32
+	onRestoreResizable  glib.SourceFunc
 	onSidebarToggle     func(gtk.Button)
 	onOpenPrefs         func(gtk.Button)
 	onOpenFile          func(gtk.Button)
@@ -117,6 +119,10 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 			mw.HideToTray()
 			return true
 		}
+		if mw.restoreResizableID != 0 {
+			glib.SourceRemove(mw.restoreResizableID)
+			mw.restoreResizableID = 0
+		}
 		return false
 	}
 	win.ConnectCloseRequest(&mw.onCloseRequest)
@@ -135,6 +141,16 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 	bp := adw.NewBreakpoint(cond)
 	mw.onBreakpointRefit = func(_ uintptr) bool {
 		mw.fitCinemaWindow(coreabi.SizingPolicyPreserveArea, true, false)
+		return false
+	}
+	mw.onRestoreResizable = func(_ uintptr) bool {
+		mw.restoreResizableID = 0
+		if mw.Win != nil {
+			collapsed := mw.SplitView == nil || mw.SplitView.GetCollapsed()
+			minW, minH := mw.windowFit.TargetMinSize(mw.activeRoute.Kind, mw.cinemaHasActiveVideo(), collapsed)
+			mw.Win.SetSizeRequest(int32(minW), int32(minH))
+			mw.Win.SetResizable(true)
+		}
 		return false
 	}
 	mw.onBreakpointApply = func(_ adw.Breakpoint) {

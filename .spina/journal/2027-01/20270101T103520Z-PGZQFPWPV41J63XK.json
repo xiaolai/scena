@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "event_id": "20270101T103520Z-PGZQFPWPV41J63XK",
+  "idempotency_key": "sha256:4b8afb6589209316fb6357d99b2d233b28edb2ca0d28a9b73dad5cc174368952",
+  "kind": "ui_change",
+  "created_at": "2027-01-01T10:35:20.346Z",
+  "origin_tree_sha": "b38f2b8d238a82195ed871dcffe760edad15f16a",
+  "origin_platforms": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "capability_ids": [
+    "DESIGN_SYSTEM",
+    "UI-SET-01",
+    "UI-SYS-01"
+  ],
+  "summary": "Fix all 6 Atia P1 findings for window-fit & auto-crop: macOS Mini-Player rotation/aspect override + OSD, Linux Inspector right inset + fill/force parity + constant, Windows AspectOverride + fill/force parity + video-to-audio restore + AltGr guard, register core/src/window_fit.rs in UI-SYS-01 (#4177)",
+  "taxonomy": [
+    "flow_interaction",
+    "structure_layout"
+  ],
+  "spec_refs": [],
+  "required_platforms": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "required_by_capability": {
+    "DESIGN_SYSTEM": [
+      "linux",
+      "macos",
+      "windows"
+    ],
+    "UI-SET-01": [
+      "macos",
+      "windows"
+    ],
+    "UI-SYS-01": []
+  },
+  "auto_exempt_platforms": {},
+  "input_blobs": {
+    "apps/apple/Sources/ScenaApp/AppModel+WindowFit.swift": "c8256f48cb196c0a7ea2cfc72b35aa2e63bca1b15484f54a52fc53033dd1026f",
+    "apps/apple/Sources/ScenaApp/CinemaWindowAspectController.swift": "698f35ae6e100116ad071e3e91bade30e5590b69558933f6c43cf5a9e2b84ec3",
+    "apps/apple/Sources/ScenaApp/MiniPlayerView.swift": "ece87422f839aed0815338b224a942517094720af5307476e9d05cbc8bc07185",
+    "apps/linux/internal/ui/dialog_preferences_playback.go": "c93b753593618b42a61350e3f1d4fcaf5015b3198d31bdd452e6d484c9bb7738",
+    "apps/linux/internal/ui/window_fit.go": "aea4500861b599e00b7322df54b5fa040272007e792f3bb040eed6a89234ccb2",
+    "apps/windows/MainWindow.Shortcuts.cs": "59667429ed2bdda76af5e46341d0c09a47ee279e8345d1c8dfc7f344ef030833",
+    "apps/windows/MainWindow.WindowFit.cs": "0747ad177cfd8e30131c952a55ad421ae22f84b0a43c93ef1719dbdb79606ea1",
+    "contracts/capabilities/UI-SYS-01.json": "1bcd0d92717d82f5dbcea7ef5d4cacc72536f401d5e18270220c488222d013a8"
+  },
+  "sla_tier": "P0-MVP",
+  "due_at": "2027-01-08T10:35:20.346Z"
+}

@@ -735,6 +735,8 @@ public final class CinemaWindowAspectController {
     public static func miniPlayerFittedFrame(
         displayWidth: Int,
         displayHeight: Int,
+        rotationDeg: Int = 0,
+        aspectOverride: String? = nil,
         currentFrame: NSRect,
         osBorderInsets: ScenaWindowSize,
         workArea: NSRect,
@@ -744,6 +746,8 @@ public final class CinemaWindowAspectController {
         let req = ScenaFitVideoAspectRequest(
             videoDw: Double(displayWidth),
             videoDh: Double(displayHeight),
+            rotationDeg: rotationDeg,
+            aspectOverride: aspectOverride,
             currentWindowRect: toWindowRect(currentFrame),
             chromeInsets: .zero,
             osBorderInsets: osBorderInsets,

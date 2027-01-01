@@ -299,4 +299,52 @@ public sealed class WindowAspectFitTests : IDisposable
         Assert.NotEqual("MISSING", LocalizedStrings.GetForLanguage(false, "shortcuts_autoCropBlackBars", "MISSING"));
         Assert.NotEqual("MISSING", LocalizedStrings.GetForLanguage(true, "osd_windowFitted", "MISSING"));
     }
+
+    [Fact]
+    public void CoreKernel_FitVideoAspect_FillBypassedWhenForced()
+    {
+        var kernel = CoreKernelService.Shared;
+        if (!kernel.IsAvailable) return;
+
+        var baseReq = new FitVideoAspectRequest(
+            VideoDw: 1920,
+            VideoDh: 1080,
+            RotationDeg: 0,
+            AspectOverride: "fill",
+            CropRect: null,
+            CurrentWindowRect: new WindowFitRect(100, 100, 1240, 760),
+            ChromeInsets: new WindowFitInsets(0, 0, 0, 0),
+            OsBorderInsets: new WindowFitSize(0, 0),
+            WorkAreaRect: new WindowFitRect(0, 0, 1920, 1080),
+            MinStageSize: new WindowFitSize(380, 240),
+            MaxStageSize: null,
+            MaxFillFraction: 0.88,
+            SizingPolicy: WindowFitSizingPolicy.PreserveArea.ToWireString(),
+            PreferredStageArea: null,
+            LastFittedRatio: null,
+            Epsilon: 0.01,
+            Force: false);
+
+        var skipped = kernel.FitVideoAspect(baseReq);
+        Assert.False(skipped.ShouldResize);
+        Assert.Equal("fill_mode", skipped.Reason);
+
+        var forced = kernel.FitVideoAspect(baseReq with { AspectOverride = null, Force = true });
+        Assert.True(forced.EffectiveRatio > 1.7 && forced.EffectiveRatio < 1.8);
+    }
+
+    [Fact]
+    public void GeometryTracker_RestoresBrowseRectOnAudioSwitch()
+    {
+        var tracker = new WindowGeometryTracker();
+        var browse = new WindowFitRect(80, 60, 1240, 760);
+        var portraitFit = new WindowFitRect(400, 40, 500, 889);
+
+        tracker.RecordUserBrowseRect(browse);
+        tracker.EnterVideoFit(browse, portraitFit);
+        Assert.True(tracker.IsVideoFitActive);
+        Assert.True(tracker.TryConsumeRestoreRect(out var restored));
+        Assert.Equal(browse, restored);
+        Assert.False(tracker.IsVideoFitActive);
+    }
 }

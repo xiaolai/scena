@@ -105,7 +105,7 @@ public sealed partial class MainWindow
         };
         actualSizeAccel.Invoked += (_, args) =>
         {
-            if (!IsActiveCinemaStage()) return;
+            if (IsTextInputFocused() || !IsActiveCinemaStage()) return;
             TryFitWindowToVideo(WindowFitSizingPolicy.Scale1x, force: true, showOsd: true);
             args.Handled = true;
         };
@@ -119,7 +119,7 @@ public sealed partial class MainWindow
         };
         doubleSizeAccel.Invoked += (_, args) =>
         {
-            if (!IsActiveCinemaStage()) return;
+            if (IsTextInputFocused() || !IsActiveCinemaStage()) return;
             TryFitWindowToVideo(WindowFitSizingPolicy.Scale2x, force: true, showOsd: true);
             args.Handled = true;
         };

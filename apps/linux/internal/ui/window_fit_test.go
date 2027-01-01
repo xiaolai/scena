@@ -23,13 +23,17 @@ func TestWindowFitMinSizeAndChromeInsets(t *testing.T) {
 		t.Fatalf("expected normal min on browse route %dx%d, got %dx%d", WindowMinWidth, WindowMinHeight, w, h)
 	}
 
-	insets := computeWindowChromeInsets(true, 248, true, 44)
+	insets := computeWindowChromeInsets(true, 248, true, 44, false, 0)
 	if insets.Left != 248 || insets.Top != 44 || insets.Right != 0 || insets.Bottom != 0 {
 		t.Fatalf("unexpected chrome insets: %+v", insets)
 	}
-	collapsedInsets := computeWindowChromeInsets(false, 248, false, 44)
+	withInspector := computeWindowChromeInsets(true, 248, true, 44, true, 330)
+	if withInspector.Left != 248 || withInspector.Top != 44 || withInspector.Right != 330 || withInspector.Bottom != 0 {
+		t.Fatalf("unexpected chrome insets with inspector: %+v", withInspector)
+	}
+	collapsedInsets := computeWindowChromeInsets(false, 248, false, 44, false, 330)
 	if collapsedInsets != (coreabi.WindowInsets{}) {
-		t.Fatalf("expected zero insets when sidebar & header hidden, got %+v", collapsedInsets)
+		t.Fatalf("expected zero insets when sidebar, inspector & header hidden, got %+v", collapsedInsets)
 	}
 }
 
@@ -67,12 +71,18 @@ func TestWindowFitSuppressionRules(t *testing.T) {
 			t.Errorf("%s: got (skip=%v, reason=%q), want (true, %q)", tc.name, skip, reason, tc.want)
 		}
 	}
-	// Forced fit overrides mode=off.
+	// Forced fit overrides mode=off and aspectOverride=fill (matching macOS).
 	forced := base
 	forced.Mode = windowFitModeOff
 	forced.Force = true
 	if skip, reason := ctrl.ShouldSkipFit(forced); skip {
 		t.Fatalf("forced fit should bypass mode=off, got skip reason %q", reason)
+	}
+	forcedFill := base
+	forcedFill.AspectOverride = "fill"
+	forcedFill.Force = true
+	if skip, reason := ctrl.ShouldSkipFit(forcedFill); skip {
+		t.Fatalf("forced fit should bypass fill_mode, got skip reason %q", reason)
 	}
 }
 
@@ -96,7 +106,7 @@ func TestWindowFitBrowseFrameSaveRestoreAndABI(t *testing.T) {
 		VideoDH:        1080,
 		CurrentWidth:   1240,
 		CurrentHeight:  760,
-		ChromeInsets:   computeWindowChromeInsets(false, 0, true, 44),
+		ChromeInsets:   computeWindowChromeInsets(false, 0, true, 44, false, 0),
 		WorkArea:       coreabi.WindowRect{X: 0, Y: 0, Width: 1920, Height: 1080},
 		MinStageWidth:  CinemaStageMinWidth,
 		MinStageHeight: CinemaStageMinHeight,

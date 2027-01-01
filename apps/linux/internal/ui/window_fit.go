@@ -140,7 +140,7 @@ func (c *windowFitController) ShouldSkipFit(in windowFitInput) (bool, string) {
 	if in.IsPodcast {
 		return true, "podcast"
 	}
-	if strings.EqualFold(strings.TrimSpace(in.AspectOverride), "fill") {
+	if !in.Force && strings.EqualFold(strings.TrimSpace(in.AspectOverride), "fill") {
 		return true, "fill_mode"
 	}
 	mode := strings.TrimSpace(in.Mode)
@@ -156,10 +156,13 @@ func (c *windowFitController) ShouldSkipFit(in windowFitInput) (bool, string) {
 	return false, ""
 }
 
-func computeWindowChromeInsets(sidebarVisible bool, sidebarWidth int, headerVisible bool, headerHeight int) coreabi.WindowInsets {
+func computeWindowChromeInsets(sidebarVisible bool, sidebarWidth int, headerVisible bool, headerHeight int, inspectorVisible bool, inspectorWidth int) coreabi.WindowInsets {
 	var out coreabi.WindowInsets
 	if sidebarVisible && sidebarWidth > 0 {
 		out.Left = float64(sidebarWidth)
+	}
+	if inspectorVisible && inspectorWidth > 0 {
+		out.Right = float64(inspectorWidth)
 	}
 	if headerVisible && headerHeight > 0 {
 		out.Top = float64(headerHeight)
@@ -198,7 +201,9 @@ func (c *windowFitController) Evaluate(k *coreabi.Kernel, in windowFitInput) (co
 	}
 	var aspectOverride *string
 	if ov := strings.TrimSpace(in.AspectOverride); ov != "" && !strings.EqualFold(ov, "auto") {
-		aspectOverride = &ov
+		if !(in.Force && strings.EqualFold(ov, "fill")) {
+			aspectOverride = &ov
+		}
 	}
 	var lastRatio *float64
 	if !in.Force && c.lastFittedRatio != nil {
@@ -312,7 +317,12 @@ func (mw *MainWindow) computeCurrentChromeInsets() coreabi.WindowInsets {
 	if headerVisible {
 		headerHeight = int(SpinaSpacePx("toolbarHeight", 44))
 	}
-	return computeWindowChromeInsets(sidebarVisible, sidebarWidth, headerVisible, headerHeight)
+	inspectorVisible := mw.Cinema != nil && mw.Cinema.splitView != nil && mw.Cinema.splitView.GetShowSidebar()
+	inspectorWidth := 0
+	if inspectorVisible {
+		inspectorWidth = int(sizeInspectorPaneWidth)
+	}
+	return computeWindowChromeInsets(sidebarVisible, sidebarWidth, headerVisible, headerHeight, inspectorVisible, inspectorWidth)
 }
 
 func (mw *MainWindow) fitCinemaWindow(policy coreabi.WindowSizingPolicy, force bool, showOSD bool) {
@@ -360,10 +370,21 @@ func (mw *MainWindow) fitCinemaWindow(policy coreabi.WindowSizingPolicy, force b
 			mw.Win.SetDefaultSize(w, h)
 		}
 		if showOSD {
-			mw.Cinema.ShowOSD(state.Tr("osd.windowFitted", "Window Fitted"))
+			mw.Cinema.ShowOSD(windowFitOSDText(policy))
 		}
 	} else if showOSD && force {
-		mw.Cinema.ShowOSD(state.Tr("osd.windowFitted", "Window Fitted"))
+		mw.Cinema.ShowOSD(windowFitOSDText(policy))
+	}
+}
+
+func windowFitOSDText(policy coreabi.WindowSizingPolicy) string {
+	switch policy {
+	case coreabi.SizingPolicyScale1x:
+		return state.Tr("menu.actualVideoSize", "Actual Size (100%)")
+	case coreabi.SizingPolicyScale2x:
+		return state.Tr("menu.doubleVideoSize", "Double Size (200%)")
+	default:
+		return state.Tr("osd.windowFitted", "Window Fitted")
 	}
 }
 

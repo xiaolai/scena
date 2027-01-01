@@ -25,6 +25,15 @@
     "tray"
   ],
   "authoritative_layer": "shell",
+  "layer_files": {
+    "core": [
+      "core/src/window_fit.rs"
+    ]
+  },
+  "dispatch_ops": [
+    "window.constrain_resize",
+    "window.fit_video_aspect"
+  ],
   "actions": [
     "open_file",
     "open_url",

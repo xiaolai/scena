@@ -109,6 +109,7 @@ public sealed partial class MainWindow
         {
             _services.CinemaPlayer.VideoDisplaySizeChanged += OnCinemaVideoDisplaySizeChanged;
             _services.CinemaPlayer.AutoCropRectChanged += OnCinemaAutoCropRectChanged;
+            _services.CinemaPlayer.StateChanged += OnCinemaPlayerStateChangedForWindowFit;
             _services.PreferencesChanged += OnWindowFitPreferencesChanged;
             NavView.PaneOpened += OnNavPaneStateChanged;
             NavView.PaneClosed += OnNavPaneStateChanged;
@@ -147,6 +148,7 @@ public sealed partial class MainWindow
         {
             _services.CinemaPlayer.VideoDisplaySizeChanged -= OnCinemaVideoDisplaySizeChanged;
             _services.CinemaPlayer.AutoCropRectChanged -= OnCinemaAutoCropRectChanged;
+            _services.CinemaPlayer.StateChanged -= OnCinemaPlayerStateChangedForWindowFit;
             _services.PreferencesChanged -= OnWindowFitPreferencesChanged;
             NavView.PaneOpened -= OnNavPaneStateChanged;
             NavView.PaneClosed -= OnNavPaneStateChanged;
@@ -274,6 +276,50 @@ public sealed partial class MainWindow
         });
     }
 
+    private void OnCinemaPlayerStateChangedForWindowFit(object? sender, Scena.Windows.Models.MpvStateSnapshot snapshot)
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+        bool isAudioOnly = snapshot.IsLoaded
+            && snapshot.VideoWidth <= 0
+            && snapshot.VideoHeight <= 0
+            && string.IsNullOrWhiteSpace(snapshot.VideoCodec);
+        if (!isAudioOnly)
+        {
+            return;
+        }
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isClosed || !IsActiveCinemaStage() || !_windowGeometryTracker.IsVideoFitActive)
+            {
+                return;
+            }
+            RestoreBrowseRectFromVideoFit();
+        });
+    }
+
+    private void RestoreBrowseRectFromVideoFit()
+    {
+        _lastFittedRatio = null;
+        UpdateWindowMinimumSize();
+        if (_services.Preferences.Current.RestoreWindowOnLeaveVideo
+            && _windowGeometryTracker.TryConsumeRestoreRect(out var browseRect))
+        {
+            if (AppWindow.Presenter is OverlappedPresenter op && op.State == OverlappedPresenterState.Restored)
+            {
+                var workArea = GetCurrentWorkAreaRect();
+                var clamped = WindowFitGeometryHelper.ClampRectToWorkArea(browseRect, workArea);
+                ApplyProgrammaticWindowRect(clamped);
+            }
+        }
+        else
+        {
+            _windowGeometryTracker.ClearVideoFitWithoutRestore();
+        }
+    }
+
     private void OnCinemaAutoCropRectChanged(object? sender, CropRectPx? crop)
     {
         if (_isClosed)
@@ -376,10 +422,15 @@ public sealed partial class MainWindow
         {
             return false;
         }
-        if (string.Equals(cinema.ViewModel.VideoAspect, "fill", StringComparison.OrdinalIgnoreCase))
+        string rawAspect = cinema.ViewModel.VideoAspect?.Trim() ?? string.Empty;
+        bool isFill = string.Equals(rawAspect, "fill", StringComparison.OrdinalIgnoreCase);
+        if (!force && isFill)
         {
             return false;
         }
+        string? aspectOverride = (force && isFill) || string.IsNullOrEmpty(rawAspect) || string.Equals(rawAspect, "auto", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : rawAspect;
         if (AppWindow.Presenter is not OverlappedPresenter op || op.State != OverlappedPresenterState.Restored)
         {
             return false;
@@ -413,7 +464,7 @@ public sealed partial class MainWindow
             VideoDw: snap.VideoWidth,
             VideoDh: snap.VideoHeight,
             RotationDeg: 0,
-            AspectOverride: null,
+            AspectOverride: aspectOverride,
             CropRect: null,
             CurrentWindowRect: currentRect,
             ChromeInsets: chromeInsets,

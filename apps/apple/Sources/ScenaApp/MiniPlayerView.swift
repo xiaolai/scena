@@ -339,6 +339,8 @@ public struct MiniPlayerView: View {
                 targetFrame = CinemaWindowAspectController.miniPlayerFittedFrame(
                     displayWidth: dims.width,
                     displayHeight: dims.height,
+                    rotationDeg: session.videoTransform.quarterTurns * 90,
+                    aspectOverride: CinemaWindowAspectController.aspectOverrideString(for: session.videoTransform.aspect),
                     currentFrame: currentFrame,
                     osBorderInsets: osBorder,
                     workArea: workArea

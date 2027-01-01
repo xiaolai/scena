@@ -218,7 +218,7 @@ func (h *PreferencesDialogHolder) buildPlaybackPage(dlg *adw.PreferencesDialog) 
 			return
 		}
 		if mode != windowFitModeOff && h.mw != nil {
-			h.mw.fitCinemaWindow("preserve_area", false, false)
+			h.mw.fitCinemaWindow(coreabi.SizingPolicyPreserveArea, false, false)
 		}
 	})
 	fitGrp.Add(&windowFitRow.Widget)

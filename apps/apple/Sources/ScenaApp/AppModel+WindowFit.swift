@@ -48,12 +48,18 @@ extension AppModel {
     public func fitWindowToVideoWithOSD(policy: ScenaSizingPolicy, targetWindow: NSWindow? = nil) {
         let activeWindow = targetWindow ?? NSApp?.keyWindow
         if let activeWindow, ScenaAppDelegate.isMiniPlayerWindow(activeWindow) {
+            guard session.currentURL != nil, !session.isAudioOnly else { return }
             NotificationCenter.default.post(
                 name: Self.miniPlayerFitRequestNotification,
                 object: nil,
                 userInfo: ["policy": policy.rawValue]
             )
-            showOSD(systemImage: "aspectratio", text: ScenaLocalized.osdWindowFitted)
+            let text: String = switch policy {
+            case .scale1x: ScenaLocalized.menuActualVideoSize
+            case .scale2x: ScenaLocalized.menuDoubleVideoSize
+            case .preserveArea, .maxFit: ScenaLocalized.osdWindowFitted
+            }
+            showOSD(systemImage: "aspectratio", text: text)
             return
         }
         guard session.currentURL != nil, !session.isAudioOnly else { return }

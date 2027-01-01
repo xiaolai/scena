@@ -356,4 +356,18 @@ public sealed class WindowAspectFitTests : IDisposable
         Assert.True(WindowGeometryTracker.ShouldRestoreWindowBeforeForeground(isVisible: true, isIconic: true));
         Assert.True(WindowGeometryTracker.ShouldRestoreWindowBeforeForeground(isVisible: false, isIconic: true));
     }
+
+    [Fact]
+    public void ResolveCinemaHudTier_CoversPortraitAeroSnapAndWideBreakpoints()
+    {
+        Assert.Equal(CinemaHudTier.Compact, WindowFitHelpers.ResolveCinemaHudTier(444));
+        Assert.Equal(CinemaHudTier.Compact, WindowFitHelpers.ResolveCinemaHudTier(559.9));
+        Assert.Equal(CinemaHudTier.Medium, WindowFitHelpers.ResolveCinemaHudTier(560));
+        Assert.Equal(CinemaHudTier.Medium, WindowFitHelpers.ResolveCinemaHudTier(718));
+        Assert.Equal(CinemaHudTier.Medium, WindowFitHelpers.ResolveCinemaHudTier(1039.9));
+        Assert.Equal(CinemaHudTier.Wide, WindowFitHelpers.ResolveCinemaHudTier(1040));
+        Assert.Equal(CinemaHudTier.Wide, WindowFitHelpers.ResolveCinemaHudTier(1280));
+        Assert.Equal(CinemaHudTier.Wide, WindowFitHelpers.ResolveCinemaHudTier(0));
+        Assert.Equal(CinemaHudTier.Wide, WindowFitHelpers.ResolveCinemaHudTier(double.NaN));
+    }
 }

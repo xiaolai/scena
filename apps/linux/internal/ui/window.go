@@ -76,6 +76,7 @@ type MainWindow struct {
 	onCloseRequest      func(gtk.Window) bool
 	onBreakpointApply   func(adw.Breakpoint)
 	onBreakpointUnapply func(adw.Breakpoint)
+	breakpointRefitID   uint32
 	onBreakpointRefit   glib.SourceFunc
 	restoreResizableID  uint32
 	onRestoreResizable  glib.SourceFunc
@@ -119,10 +120,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 			mw.HideToTray()
 			return true
 		}
-		if mw.restoreResizableID != 0 {
-			glib.SourceRemove(mw.restoreResizableID)
-			mw.restoreResizableID = 0
-		}
+		mw.cancelPendingWindowFitSources()
 		return false
 	}
 	win.ConnectCloseRequest(&mw.onCloseRequest)
@@ -140,6 +138,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 	cond := adw.BreakpointConditionParse("max-width: 760sp")
 	bp := adw.NewBreakpoint(cond)
 	mw.onBreakpointRefit = func(_ uintptr) bool {
+		mw.breakpointRefitID = 0
 		mw.fitCinemaWindow(coreabi.SizingPolicyPreserveArea, false, false)
 		return false
 	}
@@ -158,15 +157,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 		mw.SplitView.SetCollapsed(true)
 		mw.SplitView.SetShowContent(true)
 		mw.updateCinemaMinSize()
-		if mw.activeRoute.Kind == "cinema" && mw.cinemaHasActiveVideo() {
-			if mw.Cinema != nil {
-				mw.Cinema.lastFitDims = [2]float64{}
-			}
-			if mw.windowFit != nil {
-				mw.windowFit.ResetForNewMedia()
-			}
-			glib.IdleAdd(&mw.onBreakpointRefit, 0)
-		}
+		mw.scheduleBreakpointRefit()
 	}
 	mw.onBreakpointUnapply = func(_ adw.Breakpoint) {
 		mw.narrowMode = false
@@ -175,15 +166,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 		}
 		mw.SplitView.SetShowContent(true)
 		mw.updateCinemaMinSize()
-		if mw.activeRoute.Kind == "cinema" && mw.cinemaHasActiveVideo() {
-			if mw.Cinema != nil {
-				mw.Cinema.lastFitDims = [2]float64{}
-			}
-			if mw.windowFit != nil {
-				mw.windowFit.ResetForNewMedia()
-			}
-			glib.IdleAdd(&mw.onBreakpointRefit, 0)
-		}
+		mw.scheduleBreakpointRefit()
 	}
 	bp.ConnectApply(&mw.onBreakpointApply)
 	bp.ConnectUnapply(&mw.onBreakpointUnapply)
@@ -234,6 +217,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 	contentTV := adw.NewToolbarView()
 	mw.contentTV = contentTV
 	contentHeader := adw.NewHeaderBar()
+	contentHeader.SetShowBackButton(false)
 	mw.ContentTitle = adw.NewWindowTitle(state.Tr("nav.recentlyWatched", "Recently Enjoyed"), "")
 	contentHeader.SetTitleWidget(&mw.ContentTitle.Widget)
 

@@ -252,6 +252,33 @@ public static class WindowFitGeometryHelper
             || Math.Abs((windowRect.X + windowRect.Width) - (workArea.X + workArea.Width)) <= tolerancePx;
         return differsFromNormal && spansWorkAreaHeight && halfOrQuarterWidth && dockedEdge;
     }
+
+    public static CinemaHudTier ResolveCinemaHudTier(
+        double stageWidth,
+        double compactBreakpoint = 560.0,
+        double wideBreakpoint = 1040.0)
+    {
+        if (!double.IsFinite(stageWidth) || stageWidth <= 0)
+        {
+            return CinemaHudTier.Wide;
+        }
+        if (stageWidth < compactBreakpoint)
+        {
+            return CinemaHudTier.Compact;
+        }
+        if (stageWidth < wideBreakpoint)
+        {
+            return CinemaHudTier.Medium;
+        }
+        return CinemaHudTier.Wide;
+    }
+}
+
+public enum CinemaHudTier
+{
+    Compact,
+    Medium,
+    Wide,
 }
 
 /// <summary>

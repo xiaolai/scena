@@ -42,6 +42,7 @@ public sealed partial class CinemaStagePage : Page, IStagePageActions
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _bufferingDelayTimer;
     private bool _hudVisible = true;
     private bool _pointerOverHud;
+    private CinemaHudTier? _appliedHudTier;
     private int _hoveredScrubBucket = -1;
     private readonly Microsoft.UI.Dispatching.DispatcherQueue _dispatcher;
 

@@ -22,11 +22,13 @@ public sealed partial class CinemaStagePage
     {
         SyncVideoSurfaceMode();
         UpdateRenderViewportSize();
+        ApplyResponsiveHudLayout(CinemaVideoSurface.ActualWidth);
     }
 
     private void CinemaVideoSurface_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         UpdateRenderViewportSize(e.NewSize.Width, e.NewSize.Height);
+        ApplyResponsiveHudLayout(e.NewSize.Width);
         ApplySubtitleStyle();
     }
 

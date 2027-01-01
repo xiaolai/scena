@@ -90,6 +90,37 @@ public sealed partial class CinemaStagePage
 
     internal void ShowWindowFitOsd(string message) => ShowOsd(message);
 
+    private void ApplyResponsiveHudLayout(double stageWidth)
+    {
+        double compactBp = Application.Current?.Resources.TryGetValue("ScenaSpaceCinemaCompactHudBreakpoint", out object? cObj) == true && cObj is double cVal ? cVal : 560.0;
+        double wideBp = Application.Current?.Resources.TryGetValue("ScenaSpaceCinemaWideBreakpoint", out object? wObj) == true && wObj is double wVal ? wVal : 1040.0;
+        CinemaHudTier tier = WindowFitHelpers.ResolveCinemaHudTier(stageWidth, compactBp, wideBp);
+        if (_appliedHudTier == tier)
+        {
+            return;
+        }
+        _appliedHudTier = tier;
+        bool isWide = tier == CinemaHudTier.Wide;
+        bool isCompact = tier == CinemaHudTier.Compact;
+
+        // Bottom HUD
+        InlineTrackSelectors.Visibility = isWide ? Visibility.Visible : Visibility.Collapsed;
+        CompactTracksOverflowButton.Visibility = isWide ? Visibility.Collapsed : Visibility.Visible;
+        VolumeSlider.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        SpeedComboBox.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        AutoNextToggle.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        LoopToggle.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+
+        // Top HUD
+        CinemaOpenLabel.Visibility = isWide ? Visibility.Visible : Visibility.Collapsed;
+        LoadSubPrimaryButton.Visibility = isWide ? Visibility.Visible : Visibility.Collapsed;
+        LoadSubSecondaryButton.Visibility = isWide ? Visibility.Visible : Visibility.Collapsed;
+        OpenMediaButton.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        OpenStreamButton.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        ScreenshotButton.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+        CinemaShortcutsButton.Visibility = isCompact ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private async void CinemaShortcutsButton_Click(object sender, RoutedEventArgs e)
     {
         await KeyboardShortcutsDialog.ShowAsync(XamlRoot, "cinema");

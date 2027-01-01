@@ -56,42 +56,6 @@
       <Grid Grid.Column="0"
             RowDefinitions="Auto,*"
             Background="{ThemeResource ScenaBrushCinemaSurface}">
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup>
-                <VisualState x:Name="CinemaCompactState">
-                    <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="0" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="InlineTrackSelectors.Visibility" Value="Collapsed" />
-                        <Setter Target="CompactTracksOverflowButton.Visibility" Value="Visible" />
-                        <Setter Target="CinemaOpenLabel.Visibility" Value="Collapsed" />
-                        <Setter Target="CinemaSub1Label.Visibility" Value="Collapsed" />
-                        <Setter Target="CinemaSub2Label.Visibility" Value="Collapsed" />
-                        <Setter Target="LoadSubPrimaryButton.Visibility" Value="Collapsed" />
-                        <Setter Target="LoadSubSecondaryButton.Visibility" Value="Collapsed" />
-                        <Setter Target="AutoNextToggle.Visibility" Value="Collapsed" />
-                        <Setter Target="LoopToggle.Visibility" Value="Collapsed" />
-                    </VisualState.Setters>
-                </VisualState>
-                <VisualState x:Name="CinemaWideState">
-                    <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="{StaticResource ScenaSpaceCinemaWideBreakpoint}" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="InlineTrackSelectors.Visibility" Value="Visible" />
-                        <Setter Target="CompactTracksOverflowButton.Visibility" Value="Collapsed" />
-                        <Setter Target="CinemaOpenLabel.Visibility" Value="Visible" />
-                        <Setter Target="CinemaSub1Label.Visibility" Value="Visible" />
-                        <Setter Target="CinemaSub2Label.Visibility" Value="Visible" />
-                        <Setter Target="LoadSubPrimaryButton.Visibility" Value="Visible" />
-                        <Setter Target="LoadSubSecondaryButton.Visibility" Value="Visible" />
-                        <Setter Target="AutoNextToggle.Visibility" Value="Visible" />
-                        <Setter Target="LoopToggle.Visibility" Value="Visible" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
 
         <!-- Status / remediation banner -->
         <InfoBar x:Name="CinemaInfoBar"
@@ -547,7 +511,7 @@
             <!-- Auto-Hiding Floating Bottom Dark Glass HUD Capsule -->
             <Border x:Name="BottomFloatingHud"
                     VerticalAlignment="Bottom"
-                    HorizontalAlignment="Center"
+                    HorizontalAlignment="Stretch"
                     MaxWidth="{StaticResource ScenaSpaceHudMaxWidth}"
                     Margin="{StaticResource ScenaThicknessMarginCinemaBottomHud}"
                     Padding="{StaticResource ScenaThicknessPadCinemaHud}"
@@ -663,7 +627,8 @@
                                     AutomationProperties.Name="Toggle mute">
                                 <FontIcon Glyph="{x:Bind ViewModel.MuteGlyph, Mode=OneWay}" FontSize="{StaticResource ScenaSpaceGlyphMd}" Foreground="{ThemeResource ScenaBrushCinemaText}" />
                             </Button>
-                            <Slider Width="{StaticResource ScenaSpaceVolumeSliderSm}"
+                            <Slider x:Name="VolumeSlider"
+                                    Width="{StaticResource ScenaSpaceVolumeSliderSm}"
                                     Minimum="0"
                                     Maximum="200"
                                     StepFrequency="5"

@@ -276,6 +276,53 @@ func (mw *MainWindow) updateCinemaMinSize() {
 			stageW -= int(SpinaSpacePx("sidebarMinWidth", 220))
 		}
 		mw.Cinema.SetCompactHUD(shouldUseCompactCinemaHUD(stageW, mw.narrowMode))
+		mw.syncCompactHeaderChrome(stageW)
+	}
+}
+
+func (mw *MainWindow) cancelPendingWindowFitSources() {
+	if mw == nil {
+		return
+	}
+	if mw.restoreResizableID != 0 {
+		glib.SourceRemove(mw.restoreResizableID)
+		mw.restoreResizableID = 0
+	}
+	if mw.breakpointRefitID != 0 {
+		glib.SourceRemove(mw.breakpointRefitID)
+		mw.breakpointRefitID = 0
+	}
+}
+
+func (mw *MainWindow) scheduleBreakpointRefit() {
+	if mw == nil || mw.activeRoute.Kind != "cinema" || !mw.cinemaHasActiveVideo() {
+		return
+	}
+	if mw.Cinema != nil {
+		mw.Cinema.lastFitDims = [2]float64{}
+	}
+	if mw.windowFit != nil {
+		mw.windowFit.ResetForNewMedia()
+	}
+	if mw.breakpointRefitID == 0 {
+		mw.breakpointRefitID = glib.IdleAdd(&mw.onBreakpointRefit, 0)
+	}
+}
+
+func shouldHideHeaderNavButtons(routeKind string, stageWidth int, narrowMode bool) bool {
+	return routeKind == "cinema" && shouldUseCompactCinemaHUD(stageWidth, narrowMode)
+}
+
+func (mw *MainWindow) syncCompactHeaderChrome(stageWidth int) {
+	if mw == nil {
+		return
+	}
+	showNav := !shouldHideHeaderNavButtons(mw.activeRoute.Kind, stageWidth, mw.narrowMode)
+	if mw.navBackBtn != nil {
+		mw.navBackBtn.SetVisible(showNav)
+	}
+	if mw.navFwdBtn != nil {
+		mw.navFwdBtn.SetVisible(showNav)
 	}
 }
 
@@ -472,7 +519,9 @@ func (mw *MainWindow) fitCinemaWindow(policy coreabi.WindowSizingPolicy, force b
 		w := int32(math.Round(resp.TargetWindowRect.Width))
 		h := int32(math.Round(resp.TargetWindowRect.Height))
 		if w > 0 && h > 0 {
-			mw.Cinema.SetCompactHUD(shouldUseCompactCinemaHUD(int(math.Round(resp.TargetStageSize.Width)), mw.narrowMode))
+			stageW := int(math.Round(resp.TargetStageSize.Width))
+			mw.Cinema.SetCompactHUD(shouldUseCompactCinemaHUD(stageW, mw.narrowMode))
+			mw.syncCompactHeaderChrome(stageW)
 			mw.applyWindowTargetSize(w, h)
 		}
 		if showOSD {

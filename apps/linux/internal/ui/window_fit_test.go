@@ -218,3 +218,18 @@ func TestIsEffectivelyMaximized(t *testing.T) {
 		t.Fatal("expected >=95% work-area window treated as maximized")
 	}
 }
+
+func TestShouldHideHeaderNavButtons(t *testing.T) {
+	if !shouldHideHeaderNavButtons("cinema", 419, false) {
+		t.Fatal("expected cinema portrait 419px to hide header nav buttons")
+	}
+	if !shouldHideHeaderNavButtons("cinema", 900, true) {
+		t.Fatal("expected cinema narrowMode to hide header nav buttons")
+	}
+	if shouldHideHeaderNavButtons("cinema", 900, false) {
+		t.Fatal("expected wide cinema to keep header nav buttons visible")
+	}
+	if shouldHideHeaderNavButtons("local-media", 419, true) {
+		t.Fatal("expected non-cinema route to keep header nav buttons visible even when narrow")
+	}
+}

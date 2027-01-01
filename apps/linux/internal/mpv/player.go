@@ -82,6 +82,7 @@ type Player struct {
 	lastAudioDevCheck       time.Time
 	baseVideoFilter         string
 	autoCropEnabled         bool
+	applyCropAttached       bool
 	cropFilter              *CropDetectStabilityFilter
 	reparentURI             string
 	reparentPos             float64

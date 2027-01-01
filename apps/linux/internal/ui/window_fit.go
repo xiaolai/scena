@@ -409,6 +409,21 @@ func (mw *MainWindow) fitCinemaWindow(policy coreabi.WindowSizingPolicy, force b
 	if err != nil || !ok {
 		return
 	}
+	if resp.ShouldResize && mw.SplitView != nil && !mw.SplitView.GetCollapsed() && resp.TargetWindowRect.Width <= float64(BreakpointWidthSP) {
+		mw.narrowMode = true
+		mw.SplitView.SetCollapsed(true)
+		mw.SplitView.SetShowContent(true)
+		mw.updateCinemaMinSize()
+		minW, minH = mw.windowFit.TargetMinSize(mw.activeRoute.Kind, mw.cinemaHasActiveVideo(), true)
+		in.ChromeInsets = mw.computeCurrentChromeInsets()
+		in.MinStageWidth = minW
+		in.MinStageHeight = minH
+		in.Force = true
+		resp, ok, err = mw.windowFit.Evaluate(mw.App.Kernel, in)
+		if err != nil || !ok {
+			return
+		}
+	}
 	if resp.ShouldResize {
 		w := int32(math.Round(resp.TargetWindowRect.Width))
 		h := int32(math.Round(resp.TargetWindowRect.Height))

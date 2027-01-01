@@ -11,6 +11,8 @@ import (
 const (
 	// CropDetectFilterLabel labels Scena's opt-in cropdetect filter inside mpv's vf chain.
 	CropDetectFilterLabel = "scena_cropdetect"
+	// ApplyCropFilterLabel labels Scena's downstream lavfi crop filter inside mpv's vf chain.
+	ApplyCropFilterLabel = "scena_apply_crop"
 	// CropDetectFilterExpr is the opt-in FFmpeg lavfi filter expression for black-bar detection.
 	CropDetectFilterExpr = "lavfi=[cropdetect=limit=24:round=2:reset=0]"
 	// CropDetectLabeledFilter attaches CropDetectFilterLabel so vf-metadata reads stay isolated.
@@ -46,6 +48,11 @@ type CropRect struct {
 // MPVCropString formats the crop rectangle for mpv's video-crop property (WxH+X+Y).
 func (r CropRect) MPVCropString() string {
 	return fmt.Sprintf("%dx%d+%d+%d", r.W, r.H, r.X, r.Y)
+}
+
+// LavfiCropFilterSpec formats the crop rectangle as a labeled downstream lavfi crop filter.
+func (r CropRect) LavfiCropFilterSpec() string {
+	return fmt.Sprintf("@%s:lavfi=[crop=%d:%d:%d:%d]", ApplyCropFilterLabel, r.W, r.H, r.X, r.Y)
 }
 
 // ValidFor reports whether r lies within frameW x frameH and preserves >= 40% active area.
@@ -254,9 +261,25 @@ func (p *Player) triggerUpdateCallbackLocked() {
 	}
 }
 
+func (p *Player) applyCropFilterLocked(next *CropRect) {
+	if p.ctx == 0 || p.closed {
+		return
+	}
+	if p.applyCropAttached {
+		_ = p.fn.execCommand(p.ctx, "vf", "remove", "@"+ApplyCropFilterLabel)
+		p.applyCropAttached = false
+	}
+	if next != nil {
+		if err := p.fn.execCommand(p.ctx, "vf", "add", next.LavfiCropFilterSpec()); err == nil {
+			p.applyCropAttached = true
+		}
+	}
+}
+
 func (p *Player) clearCropDetectStateLocked() {
 	p.cropFilter.Reset()
 	if p.ctx != 0 && !p.closed {
+		p.applyCropFilterLocked(nil)
 		p.setStringLocked("video-crop", "")
 		p.triggerUpdateCallbackLocked()
 	}
@@ -266,6 +289,7 @@ func (p *Player) applyVideoFilterLocked() {
 	if p.ctx == 0 || p.closed {
 		return
 	}
+	p.applyCropAttached = false
 	p.setStringLocked("hwdec", EffectiveLinuxHWDec(p.autoCropEnabled))
 	p.setStringLocked("vf", BuildVideoFilterChain(p.baseVideoFilter, p.autoCropEnabled))
 }
@@ -317,13 +341,13 @@ func (p *Player) PollCropDetect() (*CropRect, bool) {
 	if !changed {
 		return nil, false
 	}
+	// Apply crop via a labeled downstream lavfi filter instead of mutating video-crop directly,
+	// avoiding the vo=libmpv reconfig stall observed under vaapi-copy/videotoolbox-copy + cropdetect.
+	p.applyCropFilterLocked(next)
+	p.triggerUpdateCallbackLocked()
 	if next == nil {
-		p.setStringLocked("video-crop", "")
-		p.triggerUpdateCallbackLocked()
 		return nil, true
 	}
-	p.setStringLocked("video-crop", next.MPVCropString())
-	p.triggerUpdateCallbackLocked()
 	cp := *next
 	return &cp, true
 }

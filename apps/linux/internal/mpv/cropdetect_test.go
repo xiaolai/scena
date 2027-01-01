@@ -17,6 +17,9 @@ func TestParseCropDetectLineAndMetadata(t *testing.T) {
 	if got.MPVCropString() != "1920x804+0+138" {
 		t.Fatalf("unexpected mpv crop string: %q", got.MPVCropString())
 	}
+	if got.LavfiCropFilterSpec() != "@scena_apply_crop:lavfi=[crop=1920:804:0:138]" {
+		t.Fatalf("unexpected lavfi crop filter spec: %q", got.LavfiCropFilterSpec())
+	}
 	if _, ok := ParseCropDetectLine("frame=12 fps=24 crop=0:800:0:0"); ok {
 		t.Fatal("expected zero width crop line rejected")
 	}

@@ -143,6 +143,12 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 		mw.SplitView.SetShowContent(true)
 		mw.updateCinemaMinSize()
 		if mw.activeRoute.Kind == "cinema" && mw.cinemaHasActiveVideo() {
+			if mw.Cinema != nil {
+				mw.Cinema.lastFitDims = [2]float64{}
+			}
+			if mw.windowFit != nil {
+				mw.windowFit.ResetForNewMedia()
+			}
 			glib.IdleAdd(&mw.onBreakpointRefit, 0)
 		}
 	}
@@ -154,6 +160,12 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 		mw.SplitView.SetShowContent(true)
 		mw.updateCinemaMinSize()
 		if mw.activeRoute.Kind == "cinema" && mw.cinemaHasActiveVideo() {
+			if mw.Cinema != nil {
+				mw.Cinema.lastFitDims = [2]float64{}
+			}
+			if mw.windowFit != nil {
+				mw.windowFit.ResetForNewMedia()
+			}
 			glib.IdleAdd(&mw.onBreakpointRefit, 0)
 		}
 	}

@@ -1715,9 +1715,25 @@
     "value": "实际大小",
     "description": "Web channel reset zoom menu item"
   },
+  "menu.actualVideoSize": {
+    "value": "实际视频尺寸 (1×)",
+    "description": "Menu item to resize the video stage to 1x native display dimensions"
+  },
+  "menu.autoCropBlackBars": {
+    "value": "自动裁切黑边",
+    "description": "Menu item to toggle automatic black bar detection and cropping"
+  },
+  "menu.doubleVideoSize": {
+    "value": "双倍视频尺寸 (2×)",
+    "description": "Menu item to resize the video stage to 2x native display dimensions"
+  },
   "menu.findInPage": {
     "value": "在页面中查找…",
     "description": "Find command menu title"
+  },
+  "menu.fitWindowToVideo": {
+    "value": "适配窗口到视频比例",
+    "description": "Menu item to resize the window to match the current video aspect ratio"
   },
   "menu.navigate": {
     "value": "导航",
@@ -1967,6 +1983,14 @@
     "value": "音频输出已断开 — 已暂停并切回系统默认",
     "description": "Coalesced OSD when selected audio output unplugs"
   },
+  "osd.autoCropOff": {
+    "value": "自动裁切已关闭",
+    "description": "OSD feedback when automatic black bar cropping is disabled"
+  },
+  "osd.autoCropOn": {
+    "value": "自动裁切已开启",
+    "description": "OSD feedback when automatic black bar cropping is enabled"
+  },
   "osd.frameStepBack": {
     "value": "−1 帧",
     "description": "OSD feedback for stepping back one frame"
@@ -2030,6 +2054,10 @@
   "osd.volumeFormat": {
     "value": "音量 %d%%",
     "description": "Volume change OSD format"
+  },
+  "osd.windowFitted": {
+    "value": "窗口已适配",
+    "description": "OSD feedback shown after fitting the window to the video aspect ratio"
   },
   "panel.cancel": {
     "value": "取消",
@@ -3247,6 +3275,14 @@
     "value": "每天在后台检查一次 GitHub Releases 更新。",
     "description": "Description for automatic update check toggle"
   },
+  "settings.autoCropBlackBars": {
+    "value": "自动裁切黑边",
+    "description": "Toggle automatic letterbox and pillarbox black bar detection and cropping"
+  },
+  "settings.autoCropBlackBarsDesc": {
+    "value": "检测视频内嵌黑边并按有效画面区域适配窗口尺寸。",
+    "description": "Description for automatic black bar cropping setting"
+  },
   "settings.autoNextEpisode": {
     "value": "自动连播",
     "description": "Auto-next episode short toggle label"
@@ -3926,6 +3962,10 @@
   "settings.resetSharedProfileDone": {
     "value": "共享配置文件已重置，默认频道将需要重新登录。",
     "description": "Feedback banner after resetting the shared default WebKit profile"
+  },
+  "settings.restoreWindowOnLeaveVideo": {
+    "value": "退出视频时恢复窗口尺寸",
+    "description": "Toggle to restore previous window geometry when exiting Cinema playback"
   },
   "settings.revealSupportFolder": {
     "value": "显示",
@@ -4615,6 +4655,30 @@
     "value": "TMDb API 密钥已使用 Windows DPAPI 安全保存。",
     "description": "Windows UI string from ViewModels/SettingsViewModel.cs"
   },
+  "settings.windowAspectFit": {
+    "value": "窗口自适应视频比例",
+    "description": "Settings label for automatic window aspect-ratio fitting mode"
+  },
+  "settings.windowAspectFitAndLock": {
+    "value": "适配并锁定比例",
+    "description": "Window aspect-ratio fit mode: resize on start and lock aspect ratio while resizing"
+  },
+  "settings.windowAspectFitDesc": {
+    "value": "根据当前播放视频的画面比例自动调整播放器窗口尺寸。",
+    "description": "Description for automatic window aspect-ratio fitting setting"
+  },
+  "settings.windowAspectFitOff": {
+    "value": "关闭",
+    "description": "Window aspect-ratio fit mode: disabled"
+  },
+  "settings.windowAspectFitOnVideoStart": {
+    "value": "开始播放时适配",
+    "description": "Window aspect-ratio fit mode: resize once when video playback starts"
+  },
+  "settings.windowAspectLockWaylandNote": {
+    "value": "在限制客户端调整窗口尺寸的 Wayland 合成器上，比例锁定将尽力生效。",
+    "description": "Informational note shown on Linux Wayland sessions regarding window aspect lock"
+  },
   "settings.ytDlpNotInstalled": {
     "value": "未安装（plugins/yt-dlp/bin/scena-ytdlp）",
     "description": "Diagnostics subtitle when yt-dlp plugin is absent"
@@ -4627,6 +4691,10 @@
     "value": "设置 A 点 / B 点 / 清除 A–B 循环",
     "description": "Shortcuts row for A-B loop keys"
   },
+  "shortcuts.actualVideoSize": {
+    "value": "实际视频尺寸 (1×)",
+    "description": "Keyboard shortcuts sheet label for 1x native video stage size"
+  },
   "shortcuts.adjustSpeed": {
     "value": "减速 / 加速",
     "description": "Keyboard shortcut label for [ / ] keys"
@@ -4635,13 +4703,25 @@
     "value": "可在“设置 › 播放”中配置音频输出设备，在检查器中设置睡眠定时器。",
     "description": "Plain hint under Audio & DSP shortcuts"
   },
+  "shortcuts.autoCropBlackBars": {
+    "value": "切换自动裁切黑边",
+    "description": "Keyboard shortcuts sheet label for toggling black bar auto-crop"
+  },
   "shortcuts.doubleQuit": {
     "value": "隐藏至托盘（连按两次退出）",
     "description": "Keyboard shortcuts sheet description for Cmd+Q / Ctrl+Q double-press quit protection"
   },
+  "shortcuts.doubleVideoSize": {
+    "value": "双倍视频尺寸 (2×)",
+    "description": "Keyboard shortcuts sheet label for 2x native video stage size"
+  },
   "shortcuts.findOrSearch": {
     "value": "页面内查找 / 搜索视图",
     "description": "Shortcuts row for Ctrl+F"
+  },
+  "shortcuts.fitWindowToVideo": {
+    "value": "适配窗口到视频比例",
+    "description": "Keyboard shortcuts sheet label for fitting window to video aspect ratio"
   },
   "shortcuts.groupAudioDSP": {
     "value": "音频与 DSP",

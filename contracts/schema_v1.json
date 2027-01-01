@@ -32,6 +32,9 @@
     "subtitleTextColor": { "type": "string", "default": "white", "owner": "shell" },
     "subtitleBackdropStyle": { "type": "string", "default": "cinemaShadow", "owner": "shell" },
     "subtitleVerticalPosition": { "type": "string", "default": "bottom", "owner": "shell" },
-    "subtitleVerticalMarginPercent": { "type": "float", "default": 5.0, "minimum": 2.0, "maximum": 20.0, "owner": "shell" }
+    "subtitleVerticalMarginPercent": { "type": "float", "default": 5.0, "minimum": 2.0, "maximum": 20.0, "owner": "shell" },
+    "windowAspectFitMode": { "type": "string", "default": "onVideoStart", "enum": ["off", "onVideoStart", "fitAndLock"], "owner": "shell" },
+    "restoreWindowOnLeaveVideo": { "type": "bool", "default": true, "owner": "shell" },
+    "autoCropBlackBars": { "type": "bool", "default": false, "owner": "shell" }
   }
 }

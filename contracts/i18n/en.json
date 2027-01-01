@@ -1715,9 +1715,25 @@
     "value": "Actual Size",
     "description": "Web channel reset zoom menu item"
   },
+  "menu.actualVideoSize": {
+    "value": "Actual Video Size (1×)",
+    "description": "Menu item to resize the video stage to 1x native display dimensions"
+  },
+  "menu.autoCropBlackBars": {
+    "value": "Auto-Crop Black Bars",
+    "description": "Menu item to toggle automatic black bar detection and cropping"
+  },
+  "menu.doubleVideoSize": {
+    "value": "Double Video Size (2×)",
+    "description": "Menu item to resize the video stage to 2x native display dimensions"
+  },
   "menu.findInPage": {
     "value": "Find in Page…",
     "description": "Find command menu title"
+  },
+  "menu.fitWindowToVideo": {
+    "value": "Fit Window to Video",
+    "description": "Menu item to resize the window to match the current video aspect ratio"
   },
   "menu.navigate": {
     "value": "Navigate",
@@ -1967,6 +1983,14 @@
     "value": "Audio output disconnected — Paused and switched to System Default",
     "description": "Coalesced OSD when selected audio output unplugs"
   },
+  "osd.autoCropOff": {
+    "value": "Auto-Crop Off",
+    "description": "OSD feedback when automatic black bar cropping is disabled"
+  },
+  "osd.autoCropOn": {
+    "value": "Auto-Crop On",
+    "description": "OSD feedback when automatic black bar cropping is enabled"
+  },
   "osd.frameStepBack": {
     "value": "−1 Frame",
     "description": "OSD feedback for stepping back one frame"
@@ -2030,6 +2054,10 @@
   "osd.volumeFormat": {
     "value": "Vol %d%%",
     "description": "Volume change OSD format"
+  },
+  "osd.windowFitted": {
+    "value": "Window Fitted",
+    "description": "OSD feedback shown after fitting the window to the video aspect ratio"
   },
   "panel.cancel": {
     "value": "Cancel",
@@ -3247,6 +3275,14 @@
     "value": "Check GitHub Releases once a day in the background.",
     "description": "Description for automatic update check toggle"
   },
+  "settings.autoCropBlackBars": {
+    "value": "Auto-crop black bars",
+    "description": "Toggle automatic letterbox and pillarbox black bar detection and cropping"
+  },
+  "settings.autoCropBlackBarsDesc": {
+    "value": "Detect baked-in black bars and fit the window to the active picture area.",
+    "description": "Description for automatic black bar cropping setting"
+  },
   "settings.autoNextEpisode": {
     "value": "Auto-Next",
     "description": "Auto-next episode short toggle label"
@@ -3926,6 +3962,10 @@
   "settings.resetSharedProfileDone": {
     "value": "Shared profile reset. Default channels will ask to sign in again.",
     "description": "Feedback banner after resetting the shared default WebKit profile"
+  },
+  "settings.restoreWindowOnLeaveVideo": {
+    "value": "Restore window size when leaving video",
+    "description": "Toggle to restore previous window geometry when exiting Cinema playback"
   },
   "settings.revealSupportFolder": {
     "value": "Reveal",
@@ -4615,6 +4655,30 @@
     "value": "TMDb key saved securely with Windows DPAPI.",
     "description": "Windows UI string from ViewModels/SettingsViewModel.cs"
   },
+  "settings.windowAspectFit": {
+    "value": "Fit Window to Video Aspect",
+    "description": "Settings label for automatic window aspect-ratio fitting mode"
+  },
+  "settings.windowAspectFitAndLock": {
+    "value": "Fit and Lock",
+    "description": "Window aspect-ratio fit mode: resize on start and lock aspect ratio while resizing"
+  },
+  "settings.windowAspectFitDesc": {
+    "value": "Automatically adapt the player window to match the active video aspect ratio.",
+    "description": "Description for automatic window aspect-ratio fitting setting"
+  },
+  "settings.windowAspectFitOff": {
+    "value": "Off",
+    "description": "Window aspect-ratio fit mode: disabled"
+  },
+  "settings.windowAspectFitOnVideoStart": {
+    "value": "On Video Start",
+    "description": "Window aspect-ratio fit mode: resize once when video playback starts"
+  },
+  "settings.windowAspectLockWaylandNote": {
+    "value": "Aspect lock applies best-effort on Wayland compositors that restrict client window sizing.",
+    "description": "Informational note shown on Linux Wayland sessions regarding window aspect lock"
+  },
   "settings.ytDlpNotInstalled": {
     "value": "Not installed (plugins/yt-dlp/bin/scena-ytdlp)",
     "description": "Diagnostics subtitle when yt-dlp plugin is absent"
@@ -4627,6 +4691,10 @@
     "value": "Set Loop A / Loop B / Clear A–B Loop",
     "description": "Shortcuts row for A-B loop keys"
   },
+  "shortcuts.actualVideoSize": {
+    "value": "Actual Video Size (1×)",
+    "description": "Keyboard shortcuts sheet label for 1x native video stage size"
+  },
   "shortcuts.adjustSpeed": {
     "value": "Decrease / Increase Speed",
     "description": "Keyboard shortcut label for [ / ] keys"
@@ -4635,13 +4703,25 @@
     "value": "Configure Output Device in Settings › Playback. Set Sleep Timer in the Inspector.",
     "description": "Plain hint under Audio & DSP shortcuts"
   },
+  "shortcuts.autoCropBlackBars": {
+    "value": "Toggle Auto-Crop Black Bars",
+    "description": "Keyboard shortcuts sheet label for toggling black bar auto-crop"
+  },
   "shortcuts.doubleQuit": {
     "value": "Hide to Tray (Press Twice to Quit)",
     "description": "Keyboard shortcuts sheet description for Cmd+Q / Ctrl+Q double-press quit protection"
   },
+  "shortcuts.doubleVideoSize": {
+    "value": "Double Video Size (2×)",
+    "description": "Keyboard shortcuts sheet label for 2x native video stage size"
+  },
   "shortcuts.findOrSearch": {
     "value": "Find in Page / Search View",
     "description": "Shortcuts row for Ctrl+F"
+  },
+  "shortcuts.fitWindowToVideo": {
+    "value": "Fit Window to Video",
+    "description": "Keyboard shortcuts sheet label for fitting window to video aspect ratio"
   },
   "shortcuts.groupAudioDSP": {
     "value": "Audio & DSP",

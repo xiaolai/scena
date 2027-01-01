@@ -991,6 +991,28 @@
         "linux"
       ],
       "description": "Apply bounded LRU multi-session pool transition (touch/remove/evict/snapshot)"
+    },
+    {
+      "op": "window.constrain_resize",
+      "namespace": "window",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Constrain an interactive window resize drag to the effective video aspect ratio with edge anchoring and screen bounds"
+    },
+    {
+      "op": "window.fit_video_aspect",
+      "namespace": "window",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Compute aspect-ratio-fitted video stage and window geometry with crop, rotation, chrome insets, and screen clamping"
     }
   ]
 }

@@ -44,6 +44,7 @@ pub mod webchannel;
 pub mod webchannel_pool;
 mod webchannel_validate;
 mod webchannel_watch;
+pub mod window_fit;
 
 pub(crate) fn validated_https_url(raw: &str) -> Option<url::Url> {
     let trimmed = raw.trim();

@@ -7723,6 +7723,60 @@
         }
       }
     },
+    "menu.actualVideoSize": {
+      "comment": "Menu item to resize the video stage to 1x native display dimensions",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actual Video Size (1×)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实际视频尺寸 (1×)"
+          }
+        }
+      }
+    },
+    "menu.autoCropBlackBars": {
+      "comment": "Menu item to toggle automatic black bar detection and cropping",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-Crop Black Bars"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动裁切黑边"
+          }
+        }
+      }
+    },
+    "menu.doubleVideoSize": {
+      "comment": "Menu item to resize the video stage to 2x native display dimensions",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double Video Size (2×)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双倍视频尺寸 (2×)"
+          }
+        }
+      }
+    },
     "menu.findInPage": {
       "comment": "Find command menu title",
       "extractionState": "manual",
@@ -7737,6 +7791,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "在页面中查找…"
+          }
+        }
+      }
+    },
+    "menu.fitWindowToVideo": {
+      "comment": "Menu item to resize the window to match the current video aspect ratio",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fit Window to Video"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适配窗口到视频比例"
           }
         }
       }
@@ -8857,6 +8929,42 @@
         }
       }
     },
+    "osd.autoCropOff": {
+      "comment": "OSD feedback when automatic black bar cropping is disabled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-Crop Off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动裁切已关闭"
+          }
+        }
+      }
+    },
+    "osd.autoCropOn": {
+      "comment": "OSD feedback when automatic black bar cropping is enabled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-Crop On"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动裁切已开启"
+          }
+        }
+      }
+    },
     "osd.frameStepBack": {
       "comment": "OSD feedback for stepping back one frame",
       "extractionState": "manual",
@@ -9141,6 +9249,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "音量 %d%%"
+          }
+        }
+      }
+    },
+    "osd.windowFitted": {
+      "comment": "OSD feedback shown after fitting the window to the video aspect ratio",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Window Fitted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "窗口已适配"
           }
         }
       }
@@ -14617,6 +14743,42 @@
         }
       }
     },
+    "settings.autoCropBlackBars": {
+      "comment": "Toggle automatic letterbox and pillarbox black bar detection and cropping",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-crop black bars"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动裁切黑边"
+          }
+        }
+      }
+    },
+    "settings.autoCropBlackBarsDesc": {
+      "comment": "Description for automatic black bar cropping setting",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detect baked-in black bars and fit the window to the active picture area."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检测视频内嵌黑边并按有效画面区域适配窗口尺寸。"
+          }
+        }
+      }
+    },
     "settings.autoNextEpisode": {
       "comment": "Auto-next episode short toggle label",
       "extractionState": "manual",
@@ -17673,6 +17835,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "共享配置文件已重置，默认频道将需要重新登录。"
+          }
+        }
+      }
+    },
+    "settings.restoreWindowOnLeaveVideo": {
+      "comment": "Toggle to restore previous window geometry when exiting Cinema playback",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore window size when leaving video"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出视频时恢复窗口尺寸"
           }
         }
       }
@@ -20773,6 +20953,114 @@
         }
       }
     },
+    "settings.windowAspectFit": {
+      "comment": "Settings label for automatic window aspect-ratio fitting mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fit Window to Video Aspect"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "窗口自适应视频比例"
+          }
+        }
+      }
+    },
+    "settings.windowAspectFitAndLock": {
+      "comment": "Window aspect-ratio fit mode: resize on start and lock aspect ratio while resizing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fit and Lock"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适配并锁定比例"
+          }
+        }
+      }
+    },
+    "settings.windowAspectFitDesc": {
+      "comment": "Description for automatic window aspect-ratio fitting setting",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically adapt the player window to match the active video aspect ratio."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根据当前播放视频的画面比例自动调整播放器窗口尺寸。"
+          }
+        }
+      }
+    },
+    "settings.windowAspectFitOff": {
+      "comment": "Window aspect-ratio fit mode: disabled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "settings.windowAspectFitOnVideoStart": {
+      "comment": "Window aspect-ratio fit mode: resize once when video playback starts",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On Video Start"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始播放时适配"
+          }
+        }
+      }
+    },
+    "settings.windowAspectLockWaylandNote": {
+      "comment": "Informational note shown on Linux Wayland sessions regarding window aspect lock",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspect lock applies best-effort on Wayland compositors that restrict client window sizing."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在限制客户端调整窗口尺寸的 Wayland 合成器上，比例锁定将尽力生效。"
+          }
+        }
+      }
+    },
     "settings.ytDlpNotInstalled": {
       "comment": "Diagnostics subtitle when yt-dlp plugin is absent",
       "extractionState": "manual",
@@ -20827,6 +21115,24 @@
         }
       }
     },
+    "shortcuts.actualVideoSize": {
+      "comment": "Keyboard shortcuts sheet label for 1x native video stage size",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actual Video Size (1×)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实际视频尺寸 (1×)"
+          }
+        }
+      }
+    },
     "shortcuts.adjustSpeed": {
       "comment": "Keyboard shortcut label for [ / ] keys",
       "extractionState": "manual",
@@ -20863,6 +21169,24 @@
         }
       }
     },
+    "shortcuts.autoCropBlackBars": {
+      "comment": "Keyboard shortcuts sheet label for toggling black bar auto-crop",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle Auto-Crop Black Bars"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换自动裁切黑边"
+          }
+        }
+      }
+    },
     "shortcuts.doubleQuit": {
       "comment": "Keyboard shortcuts sheet description for Cmd+Q / Ctrl+Q double-press quit protection",
       "extractionState": "manual",
@@ -20881,6 +21205,24 @@
         }
       }
     },
+    "shortcuts.doubleVideoSize": {
+      "comment": "Keyboard shortcuts sheet label for 2x native video stage size",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double Video Size (2×)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双倍视频尺寸 (2×)"
+          }
+        }
+      }
+    },
     "shortcuts.findOrSearch": {
       "comment": "Shortcuts row for Ctrl+F",
       "extractionState": "manual",
@@ -20895,6 +21237,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "页面内查找 / 搜索视图"
+          }
+        }
+      }
+    },
+    "shortcuts.fitWindowToVideo": {
+      "comment": "Keyboard shortcuts sheet label for fitting window to video aspect ratio",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fit Window to Video"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适配窗口到视频比例"
           }
         }
       }

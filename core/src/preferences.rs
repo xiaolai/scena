@@ -85,6 +85,21 @@ fn enum_key(
     }
 }
 
+fn bool_key(
+    obj: &mut Map<String, Value>,
+    key: &str,
+    default: bool,
+    clamped: &mut Vec<String>,
+) {
+    if let Some(val) = obj.get(key) {
+        let next = val.as_bool().unwrap_or(default);
+        if val.as_bool() != Some(next) {
+            clamped.push(key.to_string());
+        }
+        obj.insert(key.to_string(), json!(next));
+    }
+}
+
 pub fn validate_preferences(input: &Map<String, Value>) -> (Map<String, Value>, Vec<String>) {
     let mut out = input.clone();
     let mut clamped = Vec::new();
@@ -269,6 +284,25 @@ pub fn validate_preferences(input: &Map<String, Value>) -> (Map<String, Value>, 
         spina_defaults::DEFAULT_SUBTITLE_VERTICAL_POSITION,
         &mut clamped,
     );
+    enum_key(
+        &mut out,
+        "windowAspectFitMode",
+        &["off", "onVideoStart", "fitAndLock"],
+        spina_defaults::DEFAULT_WINDOW_ASPECT_FIT_MODE,
+        &mut clamped,
+    );
+    bool_key(
+        &mut out,
+        "restoreWindowOnLeaveVideo",
+        spina_defaults::DEFAULT_RESTORE_WINDOW_ON_LEAVE_VIDEO,
+        &mut clamped,
+    );
+    bool_key(
+        &mut out,
+        "autoCropBlackBars",
+        spina_defaults::DEFAULT_AUTO_CROP_BLACK_BARS,
+        &mut clamped,
+    );
 
     (out, clamped)
 }
@@ -435,5 +469,49 @@ mod tests {
         assert_eq!(corrupt["corrupt"], true);
         assert!(corrupt["backupPath"].as_str().is_some());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn validates_window_aspect_fit_preferences_and_keeps_old_configs_compatible() {
+        let old_cfg = json!({
+            "playbackSpeed": 1.25,
+            "appearanceMode": "dark"
+        });
+        let (norm_old, clamped_old) = validate_preferences(old_cfg.as_object().unwrap());
+        assert_eq!(norm_old["playbackSpeed"], 1.25);
+        assert!(clamped_old.is_empty());
+
+        let valid = json!({
+            "windowAspectFitMode": "fitAndLock",
+            "restoreWindowOnLeaveVideo": false,
+            "autoCropBlackBars": true
+        });
+        let (norm_valid, clamped_valid) = validate_preferences(valid.as_object().unwrap());
+        assert_eq!(norm_valid["windowAspectFitMode"], "fitAndLock");
+        assert_eq!(norm_valid["restoreWindowOnLeaveVideo"], false);
+        assert_eq!(norm_valid["autoCropBlackBars"], true);
+        assert!(clamped_valid.is_empty());
+
+        let invalid = json!({
+            "windowAspectFitMode": "stretch",
+            "restoreWindowOnLeaveVideo": "yes",
+            "autoCropBlackBars": 1
+        });
+        let (norm_bad, clamped_bad) = validate_preferences(invalid.as_object().unwrap());
+        assert_eq!(
+            norm_bad["windowAspectFitMode"],
+            spina_defaults::DEFAULT_WINDOW_ASPECT_FIT_MODE
+        );
+        assert_eq!(
+            norm_bad["restoreWindowOnLeaveVideo"],
+            spina_defaults::DEFAULT_RESTORE_WINDOW_ON_LEAVE_VIDEO
+        );
+        assert_eq!(
+            norm_bad["autoCropBlackBars"],
+            spina_defaults::DEFAULT_AUTO_CROP_BLACK_BARS
+        );
+        assert!(clamped_bad.contains(&"windowAspectFitMode".to_string()));
+        assert!(clamped_bad.contains(&"restoreWindowOnLeaveVideo".to_string()));
+        assert!(clamped_bad.contains(&"autoCropBlackBars".to_string()));
     }
 }

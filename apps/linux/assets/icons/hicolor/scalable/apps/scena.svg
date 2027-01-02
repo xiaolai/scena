@@ -28,31 +28,31 @@
       <feGaussianBlur stdDeviation="14"/>
     </filter>
 
-    <!-- Rear plane: deep Midnight Ocean (#08386B) glass -->
+    <!-- Rear plane: deep Cinema Sapphire (#0B4F94) glass -->
     <linearGradient id="sapphireC2" x1="0" y1="311" x2="0" y2="559" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0F4F90" stop-opacity="0.96"/>
-      <stop offset="55%" stop-color="#08386B" stop-opacity="0.97"/>
-      <stop offset="100%" stop-color="#05284E" stop-opacity="0.98"/>
+      <stop offset="0%" stop-color="#1668B8" stop-opacity="0.96"/>
+      <stop offset="55%" stop-color="#0B4F94" stop-opacity="0.97"/>
+      <stop offset="100%" stop-color="#073B72" stop-opacity="0.98"/>
     </linearGradient>
     <linearGradient id="sapphireC4" x1="0" y1="619" x2="0" y2="867" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0B4580" stop-opacity="0.97"/>
-      <stop offset="55%" stop-color="#07315F" stop-opacity="0.98"/>
-      <stop offset="100%" stop-color="#042042" stop-opacity="0.98"/>
+      <stop offset="0%" stop-color="#115BA5" stop-opacity="0.97"/>
+      <stop offset="55%" stop-color="#094584" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#063160" stop-opacity="0.98"/>
     </linearGradient>
 
-    <!-- Front plane: frosted Midnight Ocean glass -->
+    <!-- Front plane: frosted Cinema Sapphire glass -->
     <linearGradient id="glassC1" x1="0" y1="157" x2="0" y2="405" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2D73B8" stop-opacity="0.90"/>
-      <stop offset="48%" stop-color="#135190" stop-opacity="0.86"/>
-      <stop offset="100%" stop-color="#08386B" stop-opacity="0.90"/>
+      <stop offset="0%" stop-color="#3A88D4" stop-opacity="0.90"/>
+      <stop offset="48%" stop-color="#1866B5" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#0B4F94" stop-opacity="0.90"/>
     </linearGradient>
     <linearGradient id="glassC3" x1="0" y1="465" x2="0" y2="713" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2163A6" stop-opacity="0.90"/>
-      <stop offset="50%" stop-color="#0E4680" stop-opacity="0.87"/>
-      <stop offset="100%" stop-color="#062E5A" stop-opacity="0.91"/>
+      <stop offset="0%" stop-color="#2A77C4" stop-opacity="0.90"/>
+      <stop offset="50%" stop-color="#125BA5" stop-opacity="0.87"/>
+      <stop offset="100%" stop-color="#08417B" stop-opacity="0.91"/>
     </linearGradient>
 
-    <!-- Smooth silky optical overlap refraction lenses (crisp icy white-blue over Midnight Ocean) -->
+    <!-- Smooth silky optical overlap refraction lenses (crisp icy white-blue over Cinema Sapphire) -->
     <linearGradient id="lens12" x1="0" y1="311" x2="0" y2="405" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.68"/>
       <stop offset="46%" stop-color="#D4E8FF" stop-opacity="0.50"/>
@@ -136,10 +136,10 @@
 
   <!-- Unified soft elevation shadow behind the 4-capsule physical silhouette -->
   <g filter="url(#ambientShadow)">
-    <path d="M 345 157 H 819 A 124 124 0 0 1 819 405 H 345 A 124 124 0 0 1 345 157 Z" fill="#08386B" fill-opacity="0.92"/>
-    <path d="M 205 311 H 679 A 124 124 0 0 1 679 559 H 205 A 124 124 0 0 1 205 311 Z" fill="#08386B" fill-opacity="0.94"/>
-    <path d="M 345 465 H 819 A 124 124 0 0 1 819 713 H 345 A 124 124 0 0 1 345 465 Z" fill="#07315F" fill-opacity="0.94"/>
-    <path d="M 205 619 H 679 A 124 124 0 0 1 679 867 H 205 A 124 124 0 0 1 205 619 Z" fill="#05284E" fill-opacity="0.96"/>
+    <path d="M 345 157 H 819 A 124 124 0 0 1 819 405 H 345 A 124 124 0 0 1 345 157 Z" fill="#0B4F94" fill-opacity="0.92"/>
+    <path d="M 205 311 H 679 A 124 124 0 0 1 679 559 H 205 A 124 124 0 0 1 205 311 Z" fill="#0B4F94" fill-opacity="0.94"/>
+    <path d="M 345 465 H 819 A 124 124 0 0 1 819 713 H 345 A 124 124 0 0 1 345 465 Z" fill="#094584" fill-opacity="0.94"/>
+    <path d="M 205 619 H 679 A 124 124 0 0 1 679 867 H 205 A 124 124 0 0 1 205 619 Z" fill="#073B72" fill-opacity="0.96"/>
   </g>
 
   <!-- REAR PLANE: C4 (bottom-left) -->

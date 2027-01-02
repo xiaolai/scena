@@ -202,7 +202,7 @@ public enum TheaterChromePolicy {
                 isLightsDown: isLightsDown,
                 effectiveSidebarVisible: effectiveSidebarVisible,
                 chromeOpacity: chromeOpacity,
-                isEdgeToEdge: isLightsDown && !effectiveSidebarVisible,
+                isEdgeToEdge: input.isWebWatchRoute && !effectiveSidebarVisible,
                 showsTopToolbarContent: chromeOpacity > 0.01
             )
         case .cinema:

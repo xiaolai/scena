@@ -145,6 +145,16 @@ struct TheaterChromeTests {
         #expect(webWatch.chromeOpacity == 0.0)
         #expect(!webWatch.showsTopToolbarContent)
 
+        let webWatchPaused = TheaterChromePolicy.resolve(
+            TheaterChromeInput(route: .webChannel, isPlaying: false, isWebWatchRoute: true, pointerIdleSeconds: 8.0, sidebarOpen: false)
+        )
+        #expect(!webWatchPaused.isLightsDown)
+        #expect(!webWatchPaused.effectiveSidebarVisible)
+        #expect(webWatchPaused.isEdgeToEdge)
+        #expect(webWatchPaused.chromeOpacity == 1.0)
+        #expect(webWatchPaused.showsTopToolbarContent)
+        #expect(!webWatchPaused.fadesNativeTitlebar)
+
         let webWatchOpen = TheaterChromePolicy.resolve(
             TheaterChromeInput(route: .webChannel, isPlaying: true, isWebWatchRoute: true, pointerIdleSeconds: 8.0, sidebarOpen: true)
         )
@@ -420,10 +430,26 @@ struct TheaterChromeTests {
         ).fadesNativeTitlebar)
     }
 
-    @Test("Sidebar visibility is strictly invariant across isPlaying transitions on every route")
+    @Test("Sidebar visibility and edge-to-edge layout are strictly invariant across isPlaying transitions on every route")
     @MainActor
     func sidebarInvariantAcrossPlaybackTransitions() {
         for sidebarOpen in [false, true] {
+            let libPaused = TheaterChromePolicy.resolve(
+                TheaterChromeInput(route: .library, isPlaying: false, pointerIdleSeconds: 8.0, sidebarOpen: sidebarOpen)
+            )
+            let libPlaying = TheaterChromePolicy.resolve(
+                TheaterChromeInput(route: .library, isPlaying: true, pointerIdleSeconds: 8.0, sidebarOpen: sidebarOpen)
+            )
+            #expect(libPaused.isEdgeToEdge == libPlaying.isEdgeToEdge)
+
+            let podPaused = TheaterChromePolicy.resolve(
+                TheaterChromeInput(route: .podcasts, isPlaying: false, pointerIdleSeconds: 8.0, sidebarOpen: sidebarOpen)
+            )
+            let podPlaying = TheaterChromePolicy.resolve(
+                TheaterChromeInput(route: .podcasts, isPlaying: true, pointerIdleSeconds: 8.0, sidebarOpen: sidebarOpen)
+            )
+            #expect(podPaused.isEdgeToEdge == podPlaying.isEdgeToEdge)
+
             for isWatch in [false, true] {
                 let webPaused = TheaterChromePolicy.resolve(
                     TheaterChromeInput(route: .webChannel, isPlaying: false, isWebWatchRoute: isWatch, pointerIdleSeconds: 8.0, sidebarOpen: sidebarOpen)
@@ -433,6 +459,8 @@ struct TheaterChromeTests {
                 )
                 #expect(webPaused.effectiveSidebarVisible == sidebarOpen)
                 #expect(webPlaying.effectiveSidebarVisible == sidebarOpen)
+                #expect(webPaused.isEdgeToEdge == webPlaying.isEdgeToEdge)
+                #expect(webPaused.isEdgeToEdge == (isWatch && !sidebarOpen))
             }
             let wallPaused = TheaterChromePolicy.resolve(
                 TheaterChromeInput(route: .tubeWall, isPlaying: false, pointerIdleSeconds: 8.0, sidebarOpen: sidebarOpen)
@@ -442,6 +470,7 @@ struct TheaterChromeTests {
             )
             #expect(wallPaused.effectiveSidebarVisible == sidebarOpen)
             #expect(wallPlaying.effectiveSidebarVisible == sidebarOpen)
+            #expect(wallPaused.isEdgeToEdge == wallPlaying.isEdgeToEdge)
         }
 
         for overrideVal: Bool? in [nil, true, false] {
@@ -454,6 +483,7 @@ struct TheaterChromeTests {
             )
             #expect(cinemaPaused.effectiveSidebarVisible == expected)
             #expect(cinemaPlaying.effectiveSidebarVisible == expected)
+            #expect(cinemaPaused.isEdgeToEdge == cinemaPlaying.isEdgeToEdge)
         }
 
         // updatePointerState must NEVER wipe userSidebarOverride on playback start/resume.

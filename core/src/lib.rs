@@ -5,6 +5,7 @@
 pub mod spina_defaults;
 
 pub mod audio_dsp;
+pub mod audio_session;
 pub mod bandwidth;
 pub mod channels_state;
 pub mod cli;

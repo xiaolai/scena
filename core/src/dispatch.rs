@@ -7,10 +7,11 @@ use sha2::{Digest, Sha256};
 
 use crate::ffi::KernelResources;
 use crate::{
-    audio_dsp, bandwidth, channels_state, cli, current_utc_year, decode_base64_or_text, deeplink,
-    library, media, playback_policy, plugins, podcast, podcast_store, preferences,
-    ratings_cache_ops, ratings_db, ratings_http, ratings_match, subtitle, update_policy, wall,
-    watch_history, webchannel, webchannel_pool, window_fit, CoreError,
+    audio_dsp, audio_session, bandwidth, channels_state, cli, current_utc_year,
+    decode_base64_or_text, deeplink, library, media, playback_policy, plugins, podcast,
+    podcast_store, preferences, ratings_cache_ops, ratings_db, ratings_http, ratings_match,
+    subtitle, update_policy, wall, watch_history, webchannel, webchannel_pool, window_fit,
+    CoreError,
 };
 
 const STATUS_OK: i32 = 0;
@@ -138,6 +139,9 @@ fn handle_op(
     }
     if op.starts_with("window.") {
         return window_fit::dispatch_raw(op, raw_payload);
+    }
+    if op.starts_with("audio_session.") {
+        return audio_session::dispatch_raw(op, raw_payload);
     }
     match op {
         "subtitle.parse" => return handle_subtitle_parse(raw_payload),

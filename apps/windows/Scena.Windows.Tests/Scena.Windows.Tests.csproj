@@ -28,6 +28,7 @@
     <Compile Include="..\Services\CoreKernelService.cs" Link="Services\CoreKernelService.cs" />
     <Compile Include="..\Services\CoreKernelService.Wave5.cs" Link="Services\CoreKernelService.Wave5.cs" />
     <Compile Include="..\Services\CoreKernelService.WindowFit.cs" Link="Services\CoreKernelService.WindowFit.cs" />
+    <Compile Include="..\Services\AudioSessionCoreClient.cs" Link="Services\AudioSessionCoreClient.cs" />
     <Compile Include="..\Services\WindowFitHelpers.cs" Link="Services\WindowFitHelpers.cs" />
     <Compile Include="..\Services\D3D11GpuRenderer.cs" Link="Services\D3D11GpuRenderer.cs" />
     <Compile Include="..\Services\D3D11GpuRenderer.Interop.cs" Link="Services\D3D11GpuRenderer.Interop.cs" />

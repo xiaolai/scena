@@ -3,6 +3,50 @@
   "strict": true,
   "ops": [
     {
+      "op": "audio_session.arbitrate_now_playing",
+      "namespace": "audio_session",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Arbitrate OS Now Playing / SMTC / MPRIS media session ownership across Cinema, WebChannel, and Wall"
+    },
+    {
+      "op": "audio_session.classify_channel",
+      "namespace": "audio_session",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Classify a WebChannel as audio-only or video with canonical precedence and background playback policy"
+    },
+    {
+      "op": "audio_session.evaluate_route_change",
+      "namespace": "audio_session",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Evaluate audio hardware route changes, device removals, and daemon restarts into recovery commands"
+    },
+    {
+      "op": "audio_session.transition",
+      "namespace": "audio_session",
+      "owner": "core",
+      "required_platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "description": "Apply deterministic audio session state transitions and emit declarative focus, suspension, mute, and volume commands"
+    },
+    {
       "op": "bandwidth.estimate_bps",
       "namespace": "bandwidth",
       "owner": "core",

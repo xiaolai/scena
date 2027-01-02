@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +18,12 @@ import (
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 	"github.com/xiaolai/scena/apps/linux/internal/state"
 )
+
+type webMediaMeta struct {
+	title    string
+	subtitle string
+	artURL   string
+}
 
 type pendingCEFFrame struct {
 	bgra   []byte
@@ -62,6 +70,9 @@ type WebChannelView struct {
 	fwdBtn           *gtk.Button
 	backgroundMuted  bool
 	backgroundPaused bool
+	channelPlaying   map[string]bool
+	lastWebMeta      map[string]webMediaMeta
+	sendCmdFn        func(cefclient.Command) error
 	imCtx            *gtk.IMMulticontext
 
 	// Single reusable GLib pump drains latest frame/events (ZERO per-frame IdleAdd allocations!).
@@ -646,51 +657,198 @@ func (v *WebChannelView) mapWidgetToBrowser(wx, wy float64) (int, int, bool) {
 	)
 }
 
+func (v *WebChannelView) sendCommand(cmd cefclient.Command) error {
+	if v == nil {
+		return nil
+	}
+	if v.sendCmdFn != nil {
+		return v.sendCmdFn(cmd)
+	}
+	if v.client == nil {
+		return nil
+	}
+	return v.client.Send(cmd)
+}
+
+func (v *WebChannelView) isChannelMuted(channelID string) bool {
+	if v == nil || channelID == "" {
+		return false
+	}
+	if v.app != nil && v.app.Prefs != nil {
+		return slices.Contains(v.app.Prefs.Snapshot().MutedChannelIDs, channelID)
+	}
+	return v.activeChannelID == channelID && v.backgroundMuted
+}
+
+func (v *WebChannelView) setChannelPlaying(channelID string, playing bool) {
+	if v == nil || channelID == "" {
+		return
+	}
+	if v.channelPlaying == nil {
+		v.channelPlaying = map[string]bool{}
+	}
+	if playing {
+		v.channelPlaying[channelID] = true
+	} else {
+		delete(v.channelPlaying, channelID)
+	}
+}
+
+func (v *WebChannelView) clearAllChannelPlaying() []string {
+	if v == nil || len(v.channelPlaying) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(v.channelPlaying))
+	for id := range v.channelPlaying {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	clear(v.channelPlaying)
+	return ids
+}
+
+func (v *WebChannelView) knownPoolChannelIDs() []string {
+	seen := map[string]bool{}
+	add := func(id string) {
+		id = strings.TrimSpace(id)
+		if id != "" {
+			seen[id] = true
+		}
+	}
+	add(v.activeChannelID)
+	for _, s := range v.poolSessions {
+		add(s.ChannelID)
+	}
+	for id := range v.channelPlaying {
+		add(id)
+	}
+	ids := make([]string, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+func (v *WebChannelView) audiblePlayingChannelID() string {
+	if v == nil || len(v.channelPlaying) == 0 {
+		return ""
+	}
+	if v.activeChannelID != "" && v.channelPlaying[v.activeChannelID] && !v.isChannelMuted(v.activeChannelID) {
+		return v.activeChannelID
+	}
+	ids := make([]string, 0, len(v.channelPlaying))
+	for id := range v.channelPlaying {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		if !v.isChannelMuted(id) {
+			return id
+		}
+	}
+	return ""
+}
+
+func (v *WebChannelView) hasAudiblePlayingChannel() bool {
+	return v.audiblePlayingChannelID() != ""
+}
+
+func (v *WebChannelView) pauseChannelForSession(channelID string) {
+	if v == nil || channelID == "" {
+		return
+	}
+	v.setChannelPlaying(channelID, false)
+	if v.activeChannelID == channelID {
+		v.backgroundPaused = true
+	}
+	_ = v.sendCommand(cefclient.Command{Type: "pause_media", ChannelID: channelID})
+}
+
+func (v *WebChannelView) muteChannelForSession(channelID string, muted bool) {
+	if v == nil || channelID == "" {
+		return
+	}
+	if v.activeChannelID == channelID {
+		v.backgroundMuted = muted
+	}
+	_ = v.sendCommand(cefclient.Command{Type: "mute", ChannelID: channelID, Muted: cefclient.BoolPtr(muted)})
+}
+
+// PauseAllForRouteChange pauses every active/pooled CEF channel when an audio output sink is lost.
+func (v *WebChannelView) PauseAllForRouteChange() {
+	if v == nil {
+		return
+	}
+	ids := v.knownPoolChannelIDs()
+	v.backgroundPaused = true
+	for _, id := range ids {
+		v.setChannelPlaying(id, false)
+		_ = v.sendCommand(cefclient.Command{Type: "pause_media", ChannelID: id})
+		if v.mw != nil {
+			v.mw.TransitionAudioSession(sourceStoppedEvent(audioSessionSourceWebChannel(id)))
+		}
+	}
+}
+
+// ResyncWebAudio re-asserts authoritative user mute state across active/pooled CEF channels after route changes.
+func (v *WebChannelView) ResyncWebAudio() {
+	if v == nil {
+		return
+	}
+	for _, id := range v.knownPoolChannelIDs() {
+		muted := v.isChannelMuted(id)
+		if v.activeChannelID == id {
+			v.backgroundMuted = muted
+		}
+		_ = v.sendCommand(cefclient.Command{Type: "mute", ChannelID: id, Muted: cefclient.BoolPtr(muted)})
+	}
+}
+
 // SetBackgroundMuted updates browser mute state without forcing play() or pause().
 func (v *WebChannelView) SetBackgroundMuted(muted bool) {
 	v.backgroundMuted = muted
-	if v.client == nil {
-		return
-	}
-	_ = v.client.Send(cefclient.Command{Type: "mute", Muted: cefclient.BoolPtr(muted)})
+	_ = v.sendCommand(cefclient.Command{Type: "mute", ChannelID: v.activeChannelID, Muted: cefclient.BoolPtr(muted)})
 }
 
-// IsMediaActive reports whether this WebChannel is currently active and unpaused for SNI/inhibit tracking.
+// IsMediaActive reports whether any unmuted WebChannel is actively playing media for SNI/inhibit tracking.
 func (v *WebChannelView) IsMediaActive() bool {
-	return v != nil && v.client != nil && v.activeChannel != nil && !v.backgroundPaused && v.mw != nil && v.mw.activeRoute.Kind == "channel"
+	return v != nil && (v.client != nil || v.sendCmdFn != nil) && v.hasAudiblePlayingChannel()
 }
 
-// SetBackgroundPaused mutes/pauses on stage switch AND unmutes/resumes cleanly on return (P0-2, P1-7).
+// SetBackgroundPaused mutes/pauses on stage switch AND unmutes/resumes cleanly on return without
+// claiming MPRIS "Playing" until the browser emits an actual playback event.
 func (v *WebChannelView) SetBackgroundPaused(paused, muted bool) {
 	v.backgroundPaused = paused
 	v.backgroundMuted = muted
-	if v.client != nil {
-		_ = v.client.Send(cefclient.Command{Type: "mute", Muted: cefclient.BoolPtr(muted)})
-		if paused {
-			_ = v.client.Send(cefclient.Command{Type: "pause_media"})
-		} else {
-			_ = v.client.Send(cefclient.Command{Type: "resume_media"})
+	_ = v.sendCommand(cefclient.Command{Type: "mute", ChannelID: v.activeChannelID, Muted: cefclient.BoolPtr(muted)})
+	if paused {
+		v.setChannelPlaying(v.activeChannelID, false)
+		_ = v.sendCommand(cefclient.Command{Type: "pause_media", ChannelID: v.activeChannelID})
+		if v.mw != nil && v.activeChannelID != "" {
+			v.mw.TransitionAudioSession(sourceStoppedEvent(audioSessionSourceWebChannel(v.activeChannelID)))
 		}
+	} else {
+		_ = v.sendCommand(cefclient.Command{Type: "resume_media", ChannelID: v.activeChannelID})
 	}
+	v.syncMPRIS()
 	if v.app != nil {
-		if paused {
-			v.publishMPRIS("Paused", "", "", "")
-		} else {
-			v.publishMPRIS("Playing", "", "", "")
-		}
 		v.app.SyncSNIPlayback()
 	}
 }
 
 func (v *WebChannelView) ToggleMediaPlayPause() {
-	if v.client != nil {
-		_ = v.client.Send(cefclient.Command{Type: "toggle_play_pause"})
-		v.backgroundPaused = !v.backgroundPaused
-		if v.backgroundPaused {
-			v.publishMPRIS("Paused", "", "", "")
-		} else {
-			v.publishMPRIS("Playing", "", "", "")
+	if v.client == nil && v.sendCmdFn == nil {
+		return
+	}
+	_ = v.sendCommand(cefclient.Command{Type: "toggle_play_pause", ChannelID: v.activeChannelID})
+	v.backgroundPaused = !v.backgroundPaused
+	if v.backgroundPaused {
+		v.setChannelPlaying(v.activeChannelID, false)
+		if v.mw != nil && v.activeChannelID != "" {
+			v.mw.TransitionAudioSession(sourceStoppedEvent(audioSessionSourceWebChannel(v.activeChannelID)))
 		}
+		v.syncMPRIS()
 	}
 }
 
@@ -776,9 +934,15 @@ func (v *WebChannelView) ShutdownClient() {
 		v.client.Close()
 		v.client = nil
 	}
-	v.publishMPRIS("Stopped", "", "", "")
+	stopped := v.clearAllChannelPlaying()
+	if v.mw != nil {
+		for _, id := range stopped {
+			v.mw.TransitionAudioSession(sourceStoppedEvent(audioSessionSourceWebChannel(id)))
+		}
+	}
 	v.activeChannelID = ""
 	v.activeProfileID = ""
+	v.syncMPRIS()
 	v.evMu.Lock()
 	v.pendingFrame = nil
 	v.pendingEvs = nil

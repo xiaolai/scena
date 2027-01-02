@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 )
 
 func TestLibMPVPlaySyntheticMP4AndRenderRGBA(t *testing.T) {
@@ -333,78 +335,101 @@ func TestVideoTrackRecoveryGuardBoundedRetries(t *testing.T) {
 	}
 }
 
-func TestAudioOutputDeviceDisconnected(t *testing.T) {
-	devs := []AudioDevice{
-		{Name: "auto", Description: "Auto"},
-		{Name: "pipewire/usb-dac", Description: "USB DAC"},
+func TestAudioRouteChangeViaRustCore(t *testing.T) {
+	libPath := coreabi.ResolveLibraryPath()
+	if libPath == "" {
+		t.Skip("libscena_core.so not built yet")
 	}
-	if AudioOutputDeviceDisconnected("", devs, true, false) {
-		t.Fatal("empty device should not trigger disconnect")
+	k, err := coreabi.Open(libPath, `{"platform":"linux"}`)
+	if err != nil {
+		t.Fatalf("coreabi.Open: %v", err)
 	}
-	if AudioOutputDeviceDisconnected("auto", devs, true, false) {
-		t.Fatal("auto device should never trigger disconnect")
-	}
-	if AudioOutputDeviceDisconnected("pipewire/usb-dac", devs, true, false) {
-		t.Fatal("present selected device should not trigger disconnect")
-	}
-	if AudioOutputDeviceDisconnected("pipewire/bt-headphones", devs, true, true) {
-		t.Fatal("paused playback should not trigger disconnect auto-pause")
-	}
-	if AudioOutputDeviceDisconnected("pipewire/bt-headphones", nil, true, false) {
-		t.Fatal("empty device list should not trigger false disconnect")
-	}
-	if !AudioOutputDeviceDisconnected("pipewire/bt-headphones", devs, true, false) {
-		t.Fatal("missing selected non-auto device during playback must trigger disconnect")
-	}
-}
+	defer k.Close()
 
-func TestAutoAudioDeviceDisconnect(t *testing.T) {
+	hasCmd := func(resp *coreabi.AudioRouteChangeResponse, ct coreabi.AudioRouteChangeCommandType) bool {
+		if resp == nil {
+			return false
+		}
+		for _, c := range resp.Commands {
+			if c.Type == ct {
+				return true
+			}
+		}
+		return false
+	}
+
+	if got := ClassifyAudioTransport("pipewire/bluez_output.28_2D_7F", "AirPods Pro"); got != coreabi.AudioTransportBluetooth {
+		t.Fatalf("expected bluetooth, got %q", got)
+	}
+	if got := ClassifyAudioTransport("alsa/hdmi:CARD=NVidia", "HDMI Display"); got != coreabi.AudioTransportDisplay {
+		t.Fatalf("expected display, got %q", got)
+	}
+	if got := ClassifyAudioTransport("pipewire/alsa_output.usb-DAC", "USB DAC"); got != coreabi.AudioTransportUSB {
+		t.Fatalf("expected usb, got %q", got)
+	}
+	if got := ClassifyAudioTransport("pipewire/alsa_output.pci-0000_00_1f.3.analog-stereo", "Built-in Speakers"); got != coreabi.AudioTransportBuiltIn {
+		t.Fatalf("expected builtIn, got %q", got)
+	}
+
 	initial := []AudioDevice{
 		{Name: "auto", Description: "Auto"},
-		{Name: "pipewire/usb-dac", Description: "USB DAC"},
-		{Name: "pipewire/bt-headphones", Description: "BT Headphones"},
+		{Name: "pipewire/alsa_output.pci-0000.analog-stereo", Description: "Built-in Speakers"},
+		{Name: "pipewire/alsa_output.usb-headset", Description: "USB Headset"},
+		{Name: "pipewire/bluez_output.AA_BB", Description: "AirPods Pro"},
 	}
-	// First poll snapshots active device and physical device list without false trigger.
-	lost, disc, resolved, prevDevs := evaluateAutoAudioDeviceDisconnect("", nil, "auto", initial, true, false)
-	if disc || lost != "" || resolved != "pipewire/usb-dac" || len(prevDevs) != 2 {
-		t.Fatalf("unexpected initial snapshot: lost=%q disc=%v resolved=%q len=%d", lost, disc, resolved, len(prevDevs))
+
+	// First poll snapshots active device without triggering.
+	lost, _, resp, _, resolved, prevDevs := evaluateAudioRouteChange(k, "auto", "", nil, "pipewire/alsa_output.pci-0000.analog-stereo", initial, true, false)
+	if resp != nil || lost != "" || resolved != "pipewire/alsa_output.pci-0000.analog-stereo" || len(prevDevs) != 3 {
+		t.Fatalf("unexpected initial snapshot: lost=%q resp=%+v resolved=%q len=%d", lost, resp, resolved, len(prevDevs))
 	}
-	// Hot-plugging a new device must not trigger disconnect.
-	withExtra := append(append([]AudioDevice(nil), initial...), AudioDevice{Name: "alsa/hdmi", Description: "HDMI"})
-	lost, disc, resolved, prevDevs = evaluateAutoAudioDeviceDisconnect(resolved, prevDevs, "auto", withExtra, true, false)
-	if disc || lost != "" || len(prevDevs) != 3 {
-		t.Fatalf("expected no disconnect on plug-in, got lost=%q disc=%v len=%d", lost, disc, len(prevDevs))
-	}
-	// Unplugging a physical device (count drops) while playing must trigger disconnect.
-	dropped := []AudioDevice{
+
+	// Unrelated secondary USB headset removed while on auto must emit noop (NO false pause).
+	withoutUSB := []AudioDevice{
 		{Name: "auto", Description: "Auto"},
-		{Name: "pipewire/usb-dac", Description: "USB DAC"},
-		{Name: "alsa/hdmi", Description: "HDMI"},
+		{Name: "pipewire/alsa_output.pci-0000.analog-stereo", Description: "Built-in Speakers"},
+		{Name: "pipewire/bluez_output.AA_BB", Description: "AirPods Pro"},
 	}
-	lost, disc, resolved, prevDevs = evaluateAutoAudioDeviceDisconnect(resolved, prevDevs, "auto", dropped, true, false)
-	if !disc || lost != "pipewire/bt-headphones" {
-		t.Fatalf("expected bt-headphones disconnect when count drops, got lost=%q disc=%v", lost, disc)
+	_, _, resp, _, resolved, prevDevs = evaluateAudioRouteChange(k, "auto", resolved, prevDevs, "pipewire/alsa_output.pci-0000.analog-stereo", withoutUSB, true, false)
+	if resp == nil || resp.ShouldAutoPause || resp.Reason != "unrelated_device_removed" || !hasCmd(resp, coreabi.AudioRouteCmdNoop) {
+		t.Fatalf("unrelated device removal must noop without pause, got %+v", resp)
 	}
-	// Previously resolved explicit audio-device disappearing while playing must trigger disconnect.
-	_, disc2, resolved2, prevDevs2 := evaluateAutoAudioDeviceDisconnect("", nil, "pipewire/bt-headphones", initial, true, false)
-	if disc2 || resolved2 != "pipewire/bt-headphones" {
-		t.Fatalf("expected snapshot of resolved audio-device, got disc=%v resolved=%q", disc2, resolved2)
-	}
-	onlyDAC := []AudioDevice{
+
+	// Active Bluetooth sink drops to Display/HDMI -> autoPauseAll + reloadMpvAo.
+	btInitial := []AudioDevice{
 		{Name: "auto", Description: "Auto"},
-		{Name: "pipewire/usb-dac", Description: "USB DAC"},
+		{Name: "pipewire/bluez_output.AA_BB", Description: "AirPods Pro"},
+		{Name: "alsa/hdmi:CARD=NVidia", Description: "HDMI Display"},
 	}
-	lost, disc, _, _ = evaluateAutoAudioDeviceDisconnect(resolved2, prevDevs2, "auto", onlyDAC, true, false)
-	if !disc || lost != "pipewire/bt-headphones" {
-		t.Fatalf("expected resolved device disconnect, got lost=%q disc=%v", lost, disc)
+	_, _, _, _, btResolved, btDevs := evaluateAudioRouteChange(k, "auto", "", nil, "pipewire/bluez_output.AA_BB", btInitial, true, false)
+	onlyDisplay := []AudioDevice{
+		{Name: "auto", Description: "Auto"},
+		{Name: "alsa/hdmi:CARD=NVidia", Description: "HDMI Display"},
 	}
-	// Paused playback must not trigger auto-pause.
-	if _, disc, _, _ = evaluateAutoAudioDeviceDisconnect(resolved2, prevDevs2, "auto", onlyDAC, true, true); disc {
-		t.Fatal("paused playback must not trigger auto audio disconnect")
+	lost, newDev, resp, _, _, _ := evaluateAudioRouteChange(k, "auto", btResolved, btDevs, "alsa/hdmi:CARD=NVidia", onlyDisplay, true, false)
+	if resp == nil || !resp.ShouldAutoPause || lost != "pipewire/bluez_output.AA_BB" || newDev != "alsa/hdmi:CARD=NVidia" {
+		t.Fatalf("BT->Display disconnect must auto-pause, got lost=%q new=%q resp=%+v", lost, newDev, resp)
 	}
-	// Transient empty list must preserve prior snapshot and not false-trigger.
-	lost, disc, keptResolved, keptDevs := evaluateAutoAudioDeviceDisconnect(resolved2, prevDevs2, "auto", nil, true, false)
-	if disc || lost != "" || keptResolved != resolved2 || len(keptDevs) != len(prevDevs2) {
-		t.Fatal("empty device list must not trigger disconnect or wipe snapshot")
+	if !hasCmd(resp, coreabi.AudioRouteCmdAutoPauseAll) || !hasCmd(resp, coreabi.AudioRouteCmdReloadMpvAo) {
+		t.Fatalf("expected autoPauseAll + reloadMpvAo, got %+v", resp.Commands)
+	}
+
+	// Explicit selected device removed -> clearStaleDeviceOverride + autoPauseAll.
+	lost, _, resp, _, _, _ = evaluateAudioRouteChange(k, "pipewire/bluez_output.AA_BB", btResolved, btDevs, "alsa/hdmi:CARD=NVidia", onlyDisplay, true, false)
+	if resp == nil || !resp.ShouldAutoPause || lost != "pipewire/bluez_output.AA_BB" ||
+		!hasCmd(resp, coreabi.AudioRouteCmdClearStaleDeviceOverride) || !hasCmd(resp, coreabi.AudioRouteCmdAutoPauseAll) {
+		t.Fatalf("explicit device removal must clear override and autoPauseAll, got %+v", resp)
+	}
+
+	// Paused playback on BT->Display still reloads ao without auto-pausing.
+	_, _, resp, _, _, _ = evaluateAudioRouteChange(k, "auto", btResolved, btDevs, "alsa/hdmi:CARD=NVidia", onlyDisplay, true, true)
+	if resp == nil || resp.ShouldAutoPause || !hasCmd(resp, coreabi.AudioRouteCmdReloadMpvAo) {
+		t.Fatalf("paused BT->Display must not auto-pause, should reload ao: %+v", resp)
+	}
+
+	// Transient empty list preserves prior snapshot with no trigger.
+	lost, _, resp, _, keptResolved, keptDevs := evaluateAudioRouteChange(k, "auto", resolved, prevDevs, "auto", nil, true, false)
+	if resp != nil || lost != "" || keptResolved != resolved || len(keptDevs) != len(prevDevs) {
+		t.Fatal("empty device list must not trigger route change or wipe snapshot")
 	}
 }

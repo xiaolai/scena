@@ -281,17 +281,15 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
         auto scoped = target_ch.empty() ? client->GetBrowser() : client->GetChannelBrowser(target_ch);
         if (!scoped) return;
         if (type == "pause_media") {
-            if (auto f = scoped->GetMainFrame()) {
-                f->ExecuteJavaScript(
-                    "(() => { document.querySelectorAll('video,audio').forEach(el => { if (!el.paused) { el.dataset.scenaPaused='1'; el.pause(); } }); })();",
-                    f->GetURL(), 0);
-            }
+            const std::string js = scena::policy::pause_media_js();
+            scena::policy::for_each_browser_frame<CefString>(scoped.get(), [&js](CefRefPtr<CefFrame> f) {
+                f->ExecuteJavaScript(js, f->GetURL(), 0);
+            });
         } else if (type == "resume_media") {
-            if (auto f = scoped->GetMainFrame()) {
-                f->ExecuteJavaScript(
-                    "(() => { document.querySelectorAll('video,audio').forEach(el => { if (el.dataset.scenaPaused==='1') { delete el.dataset.scenaPaused; el.play().catch(()=>{}); } }); })();",
-                    f->GetURL(), 0);
-            }
+            const std::string js = scena::policy::resume_media_js();
+            scena::policy::for_each_browser_frame<CefString>(scoped.get(), [&js](CefRefPtr<CefFrame> f) {
+                f->ExecuteJavaScript(js, f->GetURL(), 0);
+            });
         } else {
             exit_fullscreen_on_main_frame(scoped);
         }

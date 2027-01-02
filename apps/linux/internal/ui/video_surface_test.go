@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 	"github.com/xiaolai/scena/apps/linux/internal/mpv"
 )
@@ -212,6 +213,11 @@ func TestCinemaSubtitleHDRAndMiniPlayerVideoMode(t *testing.T) {
 }
 
 func TestWebChannelBackgroundAudioAndPoolCap(t *testing.T) {
+	k := openTestKernelForUI(t)
+	prev := coreabi.Shared()
+	coreabi.SetShared(k)
+	t.Cleanup(func() { coreabi.SetShared(prev) })
+
 	if defaultWebChannelPoolCap != 4 {
 		t.Fatalf("expected defaultWebChannelPoolCap=4 matching CEF pool, got %d", defaultWebChannelPoolCap)
 	}

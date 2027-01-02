@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 	"unsafe"
+
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 )
 
 // Track describes a single audio or subtitle track reported by libmpv.
@@ -38,11 +40,14 @@ type StateSnapshot struct {
 	HasRenderedFrame bool
 }
 
-// EventOutcome reports end-of-file, load errors, or audio device disconnects observed from mpv_wait_event.
+// EventOutcome reports end-of-file, load errors, or audio route/disconnect decisions observed from mpv_wait_event.
 type EventOutcome struct {
 	EOF             bool
 	ErrorMsg        string
 	AudioDeviceLost string
+	AudioDeviceNew  string
+	RouteChange     *coreabi.AudioRouteChangeResponse
+	RouteRequest    *coreabi.AudioRouteChangeRequest
 }
 
 // Player wraps libmpv.so.2 with OpenGL (MPV_RENDER_API_TYPE_OPENGL) and automatic SW fallback (CGO_ENABLED=0).

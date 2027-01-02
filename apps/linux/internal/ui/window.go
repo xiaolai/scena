@@ -64,6 +64,7 @@ type MainWindow struct {
 	onNavForward      func(gtk.Button)
 	activeRoute       models.Route
 	activeMediaStage  string
+	audioSession      coreabi.AudioSessionState
 	narrowMode        bool
 	sidebarHiddenWide bool
 	hiddenMutedWeb    bool
@@ -95,6 +96,7 @@ func NewMainWindow(appCtrl *AppController) *MainWindow {
 		App:              appCtrl,
 		activeRoute:      models.Route{Kind: "recently-enjoyed"},
 		activeMediaStage: "cinema",
+		audioSession:     coreabi.DefaultAudioSessionState(),
 		navHistory:       newNavHistoryStack(models.Route{Kind: "recently-enjoyed"}),
 	}
 
@@ -403,27 +405,44 @@ func (mw *MainWindow) applyAudioExclusion(destKind string) {
 }
 
 func (mw *MainWindow) applyAudioExclusionForChannel(destKind, pluginID string) {
-	plan := PlanStageAudio(destKind)
-	mw.activeMediaStage = plan.ActiveStage
-	if plan.PauseCinema {
-		mw.Cinema.PauseForOtherStage()
+	mw.ensureAudioSessionState()
+	prevWebID := webChannelIDFromSource(derefString(mw.audioSession.ActiveSource))
+	if destKind != "channel" && prevWebID != "" {
+		prevCh := mw.lookupChannelByID(prevWebID)
+		isAudio := mw.recordChannelAudioClassification(prevCh)
+		mw.TransitionAudioSession(channelDeactivatedEvent(prevWebID, isAudio))
 	}
-	if plan.PauseVideoWall {
-		mw.VideoWall.SetStageActive(false)
-	} else {
-		mw.VideoWall.SetStageActive(true)
-	}
-	if plan.PauseWebChannel || plan.MuteWebChannel {
-		allowBg := destKind != "cinema" && destKind != "videowall" && mw.WebChannel != nil &&
-			mw.App != nil && mw.App.Prefs != nil &&
-			ShouldAllowBackgroundPlayback(mw.WebChannel.activeChannel, mw.App.Prefs.Snapshot().AllowBackgroundVideoAudio)
-		if !allowBg {
-			mw.WebChannel.SetBackgroundPaused(plan.PauseWebChannel, plan.MuteWebChannel)
+	if destKind != "videowall" {
+		if mw.VideoWall != nil {
+			mw.VideoWall.SetStageActive(false)
 		}
-	} else {
-		muted := destKind == "channel" && mw.isChannelMuted(pluginID)
-		mw.WebChannel.SetBackgroundPaused(false, muted)
+		mw.TransitionAudioSession(sourceStoppedEvent("wall"))
 	}
+	switch destKind {
+	case "channel":
+		mw.activeMediaStage = "webchannel"
+		if prevWebID != "" && prevWebID != pluginID {
+			prevCh := mw.lookupChannelByID(prevWebID)
+			prevAudio := mw.recordChannelAudioClassification(prevCh)
+			mw.TransitionAudioSession(channelDeactivatedEvent(prevWebID, prevAudio))
+		}
+		if pluginID != "" {
+			nextCh := mw.lookupChannelByID(pluginID)
+			nextAudio := mw.recordChannelAudioClassification(nextCh)
+			mw.TransitionAudioSession(channelActivatedEvent(pluginID, nextAudio))
+		}
+	case "videowall":
+		mw.activeMediaStage = "videowall"
+		if mw.VideoWall != nil {
+			mw.VideoWall.SetStageActive(true)
+			if mw.VideoWall.IsActivelyPlaying() && mw.VideoWall.activeTileID != "" {
+				mw.TransitionAudioSession(sourceStartedPlayingEvent("wall", true))
+			}
+		}
+	default:
+		mw.activeMediaStage = "cinema"
+	}
+	mw.syncMPRIS()
 }
 
 // ActiveStagePlayPause routes MPRIS2 / SNI tray PlayPause to whichever stage is active (P1-13).
@@ -770,8 +789,10 @@ func (mw *MainWindow) handleSidebarInlineMute(it sidebarItem) {
 			}
 		})
 		if mw.WebChannel != nil && mw.WebChannel.activeChannelID == it.pluginID {
-			mw.WebChannel.SetBackgroundPaused(false, nextMuted)
+			mw.WebChannel.SetBackgroundMuted(nextMuted)
 		}
+		mw.TransitionAudioSession(userMuteToggledEvent(it.pluginID, nextMuted))
+		mw.syncMPRIS()
 		mw.UpdateSidebarStatus()
 		return
 	}

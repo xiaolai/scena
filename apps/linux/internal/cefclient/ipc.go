@@ -80,6 +80,7 @@ type Event struct {
 	CanGoBack    bool    `json:"canGoBack,omitempty"`
 	CanGoForward bool    `json:"canGoForward,omitempty"`
 	Fullscreen   bool    `json:"fullscreen,omitempty"`
+	Playing      *bool   `json:"playing,omitempty"`
 	Reused       bool    `json:"reused,omitempty"`
 	Width        int     `json:"width,omitempty"`
 	Height       int     `json:"height,omitempty"`

@@ -12,19 +12,40 @@ import (
 const defaultWebChannelPoolCap = 4
 
 // IsAudioChannel reports whether ch is an audio-first channel exempt from background pause/mute.
+// Delegates strictly to Rust core audio_session.classify_channel (fail-closed false if core unavailable).
 func IsAudioChannel(ch *models.ChannelInfo) bool {
-	if ch == nil {
+	return ClassifyAudioChannelWithKernel(coreabi.Shared(), ch)
+}
+
+// ClassifyAudioChannelWithKernel delegates channel classification to Rust op audio_session.classify_channel.
+func ClassifyAudioChannelWithKernel(k *coreabi.Kernel, ch *models.ChannelInfo) bool {
+	if ch == nil || k == nil {
 		return false
 	}
-	if ch.Section == models.SectionListening {
-		return true
+	req := coreabi.AudioChannelClassifyRequest{}
+	if id := strings.TrimSpace(ch.PluginID()); id != "" {
+		req.ChannelID = &id
 	}
-	switch strings.ToLower(strings.TrimSpace(ch.MediaKind)) {
-	case "audio", "music", "podcast":
-		return true
-	default:
+	if slug := strings.TrimSpace(ch.Slug); slug != "" {
+		req.Slug = &slug
+	}
+	if title := strings.TrimSpace(ch.Name()); title != "" {
+		req.Title = &title
+	}
+	if mk := strings.TrimSpace(ch.MediaKind); mk != "" {
+		req.MediaKind = &mk
+	}
+	if cat := strings.TrimSpace(ch.Category); cat != "" {
+		req.Category = &cat
+	} else if ch.Section == models.SectionListening {
+		audioCat := "audio"
+		req.Category = &audioCat
+	}
+	resp, err := k.ClassifyAudioChannel(req)
+	if err != nil {
 		return false
 	}
+	return resp.IsAudioChannel
 }
 
 // ShouldAllowBackgroundPlayback matches macOS/Windows: audio channels always continue in background,

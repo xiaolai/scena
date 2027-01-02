@@ -467,6 +467,7 @@ std::string ScenaClient::BuildBridgeJS(const ChannelPolicy& pol) const {
        << "function firstText(l){for(const s of l){try{const e=document.querySelector(s);if(e&&e.textContent&&e.textContent.trim())return e.textContent.trim();}catch(_){}}return '';}"
        << "function firstImg(l){for(const s of l){try{const e=document.querySelector(s);if(e&&e.src&&e.src.startsWith('https://'))return e.src;}catch(_){}}return '';}"
        << "function jsonLd(){for(const sc of document.querySelectorAll('script[type=\"application/ld+json\"]')){try{const d=JSON.parse(sc.textContent||'{}');const i=d.image||(d['@graph']&&d['@graph'][0]&&d['@graph'][0].image);if(typeof i==='string'&&i.startsWith('https://'))return i;if(i&&typeof i.url==='string'&&i.url.startsWith('https://'))return i.url;}catch(_){}}return '';}"
+       << "function anyPlaying(){try{const seen=new Set();const scan=root=>{if(!root||seen.has(root))return false;seen.add(root);if(root.querySelectorAll){for(const el of root.querySelectorAll('video,audio')){if(!el.paused&&!el.ended)return true;}for(const el of root.querySelectorAll('*')){if(el.shadowRoot&&scan(el.shadowRoot))return true;}}return false;};return scan(document);}catch(_){return false;}}"
        << "window.__scenaMedia = { report() { try {"
        << "const ms = navigator.mediaSession && navigator.mediaSession.metadata;"
        << "const msArt = ms && ms.artwork && ms.artwork.length ? ms.artwork[ms.artwork.length-1].src : '';"
@@ -475,7 +476,7 @@ std::string ScenaClient::BuildBridgeJS(const ChannelPolicy& pol) const {
        << "const ldUrl = jsonLd(); const domImg = firstImg(imgSel);"
        << "const art = (msArt&&msArt.startsWith('https://')?msArt:'') || ldUrl || ogUrl || domImg;"
        << "const strat = msArt ? 'media_session' : (ldUrl ? 'json_ld' : (ogUrl ? 'og_image' : (domImg ? 'dom_selector' : '')));"
-       << "const payload = JSON.stringify({url:location.href,title:firstText(titleSel)||(ms&&ms.title)||document.title||'',subtitle:firstText(subSel)||(ms&&ms.artist)||'',ogImageURL:art,artworkStrategy:strat});"
+       << "const payload = JSON.stringify({url:location.href,title:firstText(titleSel)||(ms&&ms.title)||document.title||'',subtitle:firstText(subSel)||(ms&&ms.artist)||'',ogImageURL:art,artworkStrategy:strat,playing:anyPlaying()});"
        << "if (window.scenaMediaReport) window.scenaMediaReport(payload);"
        << "} catch (_) {} } };"
        << "const origPush = history.pushState, origReplace = history.replaceState;"
@@ -738,6 +739,8 @@ bool ScenaClient::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
         if (raw.size() > scena::policy::kMaxMediaPayloadBytes) {
             return true;
         }
+        bool playing = false;
+        bool has_playing = scena::ipc::has_json_bool(raw, "playing", playing);
         std::ostringstream oss;
         oss << "{\"type\":\"media\""
             << ",\"channelID\":\"" << scena::ipc::json_escape(ch_id) << "\""
@@ -745,7 +748,11 @@ bool ScenaClient::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
             << ",\"title\":\"" << scena::ipc::json_escape(scena::ipc::extract_json_string(raw, "title")) << "\""
             << ",\"subtitle\":\"" << scena::ipc::json_escape(scena::ipc::extract_json_string(raw, "subtitle")) << "\""
             << ",\"ogImageURL\":\"" << scena::ipc::json_escape(scena::ipc::extract_json_string(raw, "ogImageURL")) << "\""
-            << ",\"artworkStrategy\":\"" << scena::ipc::json_escape(scena::ipc::extract_json_string(raw, "artworkStrategy")) << "\"}";
+            << ",\"artworkStrategy\":\"" << scena::ipc::json_escape(scena::ipc::extract_json_string(raw, "artworkStrategy")) << "\"";
+        if (has_playing) {
+            oss << ",\"playing\":" << (playing ? "true" : "false");
+        }
+        oss << "}";
         emit_(oss.str());
         return true;
     }

@@ -153,7 +153,13 @@ void ScenaApp::OnBeforeCommandLineProcessing(const CefString& /*process_type*/,
 void ScenaApp::OnContextCreated(CefRefPtr<CefBrowser> browser,
                                 CefRefPtr<CefFrame> frame,
                                 CefRefPtr<CefV8Context> context) {
-    if (!frame || !frame->IsMain()) return;
+    if (!frame) return;
+    if (context) {
+        CefRefPtr<CefV8Value> rv;
+        CefRefPtr<CefV8Exception> exc;
+        (void)context->Eval(scena::policy::audio_context_tracker_js(), CefString(), 0, rv, exc);
+    }
+    if (!frame->IsMain()) return;
     CefRefPtr<CefV8Value> global = context->GetGlobal();
     CefRefPtr<CefV8Handler> handler = new ScenaV8Handler(browser);
     CefRefPtr<CefV8Value> fn = CefV8Value::CreateFunction("scenaMediaReport", handler);

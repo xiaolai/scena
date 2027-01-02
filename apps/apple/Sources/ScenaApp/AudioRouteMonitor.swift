@@ -18,6 +18,7 @@ public struct AudioRouteEvaluationContext: Equatable, Sendable {
     public var selectedDeviceStillPresent: Bool?
     public var isAnyMediaPlaying: Bool
     public var activeWebChannelPlaying: Bool
+    public var wallAudiblePlaying: Bool
     public var usingLibmpv: Bool
 
     public init(
@@ -25,12 +26,14 @@ public struct AudioRouteEvaluationContext: Equatable, Sendable {
         selectedDeviceStillPresent: Bool? = nil,
         isAnyMediaPlaying: Bool = true,
         activeWebChannelPlaying: Bool = false,
+        wallAudiblePlaying: Bool = false,
         usingLibmpv: Bool = false
     ) {
         self.selectedDeviceUID = selectedDeviceUID
         self.selectedDeviceStillPresent = selectedDeviceStillPresent
         self.isAnyMediaPlaying = isAnyMediaPlaying
         self.activeWebChannelPlaying = activeWebChannelPlaying
+        self.wallAudiblePlaying = wallAudiblePlaying
         self.usingLibmpv = usingLibmpv
     }
 }
@@ -260,6 +263,47 @@ public final class AudioRouteMonitor {
         }
     }
 
+    private func evaluateDefaultChanged(
+        previous: AudioOutputRouteSnapshot,
+        current: AudioOutputRouteSnapshot,
+        affectedDeviceUID: String?,
+        context: AudioRouteEvaluationContext
+    ) -> ScenaEvaluateRouteChangeResponse {
+        let primary = AudioRouteTransitionPolicy.evaluate(
+            previous: previous,
+            current: current,
+            eventKind: .defaultChanged,
+            affectedDeviceUID: affectedDeviceUID,
+            context: context
+        )
+        // Wall tiles always follow the system default output rather than Cinema's explicit override.
+        if primary.reason == "default_device_changed_ignored_explicit_output", context.wallAudiblePlaying {
+            let wallContext = AudioRouteEvaluationContext(
+                selectedDeviceUID: nil,
+                selectedDeviceStillPresent: nil,
+                isAnyMediaPlaying: true,
+                activeWebChannelPlaying: false,
+                wallAudiblePlaying: true,
+                usingLibmpv: context.usingLibmpv
+            )
+            let wallDecision = AudioRouteTransitionPolicy.evaluate(
+                previous: previous,
+                current: current,
+                eventKind: .defaultChanged,
+                affectedDeviceUID: affectedDeviceUID,
+                context: wallContext
+            )
+            if wallDecision.commands.contains(.autoPauseAll) {
+                return ScenaEvaluateRouteChangeResponse(
+                    shouldAutoPause: true,
+                    reason: wallDecision.reason,
+                    commands: [.autoPauseAll]
+                )
+            }
+        }
+        return primary
+    }
+
     @discardableResult
     public func evaluateRouteChange(
         nextRoute: AudioOutputRouteSnapshot? = nil,
@@ -273,13 +317,52 @@ public final class AudioRouteMonitor {
                 lastRoute = current
             }
         }
-        let response = AudioRouteTransitionPolicy.evaluate(
-            previous: previous,
-            current: current,
-            eventKind: eventKind,
-            affectedDeviceUID: affectedDeviceUID,
-            context: contextProvider()
-        )
+        let context = contextProvider()
+        let response: ScenaEvaluateRouteChangeResponse
+        if eventKind == .defaultChanged {
+            response = evaluateDefaultChanged(
+                previous: previous,
+                current: current,
+                affectedDeviceUID: affectedDeviceUID,
+                context: context
+            )
+        } else {
+            let base = AudioRouteTransitionPolicy.evaluate(
+                previous: previous,
+                current: current,
+                eventKind: eventKind,
+                affectedDeviceUID: affectedDeviceUID,
+                context: context
+            )
+            let hasPrevious = previous.uid != nil || previous.transport != .unknown
+            let hasCurrent = current.uid != nil || current.transport != .unknown
+            let routeChanged = hasPrevious && hasCurrent && (previous.uid != current.uid || previous.transport != current.transport)
+            if eventKind == .serviceRestarted && routeChanged {
+                let routeDecision = evaluateDefaultChanged(
+                    previous: previous,
+                    current: current,
+                    affectedDeviceUID: affectedDeviceUID,
+                    context: context
+                )
+                var merged: [ScenaAudioRouteChangeCommand] = []
+                for cmd in routeDecision.commands + base.commands where cmd != .noop {
+                    if !merged.contains(cmd) {
+                        merged.append(cmd)
+                    }
+                }
+                if merged.isEmpty {
+                    merged = [.noop]
+                }
+                let useRouteReason = routeDecision.shouldAutoPause || routeDecision.commands.contains(.clearStaleDeviceOverride)
+                response = ScenaEvaluateRouteChangeResponse(
+                    shouldAutoPause: base.shouldAutoPause || routeDecision.shouldAutoPause,
+                    reason: useRouteReason ? routeDecision.reason : base.reason,
+                    commands: merged
+                )
+            } else {
+                response = base
+            }
+        }
         onRouteDecision(response)
         return response
     }

@@ -428,6 +428,7 @@ public final class AppModel {
                     selectedDeviceStillPresent: selectedStillPresent,
                     isAnyMediaPlaying: m.isAnyMediaPlaying,
                     activeWebChannelPlaying: !m.webChannelPool.playingChannelIDs.isEmpty,
+                    wallAudiblePlaying: m.tubeWallPlugin.controller.isAnyTilePlaying && !m.tubeWallPlugin.controller.globalMuted,
                     usingLibmpv: m.session.backendKind == .libmpv
                 )
             },

@@ -551,7 +551,7 @@ extension WebChannelSessionPool {
                         try {
                             const v = el.volume;
                             if (!el.muted && v > 0) {
-                                el.volume = Math.max(0.01, v - 0.01);
+                                el.volume = v > 0.01 ? Math.max(0.01, v - 0.001) : Math.min(1.0, v + 0.001);
                                 el.volume = v;
                             }
                         } catch (e) {}
@@ -694,14 +694,21 @@ extension WebChannelSessionPool {
             let rawToken = (dict["frameToken"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
             let frameToken = (rawToken?.isEmpty == false) ? String(rawToken!.prefix(128)) : nil
             let isNewOrReplaced = recordKnownSubframe(frameInfo, frameToken: frameToken, for: channelID)
+            let isMuted = mutedChannelIDs.contains(channelID)
             if Self.shouldImmediatelyMuteSubframe(
-                channelIsMuted: mutedChannelIDs.contains(channelID),
+                channelIsMuted: isMuted,
                 isNewOrReplaced: isNewOrReplaced,
                 isPlaying: isPlaying,
                 audibleField: dict["audible"] as? Bool,
                 anyUnmutedField: dict["anyUnmuted"] as? Bool
             ), let session = sessionsByID[channelID] {
                 mediaJSEvaluator(session.webView, Self.setMutedMediaJS(muted: true), frameInfo)
+            } else if Self.shouldImmediatelyUnmuteSubframe(
+                channelIsMuted: isMuted,
+                isNewOrReplaced: isNewOrReplaced,
+                isPlaying: isPlaying
+            ), let session = sessionsByID[channelID] {
+                mediaJSEvaluator(session.webView, Self.setMutedMediaJS(muted: false), frameInfo)
             }
         }
         if event == "fullscreen" {
@@ -892,7 +899,7 @@ extension WebChannelSessionPool {
     }
 
     static let resyncVolumeJS = """
-    try { if (window.__scenaMedia && typeof window.__scenaMedia.resyncVolume === 'function') { window.__scenaMedia.resyncVolume(); } else { window.__scenaResyncingVolume = true; try { document.querySelectorAll('video, audio').forEach(el => { try { const v = el.volume; if (!el.muted && v > 0) { el.volume = Math.max(0.01, v - 0.01); el.volume = v; } } catch (e) {} }); } finally { window.__scenaResyncingVolume = false; } } } catch (e) {}
+    try { if (window.__scenaMedia && typeof window.__scenaMedia.resyncVolume === 'function') { window.__scenaMedia.resyncVolume(); } else { window.__scenaResyncingVolume = true; try { document.querySelectorAll('video, audio').forEach(el => { try { const v = el.volume; if (!el.muted && v > 0) { el.volume = v > 0.01 ? Math.max(0.01, v - 0.001) : Math.min(1.0, v + 0.001); el.volume = v; } } catch (e) {} }); } finally { window.__scenaResyncingVolume = false; } } } catch (e) {}
     """
 
     static let resumeAudioContextJS = """

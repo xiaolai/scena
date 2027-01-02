@@ -219,11 +219,13 @@ func (v *VideoWallView) promptLoadFolder() {
 			v.mw.ShowToast(state.Tr("wall.saveTileFailedPrefix", "Failed to save Wall tile: ") + err.Error())
 			return
 		}
+		wasAudible := v.hasAudibleActiveTile()
 		v.tiles = next
 		if v.activeTileID == "" && len(next) > 0 {
 			v.activeTileID = next[0].ID
 		}
 		v.Refresh()
+		v.syncAddTileAudioSession(wasAudible)
 		v.mw.ShowToast(fmt.Sprintf(state.Tr("wall.loadedFolderFormat", "Loaded %d tile(s) from %s"), len(paths), filepath.Base(dir)))
 	})
 	dlg.SelectFolder(&v.mw.Win.Window, nil, cb, token)
@@ -482,6 +484,7 @@ func (v *VideoWallView) jumpToBookmark(bm models.WallBookmark) {
 }
 
 func (v *VideoWallView) loadCollection(coll models.WallCollection) {
+	wasAudible := v.hasAudibleActiveTile()
 	heroOpen := v.heroWin != nil && v.heroWin.IsVisible()
 	v.restoreHeroPlayerToWall()
 	for i := 0; i < maxWallSlots; i++ {
@@ -511,6 +514,7 @@ func (v *VideoWallView) loadCollection(coll models.WallCollection) {
 	v.currentPage = 0
 	_ = v.app.Prefs.Update(func(p *models.Preferences) { p.VideoWallTiles = next })
 	v.Refresh()
+	v.syncAddTileAudioSession(wasAudible)
 	if heroOpen && len(v.tiles) > 0 {
 		v.attachActiveToHeroWindow()
 	}

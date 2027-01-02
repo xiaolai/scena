@@ -2,6 +2,7 @@ package ui
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -350,6 +351,9 @@ func TestAuditFixesWebChannelPlaybackEvictionHiddenMuteAndRecovery(t *testing.T)
 		App: &AppController{
 			Kernel: k,
 			Prefs:  state.NewPreferencesStore(tmpDir, tmpDir),
+			Catalog: &state.ChannelCatalog{
+				Channels: []models.ChannelInfo{spotify, netflix},
+			},
 		},
 		activeRoute:  models.Route{Kind: "channel", ChannelID: "spotify"},
 		audioSession: coreabi.DefaultAudioSessionState(),
@@ -404,7 +408,8 @@ func TestAuditFixesWebChannelPlaybackEvictionHiddenMuteAndRecovery(t *testing.T)
 		t.Fatalf("expected MPRIS Pause on Local Media to target Spotify only, got %+v", sent)
 	}
 
-	// Same check when idle Netflix is visible.
+	// Same check when idle Netflix is visible (Spotify resumed & unmuted after Pause above).
+	wc.muteChannelForSession(spotify.PluginID(), false)
 	wc.recordMediaEvent(cefclient.Event{Type: "media", ChannelID: spotify.PluginID(), URL: "https://open.spotify.com/", Playing: cefclient.BoolPtr(true)})
 	wc.activeChannel = &netflix
 	wc.activeChannelID = netflix.PluginID()
@@ -427,6 +432,9 @@ func TestAuditFixesWebChannelPlaybackEvictionHiddenMuteAndRecovery(t *testing.T)
 
 	// Finding #24: Pause reported on non-history URL clears stale Playing state.
 	wc.recordMediaEvent(cefclient.Event{Type: "media", ChannelID: spotify.PluginID(), URL: "https://open.spotify.com/", Playing: cefclient.BoolPtr(true)})
+	if !wc.channelPlaying[spotify.PluginID()] || !slices.Contains(mw.audioSession.PlayingSources, audioSessionSourceWebChannel(spotify.PluginID())) {
+		t.Fatalf("expected Spotify playing in Go and Rust before pause check, playing=%+v sources=%+v", wc.channelPlaying, mw.audioSession.PlayingSources)
+	}
 	wc.recordMediaEvent(cefclient.Event{Type: "media", ChannelID: spotify.PluginID(), URL: "https://open.spotify.com/", Playing: cefclient.BoolPtr(false)})
 	if wc.channelPlaying[spotify.PluginID()] || slices.Contains(mw.audioSession.PlayingSources, audioSessionSourceWebChannel(spotify.PluginID())) {
 		t.Fatalf("expected pause on home URL to clear playing state, playing=%+v sources=%+v", wc.channelPlaying, mw.audioSession.PlayingSources)
@@ -434,6 +442,9 @@ func TestAuditFixesWebChannelPlaybackEvictionHiddenMuteAndRecovery(t *testing.T)
 
 	// Finding #25: channel_evicted / channel_closed clears channelPlaying and Rust playing_sources.
 	wc.recordMediaEvent(cefclient.Event{Type: "media", ChannelID: spotify.PluginID(), URL: "https://open.spotify.com/", Playing: cefclient.BoolPtr(true)})
+	if !wc.channelPlaying[spotify.PluginID()] || !slices.Contains(mw.audioSession.PlayingSources, audioSessionSourceWebChannel(spotify.PluginID())) {
+		t.Fatalf("expected Spotify playing in Go and Rust before eviction check, playing=%+v sources=%+v", wc.channelPlaying, mw.audioSession.PlayingSources)
+	}
 	wc.handlePoolChannelRemoved(spotify.PluginID())
 	if wc.channelPlaying[spotify.PluginID()] || slices.Contains(mw.audioSession.PlayingSources, audioSessionSourceWebChannel(spotify.PluginID())) {
 		t.Fatalf("expected evicted channel cleared from playing state, playing=%+v sources=%+v", wc.channelPlaying, mw.audioSession.PlayingSources)
@@ -608,5 +619,141 @@ func TestAuditFixesCinemaAndVideoWallOwnership(t *testing.T) {
 	vw.syncAddTileAudioSession(false)
 	if mw.WebChannel.channelPlaying[spotify.PluginID()] || !slices.Contains(mw.audioSession.PlayingSources, "wall") {
 		t.Fatalf("expected first Wall tile arbitration to pause background Spotify and claim wall focus, web=%+v sources=%+v", mw.WebChannel.channelPlaying, mw.audioSession.PlayingSources)
+	}
+}
+
+func TestTier1LinuxAudioSessionFixes(t *testing.T) {
+	k := openTestKernelForUI(t)
+	tmpDir := t.TempDir()
+	spotify := models.ChannelInfo{
+		Slug:      "spotify",
+		MediaKind: "audio",
+		Descriptor: coreabi.WebChannelDescriptor{
+			ID:              "com.scenaplayer.plugin.spotify",
+			Name:            "Spotify",
+			HomeURL:         "https://open.spotify.com/",
+			AllowedHosts:    []string{"open.spotify.com"},
+			HistoryPatterns: []string{"/track/"},
+		},
+	}
+	var sent []cefclient.Command
+	prefs := state.NewPreferencesStore(tmpDir, tmpDir)
+	hist := state.NewWatchHistoryStore(k, filepath.Join(tmpDir, "history.json"))
+	mw := &MainWindow{
+		App: &AppController{
+			Kernel:  k,
+			Prefs:   prefs,
+			History: hist,
+			Catalog: &state.ChannelCatalog{Channels: []models.ChannelInfo{spotify}},
+		},
+		activeRoute:  models.Route{Kind: "channel", ChannelID: "spotify"},
+		activeMediaStage: "webchannel",
+		audioSession: coreabi.DefaultAudioSessionState(),
+		Cinema:       &CinemaView{},
+	}
+	wc := &WebChannelView{
+		app:             mw.App,
+		mw:              mw,
+		activeChannel:   &spotify,
+		activeChannelID: spotify.PluginID(),
+		sendCmdFn: func(c cefclient.Command) error {
+			sent = append(sent, c)
+			return nil
+		},
+	}
+	mw.WebChannel = wc
+
+	// L1 (#31): MPRIS Pause mutes host; subsequent PlayPause on unmuted user pref clears host mute before toggle.
+	wc.recordMediaEvent(cefclient.Event{Type: "media", ChannelID: spotify.PluginID(), URL: "https://open.spotify.com/", Playing: cefclient.BoolPtr(true)})
+	mw.ActiveStageSetPaused(true)
+	if !wc.isChannelMuted(spotify.PluginID()) {
+		t.Fatal("expected MPRIS Pause to apply CEF host mute")
+	}
+	sent = nil
+	mw.ActiveStagePlayPause()
+	var unmuted, toggled bool
+	unmuteIdx, toggleIdx := -1, -1
+	for i, c := range sent {
+		if c.Type == "mute" && c.ChannelID == spotify.PluginID() && c.Muted != nil && !*c.Muted {
+			unmuted, unmuteIdx = true, i
+		}
+		if c.Type == "toggle_play_pause" && c.ChannelID == spotify.PluginID() {
+			toggled, toggleIdx = true, i
+		}
+	}
+	if !unmuted || !toggled || unmuteIdx > toggleIdx || wc.isChannelMuted(spotify.PluginID()) {
+		t.Fatalf("expected PlayPause to clear CEF host mute before toggle_play_pause, sent=%+v", sent)
+	}
+
+	// L5 (#46): browser-muted playback must not claim audible ownership.
+	mw.ActiveStageSetPaused(true)
+	wc.recordMediaEvent(cefclient.Event{Type: "media", ChannelID: spotify.PluginID(), URL: "https://open.spotify.com/", Playing: cefclient.BoolPtr(true)})
+	if wc.audiblePlayingChannelID() != "" {
+		t.Fatalf("browser-muted channel must not claim audible ownership, got %q", wc.audiblePlayingChannelID())
+	}
+	wc.muteChannelForSession(spotify.PluginID(), false)
+
+	// L3 (#22, #23, #50): repeat playing=true does not increment PlayCount; subframe/empty title never overwrites metadata.
+	wc.recordMediaEvent(cefclient.Event{Type: "media", ChannelID: spotify.PluginID(), URL: "https://open.spotify.com/track/abc123", Title: "Blue in Green", Playing: cefclient.BoolPtr(true)})
+	wc.recordMediaEvent(cefclient.Event{Type: "media", ChannelID: spotify.PluginID(), URL: "https://open.spotify.com/track/abc123", Title: "Blue in Green", Playing: cefclient.BoolPtr(true)})
+	wc.recordMediaEvent(cefclient.Event{Type: "media", ChannelID: spotify.PluginID(), URL: "https://open.spotify.com/track/abc123", Playing: cefclient.BoolPtr(true), Subframe: true})
+	wc.recordMediaEvent(cefclient.Event{Type: "media", ChannelID: spotify.PluginID(), URL: "https://open.spotify.com/track/abc123", Playing: cefclient.BoolPtr(true)})
+	if meta := wc.lastWebMeta[spotify.PluginID()]; meta.title != "Blue in Green" {
+		t.Fatalf("expected metadata title preserved, got %q", meta.title)
+	}
+	entries := hist.Entries()
+	if len(entries) != 1 || entries[0].Title != "Blue in Green" || entries[0].PlayCount != 1 {
+		t.Fatalf("expected single history entry with PlayCount=1, got %+v", entries)
+	}
+
+	// L5 (#32): tray mute remembers Spotify so second toggle unmutes Spotify instead of falling through to Cinema.
+	mw.activeRoute = models.Route{Kind: "local-media"}
+	mw.activeMediaStage = "cinema"
+	owner, chID := mw.resolvedTrayMuteOwner()
+	if owner != coreabi.NowPlayingOwnerWebChannel || chID != spotify.PluginID() {
+		t.Fatalf("expected first tray mute owner=spotify, got %s %q", owner, chID)
+	}
+	mw.toggleWebChannelMuteByID(chID)
+	owner2, chID2 := mw.resolvedTrayMuteOwner()
+	if owner2 != coreabi.NowPlayingOwnerWebChannel || chID2 != spotify.PluginID() {
+		t.Fatalf("expected second tray mute owner=spotify (unmute), got %s %q", owner2, chID2)
+	}
+	mw.toggleWebChannelMuteByID(chID2)
+	if wc.isChannelMuted(spotify.PluginID()) {
+		t.Fatal("expected second tray toggle to unmute Spotify")
+	}
+
+	// L5 (#38/#40) + L4 (#41): SetStageActive(true) unmutes active tile; hasPlayingSlot tracks muted page playback; HeatDirector ignores paused Wall.
+	wp, err := mpv.NewCore(320, 180)
+	if err != nil {
+		t.Fatalf("mpv.NewCore: %v", err)
+	}
+	defer wp.Close()
+	vw := &VideoWallView{
+		app:          mw.App,
+		mw:           mw,
+		stageActive:  false,
+		wallPaused:   false,
+		activeTileID: "t1",
+		tiles:        []models.TubeWallTile{{ID: "t1", Title: "T1"}, {ID: "t2", Title: "T2"}},
+		pageTiles:    []models.TubeWallTile{{ID: "t1", Title: "T1", IsAudioOn: false}, {ID: "t2", Title: "T2", IsAudioOn: false}},
+	}
+	vw.slots[0] = &wallSlot{player: wp, hasError: false}
+	vw.slots[1] = &wallSlot{player: wp, hasError: false, heatCurve: []float64{1, 1}}
+	vw.SetStageActive(true)
+	if !vw.pageTiles[0].IsAudioOn || !vw.hasAudibleActiveTile() {
+		t.Fatalf("expected SetStageActive(true) to unmute active tile t1, pageTiles=%+v", vw.pageTiles)
+	}
+	vw.activeTileID = "other-page-tile"
+	vw.pageTiles[0].IsAudioOn = false
+	if vw.IsActivelyPlaying() || !vw.hasPlayingSlot() {
+		t.Fatalf("expected muted playing page to have IsActivelyPlaying=false and hasPlayingSlot=true")
+	}
+	vw.wallPaused = true
+	vw.heatDirector = true
+	vw.activeTileID = "t1"
+	vw.runHeatDirector()
+	if !vw.wallPaused || vw.activeTileID != "t1" {
+		t.Fatal("expected runHeatDirector to no-op while wallPaused=true")
 	}
 }

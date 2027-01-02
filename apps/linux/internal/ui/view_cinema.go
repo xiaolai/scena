@@ -618,6 +618,9 @@ func NewCinemaView(app *AppController, mw *MainWindow) *CinemaView {
 		} else {
 			b.SetIconName("audio-volume-medium-symbolic")
 			v.ShowOSD(state.Tr("osd.unmuted", "Unmuted"))
+			if v.isPlaying && v.mw != nil {
+				v.mw.TransitionAudioSession(sourceStartedPlayingEvent("cinema", true))
+			}
 		}
 		if v.mw != nil {
 			v.mw.UpdateSidebarStatus()

@@ -188,10 +188,14 @@ func (p *Player) pollAudioRouteLocked(now time.Time, hasMedia, externalPlaying b
 	}
 	paused := hasMedia && p.getFlagLocked("pause")
 	isPlaying := (hasMedia && !paused) || externalPlaying
+	selectedDev := p.selectedAudioDevice
+	if !hasMedia {
+		selectedDev = "auto"
+	}
 	activeDev := strings.TrimSpace(p.getStringLocked("audio-device"))
 	lost, newDev, resp, req, nextResolved, nextDevs := evaluateAudioRouteChangeMode(
 		coreabi.Shared(),
-		p.selectedAudioDevice,
+		selectedDev,
 		p.lastResolvedAudioDevice,
 		p.lastAudioDevices,
 		activeDev,
@@ -223,6 +227,24 @@ func (p *Player) pollAudioRouteLocked(now time.Time, hasMedia, externalPlaying b
 			}
 		}
 		if !resp.ShouldAutoPause {
+			p.audioDisconnectFired = false
+		}
+	} else if req != nil && coreabi.Shared() == nil {
+		shouldPause := isPlaying && lost != "" &&
+			(req.EventKind == coreabi.AudioRouteEventDeviceRemoved ||
+				(req.EventKind == coreabi.AudioRouteEventDefaultChanged &&
+					((req.PrevTransport == coreabi.AudioTransportBluetooth && req.NewTransport != coreabi.AudioTransportBluetooth) ||
+						((req.PrevTransport == coreabi.AudioTransportUSB || req.PrevTransport == coreabi.AudioTransportDisplay || req.PrevTransport == coreabi.AudioTransportAirPlay) && req.NewTransport == coreabi.AudioTransportBuiltIn))))
+		if shouldPause {
+			if !p.audioDisconnectFired {
+				p.audioDisconnectFired = true
+				if hasMedia {
+					p.setFlagLocked("pause", true)
+				}
+				out.AudioDeviceLost = lost
+				out.AudioDeviceNew = newDev
+			}
+		} else {
 			p.audioDisconnectFired = false
 		}
 	} else {

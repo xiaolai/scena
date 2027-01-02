@@ -167,10 +167,16 @@ func (a *AppController) SyncSNIPlayback() {
 			if !isAudioOnlyURI(a.Window.Cinema.activeURI) {
 				videoPlaying = true
 			}
-		} else if a.Window.VideoWall != nil && a.Window.VideoWall.IsActivelyPlaying() {
-			playing = true
-			videoPlaying = true
-		} else if a.Window.WebChannel != nil && a.Window.WebChannel.IsMediaActive() {
+		}
+		if a.Window.VideoWall != nil {
+			if a.Window.VideoWall.IsActivelyPlaying() {
+				playing = true
+				videoPlaying = true
+			} else if a.Window.VideoWall.hasPlayingSlot() {
+				videoPlaying = true
+			}
+		}
+		if a.Window.WebChannel != nil && a.Window.WebChannel.IsMediaActive() {
 			playing = true
 			videoPlaying = true
 		}

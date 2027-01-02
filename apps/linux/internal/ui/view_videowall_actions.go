@@ -77,7 +77,7 @@ func (v *VideoWallView) JumpActiveToPeak(random bool) {
 }
 
 func (v *VideoWallView) runHeatDirector() {
-	if !v.heatDirector || len(v.pageTiles) < 2 || time.Since(v.lastDirectorTick) < 2*time.Second {
+	if !v.heatDirector || v.wallPaused || !v.stageActive || len(v.pageTiles) < 2 || time.Since(v.lastDirectorTick) < 2*time.Second {
 		return
 	}
 	snapPrefs := v.app.Prefs.Snapshot()

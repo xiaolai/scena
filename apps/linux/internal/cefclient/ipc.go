@@ -82,6 +82,7 @@ type Event struct {
 	CanGoForward bool    `json:"canGoForward,omitempty"`
 	Fullscreen   bool    `json:"fullscreen,omitempty"`
 	Playing      *bool   `json:"playing,omitempty"`
+	Subframe     bool    `json:"subframe,omitempty"`
 	Reused       bool    `json:"reused,omitempty"`
 	Width        int     `json:"width,omitempty"`
 	Height       int     `json:"height,omitempty"`

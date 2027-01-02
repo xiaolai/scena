@@ -309,10 +309,29 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
                 f->ExecuteJavaScript(js, f->GetURL(), 0);
             });
         } else if (type == "toggle_play_pause") {
-            if (auto f = scoped->GetMainFrame()) {
-                f->ExecuteJavaScript(
-                    "(() => { const el = document.querySelector('video,audio'); if (el) { if (el.paused) el.play().catch(()=>{}); else el.pause(); } })();",
-                    f->GetURL(), 0);
+            const auto playing_ids = client->GetPlayingFrameIds(target_ch, scoped);
+            if (!playing_ids.empty()) {
+                const std::string js = scena::policy::pause_media_js();
+                const size_t paused = scena::policy::for_each_frame_with_id<CefString>(
+                    scoped.get(), playing_ids, [&js](CefRefPtr<CefFrame> f) {
+                        f->ExecuteJavaScript(js, f->GetURL(), 0);
+                    });
+                if (paused == 0) {
+                    scena::policy::for_each_browser_frame<CefString>(scoped.get(), [&js](CefRefPtr<CefFrame> f) {
+                        f->ExecuteJavaScript(js, f->GetURL(), 0);
+                    });
+                }
+            } else {
+                const std::string main_js = scena::policy::toggle_play_pause_main_js();
+                const std::string resume_js = scena::policy::resume_media_js();
+                if (auto mf = scoped->GetMainFrame()) {
+                    mf->ExecuteJavaScript(main_js, mf->GetURL(), 0);
+                }
+                scena::policy::for_each_browser_frame<CefString>(scoped.get(), [&resume_js](CefRefPtr<CefFrame> f) {
+                    if (!f->IsMain()) {
+                        f->ExecuteJavaScript(resume_js, f->GetURL(), 0);
+                    }
+                });
             }
         } else {
             exit_fullscreen_on_main_frame(scoped);

@@ -468,6 +468,7 @@ std::string ScenaClient::BuildBridgeJS(const ChannelPolicy& pol) const {
        << "function firstImg(l){for(const s of l){try{const e=document.querySelector(s);if(e&&e.src&&e.src.startsWith('https://'))return e.src;}catch(_){}}return '';}"
        << "function jsonLd(){for(const sc of document.querySelectorAll('script[type=\"application/ld+json\"]')){try{const d=JSON.parse(sc.textContent||'{}');const i=d.image||(d['@graph']&&d['@graph'][0]&&d['@graph'][0].image);if(typeof i==='string'&&i.startsWith('https://'))return i;if(i&&typeof i.url==='string'&&i.url.startsWith('https://'))return i.url;}catch(_){}}return '';}"
        << scena::policy::media_playing_probe_js()
+       << "let lastPlaying = null;"
        << "window.__scenaMedia = { report() { try {"
        << "const ms = navigator.mediaSession && navigator.mediaSession.metadata;"
        << "const msArt = ms && ms.artwork && ms.artwork.length ? ms.artwork[ms.artwork.length-1].src : '';"
@@ -476,7 +477,8 @@ std::string ScenaClient::BuildBridgeJS(const ChannelPolicy& pol) const {
        << "const ldUrl = jsonLd(); const domImg = firstImg(imgSel);"
        << "const art = (msArt&&msArt.startsWith('https://')?msArt:'') || ldUrl || ogUrl || domImg;"
        << "const strat = msArt ? 'media_session' : (ldUrl ? 'json_ld' : (ogUrl ? 'og_image' : (domImg ? 'dom_selector' : '')));"
-       << "const payload = JSON.stringify({url:location.href,title:firstText(titleSel)||(ms&&ms.title)||document.title||'',subtitle:firstText(subSel)||(ms&&ms.artist)||'',ogImageURL:art,artworkStrategy:strat,playing:anyPlaying()});"
+       << "const playingNow = anyPlaying(); lastPlaying = playingNow;"
+       << "const payload = JSON.stringify({url:location.href,title:firstText(titleSel)||(ms&&ms.title)||document.title||'',subtitle:firstText(subSel)||(ms&&ms.artist)||'',ogImageURL:art,artworkStrategy:strat,playing:playingNow});"
        << "if (window.scenaMediaReport) window.scenaMediaReport(payload);"
        << "} catch (_) {} } };"
        << "const origPush = history.pushState, origReplace = history.replaceState;"
@@ -486,7 +488,7 @@ std::string ScenaClient::BuildBridgeJS(const ChannelPolicy& pol) const {
        << "document.addEventListener('play', ()=>setTimeout(()=>window.__scenaMedia.report(), 100), true);"
        << "document.addEventListener('pause', ()=>setTimeout(()=>window.__scenaMedia.report(), 100), true);"
        << "document.addEventListener('ended', ()=>setTimeout(()=>window.__scenaMedia.report(), 100), true);"
-       << "document.addEventListener('volumechange', ()=>setTimeout(()=>window.__scenaMedia.report(), 100), true);"
+       << "document.addEventListener('volumechange', ()=>setTimeout(()=>{ if (anyPlaying() !== lastPlaying) window.__scenaMedia.report(); }, 100), true);"
        << "window.__scenaMedia.report(); })();";
     return js.str();
 }
@@ -704,7 +706,8 @@ void ScenaClient::OnLoadEnd(CefRefPtr<CefBrowser> browser,
             oss << "{\"type\":\"media\""
                 << ",\"channelID\":\"" << scena::ipc::json_escape(ch_id) << "\""
                 << ",\"url\":\"" << scena::ipc::json_escape(main_url) << "\""
-                << ",\"playing\":" << (aggregate_playing ? "true" : "false") << "}";
+                << ",\"playing\":" << (aggregate_playing ? "true" : "false")
+                << ",\"subframe\":true}";
             emit_(oss.str());
         }
     }

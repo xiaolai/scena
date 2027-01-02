@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"slices"
+	"sort"
 	"strings"
 
 	"github.com/xiaolai/scena/apps/linux/internal/cefclient"
@@ -161,8 +163,8 @@ func (v *WebChannelView) SetChannelPaused(channelID string, paused, muted bool) 
 	}
 	if channelID == v.activeChannelID {
 		v.backgroundPaused = paused
-		v.backgroundMuted = muted
 	}
+	v.setChannelHostMuted(channelID, muted)
 	_ = v.sendCommand(cefclient.Command{Type: "mute", ChannelID: channelID, Muted: cefclient.BoolPtr(muted)})
 	if paused {
 		v.setChannelPlaying(channelID, false)
@@ -190,12 +192,18 @@ func (v *WebChannelView) ToggleChannelPlayPause(channelID string) {
 	if channelID == "" {
 		return
 	}
-	_ = v.sendCommand(cefclient.Command{Type: "toggle_play_pause", ChannelID: channelID})
 	nowPaused := v.channelPlaying[channelID]
 	if channelID == v.activeChannelID {
 		v.backgroundPaused = !v.backgroundPaused
 		nowPaused = v.backgroundPaused
 	}
+	if !nowPaused {
+		hiddenMuted := v.mw != nil && v.mw.hiddenMutedWeb && v.activeChannelID == channelID
+		if !v.isUserChannelMuted(channelID) && !hiddenMuted {
+			v.muteChannelForSession(channelID, false)
+		}
+	}
+	_ = v.sendCommand(cefclient.Command{Type: "toggle_play_pause", ChannelID: channelID})
 	if nowPaused {
 		v.setChannelPlaying(channelID, false)
 		if v.mw != nil {
@@ -215,6 +223,11 @@ func (v *WebChannelView) handlePoolChannelRemoved(channelID string) {
 	wasPlaying := v.channelPlaying[channelID]
 	v.removePoolSession(channelID)
 	v.setChannelPlaying(channelID, false)
+	delete(v.channelHostMuted, channelID)
+	delete(v.lastHistoryURL, channelID)
+	if v.mw != nil && v.mw.lastTrayMutedWebChannelID == channelID {
+		v.mw.lastTrayMutedWebChannelID = ""
+	}
 	if v.activeChannelID == channelID {
 		v.backgroundPaused = true
 	}
@@ -227,4 +240,48 @@ func (v *WebChannelView) handlePoolChannelRemoved(channelID string) {
 			v.app.SyncSNIPlayback()
 		}
 	}
+}
+
+func (v *WebChannelView) isUserChannelMuted(channelID string) bool {
+	if v == nil || channelID == "" {
+		return false
+	}
+	if v.app != nil && v.app.Prefs != nil {
+		return slices.Contains(v.app.Prefs.Snapshot().MutedChannelIDs, channelID)
+	}
+	return false
+}
+
+func (v *WebChannelView) setChannelHostMuted(channelID string, muted bool) {
+	if v == nil || channelID == "" {
+		return
+	}
+	if v.channelHostMuted == nil {
+		v.channelHostMuted = map[string]bool{}
+	}
+	if muted {
+		v.channelHostMuted[channelID] = true
+	} else {
+		delete(v.channelHostMuted, channelID)
+	}
+	if v.activeChannelID == channelID {
+		v.backgroundMuted = muted
+	}
+}
+
+func (v *WebChannelView) mutedPlayingChannelID() string {
+	if v == nil || len(v.channelPlaying) == 0 {
+		return ""
+	}
+	ids := make([]string, 0, len(v.channelPlaying))
+	for id := range v.channelPlaying {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		if v.isChannelMuted(id) {
+			return id
+		}
+	}
+	return ""
 }

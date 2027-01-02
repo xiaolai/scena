@@ -53,15 +53,19 @@ struct UnifiedAudioSessionMacOSTests {
     @MainActor
     func routeChangeEvaluation() {
         var decisions: [ScenaEvaluateRouteChangeResponse] = []
-        var ctx = AudioRouteEvaluationContext(
+        final class ContextBox: @unchecked Sendable {
+            var value: AudioRouteEvaluationContext
+            init(_ value: AudioRouteEvaluationContext) { self.value = value }
+        }
+        let ctxBox = ContextBox(AudioRouteEvaluationContext(
             selectedDeviceUID: "airpods-uid",
             isAnyMediaPlaying: true,
             activeWebChannelPlaying: true,
             usingLibmpv: true
-        )
+        ))
         let monitor = AudioRouteMonitor(
             reader: StaticRouteReader(snapshot: AudioOutputRouteSnapshot(uid: "airpods-uid", transport: .bluetooth)),
-            contextProvider: { ctx },
+            contextProvider: { ctxBox.value },
             onRouteDecision: { decisions.append($0) }
         )
 
@@ -77,7 +81,7 @@ struct UnifiedAudioSessionMacOSTests {
         #expect(btToDisplay.commands.contains(.resyncWebAudio))
 
         // coreaudiod restart recovery
-        ctx.selectedDeviceUID = nil
+        ctxBox.value.selectedDeviceUID = nil
         let restart = monitor.evaluateRouteChange(
             nextRoute: AudioOutputRouteSnapshot(uid: "studio-display-uid", transport: .display),
             eventKind: .serviceRestarted

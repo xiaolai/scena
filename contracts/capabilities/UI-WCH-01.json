@@ -21,6 +21,7 @@
   "authoritative_layer": "core",
   "layer_files": {
     "core": [
+      "core/src/audio_session.rs",
       "core/src/channels_state.rs",
       "core/src/webchannel.rs",
       "core/src/webchannel_pool.rs",
@@ -29,6 +30,10 @@
     ]
   },
   "dispatch_ops": [
+    "audio_session.arbitrate_now_playing",
+    "audio_session.classify_channel",
+    "audio_session.evaluate_route_change",
+    "audio_session.transition",
     "channels_state.effective_enabled",
     "channels_state.load",
     "channels_state.merge_delta",
@@ -78,6 +83,7 @@
   ],
   "files": {
     "macos": [
+      "apps/apple/Sources/RatingsCore/AudioSessionClient.swift",
       "apps/apple/Sources/ScenaApp/AddWebChannelSheet.swift",
       "apps/apple/Sources/StreamingChannelsPlugin/WebChannelAuthPopup.swift",
       "apps/apple/Sources/StreamingChannelsPlugin/WebChannelCoordinator.swift",
@@ -106,6 +112,7 @@
       "apps/apple/Sources/WebChannelCore/WebChannelWatchURLParser.swift"
     ],
     "windows": [
+      "apps/windows/Services/AudioSessionCoreClient.cs",
       "apps/windows/Services/ChannelCatalogService.cs",
       "apps/windows/Services/ChannelsStateService.cs",
       "apps/windows/Services/WebChannelFullscreenPolicy.cs",
@@ -131,9 +138,12 @@
       "apps/linux/cef-helper/src/widevine_discovery.hpp",
       "apps/linux/internal/cefclient/ipc.go",
       "apps/linux/internal/cefclient/widevine.go",
+      "apps/linux/internal/coreabi/kernel_audio_session.go",
       "apps/linux/internal/state/catalog.go",
       "apps/linux/internal/state/channels_state.go",
+      "apps/linux/internal/ui/audio_session.go",
       "apps/linux/internal/ui/view_webchannel.go",
+      "apps/linux/internal/ui/view_webchannel_controls.go",
       "apps/linux/internal/ui/view_webchannel_pool.go",
       "apps/linux/internal/ui/view_webchannel_session.go"
     ]

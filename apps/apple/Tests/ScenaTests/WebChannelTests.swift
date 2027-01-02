@@ -621,7 +621,10 @@ struct WebChannelTests {
     @Test("Track B audit: subframe pause ignored, selector safety, and idle eviction")
     @MainActor
     func webChannelAuditRegressions() {
-        let pool = WebChannelSessionPool(observeSystemLifecycle: false)
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("scena-wch-audit-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let store = WebChannelPreferencesStore(fileURL: tmp.appendingPathComponent("prefs.json"))
+        let pool = WebChannelSessionPool(preferencesStore: store, observeSystemLifecycle: false)
         let desc = WebChannelCatalog.netflix
         let _ = pool.webView(for: desc, pluginDirectoryURL: nil)
         defer { pool.releaseAllSessions() }

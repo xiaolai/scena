@@ -461,30 +461,41 @@ public struct ScenaArbitrateNowPlayingResponse: Codable, Sendable, Equatable {
 extension ScenaCoreBridge {
     /// Classifies a WebChannel as audio-only or video via Rust core `audio_session.classify_channel`.
     public func classifyAudioChannel(_ request: ScenaClassifyChannelRequest) throws -> ScenaClassifyChannelResponse {
-        try dispatchAudioSession(op: "audio_session.classify_channel", request: request)
+        let payload = try Self.encodeAudioSessionPayload(request, op: "audio_session.classify_channel")
+        let raw = try dispatch(op: "audio_session.classify_channel", payload: payload)
+        return try Self.decodeAudioSessionResponse(raw, as: ScenaClassifyChannelResponse.self, op: "audio_session.classify_channel")
     }
 
     /// Evaluates a deterministic audio session transition via Rust core `audio_session.transition`.
     public func transitionAudioSession(_ request: ScenaAudioSessionTransitionRequest) throws -> ScenaAudioSessionTransitionResponse {
-        try dispatchAudioSession(op: "audio_session.transition", request: request)
+        let payload = try Self.encodeAudioSessionPayload(request, op: "audio_session.transition")
+        let raw = try dispatch(op: "audio_session.transition", payload: payload)
+        return try Self.decodeAudioSessionResponse(raw, as: ScenaAudioSessionTransitionResponse.self, op: "audio_session.transition")
     }
 
     /// Evaluates hardware route changes, removals, and audio daemon restarts via Rust core `audio_session.evaluate_route_change`.
     public func evaluateAudioRouteChange(_ request: ScenaEvaluateRouteChangeRequest) throws -> ScenaEvaluateRouteChangeResponse {
-        try dispatchAudioSession(op: "audio_session.evaluate_route_change", request: request)
+        let payload = try Self.encodeAudioSessionPayload(request, op: "audio_session.evaluate_route_change")
+        let raw = try dispatch(op: "audio_session.evaluate_route_change", payload: payload)
+        return try Self.decodeAudioSessionResponse(raw, as: ScenaEvaluateRouteChangeResponse.self, op: "audio_session.evaluate_route_change")
     }
 
     /// Arbitrates OS Now Playing ownership across Cinema, WebChannel, and Wall via Rust core `audio_session.arbitrate_now_playing`.
     public func arbitrateNowPlaying(_ request: ScenaArbitrateNowPlayingRequest) throws -> ScenaArbitrateNowPlayingResponse {
-        try dispatchAudioSession(op: "audio_session.arbitrate_now_playing", request: request)
+        let payload = try Self.encodeAudioSessionPayload(request, op: "audio_session.arbitrate_now_playing")
+        let raw = try dispatch(op: "audio_session.arbitrate_now_playing", payload: payload)
+        return try Self.decodeAudioSessionResponse(raw, as: ScenaArbitrateNowPlayingResponse.self, op: "audio_session.arbitrate_now_playing")
     }
 
-    private func dispatchAudioSession<Req: Encodable, Resp: Decodable>(op: String, request: Req) throws -> Resp {
+    private static func encodeAudioSessionPayload<Req: Encodable>(_ request: Req, op: String) throws -> [String: Any] {
         let data = try JSONEncoder().encode(request)
         guard let payload = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else {
             throw ScenaCoreError(code: "invalidPayload", message: "\(op): encoded payload was not a JSON object")
         }
-        let raw = try dispatch(op: op, payload: payload)
+        return payload
+    }
+
+    private static func decodeAudioSessionResponse<Resp: Decodable>(_ raw: [String: Any], as type: Resp.Type, op: String) throws -> Resp {
         guard JSONSerialization.isValidJSONObject(raw) else {
             throw ScenaCoreError(code: "invalidResponse", message: "\(op): response was not valid JSON")
         }

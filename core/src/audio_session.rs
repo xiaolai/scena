@@ -425,9 +425,7 @@ pub fn transition(req: &TransitionRequest) -> TransitionResponse {
             }
         }
         AudioSessionEvent::SourceStartedPlaying {
-            source,
-            is_audible,
-            ..
+            source, is_audible, ..
         } => {
             let Some(src) = normalize_opt(Some(source.as_str())) else {
                 return TransitionResponse { state, commands };
@@ -875,23 +873,21 @@ pub fn dispatch(op: &str, payload: Value) -> Result<Value, CoreError> {
             to_value(transition(&req))
         }
         "audio_session.evaluate_route_change" => {
-            let req: EvaluateRouteChangeRequest =
-                serde_json::from_value(payload).map_err(|e| {
-                    CoreError::new(
-                        "invalidPayload",
-                        format!("audio_session.evaluate_route_change: {e}"),
-                    )
-                })?;
+            let req: EvaluateRouteChangeRequest = serde_json::from_value(payload).map_err(|e| {
+                CoreError::new(
+                    "invalidPayload",
+                    format!("audio_session.evaluate_route_change: {e}"),
+                )
+            })?;
             to_value(evaluate_route_change(&req))
         }
         "audio_session.arbitrate_now_playing" => {
-            let req: ArbitrateNowPlayingRequest =
-                serde_json::from_value(payload).map_err(|e| {
-                    CoreError::new(
-                        "invalidPayload",
-                        format!("audio_session.arbitrate_now_playing: {e}"),
-                    )
-                })?;
+            let req: ArbitrateNowPlayingRequest = serde_json::from_value(payload).map_err(|e| {
+                CoreError::new(
+                    "invalidPayload",
+                    format!("audio_session.arbitrate_now_playing: {e}"),
+                )
+            })?;
             to_value(arbitrate_now_playing(&req))
         }
         other => Err(CoreError::new(
@@ -1358,12 +1354,7 @@ mod tests {
         // Empty IDs / sources are no-ops (but normalize state duplicates).
         let empty = transition(&TransitionRequest {
             state: AudioSessionState {
-                playing_sources: vec![
-                    "cinema".into(),
-                    " ".into(),
-                    "cinema".into(),
-                    "wall".into(),
-                ],
+                playing_sources: vec!["cinema".into(), " ".into(), "cinema".into(), "wall".into()],
                 muted_channel_ids: vec!["ch1".into(), "ch1".into(), "".into()],
                 ..Default::default()
             },
@@ -1448,10 +1439,7 @@ mod tests {
             },
         });
         assert!(pip_deact.commands.is_empty());
-        assert_eq!(
-            pip_deact.state.playing_sources,
-            vec!["webChannel:netflix"]
-        );
+        assert_eq!(pip_deact.state.playing_sources, vec!["webChannel:netflix"]);
 
         let pip_focus = transition(&TransitionRequest {
             state: AudioSessionState {
@@ -1943,7 +1931,13 @@ mod tests {
         for cmd in cases {
             let bytes = serde_json::to_vec(&cmd).unwrap();
             let (rc, op, out) = crate::dispatch::dispatch_bytes(&bytes);
-            assert_eq!(rc, 0, "failed op {:?}: {}", op, String::from_utf8_lossy(&out));
+            assert_eq!(
+                rc,
+                0,
+                "failed op {:?}: {}",
+                op,
+                String::from_utf8_lossy(&out)
+            );
             let val: Value = serde_json::from_slice(&out).unwrap();
             assert_eq!(val["ok"], true);
         }

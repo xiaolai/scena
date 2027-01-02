@@ -37,7 +37,10 @@ struct Cycle4PolishTests {
         #expect(!muteJS.contains("pause"))
 
         // 3. Silent autoplay payload sets playingChannelIDs but NOT audiblePlayingChannelIDs.
-        let pool = WebChannelSessionPool(observeSystemLifecycle: false)
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("scena-cycle4-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let store = WebChannelPreferencesStore(fileURL: tmp.appendingPathComponent("prefs.json"))
+        let pool = WebChannelSessionPool(preferencesStore: store, observeSystemLifecycle: false)
         let desc = WebChannelCatalog.netflix
         pool.markChannelActive(desc.id)
         pool.handleMediaScriptMessage([
@@ -71,7 +74,7 @@ struct Cycle4PolishTests {
         #expect(!pool.isAnyAudibleChannelPlaying)
 
         // 4. Polling path checks audibleMediaProbe so muted autoplay trailers stay silent across polls.
-        let dummy = WebChannelSessionPool(observeSystemLifecycle: false)
+        let dummy = WebChannelSessionPool(preferencesStore: store, observeSystemLifecycle: false)
         _ = dummy.webView(for: desc, pluginDirectoryURL: nil)
         dummy.playbackStateProbe = { _ in .playing }
         dummy.audibleMediaProbe = { _ in false }

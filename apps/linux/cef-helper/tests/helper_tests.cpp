@@ -457,7 +457,14 @@ int main() {
         CHECK(scena::policy::ensure_nonzero_volume_js(0.01).find("0.050") != std::string::npos);
         CHECK(scena::ipc::extract_json_double(R"({"type":"ensure_nonzero_volume","fallbackVolume":0.7})", "fallbackVolume", 1.0) == 0.7);
         const std::string resync_js = scena::policy::resync_volume_js();
+        CHECK(resync_js.find("0.001") != std::string::npos);
+        CHECK(resync_js.find("el.volume = nudged") != std::string::npos);
         CHECK(resync_js.find("el.volume = v") != std::string::npos);
+
+        const std::string toggle_main_js = scena::policy::toggle_play_pause_main_js();
+        CHECK(toggle_main_js.find("scenaPaused") != std::string::npos);
+        CHECK(toggle_main_js.find("shadowRoot") != std::string::npos);
+        CHECK(toggle_main_js.find("media[0]") != std::string::npos);
 
         // Finding #12: muted and zero-volume media are excluded from audible playback probe.
         const std::string probe_js = scena::policy::media_playing_probe_js();
@@ -476,6 +483,11 @@ int main() {
         CHECK(!fpt.any_playing());
         CHECK(fpt.set_frame_playing("sub-1", true));
         CHECK(fpt.any_playing());
+        CHECK(fpt.playing_frame_ids().size() == 1 && fpt.playing_frame_ids()[0] == "sub-1");
+        std::vector<std::string> sub_hit;
+        CHECK(scena::policy::for_each_frame_with_id<std::string>(&b, fpt.playing_frame_ids(), [&sub_hit](const std::shared_ptr<FakeFrame>& f) {
+            sub_hit.push_back(f->id);
+        }) == 1 && sub_hit[0] == "sub-1");
         CHECK(!fpt.set_frame_playing("sub-1", true));
         CHECK(!fpt.set_frame_playing("main", true));
         CHECK(!fpt.set_frame_playing("main", false));

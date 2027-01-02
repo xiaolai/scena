@@ -379,7 +379,7 @@ func TestAudioRouteChangeViaRustCore(t *testing.T) {
 	}
 
 	// First poll snapshots active device without triggering.
-	lost, _, resp, _, resolved, prevDevs := evaluateAudioRouteChange(k, "auto", "", nil, "pipewire/alsa_output.pci-0000.analog-stereo", initial, true, false)
+	lost, _, resp, _, resolved, prevDevs := evaluateAudioRouteChange(k, "auto", "", nil, "auto", initial, true, false)
 	if resp != nil || lost != "" || resolved != "pipewire/alsa_output.pci-0000.analog-stereo" || len(prevDevs) != 3 {
 		t.Fatalf("unexpected initial snapshot: lost=%q resp=%+v resolved=%q len=%d", lost, resp, resolved, len(prevDevs))
 	}
@@ -390,7 +390,7 @@ func TestAudioRouteChangeViaRustCore(t *testing.T) {
 		{Name: "pipewire/alsa_output.pci-0000.analog-stereo", Description: "Built-in Speakers"},
 		{Name: "pipewire/bluez_output.AA_BB", Description: "AirPods Pro"},
 	}
-	_, _, resp, _, resolved, prevDevs = evaluateAudioRouteChange(k, "auto", resolved, prevDevs, "pipewire/alsa_output.pci-0000.analog-stereo", withoutUSB, true, false)
+	_, _, resp, _, resolved, prevDevs = evaluateAudioRouteChange(k, "auto", resolved, prevDevs, "auto", withoutUSB, true, false)
 	if resp == nil || resp.ShouldAutoPause || resp.Reason != "unrelated_device_removed" || !hasCmd(resp, coreabi.AudioRouteCmdNoop) {
 		t.Fatalf("unrelated device removal must noop without pause, got %+v", resp)
 	}
@@ -481,6 +481,24 @@ func TestAudioRouteChangeViaRustCore(t *testing.T) {
 	_, _, resp, req, _, _ = evaluateAudioRouteChangeMode(k, "pipewire/bluez_output.AA_BB", autoResolved, autoDevs, "auto", pwNoBT, true, true)
 	if resp == nil || !resp.ShouldAutoPause || req == nil || req.SelectedDeviceStillPresent == nil || *req.SelectedDeviceStillPresent {
 		t.Fatalf("expected explicit removal to set selectedDeviceStillPresent=false and auto-pause, got req=%+v resp=%+v", req, resp)
+	}
+
+	// Case C2: CEF-only playback (usingLibmpv=false) ignores Cinema's explicit USB override and still catches BT disconnect.
+	pwUSBAndBT := []AudioDevice{
+		{Name: "auto", Description: "Autoselect device"},
+		{Name: "pipewire/alsa_output.pci-0000.analog-stereo", Description: "Built-in Speakers"},
+		{Name: "pipewire/alsa_output.usb-dac", Description: "USB DAC"},
+		{Name: "pipewire/bluez_output.AA_BB", Description: "AirPods Pro"},
+	}
+	pwUSBOnly := []AudioDevice{
+		{Name: "auto", Description: "Autoselect device"},
+		{Name: "pipewire/alsa_output.pci-0000.analog-stereo", Description: "Built-in Speakers"},
+		{Name: "pipewire/alsa_output.usb-dac", Description: "USB DAC"},
+	}
+	_, _, _, _, usbBTRes, usbBTDevs := evaluateAudioRouteChangeMode(k, "pipewire/alsa_output.usb-dac", "", nil, "auto", pwUSBAndBT, true, false)
+	lost, _, resp, req, _, _ = evaluateAudioRouteChangeMode(k, "pipewire/alsa_output.usb-dac", usbBTRes, usbBTDevs, "auto", pwUSBOnly, true, false)
+	if resp == nil || !resp.ShouldAutoPause || lost != "pipewire/bluez_output.AA_BB" || req == nil || req.SelectedDeviceUID != nil {
+		t.Fatalf("CEF-only BT disconnect must ignore Cinema explicit USB override, got lost=%q req=%+v resp=%+v", lost, req, resp)
 	}
 
 	// Case D: PollAudioRouteChange clears cached snapshot when neither mpv nor external source is playing (Finding #18).

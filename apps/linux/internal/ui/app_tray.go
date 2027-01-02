@@ -185,7 +185,7 @@ func (a *AppController) startDBusServices() {
 				if a.Window == nil {
 					return
 				}
-				owner, chID := a.Window.resolvedTransportOwner()
+				owner, chID := a.Window.resolvedTrayMuteOwner()
 				switch owner {
 				case coreabi.NowPlayingOwnerWall:
 					if a.Window.VideoWall != nil {

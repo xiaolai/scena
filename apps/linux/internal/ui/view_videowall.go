@@ -594,22 +594,32 @@ func (v *VideoWallView) ReloadAudioOutputs(skip *mpv.Player) {
 func (v *VideoWallView) SetStageActive(active bool) {
 	v.stageActive = active
 	for i := 0; i < maxWallSlots; i++ {
-		p := v.slots[i].player
-		if p == nil || v.slots[i].hasError {
+		if v.slots[i] == nil || v.slots[i].player == nil || v.slots[i].hasError {
 			if i < len(v.pageTiles) {
 				v.pageTiles[i].IsAudioOn = false
 			}
 			continue
 		}
+		p := v.slots[i].player
 		if !active || v.wallPaused {
+			if i < len(v.pageTiles) {
+				v.pageTiles[i].IsAudioOn = false
+			}
 			p.SetMute(true)
 			p.SetPaused(true)
 		} else {
+			isAudioOn := i < len(v.pageTiles) && v.pageTiles[i].ID == v.activeTileID
+			if i < len(v.pageTiles) {
+				v.pageTiles[i].IsAudioOn = isAudioOn
+			}
 			p.SetPaused(false)
-			isAudioOn := i < len(v.pageTiles) && v.pageTiles[i].IsAudioOn
 			p.SetMute(!isAudioOn)
 		}
 	}
+	for i := range v.tiles {
+		v.tiles[i].IsAudioOn = (active && !v.wallPaused && v.tiles[i].ID == v.activeTileID)
+	}
+	v.updateSlotChrome()
 	if !active && v.mw != nil {
 		v.mw.TransitionAudioSession(sourceStoppedEvent("wall"))
 	}
@@ -626,13 +636,13 @@ func (v *VideoWallView) SetPaused(paused bool) {
 	}
 	activeTitle := ""
 	for i := 0; i < maxWallSlots; i++ {
-		p := v.slots[i].player
-		if p == nil || v.slots[i].hasError {
+		if v.slots[i] == nil || v.slots[i].player == nil || v.slots[i].hasError {
 			if i < len(v.pageTiles) {
 				v.pageTiles[i].IsAudioOn = false
 			}
 			continue
 		}
+		p := v.slots[i].player
 		p.SetPaused(paused || !v.stageActive)
 		isAudioOn := i < len(v.pageTiles) && v.pageTiles[i].ID == v.activeTileID && !paused && v.stageActive
 		if i < len(v.pageTiles) {

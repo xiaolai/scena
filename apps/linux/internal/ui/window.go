@@ -66,8 +66,9 @@ type MainWindow struct {
 	activeMediaStage  string
 	audioSession      coreabi.AudioSessionState
 	narrowMode        bool
-	sidebarHiddenWide bool
-	hiddenMutedWeb    bool
+	sidebarHiddenWide         bool
+	hiddenMutedWeb            bool
+	lastTrayMutedWebChannelID string
 	forceQuitting     bool
 	webFS             WebChannelFullscreenState
 	windowFit         *windowFitController
@@ -756,9 +757,18 @@ func (mw *MainWindow) handleSidebarInlineMute(it sidebarItem) {
 		})
 		if mw.WebChannel != nil && mw.WebChannel.activeChannelID == it.pluginID {
 			mw.WebChannel.SetBackgroundMuted(nextMuted)
+		} else if mw.WebChannel != nil {
+			mw.WebChannel.muteChannelForSession(it.pluginID, nextMuted)
 		}
 		mw.TransitionAudioSession(userMuteToggledEvent(it.pluginID, nextMuted))
+		if !nextMuted && mw.WebChannel != nil && mw.WebChannel.channelPlaying[it.pluginID] &&
+			!(mw.hiddenMutedWeb && mw.WebChannel.activeChannelID == it.pluginID) {
+			mw.TransitionAudioSession(sourceStartedPlayingEvent(audioSessionSourceWebChannel(it.pluginID), true))
+		}
 		mw.syncMPRIS()
+		if mw.App != nil {
+			mw.App.SyncSNIPlayback()
+		}
 		mw.UpdateSidebarStatus()
 		return
 	}

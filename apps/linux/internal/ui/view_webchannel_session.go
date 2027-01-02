@@ -505,10 +505,14 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 	}
 	// Decouple audio-session/MPRIS playback tracking from watch-history URL recognition
 	// so home/SPA pages (e.g. https://open.spotify.com/) always register and clear playback state.
+	wasPlaying := v.channelPlaying[ch.PluginID()]
 	if ev.Playing != nil {
 		defer v.applyMediaPlaybackState(ch, *ev.Playing)
 	}
 	if ev.URL == "" {
+		return
+	}
+	if ev.Subframe || (strings.TrimSpace(ev.Title) == "" && strings.TrimSpace(ev.Subtitle) == "" && strings.TrimSpace(ev.OGImageURL) == "") {
 		return
 	}
 	if v.app != nil && v.app.IsChannelSecret(ch.PluginID()) {
@@ -550,7 +554,14 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 		as := ch.CoverAspect
 		aspPtr = &as
 	}
-	if v.app.History != nil {
+	chID := ch.PluginID()
+	if v.lastHistoryURL == nil {
+		v.lastHistoryURL = map[string]string{}
+	}
+	urlChanged := v.lastHistoryURL[chID] != item.CanonicalURL
+	startedPlaying := ev.Playing != nil && *ev.Playing && !wasPlaying
+	hasTitle := strings.TrimSpace(ev.Title) != ""
+	if v.app.History != nil && hasTitle && (startedPlaying || urlChanged) {
 		entryID := v.app.History.CanonicalID("channel", "", "", item.PluginID, item.ContentID)
 		_ = v.app.History.Record(coreabi.WatchHistoryEntry{
 			ID:               entryID,
@@ -563,6 +574,7 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 			CoverAspect:      aspPtr,
 			CoverProvenance:  item.ArtworkStrategy,
 		})
+		v.lastHistoryURL[chID] = item.CanonicalURL
 	}
 	art := ""
 	if artURL != nil {
@@ -571,7 +583,9 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 	if v.lastWebMeta == nil {
 		v.lastWebMeta = map[string]webMediaMeta{}
 	}
-	v.lastWebMeta[ch.PluginID()] = webMediaMeta{title: item.Title, subtitle: sub, artURL: art}
+	if hasTitle || v.lastWebMeta[chID].title == "" {
+		v.lastWebMeta[chID] = webMediaMeta{title: item.Title, subtitle: sub, artURL: art}
+	}
 }
 
 func (v *WebChannelView) applyMediaPlaybackState(ch *models.ChannelInfo, playing bool) {
@@ -592,6 +606,9 @@ func (v *WebChannelView) applyMediaPlaybackState(ch *models.ChannelInfo, playing
 	} else {
 		v.setChannelPlaying(chID, false)
 		if v.mw != nil {
+			if v.mw.lastTrayMutedWebChannelID == chID {
+				v.mw.lastTrayMutedWebChannelID = ""
+			}
 			v.mw.TransitionAudioSession(sourceStoppedEvent(src))
 		}
 	}

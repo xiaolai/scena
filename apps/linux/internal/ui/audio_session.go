@@ -319,6 +319,41 @@ func (mw *MainWindow) resolvedTransportOwner() (coreabi.NowPlayingOwner, string)
 	}
 }
 
+// resolvedTrayMuteOwner keeps tray mute/unmute targeted at a tray-muted playing WebChannel
+// so a second toggle unmutes Spotify instead of falling through to Cinema.
+func (mw *MainWindow) resolvedTrayMuteOwner() (coreabi.NowPlayingOwner, string) {
+	if mw == nil {
+		return coreabi.NowPlayingOwnerNone, ""
+	}
+	if resp, ok := mw.arbitrateNowPlaying(); ok {
+		if resp.Owner == coreabi.NowPlayingOwnerWebChannel {
+			if chID := derefString(resp.OwnerChannelID); chID != "" {
+				return resp.Owner, chID
+			}
+		} else if (resp.Owner == coreabi.NowPlayingOwnerCinema && mw.Cinema != nil && mw.Cinema.isPlaying) ||
+			(resp.Owner == coreabi.NowPlayingOwnerWall && mw.VideoWall != nil && mw.VideoWall.IsActivelyPlaying()) {
+			return resp.Owner, ""
+		}
+	}
+	if mw.WebChannel != nil && mw.lastTrayMutedWebChannelID != "" {
+		id := mw.lastTrayMutedWebChannelID
+		if mw.WebChannel.channelPlaying[id] && mw.WebChannel.isChannelMuted(id) {
+			return coreabi.NowPlayingOwnerWebChannel, id
+		}
+		mw.lastTrayMutedWebChannelID = ""
+	}
+	if mw.WebChannel != nil {
+		cinemaPlaying := mw.Cinema != nil && mw.Cinema.isPlaying
+		wallPlaying := mw.VideoWall != nil && mw.VideoWall.IsActivelyPlaying()
+		if !cinemaPlaying && !wallPlaying {
+			if id := mw.WebChannel.mutedPlayingChannelID(); id != "" {
+				return coreabi.NowPlayingOwnerWebChannel, id
+			}
+		}
+	}
+	return mw.resolvedTransportOwner()
+}
+
 // ActiveStagePlayPause routes MPRIS2 / SNI tray PlayPause to the arbitrated owner (or active stage).
 func (mw *MainWindow) ActiveStagePlayPause() {
 	if mw == nil {
@@ -389,6 +424,11 @@ func (mw *MainWindow) toggleWebChannelMuteByID(pluginID string) {
 		return
 	}
 	nextMuted := !mw.isChannelMuted(pluginID)
+	if nextMuted {
+		mw.lastTrayMutedWebChannelID = pluginID
+	} else if mw.lastTrayMutedWebChannelID == pluginID {
+		mw.lastTrayMutedWebChannelID = ""
+	}
 	if mw.App != nil && mw.App.Prefs != nil {
 		_ = mw.App.Prefs.Update(func(p *models.Preferences) {
 			p.MutedChannelIDs = slices.DeleteFunc(p.MutedChannelIDs, func(id string) bool { return id == pluginID })
@@ -401,7 +441,14 @@ func (mw *MainWindow) toggleWebChannelMuteByID(pluginID string) {
 		mw.WebChannel.muteChannelForSession(pluginID, nextMuted)
 	}
 	mw.TransitionAudioSession(userMuteToggledEvent(pluginID, nextMuted))
+	if !nextMuted && mw.WebChannel != nil && mw.WebChannel.channelPlaying[pluginID] &&
+		!(mw.hiddenMutedWeb && mw.WebChannel.activeChannelID == pluginID) {
+		mw.TransitionAudioSession(sourceStartedPlayingEvent(audioSessionSourceWebChannel(pluginID), true))
+	}
 	mw.syncMPRIS()
+	if mw.App != nil {
+		mw.App.SyncSNIPlayback()
+	}
 	mw.UpdateSidebarStatus()
 }
 

@@ -8,6 +8,7 @@
 #include <iomanip>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <unordered_set>
 #include <vector>
 
@@ -651,6 +652,8 @@ inline std::string resync_volume_js() {
           try {
             if (!el.paused && !el.ended && typeof el.volume === 'number' && el.volume > 0) {
               const v = el.volume;
+              const nudged = v > 0.002 ? Math.min(1, v - 0.001) : Math.min(1, v + 0.001);
+              el.volume = nudged;
               el.volume = v;
             }
           } catch (_) {}
@@ -720,6 +723,10 @@ public:
 
     bool any_playing() const { return !playing_frames_.empty(); }
 
+    std::vector<std::string> playing_frame_ids() const {
+        return std::vector<std::string>(playing_frames_.begin(), playing_frames_.end());
+    }
+
     void reset() { playing_frames_.clear(); }
 
 private:
@@ -764,6 +771,78 @@ inline std::string resume_media_js() {
     }
   } catch (_) {}
 })();)JS";
+}
+
+// Atomic main-frame PlayPause: resumes Scena-paused media/AudioContexts if present,
+// otherwise toggles the first video/audio element across document and open Shadow DOM roots.
+inline std::string toggle_play_pause_main_js() {
+    return R"JS((() => {
+  try {
+    const media = [];
+    const seen = new Set();
+    const walk = root => {
+      if (!root || seen.has(root)) return;
+      seen.add(root);
+      if (root.querySelectorAll) {
+        root.querySelectorAll('video,audio').forEach(el => media.push(el));
+        root.querySelectorAll('*').forEach(el => { if (el.shadowRoot) walk(el.shadowRoot); });
+      }
+    };
+    walk(document);
+    let resumed = false;
+    for (const el of media) {
+      if (el.dataset && el.dataset.scenaPaused === '1') {
+        resumed = true;
+        delete el.dataset.scenaPaused;
+        try { Promise.resolve(el.play()).catch(() => {}); } catch (_) {}
+      }
+    }
+    const list = window.__scenaAudioContexts;
+    if (Array.isArray(list)) {
+      for (const entry of list) {
+        const ctx = entry && typeof entry.deref === 'function' ? entry.deref() : entry;
+        if (!ctx || !ctx.__scenaSuspended) continue;
+        resumed = true;
+        delete ctx.__scenaSuspended;
+        try {
+          if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+            Promise.resolve(ctx.resume()).catch(() => {});
+          }
+        } catch (_) {}
+      }
+    }
+    if (!resumed && media.length > 0) {
+      const el = media[0];
+      try { if (el.paused) Promise.resolve(el.play()).catch(() => {}); else el.pause(); } catch (_) {}
+    }
+  } catch (_) {}
+})();)JS";
+}
+
+// Iterates all live frames whose string identifier is present in target_ids.
+template <typename FrameID, typename Browser, typename Fn>
+inline size_t for_each_frame_with_id(Browser* browser,
+                                     const std::vector<std::string>& target_ids,
+                                     Fn&& fn) {
+    if (!browser || target_ids.empty()) return 0;
+    std::unordered_set<std::string> wanted(target_ids.begin(), target_ids.end());
+    std::vector<FrameID> ids;
+    browser->GetFrameIdentifiers(ids);
+    size_t count = 0;
+    for (const auto& id : ids) {
+        std::string id_str;
+        if constexpr (std::is_same_v<FrameID, std::string>) {
+            id_str = id;
+        } else {
+            id_str = id.ToString();
+        }
+        if (wanted.find(id_str) == wanted.end()) continue;
+        if (auto f = browser->GetFrameByIdentifier(id)) {
+            ++count;
+            fn(f);
+        }
+    }
+    return count;
 }
 
 // Iterates all live frames (main + nested iframes), falling back to GetMainFrame() if identifiers are empty.

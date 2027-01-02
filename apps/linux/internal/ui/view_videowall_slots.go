@@ -266,6 +266,9 @@ func (v *VideoWallView) createFixedSlot(idx int) *wallSlot {
 func (v *VideoWallView) updateSlotChrome() {
 	for i := 0; i < len(v.pageTiles) && i < maxWallSlots; i++ {
 		s := v.slots[i]
+		if s == nil || s.titleLbl == nil {
+			continue
+		}
 		t := v.pageTiles[i]
 		s.titleLbl.SetText(t.Title)
 		s.card.RemoveCssClass("scena-wall-tile-clean")
@@ -492,6 +495,18 @@ func (v *VideoWallView) hasAudibleActiveTile() bool {
 		return false
 	}
 	return v.slots[idx].player != nil && !v.slots[idx].hasError
+}
+
+func (v *VideoWallView) hasPlayingSlot() bool {
+	if v == nil || !v.stageActive || v.wallPaused {
+		return false
+	}
+	for i := 0; i < maxWallSlots; i++ {
+		if v.slots[i] != nil && v.slots[i].player != nil && !v.slots[i].hasError {
+			return true
+		}
+	}
+	return false
 }
 
 func (v *VideoWallView) IsActivelyPlaying() bool {

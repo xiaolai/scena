@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -69,7 +68,9 @@ type WebChannelView struct {
 	fwdBtn           *gtk.Button
 	backgroundMuted  bool
 	backgroundPaused bool
+	channelHostMuted map[string]bool
 	channelPlaying   map[string]bool
+	lastHistoryURL   map[string]string
 	lastWebMeta      map[string]webMediaMeta
 	sendCmdFn        func(cefclient.Command) error
 	imCtx            *gtk.IMMulticontext
@@ -673,10 +674,10 @@ func (v *WebChannelView) isChannelMuted(channelID string) bool {
 	if v == nil || channelID == "" {
 		return false
 	}
-	if v.app != nil && v.app.Prefs != nil {
-		return slices.Contains(v.app.Prefs.Snapshot().MutedChannelIDs, channelID)
+	if v.isUserChannelMuted(channelID) || v.channelHostMuted[channelID] {
+		return true
 	}
-	return v.activeChannelID == channelID && v.backgroundMuted
+	return v.activeChannelID == channelID && (v.backgroundMuted || (v.mw != nil && v.mw.hiddenMutedWeb))
 }
 
 func (v *WebChannelView) setChannelPlaying(channelID string, playing bool) {
@@ -768,10 +769,11 @@ func (v *WebChannelView) muteChannelForSession(channelID string, muted bool) {
 	if v == nil || channelID == "" {
 		return
 	}
-	if v.activeChannelID == channelID {
-		v.backgroundMuted = muted
-	}
+	v.setChannelHostMuted(channelID, muted)
 	_ = v.sendCommand(cefclient.Command{Type: "mute", ChannelID: channelID, Muted: cefclient.BoolPtr(muted)})
+	if v.app != nil {
+		v.app.SyncSNIPlayback()
+	}
 }
 
 // PauseAllForRouteChange pauses every active/pooled CEF channel when an audio output sink is lost.
@@ -796,21 +798,24 @@ func (v *WebChannelView) ResyncWebAudio() {
 		return
 	}
 	for _, id := range v.knownPoolChannelIDs() {
-		muted := v.isChannelMuted(id)
+		muted := v.isUserChannelMuted(id)
 		if v.activeChannelID == id && v.mw != nil && v.mw.hiddenMutedWeb {
 			muted = true
 		}
-		if v.activeChannelID == id {
-			v.backgroundMuted = muted
-		}
+		v.setChannelHostMuted(id, muted)
 		_ = v.sendCommand(cefclient.Command{Type: "mute", ChannelID: id, Muted: cefclient.BoolPtr(muted)})
 	}
 }
 
 // SetBackgroundMuted updates browser mute state without forcing play() or pause().
 func (v *WebChannelView) SetBackgroundMuted(muted bool) {
+	v.setChannelHostMuted(v.activeChannelID, muted)
 	v.backgroundMuted = muted
 	_ = v.sendCommand(cefclient.Command{Type: "mute", ChannelID: v.activeChannelID, Muted: cefclient.BoolPtr(muted)})
+	v.syncMPRIS()
+	if v.app != nil {
+		v.app.SyncSNIPlayback()
+	}
 }
 
 // IsMediaActive reports whether any unmuted WebChannel is actively playing media for SNI/inhibit tracking.
@@ -822,6 +827,7 @@ func (v *WebChannelView) IsMediaActive() bool {
 // claiming MPRIS "Playing" until the browser emits an actual playback event.
 func (v *WebChannelView) SetBackgroundPaused(paused, muted bool) {
 	v.backgroundPaused = paused
+	v.setChannelHostMuted(v.activeChannelID, muted)
 	v.backgroundMuted = muted
 	_ = v.sendCommand(cefclient.Command{Type: "mute", ChannelID: v.activeChannelID, Muted: cefclient.BoolPtr(muted)})
 	if paused {

@@ -157,6 +157,13 @@ public:
                           const void* result,
                           size_t result_size);
     std::string BuildMediaIdentityJS() const;
+    std::vector<std::string> GetPlayingFrameIds(const std::string& channel_id, CefRefPtr<CefBrowser> browser) {
+        std::lock_guard<std::mutex> lock(mu_);
+        std::string ch = channel_id.empty() ? LookupChannelForBrowserLocked(browser) : channel_id;
+        auto it = slots_.find(ch);
+        if (it == slots_.end()) return {};
+        return it->second.playback_tracker.playing_frame_ids();
+    }
 
 private:
     struct CefBrowserEq {

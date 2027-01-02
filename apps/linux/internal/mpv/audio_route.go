@@ -166,7 +166,7 @@ func evaluateAudioRouteChangeMode(
 	}
 
 	sel := strings.TrimSpace(selectedDevice)
-	isExplicit := sel != "" && sel != "auto"
+	isExplicit := usingLibmpv && sel != "" && sel != "auto"
 
 	buildAndEval := func(r coreabi.AudioRouteChangeRequest) (*coreabi.AudioRouteChangeResponse, *coreabi.AudioRouteChangeRequest) {
 		if k == nil {
@@ -227,7 +227,13 @@ func evaluateAudioRouteChangeMode(
 		}
 		removedT := ClassifyAudioTransport(removed.Name, removed.Description)
 		newT := ClassifyAudioTransport(currResolved, findAudioDeviceDesc(currPhysical, currResolved))
-		if bestPrio > 0 && currResolved != "" {
+		currMaxExtPrio := 0
+		for i := range currPhysical {
+			if p := externalTransportPriority(ClassifyAudioTransport(currPhysical[i].Name, currPhysical[i].Description)); p > currMaxExtPrio {
+				currMaxExtPrio = p
+			}
+		}
+		if bestPrio > 0 && bestPrio > currMaxExtPrio && currResolved != "" {
 			r := coreabi.AudioRouteChangeRequest{
 				PrevDeviceUID:     strPtrOrNil(removed.Name),
 				PrevTransport:     removedT,
@@ -240,7 +246,7 @@ func evaluateAudioRouteChangeMode(
 			evalResp, evalReq := buildAndEval(r)
 			return removed.Name, currResolved, evalResp, evalReq, currResolved, currPhysical
 		}
-		if bestPrio > 0 {
+		if bestPrio > 0 && currResolved == "" {
 			r := coreabi.AudioRouteChangeRequest{
 				PrevDeviceUID:     strPtrOrNil(removed.Name),
 				PrevTransport:     removedT,

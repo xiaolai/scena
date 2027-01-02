@@ -4,7 +4,7 @@
   "abi_version": 1,
   "abi_sha256": "3764f8c0cd995303990293b8339bdfc7002dfe2754c37d9c00c34b48eb2f4804",
   "schema_sha256": "16726e318f1f565f431de1bb6dd9d09cc8f729d3f2f379dea145b6f9c6c4fb05",
-  "abi_surface_sha256": "a29fca05f2fab6af06ce3ea58a7a626fc4e609479d9745b483db272acd271c51",
+  "abi_surface_sha256": "021096b7ae7017db2b6360673980c9fd4608dfab832a2970c3e8de4a9aa66b20",
   "platforms": {
     "linux": {
       "target": "x86_64-unknown-linux-gnu",
@@ -37,7 +37,7 @@
     "windows": {
       "mode": "cabi-bytes",
       "target": "aarch64-pc-windows-msvc",
-      "artifact_sha256": "74d407eb16bbef0905308b325d661220bc6c01995e206af3a79ee236c4a07ac5",
+      "artifact_sha256": "50e8e0fea7f21af83e56ef09c3ec39644a1b487a6178913bad9729e89661fd93",
       "symbols": [
         "spina_kernel_abi_version",
         "spina_kernel_open",

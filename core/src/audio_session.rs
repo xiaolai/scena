@@ -377,6 +377,35 @@ pub struct TransitionResponse {
     pub commands: Vec<AudioSessionCommand>,
 }
 
+fn pause_other_playing_sources(
+    state: &mut AudioSessionState,
+    src: &str,
+    commands: &mut Vec<AudioSessionCommand>,
+) {
+    let others: Vec<String> = state
+        .playing_sources
+        .iter()
+        .filter(|s| s.as_str() != src)
+        .cloned()
+        .collect();
+    state.playing_sources.retain(|s| s.as_str() == src);
+    for other in others {
+        commands.push(AudioSessionCommand::PauseSource {
+            source: other.clone(),
+        });
+        if let Some(other_ch) = extract_web_channel_id(&other) {
+            let other_audio = state.is_audio_channel(other_ch, None);
+            let other_pip = state.is_pip_or_external(other_ch);
+            if !other_audio && !other_pip && !state.allow_background_video_audio {
+                commands.push(AudioSessionCommand::SuspendWebMedia {
+                    channel_id: other_ch.to_string(),
+                    suspended: true,
+                });
+            }
+        }
+    }
+}
+
 pub fn transition(req: &TransitionRequest) -> TransitionResponse {
     let mut state = req.state.clone().normalized();
     let mut commands = Vec::new();
@@ -428,28 +457,7 @@ pub fn transition(req: &TransitionRequest) -> TransitionResponse {
             };
             let audible = is_audible.unwrap_or(true);
             if state.auto_pause_audio_focus && audible {
-                let others: Vec<String> = state
-                    .playing_sources
-                    .iter()
-                    .filter(|s| s.as_str() != src)
-                    .cloned()
-                    .collect();
-                state.playing_sources.retain(|s| s.as_str() == src);
-                for other in others {
-                    commands.push(AudioSessionCommand::PauseSource {
-                        source: other.clone(),
-                    });
-                    if let Some(other_ch) = extract_web_channel_id(&other) {
-                        let other_audio = state.is_audio_channel(other_ch, None);
-                        let other_pip = state.is_pip_or_external(other_ch);
-                        if !other_audio && !other_pip && !state.allow_background_video_audio {
-                            commands.push(AudioSessionCommand::SuspendWebMedia {
-                                channel_id: other_ch.to_string(),
-                                suspended: true,
-                            });
-                        }
-                    }
-                }
+                pause_other_playing_sources(&mut state, src, &mut commands);
             }
             if !state.playing_sources.iter().any(|s| s == src) {
                 state.playing_sources.push(src.to_string());
@@ -490,6 +498,10 @@ pub fn transition(req: &TransitionRequest) -> TransitionResponse {
                 });
             } else {
                 state.muted_channel_ids.retain(|id| id != ch);
+                let src = format!("{WEB_CHANNEL_PREFIX}{ch}");
+                if state.auto_pause_audio_focus && state.playing_sources.iter().any(|s| s == &src) {
+                    pause_other_playing_sources(&mut state, &src, &mut commands);
+                }
                 commands.push(AudioSessionCommand::EnforceMute {
                     channel_id: ch.to_string(),
                     muted: false,
@@ -2035,6 +2047,77 @@ mod tests {
         assert_eq!(lib_empty.owner, NowPlayingOwner::None);
         assert_eq!(lib_empty.playback_state, NowPlayingPlaybackState::Stopped);
         assert!(lib_empty.should_clear_native_center);
+    }
+
+    #[test]
+    fn user_mute_toggled_unmute_enforces_exclusive_focus_when_playing() {
+        let focused = transition(&TransitionRequest {
+            state: AudioSessionState {
+                playing_sources: vec![
+                    "webChannel:spotify".into(),
+                    "webChannel:netflix".into(),
+                    "webChannel:youtube".into(),
+                ],
+                muted_channel_ids: vec!["youtube".into()],
+                audio_channel_ids: vec!["spotify".into()],
+                auto_pause_audio_focus: true,
+                allow_background_video_audio: false,
+                ..Default::default()
+            },
+            event: AudioSessionEvent::UserMuteToggled {
+                channel_id: "youtube".into(),
+                muted: false,
+            },
+        });
+        assert_eq!(focused.state.playing_sources, vec!["webChannel:youtube"]);
+        assert!(focused.state.muted_channel_ids.is_empty());
+        assert_eq!(
+            focused.commands,
+            vec![
+                AudioSessionCommand::PauseSource {
+                    source: "webChannel:spotify".into(),
+                },
+                AudioSessionCommand::PauseSource {
+                    source: "webChannel:netflix".into(),
+                },
+                AudioSessionCommand::SuspendWebMedia {
+                    channel_id: "netflix".into(),
+                    suspended: true,
+                },
+                AudioSessionCommand::EnforceMute {
+                    channel_id: "youtube".into(),
+                    muted: false,
+                },
+                AudioSessionCommand::EnsureNonZeroVolume {
+                    channel_id: "youtube".into(),
+                    fallback_volume: DEFAULT_FALLBACK_VOLUME,
+                },
+                AudioSessionCommand::ResyncVolume {
+                    channel_id: "youtube".into(),
+                },
+            ]
+        );
+
+        let unfocused = transition(&TransitionRequest {
+            state: AudioSessionState {
+                playing_sources: vec!["webChannel:spotify".into(), "webChannel:youtube".into()],
+                muted_channel_ids: vec!["youtube".into()],
+                auto_pause_audio_focus: false,
+                ..Default::default()
+            },
+            event: AudioSessionEvent::UserMuteToggled {
+                channel_id: "youtube".into(),
+                muted: false,
+            },
+        });
+        assert_eq!(
+            unfocused.state.playing_sources,
+            vec!["webChannel:spotify", "webChannel:youtube"]
+        );
+        assert!(unfocused
+            .commands
+            .iter()
+            .all(|c| !matches!(c, AudioSessionCommand::PauseSource { .. })));
     }
 
     // -- End-to-end dispatch.rs routing check --

@@ -7,6 +7,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
+#include <memory>
 
 namespace fs = std::filesystem;
 
@@ -380,6 +382,78 @@ int main() {
         CHECK(dup_pool.size() == 1 && dup_pool.active_channel_id() == "netflix" && dup_pool.active_handle() == 202);
     }
 
-    std::cout << "OK: scena_cef_helper_tests passed (21/21 CHECK groups, NDEBUG-safe)." << std::endl;
+    // 22. Unified Audio Session: all-frame iteration, Shadow DOM pause/resume, AudioContext tracking, playing flag.
+    {
+        struct FakeFrame {
+            std::string id;
+            std::string url;
+        };
+        struct FakeBrowser {
+            std::vector<std::string> ids;
+            std::map<std::string, std::shared_ptr<FakeFrame>> frames;
+            std::shared_ptr<FakeFrame> main;
+            void GetFrameIdentifiers(std::vector<std::string>& out) const { out = ids; }
+            std::shared_ptr<FakeFrame> GetFrameByIdentifier(const std::string& id) const {
+                auto it = frames.find(id);
+                return it == frames.end() ? nullptr : it->second;
+            }
+            std::shared_ptr<FakeFrame> GetMainFrame() const { return main; }
+        };
+
+        auto f_main = std::make_shared<FakeFrame>(FakeFrame{"main", "https://example.com/"});
+        auto f_sub1 = std::make_shared<FakeFrame>(FakeFrame{"sub-1", "https://player.example.com/embed"});
+        auto f_sub2 = std::make_shared<FakeFrame>(FakeFrame{"sub-2", "https://ads.example.com/frame"});
+        FakeBrowser b;
+        b.main = f_main;
+        b.ids = {"main", "sub-1", "missing", "sub-2"};
+        b.frames = {{"main", f_main}, {"sub-1", f_sub1}, {"sub-2", f_sub2}};
+
+        std::vector<std::string> visited;
+        size_t n = scena::policy::for_each_browser_frame<std::string>(&b, [&visited](const std::shared_ptr<FakeFrame>& f) {
+            visited.push_back(f->id);
+        });
+        CHECK(n == 3);
+        CHECK(visited.size() == 3 && visited[0] == "main" && visited[1] == "sub-1" && visited[2] == "sub-2");
+
+        // Empty identifier list falls back to GetMainFrame().
+        FakeBrowser fallback;
+        fallback.main = f_main;
+        std::vector<std::string> fb_visited;
+        size_t fb_n = scena::policy::for_each_browser_frame<std::string>(&fallback, [&fb_visited](const std::shared_ptr<FakeFrame>& f) {
+            fb_visited.push_back(f->id);
+        });
+        CHECK(fb_n == 1 && fb_visited.size() == 1 && fb_visited[0] == "main");
+
+        // Null browser is safe no-op.
+        CHECK(scena::policy::for_each_browser_frame<std::string>(static_cast<FakeBrowser*>(nullptr), [](const std::shared_ptr<FakeFrame>&) {}) == 0);
+
+        // Verify pause/resume/AudioContext tracker scripts cover Shadow DOM and Web Audio without mutating mute authority.
+        const std::string pause_js = scena::policy::pause_media_js();
+        CHECK(pause_js.find("shadowRoot") != std::string::npos);
+        CHECK(pause_js.find("video,audio") != std::string::npos);
+        CHECK(pause_js.find("scenaPaused") != std::string::npos);
+        CHECK(pause_js.find("__scenaAudioContexts") != std::string::npos);
+        CHECK(pause_js.find(".suspend()") != std::string::npos);
+        CHECK(pause_js.find(".muted") == std::string::npos);
+
+        const std::string resume_js = scena::policy::resume_media_js();
+        CHECK(resume_js.find("shadowRoot") != std::string::npos);
+        CHECK(resume_js.find("scenaPaused") != std::string::npos);
+        CHECK(resume_js.find("__scenaSuspended") != std::string::npos);
+        CHECK(resume_js.find(".resume()") != std::string::npos);
+
+        const std::string tracker_js = scena::policy::audio_context_tracker_js();
+        CHECK(tracker_js.find("AudioContext") != std::string::npos);
+        CHECK(tracker_js.find("webkitAudioContext") != std::string::npos);
+        CHECK(tracker_js.find("__scenaAudioContexts") != std::string::npos);
+        CHECK(tracker_js.find("WeakRef") != std::string::npos);
+
+        // Verify explicit playing bool extraction on media events.
+        bool is_playing = true;
+        CHECK(scena::ipc::has_json_bool(R"({"type":"media","url":"https://www.netflix.com/browse","playing":false})", "playing", is_playing) && !is_playing);
+        CHECK(scena::ipc::has_json_bool(R"({"type":"media","url":"https://open.spotify.com/","playing":true})", "playing", is_playing) && is_playing);
+    }
+
+    std::cout << "OK: scena_cef_helper_tests passed (22/22 CHECK groups, NDEBUG-safe)." << std::endl;
     return 0;
 }

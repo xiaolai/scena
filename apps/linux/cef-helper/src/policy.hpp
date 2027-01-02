@@ -509,4 +509,139 @@ private:
     std::vector<int> inflight_add_ids_;
 };
 
+// Patches AudioContext / webkitAudioContext once per frame so pause_media can suspend Web Audio.
+inline std::string audio_context_tracker_js() {
+    return R"JS((() => {
+  try {
+    if (window.__scenaAudioCtxPatched) return;
+    window.__scenaAudioCtxPatched = true;
+    const list = (window.__scenaAudioContexts = []);
+    const track = ctx => {
+      try {
+        if (list.length >= 64) list.shift();
+        list.push(typeof WeakRef === 'function' ? new WeakRef(ctx) : ctx);
+      } catch (_) {}
+    };
+    for (const key of ['AudioContext', 'webkitAudioContext']) {
+      const Orig = window[key];
+      if (typeof Orig !== 'function') continue;
+      const Wrapped = function(...args) {
+        const ctx = Reflect.construct(Orig, args, new.target || Wrapped);
+        track(ctx);
+        return ctx;
+      };
+      Wrapped.prototype = Orig.prototype;
+      Object.setPrototypeOf(Wrapped, Orig);
+      window[key] = Wrapped;
+    }
+  } catch (_) {}
+})();)JS";
+}
+
+// Traverses document + open Shadow DOM roots to pause media elements and suspend tracked AudioContexts.
+// Keeps browser-level SetAudioMuted authoritative without touching mute state.
+inline std::string pause_media_js() {
+    return R"JS((() => {
+  try {
+    const seen = new Set();
+    const walk = root => {
+      if (!root || seen.has(root)) return;
+      seen.add(root);
+      if (root.querySelectorAll) {
+        root.querySelectorAll('video,audio').forEach(el => {
+          try {
+            if (!el.paused) {
+              el.dataset.scenaPaused = '1';
+              el.pause();
+            }
+          } catch (_) {}
+        });
+        root.querySelectorAll('*').forEach(el => {
+          if (el.shadowRoot) walk(el.shadowRoot);
+        });
+      }
+    };
+    walk(document);
+    const list = window.__scenaAudioContexts;
+    if (Array.isArray(list)) {
+      const keep = [];
+      for (const entry of list) {
+        const ctx = entry && typeof entry.deref === 'function' ? entry.deref() : entry;
+        if (!ctx || ctx.state === 'closed') continue;
+        keep.push(entry);
+        try {
+          if (ctx.state === 'running' && typeof ctx.suspend === 'function') {
+            ctx.__scenaSuspended = true;
+            Promise.resolve(ctx.suspend()).catch(() => {});
+          }
+        } catch (_) {}
+      }
+      window.__scenaAudioContexts = keep;
+    }
+  } catch (_) {}
+})();)JS";
+}
+
+// Traverses document + open Shadow DOM roots to resume only Scena-paused media and suspended AudioContexts.
+inline std::string resume_media_js() {
+    return R"JS((() => {
+  try {
+    const seen = new Set();
+    const walk = root => {
+      if (!root || seen.has(root)) return;
+      seen.add(root);
+      if (root.querySelectorAll) {
+        root.querySelectorAll('video,audio').forEach(el => {
+          try {
+            if (el.dataset.scenaPaused === '1') {
+              delete el.dataset.scenaPaused;
+              Promise.resolve(el.play()).catch(() => {});
+            }
+          } catch (_) {}
+        });
+        root.querySelectorAll('*').forEach(el => {
+          if (el.shadowRoot) walk(el.shadowRoot);
+        });
+      }
+    };
+    walk(document);
+    const list = window.__scenaAudioContexts;
+    if (Array.isArray(list)) {
+      for (const entry of list) {
+        const ctx = entry && typeof entry.deref === 'function' ? entry.deref() : entry;
+        if (!ctx || !ctx.__scenaSuspended) continue;
+        delete ctx.__scenaSuspended;
+        try {
+          if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+            Promise.resolve(ctx.resume()).catch(() => {});
+          }
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+})();)JS";
+}
+
+// Iterates all live frames (main + nested iframes), falling back to GetMainFrame() if identifiers are empty.
+template <typename FrameID, typename Browser, typename Fn>
+inline size_t for_each_browser_frame(Browser* browser, Fn&& fn) {
+    if (!browser) return 0;
+    std::vector<FrameID> ids;
+    browser->GetFrameIdentifiers(ids);
+    size_t count = 0;
+    for (const auto& id : ids) {
+        if (auto f = browser->GetFrameByIdentifier(id)) {
+            ++count;
+            fn(f);
+        }
+    }
+    if (count == 0) {
+        if (auto f = browser->GetMainFrame()) {
+            ++count;
+            fn(f);
+        }
+    }
+    return count;
+}
+
 }  // namespace scena::policy

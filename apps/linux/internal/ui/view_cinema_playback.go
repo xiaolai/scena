@@ -107,6 +107,10 @@ func (v *CinemaView) OpenMediaWithMeta(uriOrPath, title, subtitle, subtitlePath,
 		}
 		v.stageStack.SetVisibleChildName("empty")
 		v.mw.ShowToast(state.Tr("cinema.loadFailed", "Failed to load media: ") + loadErr.Error())
+		if v.mw != nil {
+			v.mw.TransitionAudioSession(sourceStoppedEvent("cinema"))
+			v.mw.syncMPRIS()
+		}
 		v.app.SyncSNIPlayback()
 		v.syncMiniPlayer()
 		if v.mw != nil {
@@ -153,6 +157,9 @@ func (v *CinemaView) OpenMediaWithMeta(uriOrPath, title, subtitle, subtitlePath,
 
 	v.recordInitialHistory(seekSec)
 	v.renderOnce(true)
+	if v.mw != nil {
+		v.mw.TransitionAudioSession(sourceStartedPlayingEvent("cinema", true))
+	}
 	v.publishMPRIS("Playing", seekSec, 0)
 	v.app.SNI.SetStatusText(state.Tr("status.playing", "Playing") + " · " + title)
 	v.app.SyncSNIPlayback()
@@ -161,8 +168,20 @@ func (v *CinemaView) OpenMediaWithMeta(uriOrPath, title, subtitle, subtitlePath,
 	}
 }
 
-func (v *CinemaView) publishMPRIS(status string, posSec, durSec float64) {
-	if v.app.MPRIS == nil {
+func (v *CinemaView) emitCinemaMPRIS(status string) {
+	if v == nil || v.app == nil || v.app.MPRIS == nil {
+		return
+	}
+	var posSec, durSec float64
+	if v.player != nil && v.activeURI != "" {
+		snap := v.player.Snapshot()
+		posSec, durSec = snap.Position, snap.Duration
+	}
+	v.emitCinemaMPRISWithPos(status, posSec, durSec)
+}
+
+func (v *CinemaView) emitCinemaMPRISWithPos(status string, posSec, durSec float64) {
+	if v == nil || v.app == nil || v.app.MPRIS == nil {
 		return
 	}
 	artURL := ""
@@ -178,6 +197,14 @@ func (v *CinemaView) publishMPRIS(status string, posSec, durSec float64) {
 		artist = "Scena Cinema"
 	}
 	v.app.MPRIS.UpdateStateWithArt(status, v.activeTitle, artist, artURL, posSec, durSec, v.volScale.GetValue()/100.0)
+}
+
+func (v *CinemaView) publishMPRIS(status string, posSec, durSec float64) {
+	if v.mw != nil {
+		v.mw.syncMPRIS()
+		return
+	}
+	v.emitCinemaMPRISWithPos(status, posSec, durSec)
 }
 
 func canonicalLocalPath(raw string) (localPath string, isLocal bool) {
@@ -370,6 +397,9 @@ func (v *CinemaView) SetPaused(paused bool) {
 		if v.audioStage != nil {
 			v.audioStage.SetPlaying(false)
 		}
+		if v.mw != nil {
+			v.mw.TransitionAudioSession(sourceStoppedEvent("cinema"))
+		}
 		v.publishMPRIS("Paused", snap.Position, snap.Duration)
 		v.app.SNI.SetStatusText(state.Tr("status.paused", "Paused") + " · " + v.activeTitle)
 		v.app.SyncSNIPlayback()
@@ -377,6 +407,9 @@ func (v *CinemaView) SetPaused(paused bool) {
 		v.playBtn.SetIconName("media-playback-pause-symbolic")
 		if v.audioStage != nil {
 			v.audioStage.SetPlaying(true)
+		}
+		if v.mw != nil {
+			v.mw.TransitionAudioSession(sourceStartedPlayingEvent("cinema", true))
 		}
 		v.publishMPRIS("Playing", snap.Position, snap.Duration)
 		v.app.SNI.SetStatusText(state.Tr("status.playing", "Playing") + " · " + v.activeTitle)
@@ -461,6 +494,9 @@ func (v *CinemaView) Stop() {
 	v.sub2Label.SetVisible(false)
 	v.stageStack.SetVisibleChildName("empty")
 	v.wakeHUD()
+	if v.mw != nil {
+		v.mw.TransitionAudioSession(sourceStoppedEvent("cinema"))
+	}
 	v.publishMPRIS("Stopped", 0, 0)
 	v.app.SNI.SetStatusText(state.Tr("app.tagline", "Media Theater"))
 	v.app.SyncSNIPlayback()
@@ -571,20 +607,16 @@ func (v *CinemaView) tick() {
 		v.mw.ShowToast(state.Tr("sleepTimer.triggered", "Sleep timer paused playback."))
 		return
 	}
-	if ev := v.player.PollEvents(); ev.AudioDeviceLost != "" {
-		v.isPlaying = false
-		v.playBtn.SetIconName("media-playback-start-symbolic")
-		if v.audioStage != nil {
-			v.audioStage.SetPlaying(false)
+	ev := v.player.PollEvents()
+	if ev.RouteChange != nil || ev.AudioDeviceLost != "" {
+		if v.mw != nil {
+			v.mw.HandleAudioRouteChange(ev, v.player)
 		}
-		snapLost := v.player.Snapshot()
-		v.publishMPRIS("Paused", snapLost.Position, snapLost.Duration)
-		v.app.SNI.SetStatusText(state.Tr("status.paused", "Paused") + " · " + v.activeTitle)
-		v.app.SyncSNIPlayback()
-		v.syncMiniPlayer()
-		v.mw.ShowToast(state.Tr("audio.deviceRemovedToast", "Audio device disconnected") + " · " + state.Tr("status.paused", "Paused"))
-		return
-	} else if ev.ErrorMsg != "" {
+		if ev.AudioDeviceLost != "" {
+			return
+		}
+	}
+	if ev.ErrorMsg != "" {
 		v.isPlaying = false
 		v.activeURI = ""
 		v.activeTitle = ""
@@ -595,6 +627,9 @@ func (v *CinemaView) tick() {
 		v.playBtn.SetIconName("media-playback-start-symbolic")
 		v.stageStack.SetVisibleChildName("empty")
 		v.mw.ShowToast(state.Tr("cinema.playbackFailed", "Playback failed: ") + ev.ErrorMsg)
+		if v.mw != nil {
+			v.mw.TransitionAudioSession(sourceStoppedEvent("cinema"))
+		}
 		v.publishMPRIS("Stopped", 0, 0)
 		v.app.SyncSNIPlayback()
 		v.syncMiniPlayer()
@@ -672,6 +707,9 @@ func (v *CinemaView) tick() {
 			v.audioStage.SetPlaying(false)
 		}
 		snap := v.player.Snapshot()
+		if v.mw != nil {
+			v.mw.TransitionAudioSession(sourceStoppedEvent("cinema"))
+		}
 		v.publishMPRIS("Stopped", snap.Duration, snap.Duration)
 		v.app.SNI.SetStatusText(state.Tr("app.tagline", "Media Theater"))
 		v.app.SyncSNIPlayback()

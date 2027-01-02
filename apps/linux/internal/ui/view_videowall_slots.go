@@ -315,7 +315,16 @@ func (v *VideoWallView) renderAllSlots() {
 		if s.player == nil {
 			continue
 		}
-		if ev := s.player.PollEvents(); ev.ErrorMsg != "" {
+		ev := s.player.PollEvents()
+		if ev.RouteChange != nil || ev.AudioDeviceLost != "" {
+			if v.mw != nil {
+				v.mw.HandleAudioRouteChange(ev, s.player)
+			}
+			if ev.AudioDeviceLost != "" {
+				continue
+			}
+		}
+		if ev.ErrorMsg != "" {
 			if !s.hasError {
 				s.hasError = true
 				v.syncSNIPlayback()

@@ -580,6 +580,17 @@ func isUnsupportedWebTile(source string) bool {
 	return strings.HasPrefix(low, "web:") || strings.HasPrefix(low, "webchannel:")
 }
 
+func (v *VideoWallView) ReloadAudioOutputs(skip *mpv.Player) {
+	if v == nil {
+		return
+	}
+	for i := 0; i < maxWallSlots; i++ {
+		if s := v.slots[i]; s != nil && s.player != nil && s.player != skip {
+			s.player.ReloadAudioOutput()
+		}
+	}
+}
+
 func (v *VideoWallView) SetStageActive(active bool) {
 	v.stageActive = active
 	for i := 0; i < maxWallSlots; i++ {
@@ -595,6 +606,9 @@ func (v *VideoWallView) SetStageActive(active bool) {
 			isAudioOn := i < len(v.pageTiles) && v.pageTiles[i].IsAudioOn
 			p.SetMute(!isAudioOn)
 		}
+	}
+	if !active && v.mw != nil {
+		v.mw.TransitionAudioSession(sourceStoppedEvent("wall"))
 	}
 	v.syncSNIPlayback()
 }
@@ -627,10 +641,13 @@ func (v *VideoWallView) SetPaused(paused bool) {
 		v.tiles[i].IsAudioOn = (!paused && v.stageActive && v.tiles[i].ID == v.activeTileID)
 	}
 	v.updateSlotChrome()
-	if paused {
-		v.app.MPRIS.UpdateState("Paused", activeTitle, "Scena Wall", 0, 0, 1.0)
-	} else {
-		v.app.MPRIS.UpdateState("Playing", activeTitle, "Scena Wall", 0, 0, 1.0)
+	if v.mw != nil {
+		if paused || !v.stageActive || activeTitle == "" {
+			v.mw.TransitionAudioSession(sourceStoppedEvent("wall"))
+		} else {
+			v.mw.TransitionAudioSession(sourceStartedPlayingEvent("wall", true))
+		}
+		v.mw.syncMPRIS()
 	}
 	v.syncSNIPlayback()
 	if v.mw != nil {
@@ -654,7 +671,9 @@ func (v *VideoWallView) TogglePlayPause() {
 
 func (v *VideoWallView) Stop() {
 	v.SetPaused(true)
-	v.app.MPRIS.UpdateState("Stopped", "", "", 0, 0, 1.0)
+	if v.mw != nil {
+		v.mw.syncMPRIS()
+	}
 	v.app.SyncSNIPlayback()
 }
 
@@ -712,6 +731,8 @@ func (v *VideoWallView) MuteAll() {
 	}
 	v.updateSlotChrome()
 	if v.mw != nil {
+		v.mw.TransitionAudioSession(sourceStoppedEvent("wall"))
+		v.mw.syncMPRIS()
 		v.mw.UpdateSidebarStatus()
 	}
 }
@@ -764,8 +785,9 @@ func (v *VideoWallView) SelectAudioTile(id string) {
 	nextIdx := v.pageSlotIndexForTileID(id)
 	// Mute & reset any unfinished prior fade participants (e.g. A->B->C within 400ms).
 	v.abortAbandonedFade(prevIdx, nextIdx)
-	v.mw.Cinema.PauseForOtherStage()
-	v.mw.WebChannel.SetBackgroundPaused(true, true)
+	if v.mw != nil {
+		v.mw.TransitionAudioSession(sourceStartedPlayingEvent("wall", true))
+	}
 	v.wallPaused = false
 	v.activeTileID = id
 	v.lastActiveTileID = id
@@ -803,8 +825,8 @@ func (v *VideoWallView) SelectAudioTile(id string) {
 		v.attachActiveToHeroWindow()
 	}
 	v.updateSlotChrome()
-	if nextIdx >= 0 {
-		v.app.MPRIS.UpdateState("Playing", v.pageTiles[nextIdx].Title, "Scena Wall", 0, 0, 1.0)
+	if v.mw != nil {
+		v.mw.syncMPRIS()
 	}
 	v.syncSNIPlayback()
 	if v.mw != nil {

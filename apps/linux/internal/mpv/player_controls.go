@@ -541,19 +541,43 @@ func (g *videoTrackRecoveryGuard) recordAttempt() {
 	g.attempts++
 }
 
-// AudioOutputDeviceDisconnected reports whether an explicitly chosen (non-"auto") audio device vanished
-// from libmpv's reported device list while media is actively playing.
-func AudioOutputDeviceDisconnected(selectedDevice string, available []AudioDevice, isLoaded, isPaused bool) bool {
-	sel := strings.TrimSpace(selectedDevice)
-	if sel == "" || sel == "auto" || !isLoaded || isPaused || len(available) == 0 {
-		return false
+// ClassifyAudioTransport infers the hardware transport bucket for a Linux PipeWire/Pulse/ALSA audio device.
+func ClassifyAudioTransport(name, description string) coreabi.AudioTransport {
+	s := strings.ToLower(strings.TrimSpace(name + " " + description))
+	switch {
+	case s == "":
+		return coreabi.AudioTransportUnknown
+	case strings.Contains(s, "bluez"),
+		strings.Contains(s, "bluetooth"),
+		strings.Contains(s, "a2dp"),
+		strings.Contains(s, "airpods"),
+		strings.Contains(s, "hfp"):
+		return coreabi.AudioTransportBluetooth
+	case strings.Contains(s, "hdmi"),
+		strings.Contains(s, "displayport"),
+		strings.Contains(s, "display audio"),
+		strings.Contains(s, "-dp-"):
+		return coreabi.AudioTransportDisplay
+	case strings.Contains(s, "usb"):
+		return coreabi.AudioTransportUSB
+	case strings.Contains(s, "null"),
+		strings.Contains(s, "virtual"),
+		strings.Contains(s, "dummy"),
+		strings.Contains(s, "loopback"),
+		strings.Contains(s, "easyeffects"):
+		return coreabi.AudioTransportVirtual
+	case strings.Contains(s, "builtin"),
+		strings.Contains(s, "built-in"),
+		strings.Contains(s, "internal"),
+		strings.Contains(s, "analog-stereo"),
+		strings.Contains(s, "speaker"),
+		strings.Contains(s, "pci-"),
+		strings.Contains(s, "pch"),
+		strings.Contains(s, "alc"):
+		return coreabi.AudioTransportBuiltIn
+	default:
+		return coreabi.AudioTransportUnknown
 	}
-	for _, d := range available {
-		if d.Name == sel {
-			return false
-		}
-	}
-	return true
 }
 
 func nonAutoAudioDevices(devs []AudioDevice) []AudioDevice {
@@ -577,40 +601,153 @@ func containsAudioDevice(devs []AudioDevice, name string) bool {
 	return false
 }
 
-// evaluateAutoAudioDeviceDisconnect snapshots the resolved output device and physical device list
-// when selectedAudioDevice is "" or "auto", reporting disconnect when the previously resolved
-// device disappears or a physical device drops out of audio-device-list while playing.
-func evaluateAutoAudioDeviceDisconnect(
+func findAudioDeviceDesc(devs []AudioDevice, name string) string {
+	for _, d := range devs {
+		if d.Name == name {
+			return d.Description
+		}
+	}
+	return ""
+}
+
+func strPtrOrNil(s string) *string {
+	t := strings.TrimSpace(s)
+	if t == "" {
+		return nil
+	}
+	return &t
+}
+
+// evaluateAudioRouteChange detects PipeWire/Pulse/libmpv sink removals and default-output switches
+// and delegates all auto-pause, override-clearing, ao-reload, and WebAudio resync decisions to Rust
+// audio_session.evaluate_route_change.
+func evaluateAudioRouteChange(
+	k *coreabi.Kernel,
+	selectedDevice string,
 	prevResolved string,
 	prevNonAuto []AudioDevice,
 	currentAudioDevice string,
 	available []AudioDevice,
 	isLoaded, isPaused bool,
-) (lostDevice string, disconnected bool, nextResolved string, nextNonAuto []AudioDevice) {
+) (lostDevice, newDevice string, resp *coreabi.AudioRouteChangeResponse, req *coreabi.AudioRouteChangeRequest, nextResolved string, nextNonAuto []AudioDevice) {
 	if len(available) == 0 {
-		return "", false, prevResolved, prevNonAuto
+		return "", "", nil, nil, prevResolved, prevNonAuto
 	}
 	currNonAuto := nonAutoAudioDevices(available)
-	active := strings.TrimSpace(currentAudioDevice)
-	if active == "auto" {
-		active = ""
+	currResolved := strings.TrimSpace(currentAudioDevice)
+	if currResolved == "auto" {
+		currResolved = ""
 	}
-	if active == "" && len(currNonAuto) > 0 {
-		active = currNonAuto[0].Name
+	if currResolved == "" && len(currNonAuto) > 0 {
+		currResolved = currNonAuto[0].Name
 	}
-	if isLoaded && !isPaused {
-		if prevResolved != "" && prevResolved != "auto" && !containsAudioDevice(available, prevResolved) {
-			return prevResolved, true, active, currNonAuto
+
+	sel := strings.TrimSpace(selectedDevice)
+	isExplicit := sel != "" && sel != "auto"
+	isPlaying := isLoaded && !isPaused
+
+	buildAndEval := func(r coreabi.AudioRouteChangeRequest) (*coreabi.AudioRouteChangeResponse, *coreabi.AudioRouteChangeRequest) {
+		if k == nil {
+			return nil, &r
 		}
-		if len(prevNonAuto) > 0 && len(currNonAuto) < len(prevNonAuto) {
-			for _, old := range prevNonAuto {
-				if !containsAudioDevice(currNonAuto, old.Name) {
-					return old.Name, true, active, currNonAuto
-				}
+		out, err := k.EvaluateAudioRouteChange(r)
+		if err != nil {
+			return nil, &r
+		}
+		return &out, &r
+	}
+
+	if isExplicit {
+		if !containsAudioDevice(available, sel) {
+			prevT := ClassifyAudioTransport(sel, findAudioDeviceDesc(prevNonAuto, sel))
+			newT := ClassifyAudioTransport(currResolved, findAudioDeviceDesc(currNonAuto, currResolved))
+			r := coreabi.AudioRouteChangeRequest{
+				PrevDeviceUID:     strPtrOrNil(sel),
+				PrevTransport:     prevT,
+				NewDeviceUID:      strPtrOrNil(currResolved),
+				NewTransport:      newT,
+				SelectedDeviceUID: strPtrOrNil(sel),
+				AffectedDeviceUID: strPtrOrNil(sel),
+				EventKind:         coreabi.AudioRouteEventDeviceRemoved,
+				IsAnyMediaPlaying: isPlaying,
+				UsingLibmpv:       true,
 			}
+			evalResp, evalReq := buildAndEval(r)
+			return sel, currResolved, evalResp, evalReq, currResolved, currNonAuto
+		}
+		return "", currResolved, nil, nil, currResolved, currNonAuto
+	}
+
+	if prevResolved == "" {
+		return "", currResolved, nil, nil, currResolved, currNonAuto
+	}
+
+	prevLost := !containsAudioDevice(currNonAuto, prevResolved)
+	prevT := ClassifyAudioTransport(prevResolved, findAudioDeviceDesc(prevNonAuto, prevResolved))
+	newT := ClassifyAudioTransport(currResolved, findAudioDeviceDesc(currNonAuto, currResolved))
+	removedOther := ""
+	for _, old := range prevNonAuto {
+		if old.Name != prevResolved && !containsAudioDevice(currNonAuto, old.Name) {
+			removedOther = old.Name
+			break
 		}
 	}
-	return "", false, active, currNonAuto
+
+	if prevLost {
+		isSwitchPause := currResolved != "" && currResolved != prevResolved &&
+			((prevT == coreabi.AudioTransportBluetooth && newT != coreabi.AudioTransportBluetooth) ||
+				((prevT == coreabi.AudioTransportUSB || prevT == coreabi.AudioTransportDisplay) && newT == coreabi.AudioTransportBuiltIn))
+		evKind := coreabi.AudioRouteEventDeviceRemoved
+		var affected *string
+		if isSwitchPause {
+			evKind = coreabi.AudioRouteEventDefaultChanged
+		} else {
+			affected = strPtrOrNil(prevResolved)
+		}
+		r := coreabi.AudioRouteChangeRequest{
+			PrevDeviceUID:     strPtrOrNil(prevResolved),
+			PrevTransport:     prevT,
+			NewDeviceUID:      strPtrOrNil(currResolved),
+			NewTransport:      newT,
+			AffectedDeviceUID: affected,
+			EventKind:         evKind,
+			IsAnyMediaPlaying: isPlaying,
+			UsingLibmpv:       true,
+		}
+		evalResp, evalReq := buildAndEval(r)
+		return prevResolved, currResolved, evalResp, evalReq, currResolved, currNonAuto
+	}
+
+	if currResolved != "" && currResolved != prevResolved {
+		r := coreabi.AudioRouteChangeRequest{
+			PrevDeviceUID:     strPtrOrNil(prevResolved),
+			PrevTransport:     prevT,
+			NewDeviceUID:      strPtrOrNil(currResolved),
+			NewTransport:      newT,
+			EventKind:         coreabi.AudioRouteEventDefaultChanged,
+			IsAnyMediaPlaying: isPlaying,
+			UsingLibmpv:       true,
+		}
+		evalResp, evalReq := buildAndEval(r)
+		return prevResolved, currResolved, evalResp, evalReq, currResolved, currNonAuto
+	}
+
+	if removedOther != "" {
+		r := coreabi.AudioRouteChangeRequest{
+			PrevDeviceUID:     strPtrOrNil(prevResolved),
+			PrevTransport:     prevT,
+			NewDeviceUID:      strPtrOrNil(currResolved),
+			NewTransport:      newT,
+			AffectedDeviceUID: strPtrOrNil(removedOther),
+			EventKind:         coreabi.AudioRouteEventDeviceRemoved,
+			IsAnyMediaPlaying: isPlaying,
+			UsingLibmpv:       true,
+		}
+		evalResp, evalReq := buildAndEval(r)
+		return "", currResolved, evalResp, evalReq, currResolved, currNonAuto
+	}
+
+	return "", currResolved, nil, nil, currResolved, currNonAuto
 }
 
 func (p *Player) AudioDevices() []AudioDevice {
@@ -655,6 +792,16 @@ func (p *Player) SetAudioDevice(name string) {
 	p.lastAudioDevices = nil
 	p.lastAudioDevCheck = time.Time{}
 	p.setStringLocked("audio-device", name)
+}
+
+// ReloadAudioOutput asks libmpv to reopen the active audio output sink after a route or daemon change.
+func (p *Player) ReloadAudioOutput() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed || p.ctx == 0 {
+		return
+	}
+	_ = p.fn.execCommand(p.ctx, "ao-reload")
 }
 
 func (p *Player) Chapters() []Chapter {

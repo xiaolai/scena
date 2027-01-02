@@ -39,8 +39,7 @@ func (v *WebChannelView) OpenChannel(ch models.ChannelInfo, overrideURL string) 
 		v.touchPoolSession(prevChannelID, prevAudioAlive, prevPinned)
 	}
 	isPinned := v.app.ChannelsState != nil && slices.Contains(v.app.ChannelsState.Snapshot().PinnedIDs, ch.PluginID())
-	nextAllowBg := ShouldAllowBackgroundPlayback(&ch, allowBgVideo)
-	evicted := v.touchPoolSession(ch.PluginID(), nextAllowBg || (!v.backgroundMuted && !v.backgroundPaused), isPinned)
+	evicted := v.touchPoolSession(ch.PluginID(), v.channelPlaying[ch.PluginID()] && !v.isChannelMuted(ch.PluginID()), isPinned)
 	// Reset stale blocked/cross-plugin state on every channel navigation.
 	v.pendingBlockHst = ""
 	v.pendingBlockURL = ""
@@ -127,10 +126,17 @@ func (v *WebChannelView) OpenChannel(ch models.ChannelInfo, overrideURL string) 
 	}
 	if reuseMode == "switch" {
 		v.closeEvictedPoolChannels(evicted)
-		// Preserve background audio channels (and video channels when allowBackgroundVideoAudio is true).
-		if prevChannelID != "" && prevChannelID != ch.PluginID() && !prevAllowBg {
-			_ = v.client.Send(cefclient.Command{Type: "pause_media", ChannelID: prevChannelID})
-			_ = v.client.Send(cefclient.Command{Type: "mute", ChannelID: prevChannelID, Muted: cefclient.BoolPtr(true)})
+		if prevChannelID != "" && prevChannelID != ch.PluginID() {
+			if v.mw != nil {
+				v.mw.ensureAudioSessionState()
+				if derefString(v.mw.audioSession.ActiveSource) == audioSessionSourceWebChannel(prevChannelID) {
+					prevAudio := v.mw.recordChannelAudioClassification(prevChannel)
+					v.mw.TransitionAudioSession(channelDeactivatedEvent(prevChannelID, prevAudio))
+				}
+			} else if !prevAllowBg {
+				v.pauseChannelForSession(prevChannelID)
+				v.muteChannelForSession(prevChannelID, true)
+			}
 		}
 	}
 
@@ -202,12 +208,31 @@ func (v *WebChannelView) OpenChannel(ch models.ChannelInfo, overrideURL string) 
 		v.contentStack.SetVisibleChildName("fallback")
 		return
 	}
-	// Explicitly sync unmuted state on return (fixes P0-2 permanent mute!).
-	v.backgroundPaused = false
-	_ = v.client.Send(cefclient.Command{Type: "mute", ChannelID: ch.PluginID(), Muted: cefclient.BoolPtr(v.backgroundMuted)})
+	// Do NOT report MPRIS "Playing" until an actual media playback event arrives from CEF.
+	v.syncOpenChannelAudioState(&ch, reuseMode, explicitNav)
 	v.contentStack.SetVisibleChildName("osr")
-	v.publishMPRIS("Playing", ch.Name(), "Scena WebChannel", "")
+	v.syncMPRIS()
 	v.app.SyncSNIPlayback()
+}
+
+func (v *WebChannelView) syncOpenChannelAudioState(ch *models.ChannelInfo, reuseMode string, explicitNav bool) {
+	if v == nil || ch == nil {
+		return
+	}
+	if reuseMode == "open" {
+		v.clearAllChannelPlaying()
+	} else if explicitNav {
+		v.setChannelPlaying(ch.PluginID(), false)
+	}
+	v.backgroundPaused = false
+	if v.mw != nil {
+		nextAudio := v.mw.recordChannelAudioClassification(ch)
+		v.mw.ensureAudioSessionState()
+		if derefString(v.mw.audioSession.ActiveSource) != audioSessionSourceWebChannel(ch.PluginID()) {
+			v.mw.TransitionAudioSession(channelActivatedEvent(ch.PluginID(), nextAudio))
+		}
+	}
+	_ = v.sendCommand(cefclient.Command{Type: "mute", ChannelID: ch.PluginID(), Muted: cefclient.BoolPtr(v.backgroundMuted)})
 }
 
 // cefReuseAction decides whether an existing CEF helper can navigate directly, switch channels
@@ -399,10 +424,16 @@ func (v *WebChannelView) drainPendingOnUI() {
 			v.client = nil
 			v.activeChannelID = ""
 			v.backgroundPaused = true
+			stopped := v.clearAllChannelPlaying()
+			if v.mw != nil {
+				for _, id := range stopped {
+					v.mw.TransitionAudioSession(sourceStoppedEvent(audioSessionSourceWebChannel(id)))
+				}
+			}
 			v.backBtn.SetSensitive(false)
 			v.fwdBtn.SetSensitive(false)
 			v.popupCloseBtn.SetVisible(false)
-			v.publishMPRIS("Stopped", "", "", "")
+			v.syncMPRIS()
 			v.app.SyncSNIPlayback()
 			detail := ev.ErrorText
 			if detail == "" {
@@ -459,7 +490,6 @@ func (v *WebChannelView) handleMediaIdentityEvent(ev cefclient.Event) {
 
 func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 	ch := v.activeChannel
-	isBackground := false
 	if ev.ChannelID != "" && (ch == nil || ch.PluginID() != ev.ChannelID) {
 		if v.app == nil || v.app.Catalog == nil {
 			return
@@ -469,12 +499,20 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 			return
 		}
 		ch = found
-		isBackground = true
 	}
-	if ch == nil || v.app.Kernel == nil || ev.URL == "" {
+	if ch == nil || ev.URL == "" {
 		return
 	}
-	if v.app.IsChannelSecret(ch.PluginID()) {
+	if v.app != nil && v.app.IsChannelSecret(ch.PluginID()) {
+		if ev.Playing != nil {
+			v.applyMediaPlaybackState(ch, *ev.Playing)
+		}
+		return
+	}
+	if v.app == nil || v.app.Kernel == nil {
+		if ev.Playing != nil {
+			v.applyMediaPlaybackState(ch, *ev.Playing)
+		}
 		return
 	}
 	item, err := v.app.Kernel.ParseWatchURL(ev.URL, ev.Title, ev.OGImageURL, ch.Descriptor, ev.Subtitle, ev.ArtworkStrat)
@@ -519,40 +557,115 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 		CoverAspect:      aspPtr,
 		CoverProvenance:  item.ArtworkStrategy,
 	})
-	if isBackground {
-		return
-	}
 	art := ""
 	if artURL != nil {
 		art = *artURL
 	}
-	status := "Playing"
-	if v.backgroundPaused {
-		status = "Paused"
+	if v.lastWebMeta == nil {
+		v.lastWebMeta = map[string]webMediaMeta{}
 	}
-	v.publishMPRIS(status, item.Title, sub, art)
+	v.lastWebMeta[ch.PluginID()] = webMediaMeta{title: item.Title, subtitle: sub, artURL: art}
+	if ev.Playing != nil {
+		v.applyMediaPlaybackState(ch, *ev.Playing)
+	}
 }
 
-func (v *WebChannelView) publishMPRIS(status, title, subtitle, artURL string) {
+func (v *WebChannelView) applyMediaPlaybackState(ch *models.ChannelInfo, playing bool) {
+	if v == nil || ch == nil {
+		return
+	}
+	chID := ch.PluginID()
+	src := audioSessionSourceWebChannel(chID)
+	if playing {
+		v.setChannelPlaying(chID, true)
+		if v.activeChannelID == chID {
+			v.backgroundPaused = false
+		}
+		if v.mw != nil {
+			v.mw.recordChannelAudioClassification(ch)
+			v.mw.TransitionAudioSession(sourceStartedPlayingEvent(src, !v.isChannelMuted(chID)))
+		}
+	} else {
+		v.setChannelPlaying(chID, false)
+		if v.mw != nil {
+			v.mw.TransitionAudioSession(sourceStoppedEvent(src))
+		}
+	}
+	v.syncMPRIS()
+	if v.app != nil {
+		v.app.SyncSNIPlayback()
+	}
+}
+
+func (v *WebChannelView) syncMPRIS() {
+	if v == nil {
+		return
+	}
+	if v.mw != nil {
+		v.mw.syncMPRIS()
+		return
+	}
+	if v.app == nil || v.app.MPRIS == nil {
+		return
+	}
+	k := v.app.Kernel
+	if k == nil {
+		k = coreabi.Shared()
+	}
+	if k == nil {
+		return
+	}
+	playingID := v.audiblePlayingChannelID()
+	var activePtr *string
+	if playingID != "" {
+		activePtr = strPtr(playingID)
+	}
+	resp, err := k.ArbitrateNowPlaying(coreabi.NowPlayingArbitrateRequest{
+		WorkspaceMode:            "webChannel",
+		WebChannelAudiblePlaying: playingID != "",
+		ActiveWebChannelID:       activePtr,
+	})
+	if err != nil {
+		return
+	}
+	if resp.Owner == coreabi.NowPlayingOwnerWebChannel {
+		v.emitWebChannelMPRIS(derefString(resp.OwnerChannelID), mprisStatusString(resp.PlaybackState))
+		return
+	}
+	v.app.MPRIS.UpdateStateWithArt("Stopped", "", "", "", 0, 0, 1.0)
+	v.app.MPRIS.SetQueueCapabilities(false, false)
+}
+
+func (v *WebChannelView) emitWebChannelMPRIS(chID, status string) {
 	if v == nil || v.app == nil || v.app.MPRIS == nil {
 		return
 	}
-	if v.activeChannel != nil && v.app.IsChannelSecret(v.activeChannel.PluginID()) {
-		if status == "Stopped" {
-			v.app.MPRIS.UpdateStateWithArt("Stopped", "", "", "", 0, 0, 1.0)
-		} else {
-			v.app.MPRIS.UpdateStateWithArt(status, state.Tr("nav.sectionSecret", "Private Session"), "Scena WebChannel", "", 0, 0, 1.0)
-		}
+	if status == "Stopped" || chID == "" {
+		v.app.MPRIS.UpdateStateWithArt("Stopped", "", "", "", 0, 0, 1.0)
 		v.app.MPRIS.SetQueueCapabilities(false, false)
 		return
 	}
-	if title == "" && v.activeChannel != nil && status != "Stopped" {
-		title = v.activeChannel.Name()
+	if v.app.IsChannelSecret(chID) {
+		v.app.MPRIS.UpdateStateWithArt(status, state.Tr("nav.sectionSecret", "Private Session"), "Scena WebChannel", "", 0, 0, 1.0)
+		v.app.MPRIS.SetQueueCapabilities(false, false)
+		return
 	}
-	if subtitle == "" && status != "Stopped" {
+	meta := v.lastWebMeta[chID]
+	title := meta.title
+	subtitle := meta.subtitle
+	if title == "" {
+		if v.activeChannel != nil && v.activeChannel.PluginID() == chID {
+			title = v.activeChannel.Name()
+		} else if v.app.Catalog != nil {
+			if ch := v.app.Catalog.FindByPluginID(chID); ch != nil {
+				title = ch.Name()
+			}
+		}
+	}
+	if subtitle == "" {
 		subtitle = "Scena WebChannel"
 	}
-	v.app.MPRIS.UpdateStateWithArt(status, title, subtitle, artURL, 0, 0, 1.0)
+	v.app.MPRIS.UpdateStateWithArt(status, title, subtitle, meta.artURL, 0, 0, 1.0)
 	v.app.MPRIS.SetQueueCapabilities(false, false)
 }
 

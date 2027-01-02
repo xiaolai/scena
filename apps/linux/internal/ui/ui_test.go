@@ -40,26 +40,6 @@ func TestNextSidebarStateWideAndNarrow(t *testing.T) {
 	}
 }
 
-func TestPlanStageAudioExclusionAndUnmute(t *testing.T) {
-	cinema := PlanStageAudio("cinema")
-	if cinema.PauseCinema || !cinema.PauseVideoWall || !cinema.PauseWebChannel || !cinema.MuteWebChannel {
-		t.Fatalf("unexpected cinema plan: %+v", cinema)
-	}
-	// Returning to WebChannel MUST unmute & unpause (P0-2)!
-	ch := PlanStageAudio("channel")
-	if !ch.PauseCinema || !ch.PauseVideoWall || ch.PauseWebChannel || ch.MuteWebChannel || ch.ActiveStage != "webchannel" {
-		t.Fatalf("P0-2 regression in channel audio plan: %+v", ch)
-	}
-	wall := PlanStageAudio("videowall")
-	if !wall.PauseCinema || wall.PauseVideoWall || !wall.PauseWebChannel || !wall.MuteWebChannel || wall.ActiveStage != "videowall" {
-		t.Fatalf("unexpected videowall plan: %+v", wall)
-	}
-	lib := PlanStageAudio("local-media")
-	if !lib.PauseVideoWall || !lib.PauseWebChannel || !lib.MuteWebChannel {
-		t.Fatalf("P1-7 regression: navigating to library must pause WebChannel & VideoWall: %+v", lib)
-	}
-}
-
 func TestTranslateGDKKeyToCEF(t *testing.T) {
 	// Letters must map to uppercase Windows VK 0x41..0x5A (NOT ASCII lowercase 0x61..0x7A!).
 	vk, txt, mods := TranslateGDKKeyToCEF('a', 'a', 0)

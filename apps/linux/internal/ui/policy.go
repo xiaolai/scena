@@ -233,57 +233,6 @@ func NextSidebarState(narrow, collapsed, showContent bool) (nextCollapsed, nextS
 	return true, true
 }
 
-// StageAudioAction describes audio exclusion state transitions when navigating to destKind (P0-2, P1-7).
-type StageAudioAction struct {
-	PauseCinema     bool
-	PauseVideoWall  bool
-	PauseWebChannel bool
-	MuteWebChannel  bool
-	ActiveStage     string
-}
-
-// PlanStageAudio computes deterministic mutual-exclusion audio policy on route navigation.
-// Ensures returning to a WebChannel explicitly unmutes it (P0-2) and leaving WebChannel/VideoWall
-// pauses background playback (P1-7).
-func PlanStageAudio(destKind string) StageAudioAction {
-	switch destKind {
-	case "cinema":
-		return StageAudioAction{
-			PauseCinema:     false,
-			PauseVideoWall:  true,
-			PauseWebChannel: true,
-			MuteWebChannel:  true,
-			ActiveStage:     "cinema",
-		}
-	case "channel":
-		return StageAudioAction{
-			PauseCinema:     true,
-			PauseVideoWall:  true,
-			PauseWebChannel: false,
-			MuteWebChannel:  false,
-			ActiveStage:     "webchannel",
-		}
-	case "videowall":
-		return StageAudioAction{
-			PauseCinema:     true,
-			PauseVideoWall:  false,
-			PauseWebChannel: true,
-			MuteWebChannel:  true,
-			ActiveStage:     "videowall",
-		}
-	default:
-		// Browsing library/recently-enjoyed/podcasts stops background video stages cleanly
-		// while preserving active Cinema audio (e.g., listening to a podcast while browsing).
-		return StageAudioAction{
-			PauseCinema:     false,
-			PauseVideoWall:  true,
-			PauseWebChannel: true,
-			MuteWebChannel:  true,
-			ActiveStage:     "cinema",
-		}
-	}
-}
-
 // CEF cef_event_flags_t mouse button flags (include/internal/cef_types_input.h).
 const (
 	CEFEventFlagLeftMouse   = 1 << 4

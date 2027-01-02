@@ -257,6 +257,7 @@
     ],
     "linux": [
       "apps/linux/internal/mpv/audio_dsp.go",
+      "apps/linux/internal/mpv/audio_route.go",
       "apps/linux/internal/mpv/cropdetect.go",
       "apps/linux/internal/mpv/mpv.go",
       "apps/linux/internal/mpv/player.go",
@@ -269,7 +270,8 @@
       "apps/linux/internal/ui/view_cinema_inspector.go",
       "apps/linux/internal/ui/view_cinema_inspector_subs.go",
       "apps/linux/internal/ui/view_cinema_mini.go",
-      "apps/linux/internal/ui/view_cinema_playback.go"
+      "apps/linux/internal/ui/view_cinema_playback.go",
+      "apps/linux/internal/ui/view_cinema_queue.go"
     ]
   },
   "owned_files": {
@@ -343,6 +345,7 @@
     ],
     "linux": [
       "apps/linux/internal/mpv/audio_dsp.go",
+      "apps/linux/internal/mpv/audio_route.go",
       "apps/linux/internal/mpv/cropdetect.go",
       "apps/linux/internal/mpv/mpv.go",
       "apps/linux/internal/mpv/player.go",
@@ -355,7 +358,8 @@
       "apps/linux/internal/ui/view_cinema_inspector.go",
       "apps/linux/internal/ui/view_cinema_inspector_subs.go",
       "apps/linux/internal/ui/view_cinema_mini.go",
-      "apps/linux/internal/ui/view_cinema_playback.go"
+      "apps/linux/internal/ui/view_cinema_playback.go",
+      "apps/linux/internal/ui/view_cinema_queue.go"
     ]
   }
 }

@@ -922,6 +922,11 @@
       "reason": "MSBuild project configuration for the Windows WinUI 3 client."
     },
     {
+      "path": "apps/windows/Services/AudioDeviceMonitorService.Interop.cs",
+      "kind": "native_glue",
+      "reason": "Private COM interop definitions for AudioDeviceMonitorService."
+    },
+    {
       "path": "apps/windows/Services/AudioDeviceMonitorService.cs",
       "kind": "native_glue",
       "reason": "CoreAudio IMMNotificationClient hot-plug audio device monitor."

@@ -8,6 +8,7 @@ public static class AudioSessionTransports
     public const string Bluetooth = "bluetooth";
     public const string Usb = "usb";
     public const string Display = "display";
+    public const string AirPlay = "airPlay";
     public const string BuiltIn = "builtIn";
     public const string Virtual = "virtual";
     public const string Unknown = "unknown";
@@ -120,6 +121,7 @@ public sealed record EvaluateRouteChangeRequest(
     [property: JsonPropertyName("newDeviceUid")] string? NewDeviceUid = null,
     [property: JsonPropertyName("newTransport")] string NewTransport = AudioSessionTransports.Unknown,
     [property: JsonPropertyName("selectedDeviceUid")] string? SelectedDeviceUid = null,
+    [property: JsonPropertyName("selectedDeviceStillPresent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? SelectedDeviceStillPresent = null,
     [property: JsonPropertyName("affectedDeviceUid")] string? AffectedDeviceUid = null,
     [property: JsonPropertyName("isAnyMediaPlaying")] bool IsAnyMediaPlaying = false,
     [property: JsonPropertyName("activeWebChannelPlaying")] bool ActiveWebChannelPlaying = false,

@@ -1,6 +1,7 @@
 import CoreAudio
 import CoreMedia
 import Foundation
+import JavaScriptCore
 import MediaPlayer
 import RatingsCore
 @testable import ScenaApp
@@ -697,5 +698,293 @@ struct UnifiedAudioSessionMacOSTests {
         pool.setPlayingChannelIDs([videoDesc.id])
         pool.markChannelInactive(videoDesc.id)
         #expect(!pool.suspendedChannelIDs.contains(videoDesc.id))
+    }
+
+    @Test("A1: AudioSessionDriver snapshots playing WebChannels before autoPauseAll and skips muted channels on resyncWebAudio")
+    @MainActor
+    func a1AutoPauseFollowedByResyncWebAudio() {
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scena-uas-a1-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let suite = "scena.uas.a1.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let app = AppModel(arguments: ["scena"], appSupportDir: tmp, userDefaults: defaults)
+        defer { app.shutdown() }
+        app.autoPauseOnOutputDisconnect = true
+
+        let unmutedDesc = WebChannelCatalog.netflix
+        let mutedDesc = WebChannelDescriptor(
+            id: "com.scenaplayer.plugin.spotify",
+            name: "Spotify",
+            homeURL: "https://open.spotify.com/",
+            allowedHosts: ["spotify.com"]
+        )
+        let unmutedWV = app.webChannelPool.webView(for: unmutedDesc)
+        unmutedWV.stopLoading()
+        let mutedWV = app.webChannelPool.webView(for: mutedDesc)
+        mutedWV.stopLoading()
+        let idByWebView: [ObjectIdentifier: String] = [
+            ObjectIdentifier(unmutedWV): unmutedDesc.id,
+            ObjectIdentifier(mutedWV): mutedDesc.id
+        ]
+        var evaluated: [(String, String)] = []
+        app.webChannelPool.mediaJSEvaluator = { webView, script, _ in
+            evaluated.append((idByWebView[ObjectIdentifier(webView)] ?? "unknown", script))
+        }
+
+        app.webChannelPool.setChannelMuted(true, for: mutedDesc.id)
+        app.webChannelPool.setPlayingChannelIDs([unmutedDesc.id, mutedDesc.id])
+        evaluated.removeAll()
+
+        let driver = AudioSessionDriver(model: app)
+        driver.execute(
+            routeCommands: [.autoPauseAll, .resyncWebAudio],
+            reason: "bluetooth_disconnected_to_other"
+        )
+
+        #expect(app.webChannelPool.playingChannelIDs.isEmpty)
+        let unmutedScripts = evaluated.filter { $0.0 == unmutedDesc.id }.map(\.1)
+        let mutedScripts = evaluated.filter { $0.0 == mutedDesc.id }.map(\.1)
+        #expect(unmutedScripts.contains { $0.contains("resyncVolume()") })
+        #expect(unmutedScripts.contains { $0.contains("resumeAudioContexts()") })
+        #expect(!mutedScripts.contains { $0.contains("resyncVolume()") })
+        #expect(!mutedScripts.contains { $0.contains("resumeAudioContexts()") })
+    }
+
+    @Test("A2: Audible Wall pauses on default-route disconnect without clearing Cinema override, and serviceRestarted evaluates route delta")
+    @MainActor
+    func a2WallWithCinemaOverrideAndServiceRestartRouteChange() {
+        final class ContextBox: @unchecked Sendable {
+            var value: AudioRouteEvaluationContext
+            init(_ value: AudioRouteEvaluationContext) { self.value = value }
+        }
+
+        // 1. Wall playing audibly on system default while Cinema keeps an explicit connected USB DAC override
+        let ctxBox = ContextBox(AudioRouteEvaluationContext(
+            selectedDeviceUID: "usb-dac",
+            selectedDeviceStillPresent: true,
+            isAnyMediaPlaying: true,
+            activeWebChannelPlaying: false,
+            wallAudiblePlaying: true,
+            usingLibmpv: false
+        ))
+        let wallMonitor = AudioRouteMonitor(
+            reader: StaticRouteReader(snapshot: AudioOutputRouteSnapshot(uid: "airpods-uid", transport: .bluetooth)),
+            contextProvider: { ctxBox.value },
+            onRouteDecision: { _ in }
+        )
+        let btDisconnectForWall = wallMonitor.evaluateRouteChange(
+            nextRoute: AudioOutputRouteSnapshot(uid: "builtin-speakers", transport: .builtIn),
+            eventKind: .defaultChanged
+        )
+        #expect(btDisconnectForWall.shouldAutoPause)
+        #expect(btDisconnectForWall.commands == [.autoPauseAll])
+        #expect(!btDisconnectForWall.commands.contains(.clearStaleDeviceOverride))
+
+        // Verify AudioSessionDriver does not clear Cinema's persisted explicit output override
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scena-uas-a2-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let suite = "scena.uas.a2.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let app = AppModel(arguments: ["scena"], appSupportDir: tmp, userDefaults: defaults)
+        defer { app.shutdown() }
+        defaults.set("usb-dac", forKey: AppModel.audioOutputDeviceUIDDefaultsKey)
+        AudioSessionDriver(model: app).execute(routeCommands: btDisconnectForWall.commands, reason: btDisconnectForWall.reason)
+        #expect(defaults.string(forKey: AppModel.audioOutputDeviceUIDDefaultsKey) == "usb-dac")
+
+        // When Wall is muted/inactive, explicit Cinema override still ignores system default switch
+        ctxBox.value.wallAudiblePlaying = false
+        let ignored = wallMonitor.evaluateRouteChange(
+            nextRoute: AudioOutputRouteSnapshot(uid: "studio-display", transport: .display),
+            eventKind: .defaultChanged
+        )
+        #expect(!ignored.shouldAutoPause)
+        #expect(ignored.reason == "default_device_changed_ignored_explicit_output")
+        #expect(ignored.commands == [.noop])
+
+        // 2. serviceRestarted with simultaneous Bluetooth -> builtIn transition evaluates defaultChanged before updating baseline
+        let restartCtx = ContextBox(AudioRouteEvaluationContext(
+            selectedDeviceUID: nil,
+            selectedDeviceStillPresent: nil,
+            isAnyMediaPlaying: true,
+            activeWebChannelPlaying: true,
+            wallAudiblePlaying: false,
+            usingLibmpv: true
+        ))
+        let restartMonitor = AudioRouteMonitor(
+            reader: StaticRouteReader(snapshot: AudioOutputRouteSnapshot(uid: "airpods-uid", transport: .bluetooth)),
+            contextProvider: { restartCtx.value },
+            onRouteDecision: { _ in }
+        )
+        let restartWithDelta = restartMonitor.evaluateRouteChange(
+            nextRoute: AudioOutputRouteSnapshot(uid: "builtin-speakers", transport: .builtIn),
+            eventKind: .serviceRestarted
+        )
+        #expect(restartWithDelta.shouldAutoPause)
+        #expect(restartWithDelta.commands.contains(.autoPauseAll))
+        #expect(restartWithDelta.commands.contains(.reregisterListeners))
+        #expect(restartWithDelta.commands.contains(.reloadMpvAo))
+        #expect(restartWithDelta.commands.contains(.resyncWebAudio))
+
+        // Baseline advanced after evaluation, so subsequent defaultChanged is no_route_change
+        let afterRestart = restartMonitor.evaluateRouteChange(
+            nextRoute: AudioOutputRouteSnapshot(uid: "builtin-speakers", transport: .builtIn),
+            eventKind: .defaultChanged
+        )
+        #expect(!afterRestart.shouldAutoPause)
+        #expect(afterRestart.reason == "no_route_change")
+
+        // Identical route on serviceRestarted does not auto-pause
+        let steadyRestart = restartMonitor.evaluateRouteChange(
+            nextRoute: AudioOutputRouteSnapshot(uid: "builtin-speakers", transport: .builtIn),
+            eventKind: .serviceRestarted
+        )
+        #expect(!steadyRestart.shouldAutoPause)
+        #expect(steadyRestart.reason == "audio_service_restarted")
+        #expect(!steadyRestart.commands.contains(.autoPauseAll))
+        #expect(steadyRestart.commands.contains(.reregisterListeners))
+    }
+
+    @Test("A3: Negative-delay handoff preserves frame-step pause and tracks, and negative delay opens libmpv directly")
+    @MainActor
+    func a3NegativeDelayHandoffAndDirectOpen() {
+        let mp4URL = URL(fileURLWithPath: "/tmp/scena-uas-a3.mp4")
+
+        // #06: Frame-step-paused playback (isPlaying=false, lastRequestedAutoPlay=true, first frame rendered) stays paused
+        #expect(!PlaybackSession.shouldAutoPlayOnHandoff(isPlaying: false, lastRequestedAutoPlay: true, hasRenderedFirstVideoFrame: true))
+        #expect(PlaybackSession.shouldAutoPlayOnHandoff(isPlaying: false, lastRequestedAutoPlay: true, hasRenderedFirstVideoFrame: false))
+        #expect(PlaybackSession.shouldAutoPlayOnHandoff(isPlaying: true, lastRequestedAutoPlay: false, hasRenderedFirstVideoFrame: true))
+
+        let pausedSession = PlaybackSession(mpvSearchPaths: ["/nonexistent/libmpv.2.dylib"])
+        pausedSession.isMPVAvailableOverride = true
+        pausedSession.open(url: mp4URL, autoPlay: true)
+        pausedSession.markFirstVideoFrameRendered()
+        pausedSession.isPlaying = false
+        var observedHandoffAutoPlay: Bool?
+        pausedSession.mpvHandoffObserverForTesting = { observedHandoffAutoPlay = $0 }
+        #expect(pausedSession.handoffToLibMPV())
+        #expect(pausedSession.backendKind == .libmpv)
+        #expect(observedHandoffAutoPlay == false)
+
+        // #05: Audio track + embedded subtitle survive handoff; incompatible AVF IDs are cleared immediately
+        let trackSession = PlaybackSession(mpvSearchPaths: ["/nonexistent/libmpv.2.dylib"])
+        trackSession.isMPVAvailableOverride = true
+        trackSession.open(url: mp4URL, autoPlay: false)
+        trackSession.audioTracks = [
+            AudioTrackOption(id: "0:en:English", displayName: "English", languageCode: "en", isSelected: false),
+            AudioTrackOption(id: "1:ja:Japanese", displayName: "Japanese", languageCode: "ja", isSelected: true)
+        ]
+        trackSession.embeddedSubtitles = [
+            EmbeddedSubtitleOption(id: "0:en:English", displayName: "English", languageCode: "en", isDefault: true, isForced: false),
+            EmbeddedSubtitleOption(id: "1:zh-Hans:Chinese", displayName: "Chinese", languageCode: "zh-hans", isDefault: false, isForced: false)
+        ]
+        trackSession.subtitleSelection = .embedded("1:zh-Hans:Chinese")
+        trackSession.lastActiveSubtitleSelection = .embedded("1:zh-Hans:Chinese")
+        trackSession.secondarySubtitleSelection = .embedded("0:en:English")
+        trackSession.userDidSelectSubtitle = true
+        var restoredAudioID: String?
+        trackSession.audioTrackRestoreObserverForTesting = { restoredAudioID = $0 }
+
+        #expect(trackSession.handoffToLibMPV())
+        #expect(trackSession.subtitleSelection == .off)
+        #expect(trackSession.lastActiveSubtitleSelection == nil)
+        #expect(trackSession.secondarySubtitleSelection == .off)
+
+        trackSession.engineDidUpdateTrackOptions(
+            audio: [
+                AudioTrackOption(id: "1", displayName: "Japanese", languageCode: "ja", isSelected: false),
+                AudioTrackOption(id: "2", displayName: "English", languageCode: "en", isSelected: true)
+            ],
+            embeddedSubtitles: [
+                EmbeddedSubtitleOption(id: "1", displayName: "English", languageCode: "en", isDefault: true, isForced: false),
+                EmbeddedSubtitleOption(id: "2", displayName: "Chinese", languageCode: "zh-hans", isDefault: false, isForced: false)
+            ],
+            activeEmbeddedSubtitleID: "1"
+        )
+        #expect(restoredAudioID == "1")
+        #expect(trackSession.subtitleSelection == .embedded("2"))
+        #expect(trackSession.userDidSelectSubtitle)
+
+        // Non-matching libmpv subtitle list leaves subtitleSelection .off instead of keeping stale AVF ID
+        let unmatchedSession = PlaybackSession(mpvSearchPaths: ["/nonexistent/libmpv.2.dylib"])
+        unmatchedSession.isMPVAvailableOverride = true
+        unmatchedSession.open(url: mp4URL, autoPlay: false)
+        unmatchedSession.embeddedSubtitles = [
+            EmbeddedSubtitleOption(id: "0:fr:French", displayName: "French", languageCode: "fr", isDefault: false, isForced: false)
+        ]
+        unmatchedSession.subtitleSelection = .embedded("0:fr:French")
+        unmatchedSession.userDidSelectSubtitle = true
+        #expect(unmatchedSession.handoffToLibMPV())
+        #expect(unmatchedSession.subtitleSelection == .off)
+        unmatchedSession.engineDidUpdateTrackOptions(
+            audio: [],
+            embeddedSubtitles: [],
+            activeEmbeddedSubtitleID: nil
+        )
+        #expect(unmatchedSession.subtitleSelection == .off)
+
+        // #07: Opening MP4 with saved negative delay chooses libmpv directly when available
+        let negDelayDSP = AudioDSPSettings(volume: 0.85, delayMs: -250)
+        let directMPV = PlaybackSession(initialAudioDSP: negDelayDSP, mpvSearchPaths: ["/nonexistent/libmpv.2.dylib"])
+        directMPV.isMPVAvailableOverride = true
+        directMPV.open(url: mp4URL, autoPlay: false)
+        #expect(directMPV.backendKind == .libmpv)
+        #expect(directMPV.audioDelayWarning == nil)
+
+        let fallbackAVF = PlaybackSession(initialAudioDSP: negDelayDSP, mpvSearchPaths: ["/nonexistent/libmpv.2.dylib"])
+        fallbackAVF.isMPVAvailableOverride = false
+        fallbackAVF.open(url: mp4URL, autoPlay: false)
+        #expect(fallbackAVF.backendKind == .avFoundation)
+        #expect(fallbackAVF.audioDelayWarning?.contains("-250 ms") == true)
+    }
+
+    @Test("A4: New unmuted subframe unmutes on first play and resyncVolume nudges at 1% volume in both fallback and bridge JS")
+    @MainActor
+    func a4SubframeUnmuteAndOnePercentVolumeResync() throws {
+        // #11: Unmute action only for new/replaced playing subframes when channel is unmuted
+        #expect(WebChannelSessionPool.shouldImmediatelyUnmuteSubframe(channelIsMuted: false, isNewOrReplaced: true, isPlaying: true))
+        #expect(!WebChannelSessionPool.shouldImmediatelyUnmuteSubframe(channelIsMuted: true, isNewOrReplaced: true, isPlaying: true))
+        #expect(!WebChannelSessionPool.shouldImmediatelyUnmuteSubframe(channelIsMuted: false, isNewOrReplaced: false, isPlaying: true))
+        #expect(!WebChannelSessionPool.shouldImmediatelyUnmuteSubframe(channelIsMuted: false, isNewOrReplaced: true, isPlaying: false))
+
+        // #14: Execute real fallback resyncVolumeJS and installed bridge resyncVolume() in JavaScriptCore
+        let fallbackCtx = try #require(JSContext())
+        fallbackCtx.evaluateScript("""
+        var writes = [];
+        var el = { muted: false, _v: 0.01, get volume() { return this._v; }, set volume(x) { writes.push(Number(x.toFixed(4))); this._v = x; } };
+        var window = {};
+        var document = { querySelectorAll: function() { return [el]; } };
+        """)
+        fallbackCtx.evaluateScript(WebChannelSessionPool.resyncVolumeJS)
+        #expect((fallbackCtx.evaluateScript("writes").toArray() as? [Double]) == [0.011, 0.01])
+
+        fallbackCtx.evaluateScript("writes = []; el._v = 0.5;")
+        fallbackCtx.evaluateScript(WebChannelSessionPool.resyncVolumeJS)
+        #expect((fallbackCtx.evaluateScript("writes").toArray() as? [Double]) == [0.499, 0.5])
+
+        fallbackCtx.evaluateScript("writes = []; el._v = 0.0;")
+        fallbackCtx.evaluateScript(WebChannelSessionPool.resyncVolumeJS)
+        #expect((fallbackCtx.evaluateScript("writes").toArray() as? [Double]) == [])
+
+        let bridgeCtx = try #require(JSContext())
+        bridgeCtx.evaluateScript("""
+        var writes = [];
+        var el = { tagName: 'VIDEO', muted: false, paused: false, ended: false, _v: 0.01, get volume() { return this._v; }, set volume(x) { writes.push(Number(x.toFixed(4))); this._v = x; } };
+        var window = { __scenaInitialMuted: false, __scenaResyncingVolume: false, addEventListener: function() {}, self: null, top: null };
+        window.self = window; window.top = window;
+        var document = { querySelectorAll: function(sel) { return sel.indexOf('iframe') >= 0 ? [] : [el]; }, addEventListener: function() {} };
+        var navigator = {};
+        var HTMLMediaElement = function() {}; HTMLMediaElement.prototype = { play: function() {}, pause: function() {} };
+        """)
+        bridgeCtx.evaluateScript(WebChannelSessionPool.mediaBridgeUserScript)
+        bridgeCtx.evaluateScript("window.__scenaMedia.resyncVolume();")
+        #expect((bridgeCtx.evaluateScript("writes").toArray() as? [Double]) == [0.011, 0.01])
+
+        bridgeCtx.evaluateScript("writes = []; el._v = 0.5; window.__scenaMedia.resyncVolume();")
+        #expect((bridgeCtx.evaluateScript("writes").toArray() as? [Double]) == [0.499, 0.5])
     }
 }

@@ -311,6 +311,7 @@ public struct AudioSessionDriver {
     }
 
     public func execute(routeCommands: [ScenaAudioRouteChangeCommand], reason: String) {
+        let resyncTargets = model.webChannelPool.playingChannelIDs
         var didPause = false
         var didClearOverride = false
         var didRefreshDevices = false
@@ -329,7 +330,7 @@ public struct AudioSessionDriver {
             case .reloadMpvAo:
                 model.session.reloadAudioOutput()
             case .resyncWebAudio:
-                model.webChannelPool.resyncAudioForRouteChange()
+                model.webChannelPool.resyncAudioForRouteChange(targets: resyncTargets)
             case .reregisterListeners:
                 model.audioRouteMonitor.reregisterListeners()
                 model.audioOutputDeviceManager.reregisterListeners()

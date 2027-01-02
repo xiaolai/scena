@@ -68,8 +68,22 @@ public final class PlaybackSession {
     public let avBackend: AVFoundationBackend
     public let mpvBackend: LibMPVBackend
     var activeBackend: any MediaEngine
+    struct PendingHandoffTrackRestore: Equatable {
+        let audioLanguageCode: String?
+        let audioIndex: Int?
+        let subtitleLanguageCode: String?
+        let subtitleIndex: Int?
+        let subtitleWasForced: Bool
+        let restoreSubtitleAsUserChoice: Bool
+    }
+
     var mediaGeneration: Int = 0
     var mpvFallbackGeneration: Int?
+    var pendingHandoffTrackRestore: PendingHandoffTrackRestore?
+    var isMPVAvailableOverride: Bool?
+    var isMPVAvailable: Bool { isMPVAvailableOverride ?? mpvBackend.availability.available }
+    var mpvHandoffObserverForTesting: ((Bool) -> Void)?
+    var audioTrackRestoreObserverForTesting: ((String) -> Void)?
     var lastRequestedAutoPlay: Bool = false
     var lastRequestedHTTPHeaders: [String: String]?
     var subtitleLoadGeneration: Int = 0
@@ -248,7 +262,13 @@ public final class PlaybackSession {
         if let previousURL = currentURL {
             onBeforeMediaSwitch?(previousURL, preciseCurrentTime, duration)
         }
-        let targetBackend = PlaybackFormatSupport.preferredBackend(for: url)
+        let supportsMPVHandoffURL = url.isFileURL || url.scheme?.lowercased() == "http" || url.scheme?.lowercased() == "https"
+        let targetBackend: BackendKind
+        if audioDSPSettings.delayMs < 0 && supportsMPVHandoffURL && isMPVAvailable {
+            targetBackend = .libmpv
+        } else {
+            targetBackend = PlaybackFormatSupport.preferredBackend(for: url)
+        }
         if activeBackend.backendKind != targetBackend {
             activeBackend.stop()
         }
@@ -283,6 +303,7 @@ public final class PlaybackSession {
         mediaGeneration += 1
         let generation = mediaGeneration
         mpvFallbackGeneration = nil
+        pendingHandoffTrackRestore = nil
         lastRequestedAutoPlay = autoPlay
         lastRequestedHTTPHeaders = httpHeaders
 
@@ -354,6 +375,7 @@ public final class PlaybackSession {
         }
         mediaGeneration += 1
         mpvFallbackGeneration = nil
+        pendingHandoffTrackRestore = nil
         lastRequestedAutoPlay = false
         lastRequestedHTTPHeaders = nil
         resetSubtitleAndTrackState()
@@ -614,9 +636,32 @@ extension PlaybackSession: MediaEngineDelegate {
     ) {
         self.audioTracks = audio
         self.embeddedSubtitles = embeddedSubtitles
-        if !didFinishTrackInspection {
+        let shouldAutoLoad = !didFinishTrackInspection
+        if shouldAutoLoad {
             didFinishTrackInspection = true
             initialActiveEmbeddedSubtitleID = activeEmbeddedSubtitleID
+        }
+        if let restore = pendingHandoffTrackRestore, !audio.isEmpty || !embeddedSubtitles.isEmpty {
+            pendingHandoffTrackRestore = nil
+            if let matchedAudio = Self.matchAudioTrack(
+                in: audio,
+                languageCode: restore.audioLanguageCode,
+                index: restore.audioIndex
+            ), !matchedAudio.isSelected {
+                audioTrackRestoreObserverForTesting?(matchedAudio.id)
+                selectAudioTrack(matchedAudio.id)
+            }
+            if let subIndex = restore.subtitleIndex,
+               let matchedSub = Self.matchEmbeddedSubtitle(
+                   in: embeddedSubtitles,
+                   languageCode: restore.subtitleLanguageCode,
+                   index: subIndex,
+                   isForced: restore.subtitleWasForced
+               ) {
+                selectSubtitle(.embedded(matchedSub.id), markUserChoice: restore.restoreSubtitleAsUserChoice)
+            }
+        }
+        if shouldAutoLoad {
             applyAutoLoadSubtitleIfNeeded()
         }
     }
@@ -709,19 +754,118 @@ extension PlaybackSession: MediaEngineDelegate {
         }
     }
 
+    static func shouldAutoPlayOnHandoff(
+        isPlaying: Bool,
+        lastRequestedAutoPlay: Bool,
+        hasRenderedFirstVideoFrame: Bool
+    ) -> Bool {
+        isPlaying || (lastRequestedAutoPlay && !hasRenderedFirstVideoFrame)
+    }
+
+    private static func normalizedTrackLanguage(_ code: String?) -> String? {
+        guard let trimmed = code?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !trimmed.isEmpty,
+              trimmed != "und" else {
+            return nil
+        }
+        return trimmed
+    }
+
+    private static func trackLanguageBaseMatches(_ lhs: String, _ rhs: String) -> Bool {
+        let lhsBase = lhs.split(separator: "-", maxSplits: 1).first.map(String.init) ?? lhs
+        let rhsBase = rhs.split(separator: "-", maxSplits: 1).first.map(String.init) ?? rhs
+        return !lhsBase.isEmpty && lhsBase == rhsBase
+    }
+
+    static func matchAudioTrack(
+        in tracks: [AudioTrackOption],
+        languageCode: String?,
+        index: Int?
+    ) -> AudioTrackOption? {
+        if let targetLang = normalizedTrackLanguage(languageCode) {
+            let exact = tracks.enumerated().filter { normalizedTrackLanguage($0.element.languageCode) == targetLang }
+            let base = exact.isEmpty ? tracks.enumerated().filter {
+                guard let lang = normalizedTrackLanguage($0.element.languageCode) else { return false }
+                return trackLanguageBaseMatches(lang, targetLang)
+            } : exact
+            if let index, let sameIndex = base.first(where: { $0.offset == index }) {
+                return sameIndex.element
+            }
+            if let first = base.first {
+                return first.element
+            }
+        }
+        if let index, tracks.indices.contains(index) {
+            return tracks[index]
+        }
+        return nil
+    }
+
+    static func matchEmbeddedSubtitle(
+        in tracks: [EmbeddedSubtitleOption],
+        languageCode: String?,
+        index: Int,
+        isForced: Bool
+    ) -> EmbeddedSubtitleOption? {
+        if let targetLang = normalizedTrackLanguage(languageCode) {
+            let exact = tracks.enumerated().filter { normalizedTrackLanguage($0.element.languageCode) == targetLang }
+            let base = exact.isEmpty ? tracks.enumerated().filter {
+                guard let lang = normalizedTrackLanguage($0.element.languageCode) else { return false }
+                return trackLanguageBaseMatches(lang, targetLang)
+            } : exact
+            let forcedFiltered = base.filter { $0.element.isForced == isForced }
+            let preferred = forcedFiltered.isEmpty ? base : forcedFiltered
+            if let sameIndex = preferred.first(where: { $0.offset == index }) {
+                return sameIndex.element
+            }
+            if let first = preferred.first {
+                return first.element
+            }
+        }
+        if tracks.indices.contains(index) {
+            return tracks[index]
+        }
+        return nil
+    }
+
     func handoffToLibMPV() -> Bool {
         guard backendKind == .avFoundation,
               let url = currentURL,
               url.isFileURL || url.scheme?.lowercased() == "http" || url.scheme?.lowercased() == "https",
               mpvFallbackGeneration != mediaGeneration,
-              mpvBackend.availability.available else {
+              isMPVAvailable else {
             return false
         }
 
         mpvFallbackGeneration = mediaGeneration
         let resumeTime = preciseCurrentTime
-        let shouldAutoPlay = isPlaying || lastRequestedAutoPlay
+        let shouldAutoPlay = Self.shouldAutoPlayOnHandoff(
+            isPlaying: isPlaying,
+            lastRequestedAutoPlay: lastRequestedAutoPlay,
+            hasRenderedFirstVideoFrame: hasRenderedFirstVideoFrame
+        )
         let savedHeaders = lastRequestedHTTPHeaders
+        let savedAudioIndex = audioTracks.firstIndex(where: { $0.isSelected })
+        let savedAudioLang = savedAudioIndex.flatMap { audioTracks[$0].languageCode }
+        var savedSubIndex: Int?
+        var savedSubLang: String?
+        var savedSubForced = false
+        if case .embedded(let embID) = subtitleSelection,
+           let embIdx = embeddedSubtitles.firstIndex(where: { $0.id == embID }) {
+            savedSubIndex = embIdx
+            savedSubLang = embeddedSubtitles[embIdx].languageCode
+            savedSubForced = embeddedSubtitles[embIdx].isForced
+        }
+        pendingHandoffTrackRestore = (savedAudioIndex != nil || savedSubIndex != nil)
+            ? PendingHandoffTrackRestore(
+                audioLanguageCode: savedAudioLang,
+                audioIndex: savedAudioIndex,
+                subtitleLanguageCode: savedSubLang,
+                subtitleIndex: savedSubIndex,
+                subtitleWasForced: savedSubForced,
+                restoreSubtitleAsUserChoice: userDidSelectSubtitle
+            )
+            : nil
 
         avBackend.stop()
         clearBufferingState()
@@ -732,8 +876,16 @@ extension PlaybackSession: MediaEngineDelegate {
         activeBackend = mpvBackend
         didFinishTrackInspection = false
         initialActiveEmbeddedSubtitleID = nil
-        if !userDidSelectSubtitle, case .embedded = subtitleSelection {
+        if case .embedded = subtitleSelection {
             subtitleSelection = .off
+            setActiveSubtitleTextIfChanged(nil)
+        }
+        if case .embedded = lastActiveSubtitleSelection {
+            lastActiveSubtitleSelection = nil
+        }
+        if case .embedded = secondarySubtitleSelection {
+            secondarySubtitleSelection = .off
+            setActiveSecondaryCueTextIfChanged(nil)
         }
         mpvBackend.applyAudioDSPSettings(audioDSPSettings)
         mpvBackend.applySubtitleAppearance(subtitleAppearance)
@@ -741,6 +893,7 @@ extension PlaybackSession: MediaEngineDelegate {
         mpvBackend.setAudioOutputDevice(uid: selectedAudioOutputDeviceUID)
         mpvBackend.setFadeGain(fadeGain)
         mpvBackend.setAutoCropBlackBars(autoCropBlackBarsEnabled)
+        mpvHandoffObserverForTesting?(shouldAutoPlay)
         mpvBackend.load(
             url: url,
             autoPlay: shouldAutoPlay,

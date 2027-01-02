@@ -389,6 +389,14 @@ public final class WebChannelSessionPool {
         return isNewOrReplaced || (isPlaying && (audibleField ?? true)) || (anyUnmutedField == true)
     }
 
+    static func shouldImmediatelyUnmuteSubframe(
+        channelIsMuted: Bool,
+        isNewOrReplaced: Bool,
+        isPlaying: Bool
+    ) -> Bool {
+        !channelIsMuted && isNewOrReplaced && isPlaying
+    }
+
     @discardableResult
     func recordKnownSubframe(
         _ frameInfo: WKFrameInfo,

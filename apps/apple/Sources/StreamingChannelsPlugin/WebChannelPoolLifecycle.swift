@@ -259,9 +259,10 @@ extension WebChannelSessionPool {
         }
     }
 
-    public func resyncAudioForRouteChange() {
-        let targets = playingChannelIDs.filter { !mutedChannelIDs.contains($0) }.sorted()
-        for channelID in targets {
+    public func resyncAudioForRouteChange(targets: Set<String>? = nil) {
+        let source = targets ?? playingChannelIDs
+        let targetIDs = source.filter { !mutedChannelIDs.contains($0) }.sorted()
+        for channelID in targetIDs {
             evaluateMediaJS(Self.resyncVolumeJS, for: channelID)
             evaluateMediaJS(Self.resumeAudioContextJS, for: channelID)
         }

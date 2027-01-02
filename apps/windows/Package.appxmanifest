@@ -9,7 +9,7 @@
   <Identity
       Name="com.scenaplayer.windows"
       Publisher="CN=Scena"
-      Version="0.2.2.0" />
+      Version="0.3.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="e84a9e60-6a9c-4d3d-9b30-7a1d28e6421b" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 

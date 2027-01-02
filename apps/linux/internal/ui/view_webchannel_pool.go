@@ -181,7 +181,7 @@ func (v *WebChannelView) CloseChannel(channelID string) {
 	if v == nil || channelID == "" {
 		return
 	}
-	v.removePoolSession(channelID)
+	v.handlePoolChannelRemoved(channelID)
 	if v.client != nil {
 		_ = v.client.CloseChannel(channelID)
 	}

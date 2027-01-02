@@ -432,4 +432,67 @@ func TestAudioRouteChangeViaRustCore(t *testing.T) {
 	if resp != nil || lost != "" || keptResolved != resolved || len(keptDevs) != len(prevDevs) {
 		t.Fatal("empty device list must not trigger route change or wipe snapshot")
 	}
+
+	// Finding #14: PipeWire persistent "pipewire" default entry ahead of physical sinks with audio-device="auto".
+	if got := ClassifyAudioTransport("pipewire/raop_sink.Living-Room", "AirPlay Speaker"); got != coreabi.AudioTransportAirPlay {
+		t.Fatalf("expected airPlay transport, got %q", got)
+	}
+	if !isGenericDefaultAudioDevice(AudioDevice{Name: "pipewire", Description: "Default (pipewire)"}) {
+		t.Fatal("expected persistent pipewire default entry classified as generic default")
+	}
+	if isGenericDefaultAudioDevice(AudioDevice{Name: "pipewire/bluez_output.AA_BB", Description: "AirPods Pro"}) {
+		t.Fatal("physical bluez sink must not be classified as generic default")
+	}
+
+	// Case A: [auto, pipewire(default), builtin, bluez] -> remove bluez with audio-device="auto" MUST auto-pause + reload AO.
+	pwWithBT := []AudioDevice{
+		{Name: "auto", Description: "Autoselect device"},
+		{Name: "pipewire", Description: "Default (pipewire)"},
+		{Name: "pipewire/alsa_output.pci-0000.analog-stereo", Description: "Built-in Speakers"},
+		{Name: "pipewire/bluez_output.AA_BB", Description: "AirPods Pro"},
+	}
+	pwNoBT := []AudioDevice{
+		{Name: "auto", Description: "Autoselect device"},
+		{Name: "pipewire", Description: "Default (pipewire)"},
+		{Name: "pipewire/alsa_output.pci-0000.analog-stereo", Description: "Built-in Speakers"},
+	}
+	_, _, initResp, _, autoResolved, autoDevs := evaluateAudioRouteChange(k, "auto", "", nil, "auto", pwWithBT, true, false)
+	if initResp != nil || len(autoDevs) != 2 {
+		t.Fatalf("expected initial physical snapshot of 2 sinks (excluding auto+pipewire), got resp=%+v devs=%+v", initResp, autoDevs)
+	}
+	lost, newDev, resp, _, _, _ = evaluateAudioRouteChange(k, "auto", autoResolved, autoDevs, "auto", pwNoBT, true, false)
+	if resp == nil || !resp.ShouldAutoPause || lost != "pipewire/bluez_output.AA_BB" || newDev != "pipewire/alsa_output.pci-0000.analog-stereo" {
+		t.Fatalf("auto-device BT removal behind persistent pipewire default must auto-pause, got lost=%q new=%q resp=%+v", lost, newDev, resp)
+	}
+	if !hasCmd(resp, coreabi.AudioRouteCmdAutoPauseAll) || !hasCmd(resp, coreabi.AudioRouteCmdReloadMpvAo) {
+		t.Fatalf("expected autoPauseAll + reloadMpvAo on auto BT removal, got %+v", resp.Commands)
+	}
+
+	// Case B: [auto, pipewire(default), bluez, builtin] -> remove bluez with audio-device="auto" and CEF-only (usingLibmpv=false).
+	lost, newDev, resp, req, _, _ := evaluateAudioRouteChangeMode(k, "auto", autoResolved, autoDevs, "auto", pwNoBT, true, false)
+	if resp == nil || !resp.ShouldAutoPause || lost != "pipewire/bluez_output.AA_BB" || req == nil || req.UsingLibmpv {
+		t.Fatalf("CEF-only auto BT removal must auto-pause with usingLibmpv=false, got lost=%q new=%q req=%+v resp=%+v", lost, newDev, req, resp)
+	}
+	if !hasCmd(resp, coreabi.AudioRouteCmdAutoPauseAll) || hasCmd(resp, coreabi.AudioRouteCmdReloadMpvAo) {
+		t.Fatalf("CEF-only auto BT removal must emit autoPauseAll without reloadMpvAo, got %+v", resp.Commands)
+	}
+
+	// Case C: explicit device removal sets SelectedDeviceStillPresent=false.
+	_, _, resp, req, _, _ = evaluateAudioRouteChangeMode(k, "pipewire/bluez_output.AA_BB", autoResolved, autoDevs, "auto", pwNoBT, true, true)
+	if resp == nil || !resp.ShouldAutoPause || req == nil || req.SelectedDeviceStillPresent == nil || *req.SelectedDeviceStillPresent {
+		t.Fatalf("expected explicit removal to set selectedDeviceStillPresent=false and auto-pause, got req=%+v resp=%+v", req, resp)
+	}
+
+	// Case D: PollAudioRouteChange clears cached snapshot when neither mpv nor external source is playing (Finding #18).
+	p, err := NewCore(320, 180)
+	if err != nil {
+		t.Fatalf("mpv.NewCore: %v", err)
+	}
+	defer p.Close()
+	p.lastAudioDevices = autoDevs
+	p.lastResolvedAudioDevice = autoResolved
+	p.lastAudioDevCheck = time.Now()
+	if out := p.PollAudioRouteChange(false); out.RouteChange != nil || len(p.lastAudioDevices) != 0 || p.lastResolvedAudioDevice != "" {
+		t.Fatalf("expected PollAudioRouteChange(false) with no loaded media to clear snapshot, got out=%+v len=%d", out, len(p.lastAudioDevices))
+	}
 }

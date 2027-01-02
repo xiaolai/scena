@@ -125,3 +125,106 @@ func (v *WebChannelView) ResetZoom() {
 	}
 	v.mw.ShowToast(fmt.Sprintf(state.Tr("webChannel.zoomFormat", "Zoom %d%%"), 100))
 }
+
+func (v *WebChannelView) resumeAudioContextForSession(channelID string) {
+	if v == nil || channelID == "" {
+		return
+	}
+	_ = v.sendCommand(cefclient.Command{Type: "resume_audio_context", ChannelID: channelID})
+}
+
+func (v *WebChannelView) ensureNonZeroVolumeForSession(channelID string, fallbackVolume float64) {
+	if v == nil || channelID == "" {
+		return
+	}
+	fv := fallbackVolume
+	_ = v.sendCommand(cefclient.Command{Type: "ensure_nonzero_volume", ChannelID: channelID, FallbackVolume: &fv})
+}
+
+func (v *WebChannelView) resyncVolumeForSession(channelID string) {
+	if v == nil || channelID == "" {
+		return
+	}
+	_ = v.sendCommand(cefclient.Command{Type: "resync_volume", ChannelID: channelID})
+}
+
+// SetChannelPaused routes pause/resume/mute commands to a specific pooled WebChannel (including background owners).
+func (v *WebChannelView) SetChannelPaused(channelID string, paused, muted bool) {
+	if v == nil {
+		return
+	}
+	if channelID == "" {
+		channelID = v.activeChannelID
+	}
+	if channelID == "" {
+		return
+	}
+	if channelID == v.activeChannelID {
+		v.backgroundPaused = paused
+		v.backgroundMuted = muted
+	}
+	_ = v.sendCommand(cefclient.Command{Type: "mute", ChannelID: channelID, Muted: cefclient.BoolPtr(muted)})
+	if paused {
+		v.setChannelPlaying(channelID, false)
+		_ = v.sendCommand(cefclient.Command{Type: "pause_media", ChannelID: channelID})
+		if v.mw != nil {
+			v.mw.TransitionAudioSession(sourceStoppedEvent(audioSessionSourceWebChannel(channelID)))
+		}
+	} else {
+		_ = v.sendCommand(cefclient.Command{Type: "resume_media", ChannelID: channelID})
+	}
+	v.syncMPRIS()
+	if v.app != nil {
+		v.app.SyncSNIPlayback()
+	}
+}
+
+// ToggleChannelPlayPause toggles playback on the specified pooled WebChannel (falling back to activeChannelID).
+func (v *WebChannelView) ToggleChannelPlayPause(channelID string) {
+	if v == nil || (v.client == nil && v.sendCmdFn == nil) {
+		return
+	}
+	if channelID == "" {
+		channelID = v.activeChannelID
+	}
+	if channelID == "" {
+		return
+	}
+	_ = v.sendCommand(cefclient.Command{Type: "toggle_play_pause", ChannelID: channelID})
+	nowPaused := v.channelPlaying[channelID]
+	if channelID == v.activeChannelID {
+		v.backgroundPaused = !v.backgroundPaused
+		nowPaused = v.backgroundPaused
+	}
+	if nowPaused {
+		v.setChannelPlaying(channelID, false)
+		if v.mw != nil {
+			v.mw.TransitionAudioSession(sourceStoppedEvent(audioSessionSourceWebChannel(channelID)))
+		}
+		v.syncMPRIS()
+		if v.app != nil {
+			v.app.SyncSNIPlayback()
+		}
+	}
+}
+
+func (v *WebChannelView) handlePoolChannelRemoved(channelID string) {
+	if v == nil || channelID == "" {
+		return
+	}
+	wasPlaying := v.channelPlaying[channelID]
+	v.removePoolSession(channelID)
+	v.setChannelPlaying(channelID, false)
+	if v.activeChannelID == channelID {
+		v.backgroundPaused = true
+	}
+	if v.mw != nil && wasPlaying {
+		v.mw.TransitionAudioSession(sourceStoppedEvent(audioSessionSourceWebChannel(channelID)))
+	}
+	if wasPlaying {
+		v.syncMPRIS()
+		if v.app != nil {
+			v.app.SyncSNIPlayback()
+		}
+	}
+}

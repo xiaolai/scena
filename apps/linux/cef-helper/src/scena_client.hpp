@@ -168,6 +168,7 @@ private:
         ChannelPolicy policy;
         CefRefPtr<CefRegistration> devtools_reg;
         scena::policy::DocStartScriptTracker docstart_tracker;
+        scena::policy::FramePlaybackTracker playback_tracker;
     };
     struct PendingCreate {
         std::string channel_id;

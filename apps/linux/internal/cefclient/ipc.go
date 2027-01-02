@@ -44,6 +44,7 @@ type Command struct {
 	Button            int      `json:"button,omitempty"`
 	MouseUp           bool     `json:"mouseUp,omitempty"`
 	Muted             *bool    `json:"muted,omitempty"`
+	FallbackVolume    *float64 `json:"fallbackVolume,omitempty"`
 	ClickCount        int      `json:"clickCount,omitempty"`
 	KeyCode           int      `json:"keyCode,omitempty"`
 	Modifiers         int      `json:"modifiers,omitempty"`

@@ -220,11 +220,41 @@ func (mw *MainWindow) applyAudioSessionCommands(cmds []coreabi.AudioSessionComma
 				}
 				mw.WebChannel.muteChannelForSession(cmd.ChannelID, true)
 			} else {
-				mw.WebChannel.muteChannelForSession(cmd.ChannelID, mw.isChannelMuted(cmd.ChannelID))
+				muted := mw.isChannelMuted(cmd.ChannelID)
+				if mw.hiddenMutedWeb && mw.WebChannel.activeChannelID == cmd.ChannelID {
+					muted = true
+				}
+				mw.WebChannel.muteChannelForSession(cmd.ChannelID, muted)
+				if !(mw.hiddenMutedWeb && mw.WebChannel.activeChannelID == cmd.ChannelID) {
+					mw.WebChannel.resumeAudioContextForSession(cmd.ChannelID)
+				}
 			}
 		case coreabi.AudioSessionCmdEnforceMute:
 			if mw.WebChannel != nil && cmd.ChannelID != "" && cmd.Muted != nil {
-				mw.WebChannel.muteChannelForSession(cmd.ChannelID, *cmd.Muted)
+				muted := *cmd.Muted
+				if mw.hiddenMutedWeb && mw.WebChannel.activeChannelID == cmd.ChannelID {
+					muted = true
+				}
+				mw.WebChannel.muteChannelForSession(cmd.ChannelID, muted)
+			}
+		case coreabi.AudioSessionCmdEnsureNonZeroVolume:
+			if mw.WebChannel != nil && cmd.ChannelID != "" && !mw.isChannelMuted(cmd.ChannelID) &&
+				!(mw.hiddenMutedWeb && mw.WebChannel.activeChannelID == cmd.ChannelID) {
+				fallback := 1.0
+				if cmd.FallbackVolume != nil && *cmd.FallbackVolume > 0 {
+					fallback = *cmd.FallbackVolume
+				}
+				mw.WebChannel.ensureNonZeroVolumeForSession(cmd.ChannelID, fallback)
+			}
+		case coreabi.AudioSessionCmdResyncVolume:
+			if mw.WebChannel != nil && cmd.ChannelID != "" && !mw.isChannelMuted(cmd.ChannelID) &&
+				!(mw.hiddenMutedWeb && mw.WebChannel.activeChannelID == cmd.ChannelID) {
+				mw.WebChannel.resyncVolumeForSession(cmd.ChannelID)
+			}
+		case coreabi.AudioSessionCmdResumeAudioContext:
+			if mw.WebChannel != nil && cmd.ChannelID != "" &&
+				!(mw.hiddenMutedWeb && mw.WebChannel.activeChannelID == cmd.ChannelID) {
+				mw.WebChannel.resumeAudioContextForSession(cmd.ChannelID)
 			}
 		}
 	}
@@ -255,6 +285,124 @@ func mprisStatusString(st coreabi.NowPlayingPlaybackState) string {
 	default:
 		return "Stopped"
 	}
+}
+
+// resolvedTransportOwner returns the arbitrated MPRIS/Now Playing owner (including a background
+// audible WebChannel) so transport commands always target the advertised owner.
+func (mw *MainWindow) resolvedTransportOwner() (coreabi.NowPlayingOwner, string) {
+	if mw == nil {
+		return coreabi.NowPlayingOwnerNone, ""
+	}
+	if resp, ok := mw.arbitrateNowPlaying(); ok {
+		if resp.Owner == coreabi.NowPlayingOwnerWebChannel {
+			chID := derefString(resp.OwnerChannelID)
+			if chID == "" && mw.WebChannel != nil {
+				chID = mw.WebChannel.audiblePlayingChannelID()
+			}
+			return resp.Owner, chID
+		}
+		if resp.Owner != coreabi.NowPlayingOwnerNone {
+			return resp.Owner, ""
+		}
+	}
+	switch mw.activeMediaStage {
+	case "videowall":
+		return coreabi.NowPlayingOwnerWall, ""
+	case "webchannel":
+		chID := ""
+		if mw.WebChannel != nil {
+			chID = mw.WebChannel.activeChannelID
+		}
+		return coreabi.NowPlayingOwnerWebChannel, chID
+	default:
+		return coreabi.NowPlayingOwnerCinema, ""
+	}
+}
+
+// ActiveStagePlayPause routes MPRIS2 / SNI tray PlayPause to the arbitrated owner (or active stage).
+func (mw *MainWindow) ActiveStagePlayPause() {
+	if mw == nil {
+		return
+	}
+	owner, chID := mw.resolvedTransportOwner()
+	switch owner {
+	case coreabi.NowPlayingOwnerWall:
+		if mw.VideoWall != nil {
+			mw.VideoWall.TogglePlayPause()
+		}
+	case coreabi.NowPlayingOwnerWebChannel:
+		if mw.WebChannel != nil {
+			mw.WebChannel.ToggleChannelPlayPause(chID)
+		}
+	default:
+		if mw.Cinema != nil {
+			mw.Cinema.TogglePlayPause()
+		}
+	}
+}
+
+func (mw *MainWindow) ActiveStageSetPaused(paused bool) {
+	if mw == nil {
+		return
+	}
+	owner, chID := mw.resolvedTransportOwner()
+	switch owner {
+	case coreabi.NowPlayingOwnerWall:
+		if mw.VideoWall != nil {
+			mw.VideoWall.SetPaused(paused)
+		}
+	case coreabi.NowPlayingOwnerWebChannel:
+		if mw.WebChannel != nil {
+			muted := paused || mw.isChannelMuted(chID) || (mw.hiddenMutedWeb && mw.WebChannel.activeChannelID == chID)
+			mw.WebChannel.SetChannelPaused(chID, paused, muted)
+		}
+	default:
+		if mw.Cinema != nil {
+			mw.Cinema.SetPaused(paused)
+		}
+	}
+}
+
+func (mw *MainWindow) ActiveStageStop() {
+	if mw == nil {
+		return
+	}
+	owner, chID := mw.resolvedTransportOwner()
+	switch owner {
+	case coreabi.NowPlayingOwnerWall:
+		if mw.VideoWall != nil {
+			mw.VideoWall.Stop()
+		}
+	case coreabi.NowPlayingOwnerWebChannel:
+		if mw.WebChannel != nil {
+			mw.WebChannel.SetChannelPaused(chID, true, true)
+		}
+	default:
+		if mw.Cinema != nil {
+			mw.Cinema.Stop()
+		}
+	}
+}
+
+func (mw *MainWindow) toggleWebChannelMuteByID(pluginID string) {
+	if mw == nil || pluginID == "" {
+		return
+	}
+	nextMuted := !mw.isChannelMuted(pluginID)
+	if mw.App != nil && mw.App.Prefs != nil {
+		_ = mw.App.Prefs.Update(func(p *models.Preferences) {
+			p.MutedChannelIDs = slices.DeleteFunc(p.MutedChannelIDs, func(id string) bool { return id == pluginID })
+			if nextMuted {
+				p.MutedChannelIDs = append(p.MutedChannelIDs, pluginID)
+			}
+		})
+	}
+	if mw.WebChannel != nil {
+		mw.WebChannel.muteChannelForSession(pluginID, nextMuted)
+	}
+	mw.TransitionAudioSession(userMuteToggledEvent(pluginID, nextMuted))
+	mw.syncMPRIS()
+	mw.UpdateSidebarStatus()
 }
 
 // arbitrateNowPlaying computes OS MPRIS2 ownership via Rust core audio_session.arbitrate_now_playing.

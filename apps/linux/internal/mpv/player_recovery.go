@@ -140,52 +140,11 @@ func (p *Player) PollEvents() EventOutcome {
 	}
 	// Detect hot-unplug or default-output route changes (~1Hz poll) via Rust audio_session.evaluate_route_change.
 	if out.ErrorMsg == "" && p.mediaURI != "" {
-		now := time.Now()
-		if now.Sub(p.lastAudioDevCheck) >= time.Second {
-			p.lastAudioDevCheck = now
-			devs := p.audioDevicesLocked()
-			if len(devs) > 0 {
-				paused := p.getFlagLocked("pause")
-				activeDev := strings.TrimSpace(p.getStringLocked("audio-device"))
-				lost, newDev, resp, req, nextResolved, nextDevs := evaluateAudioRouteChange(
-					coreabi.Shared(),
-					p.selectedAudioDevice,
-					p.lastResolvedAudioDevice,
-					p.lastAudioDevices,
-					activeDev,
-					devs,
-					true,
-					paused,
-				)
-				if resp != nil {
-					out.RouteChange = resp
-					out.RouteRequest = req
-					out.AudioDeviceNew = newDev
-					for _, cmd := range resp.Commands {
-						switch cmd.Type {
-						case coreabi.AudioRouteCmdAutoPauseAll:
-							if !p.audioDisconnectFired {
-								p.audioDisconnectFired = true
-								p.setFlagLocked("pause", true)
-								out.AudioDeviceLost = lost
-							}
-						case coreabi.AudioRouteCmdReloadMpvAo:
-							_ = p.fn.execCommand(p.ctx, "ao-reload")
-						case coreabi.AudioRouteCmdClearStaleDeviceOverride:
-							p.selectedAudioDevice = "auto"
-							p.setStringLocked("audio-device", "auto")
-						}
-					}
-					if !resp.ShouldAutoPause {
-						p.audioDisconnectFired = false
-					}
-				} else {
-					p.audioDisconnectFired = false
-				}
-				p.lastResolvedAudioDevice = nextResolved
-				p.lastAudioDevices = nextDevs
-			}
-		}
+		routeOut := p.pollAudioRouteLocked(time.Now(), true, false)
+		out.RouteChange = routeOut.RouteChange
+		out.RouteRequest = routeOut.RouteRequest
+		out.AudioDeviceLost = routeOut.AudioDeviceLost
+		out.AudioDeviceNew = routeOut.AudioDeviceNew
 	}
 	if (out.EOF || out.ErrorMsg != "") && p.startupTimer != nil {
 		p.startupTimer.Stop()
@@ -194,6 +153,83 @@ func (p *Player) PollEvents() EventOutcome {
 	if (out.EOF || out.ErrorMsg != "") && p.bandwidth != nil {
 		p.bandwidth.Flush()
 	}
+	return out
+}
+
+// PollAudioRouteChange monitors audio route changes (~1Hz) even when libmpv has no loaded media
+// (for example, CEF-only WebChannel playback). When neither libmpv nor an external source is playing,
+// the cached snapshot is cleared so the next playback session establishes a fresh baseline.
+func (p *Player) PollAudioRouteChange(externalPlaying bool) EventOutcome {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed || p.ctx == 0 {
+		return EventOutcome{}
+	}
+	hasMedia := p.mediaURI != ""
+	if !hasMedia && !externalPlaying {
+		p.audioDisconnectFired = false
+		p.lastResolvedAudioDevice = ""
+		p.lastAudioDevices = nil
+		p.lastAudioDevCheck = time.Time{}
+		return EventOutcome{}
+	}
+	return p.pollAudioRouteLocked(time.Now(), hasMedia, externalPlaying)
+}
+
+func (p *Player) pollAudioRouteLocked(now time.Time, hasMedia, externalPlaying bool) EventOutcome {
+	var out EventOutcome
+	if now.Sub(p.lastAudioDevCheck) < time.Second {
+		return out
+	}
+	p.lastAudioDevCheck = now
+	devs := p.audioDevicesLocked()
+	if len(devs) == 0 {
+		return out
+	}
+	paused := hasMedia && p.getFlagLocked("pause")
+	isPlaying := (hasMedia && !paused) || externalPlaying
+	activeDev := strings.TrimSpace(p.getStringLocked("audio-device"))
+	lost, newDev, resp, req, nextResolved, nextDevs := evaluateAudioRouteChangeMode(
+		coreabi.Shared(),
+		p.selectedAudioDevice,
+		p.lastResolvedAudioDevice,
+		p.lastAudioDevices,
+		activeDev,
+		devs,
+		isPlaying,
+		hasMedia,
+	)
+	if resp != nil {
+		out.RouteChange = resp
+		out.RouteRequest = req
+		out.AudioDeviceNew = newDev
+		for _, cmd := range resp.Commands {
+			switch cmd.Type {
+			case coreabi.AudioRouteCmdAutoPauseAll:
+				if !p.audioDisconnectFired {
+					p.audioDisconnectFired = true
+					if hasMedia {
+						p.setFlagLocked("pause", true)
+					}
+					out.AudioDeviceLost = lost
+				}
+			case coreabi.AudioRouteCmdReloadMpvAo:
+				if hasMedia {
+					_ = p.fn.execCommand(p.ctx, "ao-reload")
+				}
+			case coreabi.AudioRouteCmdClearStaleDeviceOverride:
+				p.selectedAudioDevice = "auto"
+				p.setStringLocked("audio-device", "auto")
+			}
+		}
+		if !resp.ShouldAutoPause {
+			p.audioDisconnectFired = false
+		}
+	} else {
+		p.audioDisconnectFired = false
+	}
+	p.lastResolvedAudioDevice = nextResolved
+	p.lastAudioDevices = nextDevs
 	return out
 }
 

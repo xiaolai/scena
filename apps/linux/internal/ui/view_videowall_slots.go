@@ -327,6 +327,14 @@ func (v *VideoWallView) renderAllSlots() {
 		if ev.ErrorMsg != "" {
 			if !s.hasError {
 				s.hasError = true
+				if i < len(v.pageTiles) && v.pageTiles[i].ID == v.activeTileID {
+					v.pageTiles[i].IsAudioOn = false
+					if v.mw != nil {
+						v.mw.TransitionAudioSession(sourceStoppedEvent("wall"))
+						v.mw.syncMPRIS()
+						v.mw.UpdateSidebarStatus()
+					}
+				}
 				v.syncSNIPlayback()
 			}
 			s.subLbl.SetText(state.Tr("wall.loadErrorPrefix", "Load error: ") + ev.ErrorMsg)
@@ -472,17 +480,22 @@ func (v *VideoWallView) updateCrossfade() {
 	}
 }
 
-func (v *VideoWallView) hasLoadedTilePlayer() bool {
-	for i := 0; i < len(v.pageTiles) && i < maxWallSlots; i++ {
-		if v.slots[i].player != nil && !v.slots[i].hasError {
-			return true
-		}
+func (v *VideoWallView) hasAudibleActiveTile() bool {
+	if v == nil || !v.stageActive || v.wallPaused || v.activeTileID == "" {
+		return false
 	}
-	return false
+	idx := v.pageSlotIndexForTileID(v.activeTileID)
+	if idx < 0 || idx >= maxWallSlots || v.slots[idx] == nil {
+		return false
+	}
+	if idx < len(v.pageTiles) && !v.pageTiles[idx].IsAudioOn {
+		return false
+	}
+	return v.slots[idx].player != nil && !v.slots[idx].hasError
 }
 
 func (v *VideoWallView) IsActivelyPlaying() bool {
-	return v.stageActive && !v.wallPaused && v.hasLoadedTilePlayer()
+	return v.hasAudibleActiveTile()
 }
 
 func (v *VideoWallView) syncSNIPlayback() {

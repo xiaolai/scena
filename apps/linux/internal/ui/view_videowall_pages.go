@@ -90,6 +90,15 @@ func (v *VideoWallView) SetPage(page int) {
 	v.closeAllSlotPlayers()
 	v.currentPage = page
 	v.Refresh()
+	if v.mw != nil {
+		if v.hasAudibleActiveTile() {
+			v.mw.TransitionAudioSession(sourceStartedPlayingEvent("wall", true))
+		} else {
+			v.mw.TransitionAudioSession(sourceStoppedEvent("wall"))
+		}
+		v.mw.syncMPRIS()
+		v.mw.UpdateSidebarStatus()
+	}
 }
 
 func (v *VideoWallView) PrevPage() {

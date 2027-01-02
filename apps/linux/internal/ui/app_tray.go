@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/xiaolai/scena/apps/linux/internal/coreabi"
 	"github.com/xiaolai/scena/apps/linux/internal/dbus"
 	"github.com/xiaolai/scena/apps/linux/internal/models"
 )
@@ -40,11 +41,16 @@ func (a *AppController) startDBusServices() {
 				if a.Window == nil {
 					return
 				}
-				switch a.Window.activeMediaStage {
-				case "videowall":
-					a.Window.VideoWall.PromoteNextToStage()
-				case "cinema", "podcasts":
-					a.Window.Cinema.NextTrackInQueue()
+				owner, _ := a.Window.resolvedTransportOwner()
+				switch owner {
+				case coreabi.NowPlayingOwnerWall:
+					if a.Window.VideoWall != nil {
+						a.Window.VideoWall.PromoteNextToStage()
+					}
+				case coreabi.NowPlayingOwnerCinema:
+					if a.Window.Cinema != nil {
+						a.Window.Cinema.NextTrackInQueue()
+					}
 				}
 			})
 		},
@@ -53,8 +59,8 @@ func (a *AppController) startDBusServices() {
 				if a.Window == nil {
 					return
 				}
-				switch a.Window.activeMediaStage {
-				case "cinema", "podcasts":
+				owner, _ := a.Window.resolvedTransportOwner()
+				if owner == coreabi.NowPlayingOwnerCinema && a.Window.Cinema != nil {
 					a.Window.Cinema.PrevTrackInQueue()
 				}
 			})
@@ -76,14 +82,20 @@ func (a *AppController) startDBusServices() {
 		},
 		OnSeek: func(offsetUsec int64) {
 			a.dispatchUI(func() {
-				if a.Window != nil && (a.Window.activeMediaStage == "cinema" || a.Window.activeMediaStage == "podcasts") {
+				if a.Window == nil || a.Window.Cinema == nil {
+					return
+				}
+				if owner, _ := a.Window.resolvedTransportOwner(); owner == coreabi.NowPlayingOwnerCinema {
 					a.Window.Cinema.SeekRelative(float64(offsetUsec) / 1_000_000.0)
 				}
 			})
 		},
 		OnSetPosition: func(posUsec int64) {
 			a.dispatchUI(func() {
-				if a.Window != nil && (a.Window.activeMediaStage == "cinema" || a.Window.activeMediaStage == "podcasts") {
+				if a.Window == nil || a.Window.Cinema == nil {
+					return
+				}
+				if owner, _ := a.Window.resolvedTransportOwner(); owner == coreabi.NowPlayingOwnerCinema {
 					a.Window.Cinema.SeekAbsolute(float64(posUsec) / 1_000_000.0)
 				}
 			})
@@ -135,7 +147,10 @@ func (a *AppController) startDBusServices() {
 		},
 		OnPrev: func() {
 			a.dispatchUI(func() {
-				if a.Window != nil && (a.Window.activeMediaStage == "cinema" || a.Window.activeMediaStage == "podcasts") {
+				if a.Window == nil || a.Window.Cinema == nil {
+					return
+				}
+				if owner, _ := a.Window.resolvedTransportOwner(); owner == coreabi.NowPlayingOwnerCinema {
 					a.Window.Cinema.PrevTrackInQueue()
 				}
 			})
@@ -152,19 +167,36 @@ func (a *AppController) startDBusServices() {
 				if a.Window == nil {
 					return
 				}
-				if a.Window.activeMediaStage == "videowall" {
-					a.Window.VideoWall.PromoteNextToStage()
-				} else if a.Window.activeMediaStage == "cinema" || a.Window.activeMediaStage == "podcasts" {
-					a.Window.Cinema.NextTrackInQueue()
+				owner, _ := a.Window.resolvedTransportOwner()
+				switch owner {
+				case coreabi.NowPlayingOwnerWall:
+					if a.Window.VideoWall != nil {
+						a.Window.VideoWall.PromoteNextToStage()
+					}
+				case coreabi.NowPlayingOwnerCinema:
+					if a.Window.Cinema != nil {
+						a.Window.Cinema.NextTrackInQueue()
+					}
 				}
 			})
 		},
 		OnMute: func() {
 			a.dispatchUI(func() {
-				if a.Window != nil {
-					if a.Window.activeMediaStage == "videowall" {
+				if a.Window == nil {
+					return
+				}
+				owner, chID := a.Window.resolvedTransportOwner()
+				switch owner {
+				case coreabi.NowPlayingOwnerWall:
+					if a.Window.VideoWall != nil {
 						a.Window.VideoWall.MuteAll()
-					} else {
+					}
+				case coreabi.NowPlayingOwnerWebChannel:
+					if chID != "" {
+						a.Window.toggleWebChannelMuteByID(chID)
+					}
+				default:
+					if a.Window.Cinema != nil {
 						a.Window.Cinema.ToggleMute()
 					}
 				}

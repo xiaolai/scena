@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"math"
-	"math/rand"
 	"time"
 
 	"codeberg.org/puregotk/puregotk/v4/adw"
@@ -91,6 +90,7 @@ type CinemaView struct {
 	isSeeking         bool
 	lastUserSeekAt  time.Time
 	isPlaying       bool
+	muted           bool
 	lastHistorySec  float64
 	abLoopA         float64
 	abLoopB         float64
@@ -608,6 +608,7 @@ func NewCinemaView(app *AppController, mw *MainWindow) *CinemaView {
 	v.muteBtn = muteBtn
 	v.onMute = func(b gtk.ToggleButton) {
 		muted := b.GetActive()
+		v.muted = muted
 		if v.player != nil {
 			v.player.SetMute(muted)
 		}
@@ -732,7 +733,13 @@ func (v *CinemaView) ToggleMute() {
 }
 
 func (v *CinemaView) IsMuted() bool {
-	return v.muteBtn != nil && v.muteBtn.GetActive()
+	if v == nil {
+		return false
+	}
+	if v.muteBtn != nil {
+		return v.muteBtn.GetActive()
+	}
+	return v.muted
 }
 
 func (v *CinemaView) toggleFullscreen() {
@@ -889,98 +896,4 @@ func matchPresetSpeedIndex(val float64, vals []float64) (uint32, bool) {
 		}
 	}
 	return 0, false
-}
-
-func nextQueueIndex(length, curIdx int, loopStatus string, shuffle bool, pick func(int) int) int {
-	if length <= 0 {
-		return -1
-	}
-	if shuffle && length > 1 {
-		n := 0
-		if pick != nil {
-			n = pick(length - 1)
-			if n < 0 {
-				n = -n
-			}
-			n %= length - 1
-		}
-		if n >= curIdx {
-			n++
-		}
-		return n
-	}
-	if curIdx+1 < length {
-		return curIdx + 1
-	}
-	if loopStatus == "Playlist" {
-		return 0
-	}
-	return -1
-}
-
-func (v *CinemaView) SetQueue(paths []string, idx int) {
-	v.queue = append([]string(nil), paths...)
-	v.queueIdx = idx
-	v.updateQueueNavState()
-}
-
-func (v *CinemaView) updateQueueNavState() {
-	canPrev := len(v.queue) > 0 && (v.queueIdx > 0 || v.loopStatus == "Playlist")
-	canNext := len(v.queue) > 0 && (v.queueIdx+1 < len(v.queue) || v.loopStatus == "Playlist" || (v.shuffle && len(v.queue) > 1))
-	if v.prevBtn != nil {
-		v.prevBtn.SetSensitive(canPrev)
-	}
-	if v.nextBtn != nil {
-		v.nextBtn.SetSensitive(canNext)
-	}
-	if v.app.MPRIS != nil {
-		v.app.MPRIS.SetQueueCapabilities(canNext, canPrev)
-	}
-}
-
-func (v *CinemaView) NextTrackInQueue() {
-	if len(v.queue) == 0 {
-		return
-	}
-	next := nextQueueIndex(len(v.queue), v.queueIdx, v.loopStatus, v.shuffle, rand.Intn)
-	if next < 0 {
-		return
-	}
-	v.queueIdx = next
-	v.updateQueueNavState()
-	v.OpenMedia(v.queue[v.queueIdx], "", "", 0)
-}
-
-func (v *CinemaView) PrevTrackInQueue() {
-	if len(v.queue) == 0 {
-		return
-	}
-	if v.queueIdx > 0 {
-		v.queueIdx--
-	} else if v.loopStatus == "Playlist" {
-		v.queueIdx = len(v.queue) - 1
-	} else {
-		return
-	}
-	v.updateQueueNavState()
-	v.OpenMedia(v.queue[v.queueIdx], "", "", 0)
-}
-
-func (v *CinemaView) SetVolumePercent(pct float64) {
-	pct = math.Max(0, math.Min(200, pct))
-	if v.player != nil {
-		v.player.SetVolume(pct)
-	}
-	if v.volScale != nil {
-		v.volScale.SetValue(pct)
-	}
-}
-
-func (v *CinemaView) SeekAbsolute(sec float64) {
-	if v.player != nil {
-		v.player.SeekAbsolute(sec)
-		if v.app.MPRIS != nil {
-			v.app.MPRIS.EmitSeeked(sec)
-		}
-	}
 }

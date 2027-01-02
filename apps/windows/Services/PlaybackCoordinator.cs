@@ -513,4 +513,28 @@ public static class NowPlayingArbitrationHelper
         }
         return client.ArbitrateNowPlaying(request);
     }
+
+    /// <summary>
+    /// Preserves native SMTC ownership for active (or uncontested paused) Podcast playback
+    /// because Rust <c>arbitrate_now_playing</c> does not model the Podcast source directly.
+    /// </summary>
+    public static bool ShouldClearNativeCenter(
+        PlaybackSnapshot snapshot,
+        ArbitrateNowPlayingResponse arbitration)
+    {
+        if (!arbitration.ShouldClearNativeCenter)
+        {
+            return false;
+        }
+
+        if (snapshot.SourceKind == PlaybackSourceKind.Podcast)
+        {
+            bool competingSourcePlaying =
+                arbitration.PlaybackState == AudioSessionPlaybackStates.Playing
+                && arbitration.Owner is AudioSessionNowPlayingOwners.WebChannel or AudioSessionNowPlayingOwners.Wall;
+            return competingSourcePlaying;
+        }
+
+        return true;
+    }
 }

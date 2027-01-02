@@ -51,6 +51,7 @@
     <Compile Include="..\Services\StreamUrlResolver.cs" Link="Services\StreamUrlResolver.cs" />
     <Compile Include="..\Services\ScrubThumbnailService.cs" Link="Services\ScrubThumbnailService.cs" />
     <Compile Include="..\Services\AudioDeviceMonitorService.cs" Link="Services\AudioDeviceMonitorService.cs" />
+    <Compile Include="..\Services\AudioDeviceMonitorService.Interop.cs" Link="Services\AudioDeviceMonitorService.Interop.cs" />
     <Compile Include="..\Services\VideoWallStores.cs" Link="Services\VideoWallStores.cs" />
     <Compile Include="..\Services\LocalMediaMetadataExtractor.cs" Link="Services\LocalMediaMetadataExtractor.cs" />
     <Compile Include="..\Services\UpdateCheckCache.cs" Link="Services\UpdateCheckCache.cs" />

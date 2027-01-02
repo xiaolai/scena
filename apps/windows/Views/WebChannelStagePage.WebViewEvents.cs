@@ -471,9 +471,21 @@ public sealed partial class WebChannelStagePage
                 {
                     bool isAudible = !session.IsMuted && !reportedMuted && reportedVolume > 0.0;
                     var startCmds = ViewModel.NotifySourceStartedPlaying(session, isAudible);
-                    if (startCmds.Count > 0)
+                    bool shouldReapplyMute = !session.IsMuted;
+                    if (shouldReapplyMute || startCmds.Count > 0)
                     {
-                        DispatcherQueue.TryEnqueue(() => ApplyAudioCommands(startCmds));
+                        DispatcherQueue.TryEnqueue(() =>
+                        {
+                            if (session.TornDown) return;
+                            if (shouldReapplyMute)
+                            {
+                                ApplyMuteToSession(session);
+                            }
+                            if (startCmds.Count > 0)
+                            {
+                                ApplyAudioCommands(startCmds);
+                            }
+                        });
                     }
                 }
                 else
@@ -614,8 +626,9 @@ public sealed partial class WebChannelStagePage
                     const mediaEls = window.__scenaCollectMediaElements
                       ? window.__scenaCollectMediaElements(window)
                       : Array.from(document.querySelectorAll('video,audio'));
-                    const audiblePlaying = mediaEls.some(isElementAudible);
-                    const primary = mediaEls.find(el => !el.paused && !el.ended) || mediaEls[0] || null;
+                    const audibleEl = mediaEls.find(isElementAudible) || null;
+                    const audiblePlaying = Boolean(audibleEl);
+                    const primary = audibleEl || mediaEls.find(el => !el.paused && !el.ended) || mediaEls[0] || null;
                     const reportedMuted = primary ? Boolean(primary.muted) : false;
                     const reportedVolume = (primary && typeof primary.volume === 'number' && Number.isFinite(primary.volume)) ? primary.volume : 1.0;
                     if (window.chrome && window.chrome.webview) {
@@ -636,7 +649,10 @@ public sealed partial class WebChannelStagePage
               window.addEventListener('play', () => window.__scenaMedia.report(), true);
               window.addEventListener('pause', () => window.__scenaMedia.report(), true);
               window.addEventListener('ended', () => window.__scenaMedia.report(), true);
-              window.addEventListener('volumechange', () => window.__scenaMedia.report(), true);
+              window.addEventListener('volumechange', (ev) => {
+                if (window.__scenaResyncingVolume || (ev && ev.target && ev.target.__scenaResyncingVolume)) return;
+                window.__scenaMedia.report();
+              }, true);
               window.addEventListener('popstate', () => { spaSeq++; setTimeout(() => window.__scenaMedia.report(), 300); });
             })();
             """;

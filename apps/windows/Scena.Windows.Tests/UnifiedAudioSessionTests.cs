@@ -133,7 +133,8 @@ public sealed class UnifiedAudioSessionTests
             isAnyMediaPlaying: true,
             selectedDeviceUid: "bt-headphones",
             activeWebChannelPlaying: true,
-            usingLibmpv: true);
+            usingLibmpv: true,
+            selectedDeviceStillPresent: false);
 
         AudioDeviceMonitorService.ExecuteRouteCommands(res, new RouteChangeActionHandlers(
             AutoPauseAll: () => coord.PauseAll(),
@@ -312,9 +313,173 @@ public sealed class UnifiedAudioSessionTests
         Assert.Contains(".suspend()", WebChannelAudioScripts.PauseAllMediaScript);
         Assert.Contains("AudioContext", WebChannelAudioScripts.AudioContextPatchScript);
         Assert.Contains("webkitAudioContext", WebChannelAudioScripts.AudioContextPatchScript);
-        Assert.Contains("ev.source === window.parent", WebChannelAudioScripts.AudioContextPatchScript);
+        Assert.Contains("ev.source !== window.parent", WebChannelAudioScripts.AudioContextPatchScript);
+        Assert.Contains("__scenaResumeLocalTree", WebChannelAudioScripts.AudioContextPatchScript);
+        Assert.Contains("__scenaAudioCmd === 'resume'", WebChannelAudioScripts.AudioContextPatchScript);
+        Assert.Contains("postMessage({ __scenaAudioCmd: 'resume' }, '*')", WebChannelAudioScripts.ResumeAudioContextScript);
+        Assert.Contains("nudged !== v", WebChannelAudioScripts.ResyncVolumeScript);
+        Assert.Contains("__scenaResyncingVolume", WebChannelAudioScripts.ResyncVolumeScript);
         string ensureVol = WebChannelAudioScripts.BuildEnsureNonZeroVolumeScript(0.9);
         Assert.Contains("const fallback = 0.9;", ensureVol);
         Assert.Contains("el.volume <= 0", ensureVol);
+    }
+
+    [Fact]
+    public void NowPlayingArbitrationHelper_PreservesPodcastSmtcUnlessCompetingSourcePlaying()
+    {
+        var podcastPlaying = new PlaybackSnapshot(
+            PlaybackSourceKind.Podcast, "Episode 1", "Show", null, true, 12, 120, 100, 1.0);
+        var podcastPaused = podcastPlaying with { IsPlaying = false };
+        var cinemaPaused = podcastPaused with { SourceKind = PlaybackSourceKind.Cinema };
+        var noneStopped = podcastPaused with { SourceKind = PlaybackSourceKind.None };
+
+        var noneResp = new ArbitrateNowPlayingResponse(
+            AudioSessionNowPlayingOwners.None, null, AudioSessionPlaybackStates.Stopped, ShouldClearNativeCenter: true);
+        var cinemaPausedResp = new ArbitrateNowPlayingResponse(
+            AudioSessionNowPlayingOwners.Cinema, null, AudioSessionPlaybackStates.Paused, ShouldClearNativeCenter: false);
+        var webPlayingResp = new ArbitrateNowPlayingResponse(
+            AudioSessionNowPlayingOwners.WebChannel, "com.scenaplayer.plugin.spotify", AudioSessionPlaybackStates.Playing, ShouldClearNativeCenter: true);
+        var wallPlayingResp = new ArbitrateNowPlayingResponse(
+            AudioSessionNowPlayingOwners.Wall, null, AudioSessionPlaybackStates.Playing, ShouldClearNativeCenter: true);
+
+        Assert.False(NowPlayingArbitrationHelper.ShouldClearNativeCenter(podcastPlaying, noneResp));
+        Assert.False(NowPlayingArbitrationHelper.ShouldClearNativeCenter(podcastPlaying, cinemaPausedResp));
+        Assert.False(NowPlayingArbitrationHelper.ShouldClearNativeCenter(podcastPaused, noneResp));
+        Assert.True(NowPlayingArbitrationHelper.ShouldClearNativeCenter(podcastPaused, webPlayingResp));
+        Assert.True(NowPlayingArbitrationHelper.ShouldClearNativeCenter(podcastPaused, wallPlayingResp));
+        Assert.True(NowPlayingArbitrationHelper.ShouldClearNativeCenter(podcastPlaying, webPlayingResp));
+        Assert.True(NowPlayingArbitrationHelper.ShouldClearNativeCenter(noneStopped, noneResp));
+        Assert.True(NowPlayingArbitrationHelper.ShouldClearNativeCenter(cinemaPaused, webPlayingResp));
+    }
+
+    [Fact]
+    public async Task AudioDeviceMonitorService_CoalescesDuplicateDefaultChangedCallbacks()
+    {
+        const string builtInId = "{0.0.0.00000000}.{11111111-1111-1111-1111-111111111111}";
+        const string usbId = "{0.0.0.00000000}.{22222222-2222-2222-2222-222222222222}";
+        const string btId = "{0.0.0.00000000}.{33333333-3333-3333-3333-333333333333}";
+
+        using var monitor = new AudioDeviceMonitorService(debounceMs: 60);
+        var received = new List<AudioDeviceChangeEvent>();
+        var tcs = new TaskCompletionSource<AudioDeviceChangeEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
+        monitor.DeviceChanged += (_, ev) =>
+        {
+            received.Add(ev);
+            tcs.TrySetResult(ev);
+        };
+
+        // Built-in -> USB delivered for both Console and Multimedia, followed by Added(USB).
+        monitor.SeedDefaultDevice(builtInId, AudioSessionTransports.BuiltIn);
+        monitor.RegisterDeviceTransport(usbId, AudioSessionTransports.Usb);
+        monitor.ReportChange(AudioDeviceChangeKind.DefaultChanged, usbId);
+        monitor.ReportChange(AudioDeviceChangeKind.DefaultChanged, usbId);
+        monitor.ReportChange(AudioDeviceChangeKind.Added, usbId);
+
+        var usbEv = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Single(received);
+        Assert.Equal(AudioDeviceChangeKind.DefaultChanged, usbEv.Kind);
+        Assert.Equal(builtInId, usbEv.PreviousDeviceId);
+        Assert.Equal(AudioSessionTransports.BuiltIn, usbEv.PreviousTransport);
+        Assert.Equal(usbId, usbEv.DeviceId);
+        Assert.Equal(AudioSessionTransports.Usb, usbEv.NewTransport);
+
+        if (CoreKernelService.Shared.IsAvailable)
+        {
+            var routeRes = AudioDeviceMonitorService.EvaluateRouteChange(
+                usbEv, isAnyMediaPlaying: true, selectedDeviceUid: "auto", activeWebChannelPlaying: true, usingLibmpv: true);
+            Assert.Contains(routeRes.Commands, c => c.Type == "reloadMpvAo");
+            Assert.Contains(routeRes.Commands, c => c.Type == "resyncWebAudio");
+        }
+
+        // Bluetooth -> null delivered twice within debounce window preserves Bluetooth origin.
+        received.Clear();
+        tcs = new TaskCompletionSource<AudioDeviceChangeEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
+        monitor.SeedDefaultDevice(btId, AudioSessionTransports.Bluetooth);
+        monitor.ReportChange(AudioDeviceChangeKind.DefaultChanged, null);
+        monitor.ReportChange(AudioDeviceChangeKind.DefaultChanged, null);
+
+        var btNullEv = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Single(received);
+        Assert.Equal(AudioDeviceChangeKind.DefaultChanged, btNullEv.Kind);
+        Assert.Equal(btId, btNullEv.PreviousDeviceId);
+        Assert.Equal(AudioSessionTransports.Bluetooth, btNullEv.PreviousTransport);
+        Assert.Equal(string.Empty, btNullEv.DeviceId);
+        Assert.Equal(AudioSessionTransports.Unknown, btNullEv.NewTransport);
+    }
+
+    [Fact]
+    public async Task AudioDeviceMonitorService_PreservesServiceRestartedOverActiveDisconnect()
+    {
+        const string btId = "{0.0.0.00000000}.{44444444-4444-4444-4444-444444444444}";
+        using var monitor = new AudioDeviceMonitorService(debounceMs: 60);
+        var received = new List<AudioDeviceChangeEvent>();
+        var tcs = new TaskCompletionSource<AudioDeviceChangeEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
+        monitor.DeviceChanged += (_, ev) =>
+        {
+            received.Add(ev);
+            tcs.TrySetResult(ev);
+        };
+
+        monitor.SeedDefaultDevice(btId, AudioSessionTransports.Bluetooth);
+        monitor.ReportChange(AudioDeviceChangeKind.ServiceRestarted, null);
+        monitor.ReportChange(AudioDeviceChangeKind.DefaultChanged, null);
+        monitor.ReportChange(AudioDeviceChangeKind.Removed, btId);
+
+        var ev = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Single(received);
+        Assert.Equal(AudioDeviceChangeKind.ServiceRestarted, ev.Kind);
+    }
+
+    [Fact]
+    public void AudioDeviceMonitorService_CanonicalizesWasapiIdsAndTracksAirPlay()
+    {
+        Assert.Equal("airPlay", AudioSessionTransports.AirPlay);
+        const string mpvId = "wasapi/{ABCDEF01-2345-6789-ABCD-EF0123456789}";
+        const string renderId = "{0.0.0.00000000}.{abcdef01-2345-6789-abcd-ef0123456789}";
+        const string captureId = "{0.0.1.00000000}.{abcdef01-2345-6789-abcd-ef0123456789}";
+
+        Assert.Equal("{abcdef01-2345-6789-abcd-ef0123456789}", AudioDeviceMonitorService.CanonicalizeDeviceId(mpvId));
+        Assert.Equal("{abcdef01-2345-6789-abcd-ef0123456789}", AudioDeviceMonitorService.CanonicalizeDeviceId(renderId));
+        Assert.True(AudioDeviceMonitorService.DeviceIdsMatch(mpvId, renderId));
+        Assert.False(AudioDeviceMonitorService.DeviceIdsMatch(mpvId, captureId));
+
+        string omittedJson = System.Text.Json.JsonSerializer.Serialize(new EvaluateRouteChangeRequest(AudioSessionRouteEventKinds.DefaultChanged));
+        Assert.DoesNotContain("selectedDeviceStillPresent", omittedJson);
+        string presentJson = System.Text.Json.JsonSerializer.Serialize(new EvaluateRouteChangeRequest(
+            AudioSessionRouteEventKinds.DefaultChanged, SelectedDeviceStillPresent: false));
+        Assert.Contains("\"selectedDeviceStillPresent\":false", presentJson);
+
+        if (CoreKernelService.Shared.IsAvailable)
+        {
+            var removedEv = new AudioDeviceChangeEvent(
+                AudioDeviceChangeKind.Removed,
+                DeviceId: renderId,
+                TimestampUtc: DateTimeOffset.UtcNow,
+                PreviousDeviceId: "{0.0.0.00000000}.{99999999-9999-9999-9999-999999999999}",
+                PreviousTransport: AudioSessionTransports.BuiltIn);
+            var removedRes = AudioDeviceMonitorService.EvaluateRouteChange(
+                removedEv, isAnyMediaPlaying: true, selectedDeviceUid: mpvId);
+            Assert.True(removedRes.ShouldAutoPause);
+            Assert.Equal("selected_device_removed", removedRes.Reason);
+            Assert.Contains(removedRes.Commands, c => c.Type == "clearStaleDeviceOverride");
+            Assert.Contains(removedRes.Commands, c => c.Type == "autoPauseAll");
+
+            var defaultEv = new AudioDeviceChangeEvent(
+                AudioDeviceChangeKind.DefaultChanged,
+                DeviceId: "{0.0.0.00000000}.{99999999-9999-9999-9999-999999999999}",
+                TimestampUtc: DateTimeOffset.UtcNow,
+                PreviousDeviceId: renderId,
+                PreviousTransport: AudioSessionTransports.Usb,
+                NewTransport: AudioSessionTransports.BuiltIn);
+            var stillPresentRes = AudioDeviceMonitorService.EvaluateRouteChange(
+                defaultEv, isAnyMediaPlaying: true, selectedDeviceUid: mpvId, selectedDeviceStillPresent: true);
+            Assert.DoesNotContain(stillPresentRes.Commands, c => c.Type == "clearStaleDeviceOverride");
+            Assert.False(stillPresentRes.ShouldAutoPause);
+
+            var goneRes = AudioDeviceMonitorService.EvaluateRouteChange(
+                defaultEv, isAnyMediaPlaying: true, selectedDeviceUid: mpvId, selectedDeviceStillPresent: false);
+            Assert.Contains(goneRes.Commands, c => c.Type == "clearStaleDeviceOverride");
+            Assert.True(goneRes.ShouldAutoPause);
+        }
     }
 }

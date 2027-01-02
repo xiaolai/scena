@@ -603,10 +603,56 @@ public static class WebChannelAudioScripts
             }
             walkWin(window);
           };
+          window.__scenaResumeLocalTree = function() {
+            const visited = new Set();
+            function walkRoot(root) {
+              if (!root || visited.has(root)) return;
+              visited.add(root);
+              try {
+                root.querySelectorAll('*').forEach(el => {
+                  try { if (el.shadowRoot) walkRoot(el.shadowRoot); } catch (_) {}
+                });
+              } catch (_) {}
+              try {
+                root.querySelectorAll('iframe,frame').forEach(fr => {
+                  try {
+                    if (fr.contentWindow) {
+                      try { walkWin(fr.contentWindow); } catch (_) {}
+                      try { fr.contentWindow.postMessage({ __scenaAudioCmd: 'resume' }, '*'); } catch (_) {}
+                    }
+                  } catch (_) {}
+                });
+              } catch (_) {}
+            }
+            function walkWin(win) {
+              if (!win || visited.has(win)) return;
+              visited.add(win);
+              try {
+                const ctxs = win.__scenaAudioContexts;
+                if (Array.isArray(ctxs)) {
+                  for (const ctx of ctxs) {
+                    try {
+                      if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+                        const r = ctx.resume();
+                        if (r && typeof r.catch === 'function') r.catch(() => {});
+                      }
+                    } catch (_) {}
+                  }
+                }
+              } catch (_) {}
+              let doc;
+              try { doc = win.document; } catch (_) { return; }
+              if (doc) walkRoot(doc);
+            }
+            walkWin(window);
+          };
           window.addEventListener('message', (ev) => {
             try {
-              if (ev.source === window.parent && ev.data && ev.data.__scenaAudioCmd === 'pause') {
+              if (ev.source !== window.parent || !ev.data) return;
+              if (ev.data.__scenaAudioCmd === 'pause') {
                 window.__scenaPauseLocalTree();
+              } else if (ev.data.__scenaAudioCmd === 'resume') {
+                window.__scenaResumeLocalTree();
               }
             } catch (_) {}
           });
@@ -697,7 +743,12 @@ public static class WebChannelAudioScripts
             } catch (_) {}
             try {
               root.querySelectorAll('iframe,frame').forEach(fr => {
-                try { if (fr.contentWindow) walkWin(fr.contentWindow); } catch (_) {}
+                try {
+                  if (fr.contentWindow) {
+                    try { walkWin(fr.contentWindow); } catch (_) {}
+                    try { fr.contentWindow.postMessage({ __scenaAudioCmd: 'resume' }, '*'); } catch (_) {}
+                  }
+                } catch (_) {}
               });
             } catch (_) {}
           }
@@ -730,13 +781,28 @@ public static class WebChannelAudioScripts
           const els = window.__scenaCollectMediaElements
             ? window.__scenaCollectMediaElements(window)
             : Array.from(document.querySelectorAll('video,audio'));
-          for (const el of els) {
-            try {
-              if (!el.paused && !el.ended && typeof el.volume === 'number' && el.volume > 0) {
-                const v = el.volume;
-                el.volume = v;
-              }
-            } catch (_) {}
+          const prevResyncing = Boolean(window.__scenaResyncingVolume);
+          window.__scenaResyncingVolume = true;
+          try {
+            for (const el of els) {
+              try {
+                if (!el.paused && !el.ended && typeof el.volume === 'number' && Number.isFinite(el.volume) && el.volume > 0) {
+                  const v = el.volume;
+                  const nudged = v > 0.01 ? Math.max(0.01, v - 0.001) : Math.min(1.0, v + 0.001);
+                  if (nudged !== v) {
+                    el.__scenaResyncingVolume = true;
+                    try {
+                      el.volume = nudged;
+                      el.volume = v;
+                    } finally {
+                      el.__scenaResyncingVolume = false;
+                    }
+                  }
+                }
+              } catch (_) {}
+            }
+          } finally {
+            window.__scenaResyncingVolume = prevResyncing;
           }
         })();
         """;

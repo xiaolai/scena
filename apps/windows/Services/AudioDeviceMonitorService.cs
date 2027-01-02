@@ -34,13 +34,14 @@ public sealed record RouteChangeActionHandlers(
 /// Delegates all route-change policy decisions to Rust core <c>audio_session.evaluate_route_change</c>.
 /// Degrades cleanly with <see cref="IsMonitoring"/> == false outside Windows or when COM is unavailable.
 /// </summary>
-public sealed class AudioDeviceMonitorService : IDisposable
+public sealed partial class AudioDeviceMonitorService : IDisposable
 {
     private const uint ClsCtxAll = 0x17;
     private const int EDataFlowRender = 0;
     private const int ERoleConsole = 0;
     private const int ERoleMultimedia = 1;
     private const int StgmRead = 0;
+    private const string WasapiRenderPrefix = "{0.0.0.00000000}.";
 
     private const uint DeviceStateActive = 0x1;
     private const uint DeviceStateDisabled = 0x2;
@@ -50,6 +51,7 @@ public sealed class AudioDeviceMonitorService : IDisposable
     private const uint FormFactorDigitalAudioDisplayDevice = 9;
     private const uint FormFactorRemoteNetworkDevice = 0;
 
+    private const int HrElementNotFound = unchecked((int)0x80070490);
     private const int HrAudclntServiceNotRunning = unchecked((int)0x88890010);
     private const int HrRpcServerUnavailable = unchecked((int)0x800706BA);
     private const int HrRpcCallFailed = unchecked((int)0x800706BE);
@@ -168,7 +170,7 @@ public sealed class AudioDeviceMonitorService : IDisposable
             _lastDefaultTransport = normalizedTransport;
             if (!string.IsNullOrWhiteSpace(_lastDefaultDeviceId))
             {
-                _deviceTransports[_lastDefaultDeviceId] = normalizedTransport;
+                _deviceTransports[TransportCacheKey(_lastDefaultDeviceId)] = normalizedTransport;
             }
         }
     }
@@ -181,7 +183,92 @@ public sealed class AudioDeviceMonitorService : IDisposable
         }
         lock (_lock)
         {
-            _deviceTransports[deviceId.Trim()] = NormalizeTransport(transport);
+            _deviceTransports[TransportCacheKey(deviceId)] = NormalizeTransport(transport);
+        }
+    }
+
+    private static string TransportCacheKey(string deviceId) =>
+        CanonicalizeDeviceId(deviceId) ?? deviceId.Trim();
+
+    /// <summary>
+    /// Canonicalizes mpv WASAPI device names (<c>wasapi/{GUID}</c>) and CoreAudio render endpoint IDs
+    /// (<c>{0.0.0.00000000}.{GUID}</c>) to lowercase <c>{GUID}</c> so route matching and Rust checks agree.
+    /// </summary>
+    public static string? CanonicalizeDeviceId(string? deviceId)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId)) return null;
+        string trimmed = deviceId.Trim();
+        if (string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase)) return "auto";
+        return TryExtractWasapiGuid(trimmed, out Guid guid)
+            ? guid.ToString("B").ToLowerInvariant()
+            : trimmed;
+    }
+
+    public static bool DeviceIdsMatch(string? left, string? right)
+    {
+        string? a = CanonicalizeDeviceId(left);
+        string? b = CanonicalizeDeviceId(right);
+        return a is not null && b is not null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ToWasapiRenderEndpointId(string deviceId)
+    {
+        string trimmed = deviceId.Trim();
+        if (trimmed.StartsWith(WasapiRenderPrefix, StringComparison.OrdinalIgnoreCase)) return trimmed;
+        return TryExtractWasapiGuid(trimmed, out Guid guid)
+            ? $"{WasapiRenderPrefix}{guid.ToString("B").ToLowerInvariant()}"
+            : trimmed;
+    }
+
+    private static bool TryExtractWasapiGuid(string value, out Guid guid)
+    {
+        guid = Guid.Empty;
+        if (value.StartsWith("wasapi/", StringComparison.OrdinalIgnoreCase))
+        {
+            return Guid.TryParse(value["wasapi/".Length..], out guid);
+        }
+        if (value.StartsWith(WasapiRenderPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return Guid.TryParse(value[WasapiRenderPrefix.Length..], out guid);
+        }
+        return Guid.TryParse(value, out guid);
+    }
+
+    public bool? IsEndpointPresent(string? deviceId)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(deviceId)) return null;
+        string trimmed = deviceId.Trim();
+        if (string.Equals(trimmed, "auto", StringComparison.OrdinalIgnoreCase)) return null;
+        var enumerator = _enumerator;
+        if (enumerator is null) return null;
+
+        IntPtr epPtr = IntPtr.Zero;
+        try
+        {
+            int hr = enumerator.GetDevice(ToWasapiRenderEndpointId(trimmed), out epPtr);
+            if (IsAudioServiceRestartHResult(hr)) return null;
+            if (hr == HrElementNotFound) return false;
+            if (hr != 0 || epPtr == IntPtr.Zero) return null;
+            if (Marshal.GetObjectForIUnknown(epPtr) is IMMDevice device)
+            {
+                try
+                {
+                    return device.GetState(out uint state) == 0 ? state == DeviceStateActive : null;
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(device);
+                }
+            }
+            return null;
+        }
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            if (epPtr != IntPtr.Zero) Marshal.Release(epPtr);
         }
     }
 
@@ -190,6 +277,7 @@ public sealed class AudioDeviceMonitorService : IDisposable
         AudioSessionTransports.Bluetooth => AudioSessionTransports.Bluetooth,
         AudioSessionTransports.Usb => AudioSessionTransports.Usb,
         AudioSessionTransports.Display => AudioSessionTransports.Display,
+        AudioSessionTransports.AirPlay => AudioSessionTransports.AirPlay,
         AudioSessionTransports.BuiltIn => AudioSessionTransports.BuiltIn,
         AudioSessionTransports.Virtual => AudioSessionTransports.Virtual,
         _ => AudioSessionTransports.Unknown,
@@ -290,7 +378,8 @@ public sealed class AudioDeviceMonitorService : IDisposable
         string? selectedDeviceUid = null,
         bool activeWebChannelPlaying = false,
         bool usingLibmpv = false,
-        AudioSessionCoreClient? client = null)
+        AudioSessionCoreClient? client = null,
+        bool? selectedDeviceStillPresent = null)
     {
         string? eventKind = ev.Kind switch
         {
@@ -314,12 +403,13 @@ public sealed class AudioDeviceMonitorService : IDisposable
         bool isDefaultChanged = eventKind == AudioSessionRouteEventKinds.DefaultChanged;
         var request = new EvaluateRouteChangeRequest(
             EventKind: eventKind,
-            PrevDeviceUid: string.IsNullOrWhiteSpace(ev.PreviousDeviceId) ? null : ev.PreviousDeviceId,
+            PrevDeviceUid: CanonicalizeDeviceId(ev.PreviousDeviceId),
             PrevTransport: NormalizeTransport(ev.PreviousTransport),
-            NewDeviceUid: isDefaultChanged && !string.IsNullOrWhiteSpace(ev.DeviceId) ? ev.DeviceId : null,
+            NewDeviceUid: isDefaultChanged ? CanonicalizeDeviceId(ev.DeviceId) : null,
             NewTransport: isDefaultChanged ? NormalizeTransport(ev.NewTransport) : AudioSessionTransports.Unknown,
-            SelectedDeviceUid: string.IsNullOrWhiteSpace(selectedDeviceUid) ? null : selectedDeviceUid,
-            AffectedDeviceUid: !isDefaultChanged && !string.IsNullOrWhiteSpace(ev.DeviceId) ? ev.DeviceId : null,
+            SelectedDeviceUid: CanonicalizeDeviceId(selectedDeviceUid),
+            SelectedDeviceStillPresent: isDefaultChanged ? selectedDeviceStillPresent : null,
+            AffectedDeviceUid: !isDefaultChanged ? CanonicalizeDeviceId(ev.DeviceId) : null,
             IsAnyMediaPlaying: isAnyMediaPlaying,
             ActiveWebChannelPlaying: activeWebChannelPlaying,
             UsingLibmpv: usingLibmpv);
@@ -414,7 +504,47 @@ public sealed class AudioDeviceMonitorService : IDisposable
         {
             return false;
         }
-        return string.Equals(ev.DeviceId, ev.PreviousDeviceId, StringComparison.OrdinalIgnoreCase);
+        return DeviceIdsMatch(ev.DeviceId, ev.PreviousDeviceId);
+    }
+
+    private static bool IsMeaningfulDefaultChange(AudioDeviceChangeEvent ev)
+    {
+        if (ev.Kind != AudioDeviceChangeKind.DefaultChanged) return false;
+        if (string.IsNullOrWhiteSpace(ev.DeviceId)) return true;
+        if (!DeviceIdsMatch(ev.PreviousDeviceId, ev.DeviceId)) return true;
+        return NormalizeTransport(ev.PreviousTransport) != NormalizeTransport(ev.NewTransport);
+    }
+
+    private static AudioDeviceChangeEvent SelectPendingEvent(
+        AudioDeviceChangeEvent? pending,
+        AudioDeviceChangeEvent incoming)
+    {
+        if (pending is null) return incoming;
+        if (pending.Kind == AudioDeviceChangeKind.ServiceRestarted) return pending;
+        if (incoming.Kind == AudioDeviceChangeKind.ServiceRestarted) return incoming;
+        if (pending.Kind == AudioDeviceChangeKind.DefaultChanged
+            && incoming.Kind == AudioDeviceChangeKind.DefaultChanged)
+        {
+            return incoming with
+            {
+                PreviousDeviceId = pending.PreviousDeviceId,
+                PreviousTransport = pending.PreviousTransport,
+            };
+        }
+
+        bool pendingIsActive = IsActiveDisconnectEvent(pending);
+        bool incomingIsActive = IsActiveDisconnectEvent(incoming);
+        bool pendingIsMeaningfulDefault = IsMeaningfulDefaultChange(pending);
+        bool incomingIsMeaningfulDefault = IsMeaningfulDefaultChange(incoming);
+        if (incomingIsMeaningfulDefault && (!pendingIsActive || incomingIsActive))
+        {
+            return incoming;
+        }
+        if ((pendingIsActive || pendingIsMeaningfulDefault) && !incomingIsActive)
+        {
+            return pending;
+        }
+        return incoming;
     }
 
     private string ResolveEndpointTransport(string? deviceId)
@@ -438,7 +568,7 @@ public sealed class AudioDeviceMonitorService : IDisposable
                 {
                     lock (_lock)
                     {
-                        _deviceTransports[trimmed] = queried;
+                        _deviceTransports[TransportCacheKey(trimmed)] = queried;
                     }
                     return queried;
                 }
@@ -446,7 +576,7 @@ public sealed class AudioDeviceMonitorService : IDisposable
         }
         lock (_lock)
         {
-            return _deviceTransports.TryGetValue(trimmed, out string? cached)
+            return _deviceTransports.TryGetValue(TransportCacheKey(trimmed), out string? cached)
                 ? cached
                 : AudioSessionTransports.Unknown;
         }
@@ -636,7 +766,10 @@ public sealed class AudioDeviceMonitorService : IDisposable
             // Keep cached transport for the event before pruning it so EvaluateRouteChange knows what vanished.
             lock (_lock)
             {
-                _deviceTransports.TryGetValue(id.Trim(), out newTransport);
+                if (!string.IsNullOrWhiteSpace(id))
+                {
+                    _deviceTransports.TryGetValue(TransportCacheKey(id), out newTransport);
+                }
             }
         }
 
@@ -684,7 +817,7 @@ public sealed class AudioDeviceMonitorService : IDisposable
                     NewTransport: newTransport);
                 if (kind == AudioDeviceChangeKind.Removed && !string.IsNullOrWhiteSpace(id))
                 {
-                    _deviceTransports.Remove(id.Trim());
+                    _deviceTransports.Remove(TransportCacheKey(id));
                 }
             }
 
@@ -694,16 +827,7 @@ public sealed class AudioDeviceMonitorService : IDisposable
             }
             else
             {
-                // Preserve real active-device disconnects unless superseded by an equally meaningful disconnect
-                // (e.g., DefaultChanged bt->speaker which also emits reloadMpvAo + resyncWebAudio) or ServiceRestarted.
-                bool pendingIsActive = _pendingEvent is not null && IsActiveDisconnectEvent(_pendingEvent);
-                bool evIsActive = IsActiveDisconnectEvent(ev);
-                bool evIsDefaultDisconnect = evIsActive && ev.Kind == AudioDeviceChangeKind.DefaultChanged;
-                bool evIsServiceRestart = ev.Kind == AudioDeviceChangeKind.ServiceRestarted;
-                if (_pendingEvent is null || !pendingIsActive || evIsServiceRestart || evIsDefaultDisconnect || evIsActive)
-                {
-                    _pendingEvent = ev;
-                }
+                _pendingEvent = SelectPendingEvent(_pendingEvent, ev);
                 if (_debounceTimer is null)
                 {
                     _debounceTimer = new Timer(FlushPending, null, _debounceMs, Timeout.Infinite);
@@ -777,147 +901,5 @@ public sealed class AudioDeviceMonitorService : IDisposable
         {
             CleanupCom();
         }
-    }
-
-    [DllImport("ole32.dll")]
-    private static extern int CoCreateInstance(
-        [MarshalAs(UnmanagedType.LPStruct)] Guid rclsid,
-        IntPtr pUnkOuter,
-        uint dwClsContext,
-        [MarshalAs(UnmanagedType.LPStruct)] Guid riid,
-        [MarshalAs(UnmanagedType.IUnknown)] out object? ppv);
-
-    [DllImport("ole32.dll")]
-    private static extern int PropVariantClear(ref PropVariant pvar);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct PropertyKey
-    {
-        public Guid fmtid;
-        public uint pid;
-    }
-
-    [StructLayout(LayoutKind.Explicit, Size = 24)]
-    private struct PropVariant
-    {
-        [FieldOffset(0)] public ushort vt;
-        [FieldOffset(8)] public int intVal;
-        [FieldOffset(8)] public uint uintVal;
-        [FieldOffset(8)] public IntPtr ptr;
-    }
-
-    [ComImport]
-    [Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IPropertyStore
-    {
-        [PreserveSig]
-        int GetCount(out uint cProps);
-
-        [PreserveSig]
-        int GetAt(uint iProp, out PropertyKey pkey);
-
-        [PreserveSig]
-        int GetValue(ref PropertyKey key, out PropVariant pv);
-
-        [PreserveSig]
-        int SetValue(ref PropertyKey key, ref PropVariant propvar);
-
-        [PreserveSig]
-        int Commit();
-    }
-
-    [ComImport]
-    [Guid("D666063F-1587-4E43-81F1-B948E807363F")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMDevice
-    {
-        [PreserveSig]
-        int Activate(ref Guid iid, uint dwClsCtx, IntPtr pActivationParams, out IntPtr ppInterface);
-
-        [PreserveSig]
-        int OpenPropertyStore(int stgmAccess, out IPropertyStore ppProperties);
-
-        [PreserveSig]
-        int GetId([MarshalAs(UnmanagedType.LPWStr)] out string ppstrId);
-
-        [PreserveSig]
-        int GetState(out uint pdwState);
-    }
-
-    [ComImport]
-    [Guid("7991EEC9-7E89-4D85-8390-6C703CEC60C0")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMNotificationClient
-    {
-        [PreserveSig]
-        int OnDeviceStateChanged([MarshalAs(UnmanagedType.LPWStr)] string pwstrDeviceId, uint dwNewState);
-
-        [PreserveSig]
-        int OnDeviceAdded([MarshalAs(UnmanagedType.LPWStr)] string pwstrDeviceId);
-
-        [PreserveSig]
-        int OnDeviceRemoved([MarshalAs(UnmanagedType.LPWStr)] string pwstrDeviceId);
-
-        [PreserveSig]
-        int OnDefaultDeviceChanged(int flow, int role, [MarshalAs(UnmanagedType.LPWStr)] string? pwstrDefaultDeviceId);
-
-        [PreserveSig]
-        int OnPropertyValueChanged([MarshalAs(UnmanagedType.LPWStr)] string pwstrDeviceId, PropertyKey key);
-    }
-
-    [ComImport]
-    [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMDeviceEnumerator
-    {
-        [PreserveSig]
-        int EnumAudioEndpoints(int dataFlow, uint dwStateMask, out IntPtr ppDevices);
-
-        [PreserveSig]
-        int GetDefaultAudioEndpoint(int dataFlow, int role, out IntPtr ppEndpoint);
-
-        [PreserveSig]
-        int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string pwstrId, out IntPtr ppDevice);
-
-        [PreserveSig]
-        int RegisterEndpointNotificationCallback(IMMNotificationClient pClient);
-
-        [PreserveSig]
-        int UnregisterEndpointNotificationCallback(IMMNotificationClient pClient);
-    }
-
-    [ComVisible(true)]
-    [ClassInterface(ClassInterfaceType.None)]
-    private sealed class NotificationClient(AudioDeviceMonitorService owner) : IMMNotificationClient
-    {
-        public int OnDeviceStateChanged(string pwstrDeviceId, uint dwNewState)
-        {
-            owner.ReportChange(AudioDeviceChangeKind.StateChanged, pwstrDeviceId, dwNewState);
-            return 0;
-        }
-
-        public int OnDeviceAdded(string pwstrDeviceId)
-        {
-            owner.ReportChange(AudioDeviceChangeKind.Added, pwstrDeviceId);
-            return 0;
-        }
-
-        public int OnDeviceRemoved(string pwstrDeviceId)
-        {
-            owner.ReportChange(AudioDeviceChangeKind.Removed, pwstrDeviceId);
-            return 0;
-        }
-
-        public int OnDefaultDeviceChanged(int flow, int role, string? pwstrDefaultDeviceId)
-        {
-            if (flow == EDataFlowRender && role is ERoleConsole or ERoleMultimedia)
-            {
-                owner.ReportChange(AudioDeviceChangeKind.DefaultChanged, pwstrDefaultDeviceId);
-            }
-            return 0;
-        }
-
-        public int OnPropertyValueChanged(string pwstrDeviceId, PropertyKey key) => 0;
     }
 }

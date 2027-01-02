@@ -156,7 +156,7 @@ public sealed class SmtcService : IDisposable
             if (_getArbitrationInput is not null)
             {
                 var arb = NowPlayingArbitrationHelper.Arbitrate(_getArbitrationInput(), _audioSessionClient);
-                if (arb.ShouldClearNativeCenter)
+                if (NowPlayingArbitrationHelper.ShouldClearNativeCenter(snapshot, arb))
                 {
                     _controls.IsPlayEnabled = false;
                     _controls.IsPauseEnabled = false;

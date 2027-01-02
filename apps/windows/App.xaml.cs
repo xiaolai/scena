@@ -675,6 +675,13 @@ public sealed class AppServices : IDisposable
             _ => "auto",
         };
 
+        bool? selectedDeviceStillPresent =
+            e.Kind == AudioDeviceChangeKind.DefaultChanged
+            && !string.IsNullOrWhiteSpace(selectedDeviceUid)
+            && !string.Equals(selectedDeviceUid, "auto", StringComparison.OrdinalIgnoreCase)
+                ? AudioDeviceMonitor.IsEndpointPresent(selectedDeviceUid)
+                : null;
+
         var client = Kernel.IsAvailable ? new AudioSessionCoreClient(Kernel) : null;
         var decision = AudioDeviceMonitorService.EvaluateRouteChange(
             e,
@@ -682,7 +689,8 @@ public sealed class AppServices : IDisposable
             selectedDeviceUid: selectedDeviceUid,
             activeWebChannelPlaying: activeWebChannelPlaying,
             usingLibmpv: usingLibmpv,
-            client: client);
+            client: client,
+            selectedDeviceStillPresent: selectedDeviceStillPresent);
 
         AudioDeviceMonitorService.ExecuteRouteCommands(decision, new RouteChangeActionHandlers(
             AutoPauseAll: () => Playback.PauseAll(),
@@ -694,14 +702,16 @@ public sealed class AppServices : IDisposable
             ResyncWebAudio: () => WebAudioResyncRequested?.Invoke(this, EventArgs.Empty),
             ClearStaleDeviceOverride: () =>
             {
-                string staleId = e.PreviousDeviceId ?? e.DeviceId;
+                string? staleId = e.Kind == AudioDeviceChangeKind.DefaultChanged
+                    ? (selectedDeviceStillPresent == false ? selectedDeviceUid : (e.PreviousDeviceId ?? e.DeviceId))
+                    : e.DeviceId;
                 if (!string.Equals(CinemaPlayer.ActiveAudioDevice, "auto", StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(CinemaPlayer.ActiveAudioDevice, staleId, StringComparison.OrdinalIgnoreCase))
+                    && AudioDeviceMonitorService.DeviceIdsMatch(CinemaPlayer.ActiveAudioDevice, staleId))
                 {
                     CinemaPlayer.SetAudioDevice("auto");
                 }
                 if (!string.Equals(PodcastPlayer.ActiveAudioDevice, "auto", StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(PodcastPlayer.ActiveAudioDevice, staleId, StringComparison.OrdinalIgnoreCase))
+                    && AudioDeviceMonitorService.DeviceIdsMatch(PodcastPlayer.ActiveAudioDevice, staleId))
                 {
                     PodcastPlayer.SetAudioDevice("auto");
                 }

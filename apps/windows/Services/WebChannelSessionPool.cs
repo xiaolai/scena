@@ -20,17 +20,34 @@ public sealed class WebChannelSessionPool<TSession> where TSession : class
         public bool Pinned { get; set; }
     }
 
+    private readonly object _gate = new();
     private readonly int _maxSessions;
     private readonly Dictionary<string, PoolEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _mruKeys = [];
     private long _clock;
 
     public int MaxSessions => _maxSessions;
-    public int Count => _entries.Count;
+    public int Count { get { lock (_gate) { return _entries.Count; } } }
 
     public WebChannelSessionPool(int maxSessions = DefaultMaxSessions)
     {
         _maxSessions = Math.Clamp(maxSessions, 1, 8);
+    }
+
+    public bool Any(Func<TSession, bool> predicate)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        lock (_gate)
+        {
+            foreach (var entry in _entries.Values)
+            {
+                if (predicate(entry.Session))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     private object BuildSnapshotPayload() =>
@@ -74,57 +91,63 @@ public sealed class WebChannelSessionPool<TSession> where TSession : class
 
     public void SetSessionFlags(string key, bool isAudioPlaying, bool pinned)
     {
-        if (!_entries.TryGetValue(key, out var entry)) return;
-        entry.IsAudioPlaying = isAudioPlaying;
-        entry.Pinned = pinned;
-        var kernel = CoreKernelService.Shared;
-        if (kernel.IsAvailable)
+        lock (_gate)
         {
-            var data = kernel.DispatchData("webchannel_pool.update", new
+            if (!_entries.TryGetValue(key, out var entry)) return;
+            entry.IsAudioPlaying = isAudioPlaying;
+            entry.Pinned = pinned;
+            var kernel = CoreKernelService.Shared;
+            if (kernel.IsAvailable)
             {
-                action = "touch",
-                sessions = BuildSnapshotPayload(),
-                channelId = entry.Key,
-                maxSessions = _maxSessions,
-                timestampMs = entry.LastUsedMs,
-                isAudioPlaying,
-                pinned,
-            });
-            SyncFromKernelResponse(data, []);
+                var data = kernel.DispatchData("webchannel_pool.update", new
+                {
+                    action = "touch",
+                    sessions = BuildSnapshotPayload(),
+                    channelId = entry.Key,
+                    maxSessions = _maxSessions,
+                    timestampMs = entry.LastUsedMs,
+                    isAudioPlaying,
+                    pinned,
+                });
+                SyncFromKernelResponse(data, []);
+            }
         }
     }
 
     public bool TryGet(string key, out TSession? session)
     {
-        if (!_entries.TryGetValue(key, out var entry))
+        lock (_gate)
         {
-            session = null;
-            return false;
-        }
-        long ts = Interlocked.Increment(ref _clock);
-        var kernel = CoreKernelService.Shared;
-        if (kernel.IsAvailable)
-        {
-            var data = kernel.DispatchData("webchannel_pool.update", new
+            if (!_entries.TryGetValue(key, out var entry))
             {
-                action = "touch",
-                sessions = BuildSnapshotPayload(),
-                channelId = entry.Key,
-                maxSessions = _maxSessions,
-                timestampMs = ts,
-                isAudioPlaying = entry.IsAudioPlaying,
-                pinned = entry.Pinned,
-            });
-            SyncFromKernelResponse(data, []);
+                session = null;
+                return false;
+            }
+            long ts = Interlocked.Increment(ref _clock);
+            var kernel = CoreKernelService.Shared;
+            if (kernel.IsAvailable)
+            {
+                var data = kernel.DispatchData("webchannel_pool.update", new
+                {
+                    action = "touch",
+                    sessions = BuildSnapshotPayload(),
+                    channelId = entry.Key,
+                    maxSessions = _maxSessions,
+                    timestampMs = ts,
+                    isAudioPlaying = entry.IsAudioPlaying,
+                    pinned = entry.Pinned,
+                });
+                SyncFromKernelResponse(data, []);
+            }
+            else
+            {
+                entry.LastUsedMs = ts;
+                _mruKeys.RemoveAll(k => string.Equals(k, entry.Key, StringComparison.OrdinalIgnoreCase));
+                _mruKeys.Insert(0, entry.Key);
+            }
+            session = entry.Session;
+            return true;
         }
-        else
-        {
-            entry.LastUsedMs = ts;
-            _mruKeys.RemoveAll(k => string.Equals(k, entry.Key, StringComparison.OrdinalIgnoreCase));
-            _mruKeys.Insert(0, entry.Key);
-        }
-        session = entry.Session;
-        return true;
     }
 
     /// <summary>
@@ -132,99 +155,114 @@ public sealed class WebChannelSessionPool<TSession> where TSession : class
     /// </summary>
     public IReadOnlyList<(string Key, TSession Session)> Put(string key, TSession session)
     {
-        var evicted = new List<(string, TSession)>();
-        long ts = Interlocked.Increment(ref _clock);
-        bool isAudio = false;
-        bool isPinned = false;
-        if (_entries.TryGetValue(key, out var existing))
+        lock (_gate)
         {
-            if (!ReferenceEquals(existing.Session, session))
+            var evicted = new List<(string, TSession)>();
+            long ts = Interlocked.Increment(ref _clock);
+            bool isAudio = false;
+            bool isPinned = false;
+            if (_entries.TryGetValue(key, out var existing))
             {
-                evicted.Add((key, existing.Session));
+                if (!ReferenceEquals(existing.Session, session))
+                {
+                    evicted.Add((key, existing.Session));
+                }
+                isAudio = existing.IsAudioPlaying;
+                isPinned = existing.Pinned;
+                existing.Session = session;
+                existing.LastUsedMs = ts;
             }
-            isAudio = existing.IsAudioPlaying;
-            isPinned = existing.Pinned;
-            existing.Session = session;
-            existing.LastUsedMs = ts;
-        }
-        else
-        {
-            _entries[key] = new PoolEntry { Key = key, Session = session, LastUsedMs = ts };
-        }
-
-        var kernel = CoreKernelService.Shared;
-        if (kernel.IsAvailable)
-        {
-            var data = kernel.DispatchData("webchannel_pool.update", new
+            else
             {
-                action = "touch",
-                sessions = BuildSnapshotPayload(),
-                channelId = key,
-                maxSessions = _maxSessions,
-                timestampMs = ts,
-                isAudioPlaying = isAudio,
-                pinned = isPinned,
-            });
-            SyncFromKernelResponse(data, evicted);
+                _entries[key] = new PoolEntry { Key = key, Session = session, LastUsedMs = ts };
+            }
+
+            var kernel = CoreKernelService.Shared;
+            if (kernel.IsAvailable)
+            {
+                var data = kernel.DispatchData("webchannel_pool.update", new
+                {
+                    action = "touch",
+                    sessions = BuildSnapshotPayload(),
+                    channelId = key,
+                    maxSessions = _maxSessions,
+                    timestampMs = ts,
+                    isAudioPlaying = isAudio,
+                    pinned = isPinned,
+                });
+                SyncFromKernelResponse(data, evicted);
+                return evicted;
+            }
+
+            _mruKeys.RemoveAll(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+            _mruKeys.Insert(0, key);
+            while (_mruKeys.Count > _maxSessions)
+            {
+                int victimIdx = _mruKeys.FindLastIndex(k =>
+                    _entries.TryGetValue(k, out var e) && !e.IsAudioPlaying && !e.Pinned);
+                if (victimIdx < 0) break;
+                string victimKey = _mruKeys[victimIdx];
+                _mruKeys.RemoveAt(victimIdx);
+                if (_entries.Remove(victimKey, out var oldEntry))
+                {
+                    evicted.Add((oldEntry.Key, oldEntry.Session));
+                }
+            }
             return evicted;
         }
-
-        _mruKeys.RemoveAll(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
-        _mruKeys.Insert(0, key);
-        while (_mruKeys.Count > _maxSessions)
-        {
-            int victimIdx = _mruKeys.FindLastIndex(k =>
-                _entries.TryGetValue(k, out var e) && !e.IsAudioPlaying && !e.Pinned);
-            if (victimIdx < 0) break;
-            string victimKey = _mruKeys[victimIdx];
-            _mruKeys.RemoveAt(victimIdx);
-            if (_entries.Remove(victimKey, out var oldEntry))
-            {
-                evicted.Add((oldEntry.Key, oldEntry.Session));
-            }
-        }
-        return evicted;
     }
 
     public bool Remove(string key, out TSession? removed)
     {
-        if (!_entries.TryGetValue(key, out var entry))
+        lock (_gate)
         {
-            removed = null;
-            return false;
-        }
-        var kernel = CoreKernelService.Shared;
-        if (kernel.IsAvailable)
-        {
-            var data = kernel.DispatchData("webchannel_pool.update", new
+            if (!_entries.TryGetValue(key, out var entry))
             {
-                action = "remove",
-                sessions = BuildSnapshotPayload(),
-                channelId = entry.Key,
-                maxSessions = _maxSessions,
-            });
-            var removedList = new List<(string, TSession)>();
-            SyncFromKernelResponse(data, removedList);
-            if (removedList.Count > 0)
-            {
-                removed = removedList[0].Item2;
-                return true;
+                removed = null;
+                return false;
             }
+            var kernel = CoreKernelService.Shared;
+            if (kernel.IsAvailable)
+            {
+                var data = kernel.DispatchData("webchannel_pool.update", new
+                {
+                    action = "remove",
+                    sessions = BuildSnapshotPayload(),
+                    channelId = entry.Key,
+                    maxSessions = _maxSessions,
+                });
+                var removedList = new List<(string, TSession)>();
+                SyncFromKernelResponse(data, removedList);
+                if (removedList.Count > 0)
+                {
+                    removed = removedList[0].Item2;
+                    return true;
+                }
+            }
+            _entries.Remove(key);
+            _mruKeys.RemoveAll(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+            removed = entry.Session;
+            return true;
         }
-        _entries.Remove(key);
-        _mruKeys.RemoveAll(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
-        removed = entry.Session;
-        return true;
     }
 
-    public IReadOnlyList<string> GetKeysMostRecentFirst() => _mruKeys.ToList();
+    public IReadOnlyList<string> GetKeysMostRecentFirst()
+    {
+        lock (_gate)
+        {
+            return _mruKeys.ToList();
+        }
+    }
 
     public IReadOnlyList<TSession> DrainAll()
     {
-        var all = _entries.Values.Select(e => e.Session).ToList();
-        _entries.Clear();
-        _mruKeys.Clear();
-        return all;
+        lock (_gate)
+        {
+            var all = _entries.Values.Select(e => e.Session).ToList();
+            _entries.Clear();
+            _mruKeys.Clear();
+            return all;
+        }
     }
 }
 
@@ -781,29 +819,35 @@ public static class WebChannelAudioScripts
           const els = window.__scenaCollectMediaElements
             ? window.__scenaCollectMediaElements(window)
             : Array.from(document.querySelectorAll('video,audio'));
-          const prevResyncing = Boolean(window.__scenaResyncingVolume);
+          const token = (window.__scenaResyncToken || 0) + 1;
+          window.__scenaResyncToken = token;
           window.__scenaResyncingVolume = true;
-          try {
-            for (const el of els) {
-              try {
-                if (!el.paused && !el.ended && typeof el.volume === 'number' && Number.isFinite(el.volume) && el.volume > 0) {
-                  const v = el.volume;
-                  const nudged = v > 0.01 ? Math.max(0.01, v - 0.001) : Math.min(1.0, v + 0.001);
-                  if (nudged !== v) {
-                    el.__scenaResyncingVolume = true;
-                    try {
-                      el.volume = nudged;
-                      el.volume = v;
-                    } finally {
-                      el.__scenaResyncingVolume = false;
-                    }
-                  }
+          const nudgedEls = [];
+          for (const el of els) {
+            try {
+              if (!el.paused && !el.ended && typeof el.volume === 'number' && Number.isFinite(el.volume) && el.volume > 0) {
+                const v = el.volume;
+                const nudged = v > 0.01 ? Math.max(0.01, v - 0.001) : Math.min(1.0, v + 0.001);
+                if (nudged !== v) {
+                  el.__scenaResyncToken = token;
+                  el.__scenaResyncingVolume = true;
+                  nudgedEls.push(el);
+                  el.volume = nudged;
+                  el.volume = v;
                 }
+              }
+            } catch (_) {}
+          }
+          setTimeout(() => {
+            for (const el of nudgedEls) {
+              try {
+                if (el.__scenaResyncToken === token) el.__scenaResyncingVolume = false;
               } catch (_) {}
             }
-          } finally {
-            window.__scenaResyncingVolume = prevResyncing;
-          }
+            if (window.__scenaResyncToken === token) {
+              window.__scenaResyncingVolume = false;
+            }
+          }, 0);
         })();
         """;
 }

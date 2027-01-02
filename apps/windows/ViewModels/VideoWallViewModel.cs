@@ -149,6 +149,7 @@ public sealed partial class VideoWallViewModel : ObservableObject, IDisposable
         _dispatcher = dispatcher;
         _layout = _services.VideoWall.Document.Layout;
 
+        _services.VideoWallAudioReloadRequested += OnVideoWallAudioReloadRequested;
         _services.Playback.RegisterSource(new PlaybackSourceRegistration(
             PlaybackSourceKind.VideoWall,
             pauseOrStop: () =>
@@ -520,8 +521,25 @@ public sealed partial class VideoWallViewModel : ObservableObject, IDisposable
         VisibleTiles.Clear();
     }
 
+    private void OnVideoWallAudioReloadRequested(object? sender, EventArgs e)
+    {
+        void Reload()
+        {
+            foreach (var tile in Tiles)
+            {
+                if (tile.IsAudioActive)
+                {
+                    tile.ReloadAudioOutputIfLoaded();
+                }
+            }
+        }
+        if (_dispatcher.HasThreadAccess) Reload();
+        else _dispatcher.TryEnqueue(Reload);
+    }
+
     public void Dispose()
     {
+        _services.VideoWallAudioReloadRequested -= OnVideoWallAudioReloadRequested;
         _services.Playback.UnregisterSource(PlaybackSourceKind.VideoWall);
         DisposeTiles();
     }

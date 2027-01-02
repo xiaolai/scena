@@ -124,6 +124,14 @@ public sealed class VideoWallTileViewModel : ObservableObject, IDisposable
     public void SetVolumeDirect(double percent) => _player?.SetVolume(percent);
     public void SetMutedDirect(bool muted) => ApplyTileAudioState(muted, volumePercent: null);
 
+    public void ReloadAudioOutputIfLoaded()
+    {
+        if (!_disposed && _player is { State.IsLoaded: true } p)
+        {
+            p.ReloadAudioOutput();
+        }
+    }
+
     private void ApplyTileAudioState(bool muted, double? volumePercent)
     {
         if (_player is null) return;

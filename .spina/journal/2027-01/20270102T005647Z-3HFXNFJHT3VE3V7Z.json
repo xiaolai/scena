@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "event_id": "20270102T005647Z-3HFXNFJHT3VE3V7Z",
+  "idempotency_key": "sha256:1d59d5c55b6d1d5ec446f4fed3922d4d32c4bf848c36d0f577988fab36408a24",
+  "kind": "ui_change",
+  "created_at": "2027-01-02T00:56:47.294Z",
+  "origin_tree_sha": "841b0ca5509032bc831df3292c9411cd889e3c42",
+  "origin_platforms": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "capability_ids": [
+    "DESIGN_SYSTEM",
+    "UI-SYS-01"
+  ],
+  "summary": "Update Scena app icons to solid Midnight Ocean (#08386B) and bump release to v0.3.1 (build 11)",
+  "taxonomy": [
+    "flow_interaction",
+    "structure_layout"
+  ],
+  "spec_refs": [],
+  "required_platforms": [
+    "linux",
+    "windows"
+  ],
+  "required_by_capability": {
+    "DESIGN_SYSTEM": [
+      "linux",
+      "windows"
+    ],
+    "UI-SYS-01": []
+  },
+  "auto_exempt_platforms": {},
+  "input_blobs": {
+    "apps/apple/Sources/ScenaApp/CLIRunner.swift": "3a007e75bada1eed2b379dd3bb6ad2054fce58b4e8c794a61cbd20e0a0bf3ef7",
+    "apps/linux/internal/ui/cli.go": "9c487dc9379b87d641e473afbcf00427f182de4fac1aa952fa9ca09f9fbd0c57",
+    "apps/windows/Services/CliRunner.cs": "b311ac3792619f89723b388b7aa6756165883416445d35e4104de9fc62fe6a63",
+    "apps/windows/Services/UpdateCheckerService.cs": "24cf320fcbdd0854fe46f4ea39d932388f182b354d639c446adfcf21dea0f375",
+    "contracts/abi-index.json": "41a7879f9f29836f982a4e108180dcb7e4d447a64dd22fdbe7bfebdadad5ded3"
+  },
+  "sla_tier": "P0-MVP",
+  "due_at": "2027-01-09T00:56:47.294Z"
+}

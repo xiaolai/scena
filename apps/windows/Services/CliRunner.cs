@@ -171,7 +171,7 @@ public static class CliRunner
             {
                 app = "Scena",
                 platform = "windows",
-                version = typeof(CliRunner).Assembly.GetName().Version?.ToString() ?? "0.3.2",
+                version = typeof(CliRunner).Assembly.GetName().Version?.ToString() ?? "0.3.3",
             };
             WriteOutput(stdout, asJson, payload, $"{payload.app} ({payload.platform}) {payload.version}");
             return 0;
@@ -289,7 +289,7 @@ public static class CliRunner
         string? ytdlp = ExternalStdioPluginService.LocateBinary("yt-dlp");
         string? ffmpeg = ExternalStdioPluginService.LocateBinary("ffmpeg");
         var imdb = kernel.IsAvailable ? new RatingsService(kernel, prefs).GetIMDbStatus() : new IMDbStatusResult();
-        string version = typeof(CliRunner).Assembly.GetName().Version?.ToString() ?? "0.3.2";
+        string version = typeof(CliRunner).Assembly.GetName().Version?.ToString() ?? "0.3.3";
         var payload = new
         {
             schemaVersion = 1,
@@ -360,7 +360,7 @@ public static class CliRunner
         var (renderBackend, activeMpvRenderer, fallbackReason) = ResolveDoctorRenderBackend(mpvOk, mpvErr, forceSw, d3dProbe);
         string? ytdlp = ExternalStdioPluginService.LocateBinary("yt-dlp");
         var imdb = kernel.IsAvailable ? new RatingsService(kernel, prefs).GetIMDbStatus() : new IMDbStatusResult();
-        string version = typeof(CliRunner).Assembly.GetName().Version?.ToString() ?? "0.3.2";
+        string version = typeof(CliRunner).Assembly.GetName().Version?.ToString() ?? "0.3.3";
         var pluginErrors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pe in pluginHost.DiscoveryErrors)
         {

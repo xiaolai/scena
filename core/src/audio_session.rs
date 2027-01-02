@@ -533,6 +533,7 @@ pub enum AudioTransport {
     Bluetooth,
     Usb,
     Display,
+    AirPlay,
     BuiltIn,
     Virtual,
     #[default]
@@ -560,6 +561,8 @@ pub struct EvaluateRouteChangeRequest {
     pub new_transport: AudioTransport,
     #[serde(default)]
     pub selected_device_uid: Option<String>,
+    #[serde(default)]
+    pub selected_device_still_present: Option<bool>,
     #[serde(default)]
     pub affected_device_uid: Option<String>,
     pub event_kind: RouteEventKind,
@@ -618,7 +621,32 @@ pub fn evaluate_route_change(req: &EvaluateRouteChangeRequest) -> EvaluateRouteC
                 (None, None) => req.prev_transport != req.new_transport,
                 _ => true,
             };
-            let stale_override = selected.is_some() && selected == prev_uid && new_uid != prev_uid;
+            let stale_override =
+                selected.is_some() && req.selected_device_still_present == Some(false);
+
+            if stale_override {
+                let should_auto_pause = req.is_any_media_playing;
+                if should_auto_pause {
+                    commands.push(RouteChangeCommand::AutoPauseAll);
+                }
+                commands.push(RouteChangeCommand::ClearStaleDeviceOverride);
+                if req.active_web_channel_playing && device_changed {
+                    commands.push(RouteChangeCommand::ResyncWebAudio);
+                }
+                return EvaluateRouteChangeResponse {
+                    should_auto_pause,
+                    reason: "selected_device_unavailable",
+                    commands,
+                };
+            }
+
+            if selected.is_some() && !req.active_web_channel_playing {
+                return EvaluateRouteChangeResponse {
+                    should_auto_pause: false,
+                    reason: "default_device_changed_ignored_explicit_output",
+                    commands: vec![RouteChangeCommand::Noop],
+                };
+            }
 
             let (should_auto_pause, reason) = if req.prev_transport == AudioTransport::Bluetooth
                 && req.new_transport != AudioTransport::Bluetooth
@@ -626,12 +654,10 @@ pub fn evaluate_route_change(req: &EvaluateRouteChangeRequest) -> EvaluateRouteC
                 (req.is_any_media_playing, "bluetooth_disconnected_to_other")
             } else if matches!(
                 req.prev_transport,
-                AudioTransport::Usb | AudioTransport::Display
+                AudioTransport::Usb | AudioTransport::Display | AudioTransport::AirPlay
             ) && req.new_transport == AudioTransport::BuiltIn
             {
                 (req.is_any_media_playing, "external_disconnected_to_builtin")
-            } else if stale_override {
-                (false, "selected_device_changed")
             } else if device_changed {
                 (false, "default_device_changed")
             } else {
@@ -640,9 +666,6 @@ pub fn evaluate_route_change(req: &EvaluateRouteChangeRequest) -> EvaluateRouteC
 
             if should_auto_pause {
                 commands.push(RouteChangeCommand::AutoPauseAll);
-            }
-            if stale_override {
-                commands.push(RouteChangeCommand::ClearStaleDeviceOverride);
             }
             if req.using_libmpv && selected.is_none() && device_changed {
                 commands.push(RouteChangeCommand::ReloadMpvAo);
@@ -660,19 +683,39 @@ pub fn evaluate_route_change(req: &EvaluateRouteChangeRequest) -> EvaluateRouteC
             }
         }
         RouteEventKind::DeviceRemoved => {
-            if selected.is_some() && affected == selected {
-                commands.push(RouteChangeCommand::ClearStaleDeviceOverride);
-                let should_auto_pause = req.is_any_media_playing;
-                if should_auto_pause {
-                    commands.push(RouteChangeCommand::AutoPauseAll);
+            if selected.is_some() {
+                if affected == selected {
+                    commands.push(RouteChangeCommand::ClearStaleDeviceOverride);
+                    let should_auto_pause = req.is_any_media_playing;
+                    if should_auto_pause {
+                        commands.push(RouteChangeCommand::AutoPauseAll);
+                    }
+                    return EvaluateRouteChangeResponse {
+                        should_auto_pause,
+                        reason: "selected_device_removed",
+                        commands,
+                    };
+                }
+                if req.active_web_channel_playing && affected.is_some() && affected == prev_uid {
+                    let should_auto_pause = req.is_any_media_playing;
+                    if should_auto_pause {
+                        commands.push(RouteChangeCommand::AutoPauseAll);
+                    } else {
+                        commands.push(RouteChangeCommand::Noop);
+                    }
+                    return EvaluateRouteChangeResponse {
+                        should_auto_pause,
+                        reason: "active_device_removed",
+                        commands,
+                    };
                 }
                 return EvaluateRouteChangeResponse {
-                    should_auto_pause,
-                    reason: "selected_device_removed",
-                    commands,
+                    should_auto_pause: false,
+                    reason: "unrelated_device_removed",
+                    commands: vec![RouteChangeCommand::Noop],
                 };
             }
-            if selected.is_none() && affected.is_some() && affected != prev_uid {
+            if affected.is_some() && affected != prev_uid {
                 return EvaluateRouteChangeResponse {
                     should_auto_pause: false,
                     reason: "unrelated_device_removed",
@@ -1659,6 +1702,7 @@ mod tests {
             new_device_uid: None,
             new_transport: AudioTransport::BuiltIn,
             selected_device_uid: None,
+            selected_device_still_present: None,
             affected_device_uid: None,
             event_kind: RouteEventKind::ServiceRestarted,
             is_any_media_playing: true,
@@ -1674,6 +1718,7 @@ mod tests {
         // bluetooth -> every non-bluetooth transport auto-pauses when playing.
         for next in [
             AudioTransport::Display,
+            AudioTransport::AirPlay,
             AudioTransport::Usb,
             AudioTransport::BuiltIn,
             AudioTransport::Virtual,
@@ -1685,6 +1730,7 @@ mod tests {
                 new_device_uid: Some("new-1".into()),
                 new_transport: next,
                 selected_device_uid: Some("auto".into()),
+                selected_device_still_present: None,
                 affected_device_uid: None,
                 event_kind: RouteEventKind::DefaultChanged,
                 is_any_media_playing: true,
@@ -1709,6 +1755,7 @@ mod tests {
             new_device_uid: Some("bt-2".into()),
             new_transport: AudioTransport::Bluetooth,
             selected_device_uid: None,
+            selected_device_still_present: None,
             affected_device_uid: None,
             event_kind: RouteEventKind::DefaultChanged,
             is_any_media_playing: true,
@@ -1718,14 +1765,20 @@ mod tests {
         assert!(!bt_swap.should_auto_pause);
         assert_eq!(bt_swap.reason, "default_device_changed");
 
-        // external (usb / display) -> builtIn auto-pauses and clears stale override.
-        for prev in [AudioTransport::Usb, AudioTransport::Display] {
+        // external (usb / display / airPlay) -> builtIn auto-pauses when no explicit override blocks it,
+        // and clears stale override when selected_device_still_present == Some(false).
+        for prev in [
+            AudioTransport::Usb,
+            AudioTransport::Display,
+            AudioTransport::AirPlay,
+        ] {
             let res = evaluate_route_change(&EvaluateRouteChangeRequest {
                 prev_device_uid: Some("ext-1".into()),
                 prev_transport: prev,
                 new_device_uid: Some("builtin".into()),
                 new_transport: AudioTransport::BuiltIn,
                 selected_device_uid: Some("ext-1".into()),
+                selected_device_still_present: Some(false),
                 affected_device_uid: None,
                 event_kind: RouteEventKind::DefaultChanged,
                 is_any_media_playing: true,
@@ -1733,7 +1786,7 @@ mod tests {
                 using_libmpv: true,
             });
             assert!(res.should_auto_pause);
-            assert_eq!(res.reason, "external_disconnected_to_builtin");
+            assert_eq!(res.reason, "selected_device_unavailable");
             assert_eq!(
                 res.commands,
                 vec![
@@ -1742,7 +1795,51 @@ mod tests {
                     RouteChangeCommand::ResyncWebAudio,
                 ]
             );
+
+            let sys_default = evaluate_route_change(&EvaluateRouteChangeRequest {
+                prev_device_uid: Some("ext-1".into()),
+                prev_transport: prev,
+                new_device_uid: Some("builtin".into()),
+                new_transport: AudioTransport::BuiltIn,
+                selected_device_uid: None,
+                selected_device_still_present: None,
+                affected_device_uid: None,
+                event_kind: RouteEventKind::DefaultChanged,
+                is_any_media_playing: true,
+                active_web_channel_playing: false,
+                using_libmpv: true,
+            });
+            assert!(sys_default.should_auto_pause);
+            assert_eq!(sys_default.reason, "external_disconnected_to_builtin");
+            assert_eq!(
+                sys_default.commands,
+                vec![
+                    RouteChangeCommand::AutoPauseAll,
+                    RouteChangeCommand::ReloadMpvAo,
+                ]
+            );
         }
+
+        // Changing system default while an explicitly selected DAC stays connected preserves the override.
+        let keep_dac = evaluate_route_change(&EvaluateRouteChangeRequest {
+            prev_device_uid: Some("usb-dac".into()),
+            prev_transport: AudioTransport::Usb,
+            new_device_uid: Some("bt-headphones".into()),
+            new_transport: AudioTransport::Bluetooth,
+            selected_device_uid: Some("usb-dac".into()),
+            selected_device_still_present: Some(true),
+            affected_device_uid: None,
+            event_kind: RouteEventKind::DefaultChanged,
+            is_any_media_playing: true,
+            active_web_channel_playing: false,
+            using_libmpv: true,
+        });
+        assert!(!keep_dac.should_auto_pause);
+        assert_eq!(
+            keep_dac.reason,
+            "default_device_changed_ignored_explicit_output"
+        );
+        assert_eq!(keep_dac.commands, vec![RouteChangeCommand::Noop]);
 
         // deviceRemoved matching explicit selectedDeviceUid clears override and pauses.
         let rem_sel = evaluate_route_change(&EvaluateRouteChangeRequest {
@@ -1751,6 +1848,7 @@ mod tests {
             new_device_uid: None,
             new_transport: AudioTransport::Unknown,
             selected_device_uid: Some("dac-1".into()),
+            selected_device_still_present: None,
             affected_device_uid: Some("dac-1".into()),
             event_kind: RouteEventKind::DeviceRemoved,
             is_any_media_playing: true,
@@ -1767,6 +1865,27 @@ mod tests {
             ]
         );
 
+        // Removing an unrelated system-default device does not pause explicitly routed Cinema playback.
+        let rem_unrelated_default = evaluate_route_change(&EvaluateRouteChangeRequest {
+            prev_device_uid: Some("default-bt".into()),
+            prev_transport: AudioTransport::Bluetooth,
+            new_device_uid: None,
+            new_transport: AudioTransport::Unknown,
+            selected_device_uid: Some("dac-1".into()),
+            selected_device_still_present: Some(true),
+            affected_device_uid: Some("default-bt".into()),
+            event_kind: RouteEventKind::DeviceRemoved,
+            is_any_media_playing: true,
+            active_web_channel_playing: false,
+            using_libmpv: true,
+        });
+        assert!(!rem_unrelated_default.should_auto_pause);
+        assert_eq!(rem_unrelated_default.reason, "unrelated_device_removed");
+        assert_eq!(
+            rem_unrelated_default.commands,
+            vec![RouteChangeCommand::Noop]
+        );
+
         // deviceRemoved matching prevDeviceUid pauses; null affectedDeviceUid on bluetooth/usb pauses; on builtIn is noop.
         let rem_prev = evaluate_route_change(&EvaluateRouteChangeRequest {
             prev_device_uid: Some("bt-1".into()),
@@ -1774,6 +1893,7 @@ mod tests {
             new_device_uid: None,
             new_transport: AudioTransport::Unknown,
             selected_device_uid: None,
+            selected_device_still_present: None,
             affected_device_uid: Some("bt-1".into()),
             event_kind: RouteEventKind::DeviceRemoved,
             is_any_media_playing: true,
@@ -1789,6 +1909,7 @@ mod tests {
             new_device_uid: None,
             new_transport: AudioTransport::Unknown,
             selected_device_uid: None,
+            selected_device_still_present: None,
             affected_device_uid: None,
             event_kind: RouteEventKind::DeviceRemoved,
             is_any_media_playing: true,
@@ -1803,6 +1924,7 @@ mod tests {
             new_device_uid: None,
             new_transport: AudioTransport::Unknown,
             selected_device_uid: None,
+            selected_device_still_present: None,
             affected_device_uid: None,
             event_kind: RouteEventKind::DeviceRemoved,
             is_any_media_playing: true,

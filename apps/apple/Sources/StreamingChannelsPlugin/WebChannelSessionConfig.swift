@@ -399,9 +399,16 @@ extension WebChannelSessionPool {
         }
     }
 
-    private func rebuildUserScripts(for session: CachedWebChannelSession, darkThemeEnabled: Bool) {
+    func rebuildUserScripts(for session: CachedWebChannelSession, darkThemeEnabled: Bool) {
         let controller = session.webView.configuration.userContentController
         controller.removeAllUserScripts()
+        controller.addUserScript(
+            WKUserScript(
+                source: Self.initialMuteUserScript(muted: mutedChannelIDs.contains(session.descriptor.id)),
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: false
+            )
+        )
         controller.addUserScript(
             WKUserScript(
                 source: Self.mediaBridgeUserScript,

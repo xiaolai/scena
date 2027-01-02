@@ -161,6 +161,9 @@ public final class AppModel {
     public var autoPauseAudioFocus: Bool = ScenaTokens.Defaults.autoPauseAudioFocus {
         didSet {
             userDefaults.set(autoPauseAudioFocus, forKey: Self.autoPauseAudioFocusDefaultsKey)
+            if !isInitializingPool {
+                webChannelPool.autoPauseAudioFocus = autoPauseAudioFocus
+            }
         }
     }
     public var autoPauseOnOutputDisconnect: Bool = true {
@@ -413,9 +416,20 @@ public final class AppModel {
         self.nowPlayingController = NowPlayingController()
         self.powerAssertionController = PlaybackPowerAssertionController()
         weak var routeWeakModel: AppModel?
-        self.audioRouteMonitor = AudioRouteMonitor {
-            routeWeakModel?.pauseAllForAudioRouteDisconnect()
-        }
+        self.audioRouteMonitor = AudioRouteMonitor(
+            contextProvider: {
+                guard let m = routeWeakModel else { return AudioRouteEvaluationContext() }
+                return AudioRouteEvaluationContext(
+                    selectedDeviceUID: m.audioOutputDeviceManager.selectedDeviceUID,
+                    isAnyMediaPlaying: m.isAnyMediaPlaying,
+                    activeWebChannelPlaying: !m.webChannelPool.playingChannelIDs.isEmpty,
+                    usingLibmpv: m.session.backendKind == .libmpv
+                )
+            },
+            onRouteDecision: { decision in
+                routeWeakModel?.handleAudioRouteDecision(decision)
+            }
+        )
         self.audioOutputDeviceManager = AudioOutputDeviceManager()
         self.sleepTimer = SleepTimerController()
         self.windowGeometryStore = WindowGeometryStore(defaults: userDefaults)
@@ -579,6 +593,7 @@ public final class AppModel {
         self.pluginManager = manager
         weakModel = self
         routeWeakModel = self
+        channelPool.autoPauseAudioFocus = autoPauseAudioFocus
 
         webChannels.isChannelVisibleProvider = { [weak weakModel] id in
             weakModel?.isChannelVisible(id) ?? true

@@ -28,6 +28,8 @@ public final class AVFoundationBackend: MediaEngine {
     var lastAccessLogEventCount: Int = 0
     var lastEmittedBuffering: Bool = false
     var currentRate: Double = 1.0
+    var currentMuted: Bool = false
+    var enabledAudioTrackIDs: Set<CMPersistentTrackID>?
     var currentURL: URL?
     var audibleGroup: AVMediaSelectionGroup?
     var audibleOptionMap: [String: AVMediaSelectionOption] = [:]
@@ -174,6 +176,8 @@ public final class AVFoundationBackend: MediaEngine {
         let safeVolume = AudioDSPSettings.clampVolume(volume)
         currentURL = url
         currentRate = safeRate
+        currentMuted = isMuted
+        enabledAudioTrackIDs = nil
         currentDSPSettings.volume = safeVolume
         audioDSPProcessor.detach()
         primaryAudioTrack = nil
@@ -199,6 +203,7 @@ public final class AVFoundationBackend: MediaEngine {
         player.replaceCurrentItem(with: item)
         player.volume = currentDSPSettings.playerVolume
         player.isMuted = isMuted
+        syncAudioTrackEnabled(!isMuted)
 
         endObserverToken = Self.observeEndOfItem(item: item) { [weak self] in
             Task { @MainActor in
@@ -261,6 +266,10 @@ public final class AVFoundationBackend: MediaEngine {
     func handleItemStatusChange(_ item: AVPlayerItem, status: AVPlayerItem.Status) {
         statusObservation?.invalidate()
         statusObservation = nil
+
+        if status == .readyToPlay {
+            syncAudioTrackEnabled(!currentMuted)
+        }
 
         if pendingStartAt != nil {
             handlePendingStartItemStatus(item, status: status)
@@ -463,7 +472,47 @@ public final class AVFoundationBackend: MediaEngine {
     }
 
     public func setMuted(_ isMuted: Bool) {
+        currentMuted = isMuted
         player.isMuted = isMuted
+        syncAudioTrackEnabled(!isMuted)
+    }
+
+    func syncAudioTrackEnabled(_ enabled: Bool) {
+        guard let item = player.currentItem else { return }
+        let audioTracks = item.tracks.compactMap { track -> (track: AVPlayerItemTrack, trackID: CMPersistentTrackID)? in
+            guard let assetTrack = track.assetTrack, assetTrack.mediaType == .audio else { return nil }
+            return (track, assetTrack.trackID)
+        }
+        guard !audioTracks.isEmpty else { return }
+
+        if enabled {
+            if let savedIDs = enabledAudioTrackIDs {
+                for entry in audioTracks {
+                    let shouldEnable = savedIDs.contains(entry.trackID)
+                    if entry.track.isEnabled != shouldEnable {
+                        entry.track.isEnabled = shouldEnable
+                    }
+                }
+                enabledAudioTrackIDs = nil
+            } else {
+                for entry in audioTracks where !entry.track.isEnabled {
+                    entry.track.isEnabled = true
+                }
+            }
+            return
+        }
+
+        if enabledAudioTrackIDs == nil {
+            let activeIDs = Set(audioTracks.filter { $0.track.isEnabled }.map(\.trackID))
+            if !activeIDs.isEmpty {
+                enabledAudioTrackIDs = activeIDs
+            } else if let firstID = audioTracks.first?.trackID {
+                enabledAudioTrackIDs = [firstID]
+            }
+        }
+        for entry in audioTracks where entry.track.isEnabled {
+            entry.track.isEnabled = false
+        }
     }
 
     public func selectAudioTrack(id: String) {
@@ -473,6 +522,10 @@ public final class AVFoundationBackend: MediaEngine {
             return
         }
         item.select(option, in: group)
+        enabledAudioTrackIDs = nil
+        if currentMuted {
+            syncAudioTrackEnabled(false)
+        }
         if audioDSPAvailable {
             let matchedTrack = audioAssetTracksByOptionID[id]
                 ?? item.tracks.first(where: { $0.isEnabled && $0.assetTrack?.mediaType == .audio })?.assetTrack
@@ -577,6 +630,7 @@ public final class AVFoundationBackend: MediaEngine {
         artworkData = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
+        enabledAudioTrackIDs = nil
         currentURL = nil
         clearSelectionCaches()
         delegate?.engineDidUpdatePlaying(false)

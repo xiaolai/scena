@@ -637,7 +637,7 @@ struct WebChannelTests {
         pool.handleMediaScriptMessage(["event": "ended", "playing": false], for: desc.id, isMainFrame: false)
         #expect(pool.playingChannelIDs.contains(desc.id))
 
-        // In-page unmute clears mutedChannelIDs cleanly.
+        // Authoritative user mute: in-page unmute/volumechange MUST NOT clear mutedChannelIDs.
         pool.setChannelMuted(true, for: desc.id)
         #expect(pool.isChannelMuted(desc.id))
         pool.handleMediaScriptMessage([
@@ -647,6 +647,8 @@ struct WebChannelTests {
             "volumeChanged": true,
             "anyUnmuted": true
         ], for: desc.id, isMainFrame: true)
+        #expect(pool.isChannelMuted(desc.id))
+        pool.setChannelMuted(false, for: desc.id)
         #expect(!pool.isChannelMuted(desc.id))
 
         // Selector safety: includes Netflix data-uia exact selectors and rejects loose Play substring selector.

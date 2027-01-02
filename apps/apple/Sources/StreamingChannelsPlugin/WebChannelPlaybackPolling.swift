@@ -925,6 +925,7 @@ extension WebChannelSessionPool {
         }
         guard notifyNewlyAudible else { return }
         let newlyAudible = audible.subtracting(previousAudible)
+        let allowExclusivePause = newlyAudible.count == 1
         for channelID in newlyAudible.sorted() {
             // Never let a non-active background channel steal audio focus from the foreground channel.
             if let activeChannelID, channelID != activeChannelID {
@@ -933,6 +934,15 @@ extension WebChannelSessionPool {
             // Never let a background poll report steal audio focus while Cinema/TubeWall is foreground.
             if activeChannelID == nil && !allowFocusWhenNoActiveChannel {
                 continue
+            }
+            if !isApplyingAudioSessionCommands {
+                let descriptor = sessionsByID[channelID]?.descriptor ?? descriptorsByID[channelID]
+                let isAudio = Self.isAudioPlaybackChannel(channelID: channelID, descriptor: descriptor)
+                let cmds = dispatchAudioSessionTransition(
+                    .sourceStartedPlaying(source: "webChannel:\(channelID)", isAudioChannel: isAudio, isAudible: true),
+                    overrideAutoPauseAudioFocus: allowExclusivePause ? nil : false
+                )
+                executeAudioSessionCommands(cmds)
             }
             onChannelStartedPlaying?(channelID)
         }

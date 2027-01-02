@@ -64,6 +64,13 @@ extension WebChannelSessionPool {
 
         config.userContentController.addUserScript(
             WKUserScript(
+                source: Self.initialMuteUserScript(muted: mutedChannelIDs.contains(descriptor.id)),
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: false
+            )
+        )
+        config.userContentController.addUserScript(
+            WKUserScript(
                 source: Self.mediaBridgeUserScript,
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: false
@@ -116,6 +123,7 @@ extension WebChannelSessionPool {
             },
             onDidCommit: { [weak self] _ in
                 guard let self else { return }
+                self.sessionsByID[descriptor.id]?.knownSubframes.removeAll()
                 self.clearWebFullscreenIfNeeded(for: descriptor.id)
                 self.silentPlaybackChannelIDs.remove(descriptor.id)
                 self.pipOrExternalPlaybackChannelIDs.remove(descriptor.id)
@@ -129,7 +137,7 @@ extension WebChannelSessionPool {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     if self.mutedChannelIDs.contains(descriptor.id) {
-                        _ = try? await finishedWebView.evaluateJavaScript(Self.setMutedMediaJS(muted: true))
+                        self.evaluateMediaJS(Self.setMutedMediaJS(muted: true), for: descriptor.id)
                     }
                     await self.probeMediaIdentityIfNeeded(channelID: descriptor.id, webView: finishedWebView)
                 }
@@ -542,7 +550,7 @@ extension WebChannelSessionPool {
         mediaIdentityReprobeStateByChannel.removeValue(forKey: channelID)
         inFlightProbeTasks.removeValue(forKey: channelID)?.task.cancel()
         lastHistoryProbeByChannel.removeValue(forKey: channelID)
-        mutedChannelIDs.remove(channelID)
+        suspendedChannelIDs.remove(channelID)
         silentPlaybackChannelIDs.remove(channelID)
         pipOrExternalPlaybackChannelIDs.remove(channelID)
         if playingChannelIDs.contains(channelID) {

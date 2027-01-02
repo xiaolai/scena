@@ -48,6 +48,8 @@ public final class WallTileController: Identifiable {
     @ObservationIgnored
     private var enabledAudioTrackIDs: Set<CMPersistentTrackID>?
     @ObservationIgnored
+    private var pendingStartWhenReady: Bool = false
+    @ObservationIgnored
     private var loadGeneration: Int = 0
     private let httpHeaders: [String: String]?
     private var timeObserverToken: Any?
@@ -76,6 +78,7 @@ public final class WallTileController: Identifiable {
         queuePlayer.actionAtItemEnd = .none
         queuePlayer.isMuted = true
         queuePlayer.volume = 0
+        queuePlayer.allowsExternalPlayback = false
         self.player = queuePlayer
 
         let asset = Self.makeAsset(url: url, httpHeaders: httpHeaders)
@@ -95,6 +98,7 @@ public final class WallTileController: Identifiable {
     private func installItem(from asset: AVURLAsset) {
         removeItemObservers()
         enabledAudioTrackIDs = nil
+        pendingStartWhenReady = false
         let item = AVPlayerItem(asset: asset)
         applyProfile(to: item, isHero: isHero)
         player.removeAllItems()
@@ -127,7 +131,14 @@ public final class WallTileController: Identifiable {
                     if self.fadeTask == nil || !self.isMuted {
                         self.syncAudioTrackEnabled(!self.isMuted)
                     }
+                    if self.pendingStartWhenReady {
+                        self.pendingStartWhenReady = false
+                        if self.isPlaying {
+                            self.player.playImmediately(atRate: Float(self.rate))
+                        }
+                    }
                 case .failed:
+                    self.pendingStartWhenReady = false
                     self.recordLoadFailure(message)
                 default:
                     break
@@ -216,6 +227,7 @@ public final class WallTileController: Identifiable {
 
     func recordLoadFailure(_ message: String) {
         guard !isTornDown else { return }
+        pendingStartWhenReady = false
         loadError = message
         isPlaying = false
         player.pause()
@@ -283,19 +295,38 @@ public final class WallTileController: Identifiable {
     public func start() {
         guard !isTornDown else { return }
         isPlaying = true
-        player.playImmediately(atRate: Float(rate))
+        beginPlaybackRespectingMutedTrackGate()
         updateTimeObserverState()
     }
 
     public func togglePlayPause() {
         guard !isTornDown else { return }
         if isPlaying {
+            pendingStartWhenReady = false
             player.pause()
             isPlaying = false
         } else {
-            player.playImmediately(atRate: Float(rate))
             isPlaying = true
+            beginPlaybackRespectingMutedTrackGate()
         }
+    }
+
+    private func beginPlaybackRespectingMutedTrackGate() {
+        if isMuted {
+            player.allowsExternalPlayback = false
+            if let item = player.currentItem, item.status == .readyToPlay || !item.tracks.isEmpty {
+                pendingStartWhenReady = false
+                syncAudioTrackEnabled(false)
+                player.playImmediately(atRate: Float(rate))
+            } else {
+                pendingStartWhenReady = true
+            }
+            return
+        }
+        pendingStartWhenReady = false
+        player.allowsExternalPlayback = true
+        syncAudioTrackEnabled(true)
+        player.playImmediately(atRate: Float(rate))
     }
 
     public func seek(to seconds: Double, tolerant: Bool = false) {
@@ -327,6 +358,7 @@ public final class WallTileController: Identifiable {
         fadeTask?.cancel()
         fadeTask = nil
         isMuted = muted
+        player.allowsExternalPlayback = !muted
         if !muted {
             syncAudioTrackEnabled(true)
             player.isMuted = false
@@ -358,6 +390,7 @@ public final class WallTileController: Identifiable {
 
         if !crossfadeEnabled || durationSeconds <= 0 {
             isMuted = wantsMute
+            player.allowsExternalPlayback = !wantsMute
             if !wantsMute {
                 syncAudioTrackEnabled(true)
                 player.isMuted = false
@@ -375,6 +408,7 @@ public final class WallTileController: Identifiable {
         isMuted = wantsMute
 
         if abs(startVolume - finalVolume) < 0.01 {
+            player.allowsExternalPlayback = !wantsMute
             if !wantsMute {
                 syncAudioTrackEnabled(true)
                 player.isMuted = false
@@ -389,6 +423,7 @@ public final class WallTileController: Identifiable {
 
         // Enable audio track & unmute immediately when ramping UP; mute & disable strictly on completion when ramping DOWN.
         if !wantsMute {
+            player.allowsExternalPlayback = true
             syncAudioTrackEnabled(true)
             player.isMuted = false
         }
@@ -409,6 +444,7 @@ public final class WallTileController: Identifiable {
             let targetMuted = self.isMuted
             self.player.volume = targetMuted ? 0 : clampedTarget
             self.player.isMuted = targetMuted
+            self.player.allowsExternalPlayback = !targetMuted
             self.syncAudioTrackEnabled(!targetMuted)
         }
     }
@@ -434,6 +470,7 @@ public final class WallTileController: Identifiable {
         removeItemObservers()
         removeTimeObserver()
         enabledAudioTrackIDs = nil
+        pendingStartWhenReady = false
         player.pause()
         player.removeAllItems()
         isPlaying = false

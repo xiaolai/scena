@@ -126,8 +126,12 @@ public struct AudioDSPSettings: Codable, Equatable, Sendable {
         volume > 1.001
     }
 
+    public var hasLateNightCompressor: Bool {
+        eqPreset == .lateNight
+    }
+
     public var isBypassed: Bool {
-        !isBoosted && delayMs == 0 && !hasActiveEQ
+        !isBoosted && delayMs == 0 && !hasActiveEQ && !hasLateNightCompressor
     }
 
     public var playerVolume: Float {
@@ -179,9 +183,26 @@ public struct BiquadCoeffs: Sendable, Equatable {
 }
 
 public enum AudioDSPMath {
+    public static let maxSupportedChannels = 8
     public static let limiterThreshold: Float = 0.95
     public static let limiterKnee: Float = 0.05
     public static let limiterHeadroom: Float = 0.0499
+    public static let compressorThresholdDB: Float = -20.0
+    public static let compressorThresholdLinear: Float = 0.1
+    public static let compressorRatio: Float = 4.0
+    public static let compressorAttackMs: Double = 5.0
+    public static let compressorReleaseMs: Double = 100.0
+
+    @inline(__always)
+    public static func shouldBypassForChannelCount(_ channelCount: Int, maxChannels: Int = maxSupportedChannels) -> Bool {
+        channelCount > maxChannels
+    }
+
+    public static func compressorCoeff(sampleRate: Double, timeMs: Double) -> Float {
+        let sr = sampleRate > 0 ? sampleRate : 48_000.0
+        let tc = max(0.0001, timeMs / 1000.0)
+        return Float(exp(-1.0 / (tc * sr)))
+    }
 
     /// Soft-knee `tanhf` limiter above `0.95`: strictly bounded in `[-0.9999, 0.9999]` (true `< 1.0` headroom).
     @inline(__always)
@@ -208,12 +229,18 @@ public enum AudioDSPMath {
         delaySamples: Int,
         ringBuffer: UnsafeMutablePointer<Float>?,
         ringCapacity: Int,
-        writeCursor: Int
+        writeCursor: Int,
+        applyCompressor: Bool = false,
+        compAttackCoeff: Float = 0,
+        compReleaseCoeff: Float = 0,
+        compEnv: UnsafeMutablePointer<Float>? = nil
     ) {
         let bandCount = AudioDSPSettings.bandCount
         let zBase = channelIndex * bandCount
         let useDelay = delaySamples > 0 && ringBuffer != nil && ringCapacity > delaySamples
         let useBoost = preampGain > 1.001
+        let useCompressor = applyCompressor && compEnv != nil
+        var envState: Float = useCompressor ? compEnv![channelIndex] : 0
 
         for frame in 0..<frameCount {
             let idx = frame * stride
@@ -242,13 +269,31 @@ public enum AudioDSPMath {
                 x = Float(y)
             }
 
+            if useCompressor {
+                let absX = abs(x)
+                let coeff = absX > envState ? compAttackCoeff : compReleaseCoeff
+                envState = coeff * envState + (1.0 - coeff) * absX
+                if envState > compressorThresholdLinear {
+                    let envDB = 20.0 * log10f(max(envState, 1e-9))
+                    let overDB = envDB - compressorThresholdDB
+                    if overDB > 0 {
+                        let gainDB = -overDB * (1.0 - 1.0 / compressorRatio)
+                        x *= powf(10.0, gainDB / 20.0)
+                    }
+                }
+            }
+
             if useBoost {
                 x = softLimit(x * preampGain)
-            } else if applyEQ && abs(x) > limiterThreshold {
+            } else if (applyEQ || useCompressor) && abs(x) > limiterThreshold {
                 x = softLimit(x)
             }
 
             samples[idx] = x
+        }
+
+        if useCompressor {
+            compEnv![channelIndex] = envState
         }
     }
 }

@@ -100,6 +100,13 @@ public struct AudioDSPControlsView: View {
                 }
             }
 
+            if let delayWarning = session.audioDelayWarning {
+                Label(delayWarning, systemImage: "exclamationmark.triangle")
+                    .font(.system(size: ScenaTokens.FontSize.caption))
+                    .foregroundStyle(ScenaTokens.Palette.anticipationAmber)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             HStack(spacing: ScenaTokens.Space.sm) {
                 Toggle(
                     ScenaLocalized.audioEQEnable,

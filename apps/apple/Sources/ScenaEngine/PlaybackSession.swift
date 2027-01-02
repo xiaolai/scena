@@ -59,6 +59,7 @@ public final class PlaybackSession {
     public internal(set) var audioDSPSettings: AudioDSPSettings
     public internal(set) var audioDSPAvailable: Bool = false
     public internal(set) var audioDSPUnavailableReason: String?
+    public internal(set) var audioDelayWarning: String?
     public internal(set) var statusError: String?
 
     public let queue: PlaybackQueue
@@ -316,6 +317,10 @@ public final class PlaybackSession {
             mpvBackend.setAudioOutputDevice(uid: selectedAudioOutputDeviceUID)
             mpvBackend.setFadeGain(fadeGain)
             mpvBackend.setAutoCropBlackBars(autoCropBlackBarsEnabled)
+            audioDelayWarning = nil
+        } else {
+            avBackend.setAudioOutputDevice(uid: selectedAudioOutputDeviceUID)
+            updateNegativeAudioDelayConstraint(for: audioDSPSettings.delayMs, allowHandoff: false)
         }
         activeBackend.load(
             url: url,
@@ -704,17 +709,13 @@ extension PlaybackSession: MediaEngineDelegate {
         }
     }
 
-    public func engineDidDetectUndecodableVideo(codec: String) {
+    func handoffToLibMPV() -> Bool {
         guard backendKind == .avFoundation,
               let url = currentURL,
               url.isFileURL || url.scheme?.lowercased() == "http" || url.scheme?.lowercased() == "https",
-              mpvFallbackGeneration != mediaGeneration else {
-            return
-        }
-        let avail = mpvBackend.availability
-        guard avail.available else {
-            statusError = "Video track cannot be decoded by AVFoundation (\(codec)). Install libmpv via 'brew install mpv' to play it in-app, or use Open in Default App."
-            return
+              mpvFallbackGeneration != mediaGeneration,
+              mpvBackend.availability.available else {
+            return false
         }
 
         mpvFallbackGeneration = mediaGeneration
@@ -726,6 +727,7 @@ extension PlaybackSession: MediaEngineDelegate {
         clearBufferingState()
         hasRenderedFirstVideoFrame = false
         statusError = nil
+        audioDelayWarning = nil
         backendKind = .libmpv
         activeBackend = mpvBackend
         didFinishTrackInspection = false
@@ -749,6 +751,20 @@ extension PlaybackSession: MediaEngineDelegate {
             startAt: resumeTime > 1 ? resumeTime : nil
         )
         onNowPlayingStateChanged?()
+        return true
+    }
+
+    public func engineDidDetectUndecodableVideo(codec: String) {
+        if handoffToLibMPV() {
+            return
+        }
+        guard backendKind == .avFoundation,
+              let url = currentURL,
+              url.isFileURL || url.scheme?.lowercased() == "http" || url.scheme?.lowercased() == "https",
+              mpvFallbackGeneration != mediaGeneration else {
+            return
+        }
+        statusError = "Video track cannot be decoded by AVFoundation (\(codec)). Install libmpv via 'brew install mpv' to play it in-app, or use Open in Default App."
     }
 
     public func engineDidEncounterError(_ message: String) {

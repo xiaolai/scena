@@ -164,6 +164,9 @@ extension WebChannelSessionPool {
                 timestampMs: Int64((now.timeIntervalSince1970 * 1000.0).rounded())
             )
         }
+        let isAudio = Self.isAudioPlaybackChannel(channelID: channelID, descriptor: sessionsByID[channelID]?.descriptor ?? descriptorsByID[channelID])
+        let cmds = dispatchAudioSessionTransition(.channelActivated(channelId: channelID, isAudioChannel: isAudio))
+        executeAudioSessionCommands(cmds)
         noteChannelActivity()
     }
 
@@ -180,20 +183,11 @@ extension WebChannelSessionPool {
                     }
                 }
             }
-            if playingChannelIDs.contains(channelID)
-                && !allowBackgroundVideoAudio
-                && !Self.isAudioPlaybackChannel(session.descriptor)
-                && !pipOrExternalPlaybackChannelIDs.contains(channelID) {
-                pauseHiddenVideoChannelIfNotPiPOrExternal(channelID, session: session)
-            }
-        } else if playingChannelIDs.contains(channelID)
-                    && !allowBackgroundVideoAudio
-                    && !Self.isAudioPlaybackChannel(descriptorsByID[channelID])
-                    && !pipOrExternalPlaybackChannelIDs.contains(channelID) {
-            var remaining = playingChannelIDs
-            remaining.remove(channelID)
-            setPlayingChannelIDs(remaining)
         }
+        let descriptor = sessionsByID[channelID]?.descriptor ?? descriptorsByID[channelID]
+        let isAudio = Self.isAudioPlaybackChannel(channelID: channelID, descriptor: descriptor)
+        let cmds = dispatchAudioSessionTransition(.channelDeactivated(channelId: channelID, isAudioChannel: isAudio))
+        executeAudioSessionCommands(cmds)
         if activeChannelID == channelID {
             activeChannelID = nil
         }

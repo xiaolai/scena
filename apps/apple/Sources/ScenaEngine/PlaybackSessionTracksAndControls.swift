@@ -250,6 +250,14 @@ extension PlaybackSession {
         }
     }
 
+    public func reloadAudioOutput() {
+        if backendKind == .libmpv {
+            mpvBackend.reloadAudioOutput()
+        } else {
+            avBackend.setAudioOutputDevice(uid: selectedAudioOutputDeviceUID)
+        }
+    }
+
     public func adjustSubtitleOffset(by delta: Double) {
         let clamped = max(-30.0, min(30.0, subtitleOffset + delta))
         subtitleOffset = (clamped * 100).rounded() / 100
@@ -344,8 +352,22 @@ extension PlaybackSession {
         }
     }
 
+    func updateNegativeAudioDelayConstraint(for delayMs: Int, allowHandoff: Bool) {
+        guard delayMs < 0 && backendKind == .avFoundation else {
+            audioDelayWarning = nil
+            return
+        }
+        if allowHandoff && handoffToLibMPV() {
+            audioDelayWarning = nil
+            return
+        }
+        audioDelayWarning = "Negative audio delay (\(delayMs) ms) requires libmpv; AVFoundation cannot shift audio earlier than video."
+    }
+
     public func setAudioDelayMs(_ ms: Int) {
-        audioDSPSettings.delayMs = AudioDSPSettings.clampDelayMs(ms)
+        let clamped = AudioDSPSettings.clampDelayMs(ms)
+        audioDSPSettings.delayMs = clamped
+        updateNegativeAudioDelayConstraint(for: clamped, allowHandoff: true)
         applyAudioDSPToActiveBackend()
         onAudioDSPSettingsChanged?(audioDSPSettings)
     }
@@ -382,6 +404,7 @@ extension PlaybackSession {
 
     public func resetAudioDSP() {
         audioDSPSettings.delayMs = 0
+        audioDelayWarning = nil
         audioDSPSettings.eqEnabled = false
         audioDSPSettings.eqPreset = .flat
         audioDSPSettings.eqBandsDB = AudioEQPreset.flat.gainsDB

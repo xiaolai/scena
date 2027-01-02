@@ -3,6 +3,7 @@ import CoreGraphics
 import Foundation
 import MediaPlayer
 import QuartzCore
+import RatingsCore
 @testable import ScenaApp
 @testable import ScenaEngine
 import Testing
@@ -10,13 +11,21 @@ import Testing
 @MainActor
 private final class MockNowPlayingSink: NowPlayingSink {
     var lastInfo: [String: Any]?
+    var lastPlaybackState: MPNowPlayingPlaybackState = .stopped
     var lastCommandsEnabled: Bool = false
     var lastHasNext: Bool = false
     var lastHasPrevious: Bool = false
     var publishCount: Int = 0
 
-    func publish(info: [String: Any]?, commandsEnabled: Bool, hasNext: Bool, hasPrevious: Bool) {
+    func publish(
+        info: [String: Any]?,
+        playbackState: MPNowPlayingPlaybackState,
+        commandsEnabled: Bool,
+        hasNext: Bool,
+        hasPrevious: Bool
+    ) {
         lastInfo = info
+        lastPlaybackState = playbackState
         lastCommandsEnabled = commandsEnabled
         lastHasNext = hasNext
         lastHasPrevious = hasPrevious
@@ -274,7 +283,7 @@ struct M2ProPlaybackTests {
         #expect(miniClamped.intersects(primary))
     }
 
-    @Test("NowPlayingController suppresses info/commands when WebChannel is foregrounded")
+    @Test("NowPlayingController suppresses info/commands based on arbitration and sets playbackState")
     @MainActor
     func nowPlayingWebChannelSuppression() {
         let sink = MockNowPlayingSink()
@@ -291,29 +300,43 @@ struct M2ProPlaybackTests {
             hasPrevious: false
         )
 
-        controller.sync(mediaURL: url, metadata: meta, webChannelActive: false, isPrivateSession: true)
+        let cinemaPlaying = ScenaArbitrateNowPlayingResponse(
+            owner: .cinema, ownerChannelId: nil, playbackState: .playing, shouldClearNativeCenter: false
+        )
+        let webYield = ScenaArbitrateNowPlayingResponse(
+            owner: .webChannel, ownerChannelId: "spotify", playbackState: .playing, shouldClearNativeCenter: true
+        )
+        let stopped = ScenaArbitrateNowPlayingResponse(
+            owner: .none, ownerChannelId: nil, playbackState: .stopped, shouldClearNativeCenter: true
+        )
+
+        controller.sync(mediaURL: url, metadata: meta, arbitration: cinemaPlaying, isPrivateSession: true)
         #expect(controller.isActive)
         #expect(sink.lastCommandsEnabled)
+        #expect(sink.lastPlaybackState == .playing)
         #expect(sink.lastHasNext)
         #expect(!sink.lastHasPrevious)
         #expect(sink.lastInfo?[MPMediaItemPropertyTitle] as? String == "Test Movie")
 
-        // Foregrounding WebChannel clears immediately
-        controller.sync(mediaURL: url, metadata: meta, webChannelActive: true, isPrivateSession: true)
+        // Yielding to WebChannel clears immediately
+        controller.sync(mediaURL: url, metadata: meta, arbitration: webYield, isPrivateSession: true)
         #expect(!controller.isActive)
         #expect(sink.lastInfo == nil)
+        #expect(sink.lastPlaybackState == .stopped)
         #expect(!sink.lastCommandsEnabled)
 
         // Returning restores immediately
-        controller.sync(mediaURL: url, metadata: meta, webChannelActive: false, isPrivateSession: true)
+        controller.sync(mediaURL: url, metadata: meta, arbitration: cinemaPlaying, isPrivateSession: true)
         #expect(controller.isActive)
         #expect(sink.lastInfo != nil)
+        #expect(sink.lastPlaybackState == .playing)
         #expect(sink.lastCommandsEnabled)
 
         // Stopping clears
-        controller.sync(mediaURL: nil, metadata: nil, webChannelActive: false, isPrivateSession: false)
+        controller.sync(mediaURL: nil, metadata: nil, arbitration: stopped, isPrivateSession: false)
         #expect(!controller.isActive)
         #expect(sink.lastInfo == nil)
+        #expect(sink.lastPlaybackState == .stopped)
     }
 
     @Test("ScrubThumbnailProvider buckets, enforces 120-item cache cap, and purges on reset")

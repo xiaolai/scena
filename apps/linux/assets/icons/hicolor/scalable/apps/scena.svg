@@ -28,45 +28,45 @@
       <feGaussianBlur stdDeviation="14"/>
     </filter>
 
-    <!-- Rear plane: rich, nearly-opaque luminous Sapphire glass -->
+    <!-- Rear plane: deep Midnight Ocean (#08386B) glass -->
     <linearGradient id="sapphireC2" x1="0" y1="311" x2="0" y2="559" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1DA9FF" stop-opacity="0.96"/>
-      <stop offset="55%" stop-color="#0D73F5" stop-opacity="0.97"/>
-      <stop offset="100%" stop-color="#0853D8" stop-opacity="0.97"/>
+      <stop offset="0%" stop-color="#0F4F90" stop-opacity="0.96"/>
+      <stop offset="55%" stop-color="#08386B" stop-opacity="0.97"/>
+      <stop offset="100%" stop-color="#05284E" stop-opacity="0.98"/>
     </linearGradient>
     <linearGradient id="sapphireC4" x1="0" y1="619" x2="0" y2="867" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1491FF" stop-opacity="0.97"/>
-      <stop offset="55%" stop-color="#095DE6" stop-opacity="0.98"/>
-      <stop offset="100%" stop-color="#0642BE" stop-opacity="0.98"/>
+      <stop offset="0%" stop-color="#0B4580" stop-opacity="0.97"/>
+      <stop offset="55%" stop-color="#07315F" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#042042" stop-opacity="0.98"/>
     </linearGradient>
 
-    <!-- Front plane: translucent frosted Sky-Cyan glass -->
+    <!-- Front plane: frosted Midnight Ocean glass -->
     <linearGradient id="glassC1" x1="0" y1="157" x2="0" y2="405" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6CE0FF" stop-opacity="0.88"/>
-      <stop offset="48%" stop-color="#22A8FF" stop-opacity="0.82"/>
-      <stop offset="100%" stop-color="#0C72F5" stop-opacity="0.86"/>
+      <stop offset="0%" stop-color="#2D73B8" stop-opacity="0.90"/>
+      <stop offset="48%" stop-color="#135190" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#08386B" stop-opacity="0.90"/>
     </linearGradient>
     <linearGradient id="glassC3" x1="0" y1="465" x2="0" y2="713" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#4BCBFF" stop-opacity="0.88"/>
-      <stop offset="50%" stop-color="#178BFF" stop-opacity="0.84"/>
-      <stop offset="100%" stop-color="#0A5EE2" stop-opacity="0.88"/>
+      <stop offset="0%" stop-color="#2163A6" stop-opacity="0.90"/>
+      <stop offset="50%" stop-color="#0E4680" stop-opacity="0.87"/>
+      <stop offset="100%" stop-color="#062E5A" stop-opacity="0.91"/>
     </linearGradient>
 
-    <!-- Smooth silky optical overlap refraction lenses (inverted milky-ice liquid glass) -->
+    <!-- Smooth silky optical overlap refraction lenses (crisp icy white-blue over Midnight Ocean) -->
     <linearGradient id="lens12" x1="0" y1="311" x2="0" y2="405" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.62"/>
-      <stop offset="46%" stop-color="#CCF4FF" stop-opacity="0.46"/>
-      <stop offset="100%" stop-color="#86DFFF" stop-opacity="0.34"/>
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.68"/>
+      <stop offset="46%" stop-color="#D4E8FF" stop-opacity="0.50"/>
+      <stop offset="100%" stop-color="#90BEEA" stop-opacity="0.34"/>
     </linearGradient>
     <linearGradient id="lens23" x1="0" y1="465" x2="0" y2="559" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.58"/>
-      <stop offset="48%" stop-color="#C2F0FF" stop-opacity="0.44"/>
-      <stop offset="100%" stop-color="#7AD6FF" stop-opacity="0.32"/>
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.64"/>
+      <stop offset="48%" stop-color="#CBE2FF" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#84B4E4" stop-opacity="0.32"/>
     </linearGradient>
     <linearGradient id="lens34" x1="0" y1="619" x2="0" y2="713" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FAFEFF" stop-opacity="0.56"/>
-      <stop offset="48%" stop-color="#B8EBFF" stop-opacity="0.42"/>
-      <stop offset="100%" stop-color="#70CDFF" stop-opacity="0.30"/>
+      <stop offset="0%" stop-color="#F7FBFF" stop-opacity="0.60"/>
+      <stop offset="48%" stop-color="#C0DBFA" stop-opacity="0.44"/>
+      <stop offset="100%" stop-color="#78AADC" stop-opacity="0.30"/>
     </linearGradient>
 
     <!-- Smooth sunlit liquid-glass dome highlight (no hard straight light bar) -->
@@ -136,10 +136,10 @@
 
   <!-- Unified soft elevation shadow behind the 4-capsule physical silhouette -->
   <g filter="url(#ambientShadow)">
-    <path d="M 345 157 H 819 A 124 124 0 0 1 819 405 H 345 A 124 124 0 0 1 345 157 Z" fill="#0B63F6" fill-opacity="0.92"/>
-    <path d="M 205 311 H 679 A 124 124 0 0 1 679 559 H 205 A 124 124 0 0 1 205 311 Z" fill="#0B63F6" fill-opacity="0.94"/>
-    <path d="M 345 465 H 819 A 124 124 0 0 1 819 713 H 345 A 124 124 0 0 1 345 465 Z" fill="#0B63F6" fill-opacity="0.94"/>
-    <path d="M 205 619 H 679 A 124 124 0 0 1 679 867 H 205 A 124 124 0 0 1 205 619 Z" fill="#084BD1" fill-opacity="0.96"/>
+    <path d="M 345 157 H 819 A 124 124 0 0 1 819 405 H 345 A 124 124 0 0 1 345 157 Z" fill="#08386B" fill-opacity="0.92"/>
+    <path d="M 205 311 H 679 A 124 124 0 0 1 679 559 H 205 A 124 124 0 0 1 205 311 Z" fill="#08386B" fill-opacity="0.94"/>
+    <path d="M 345 465 H 819 A 124 124 0 0 1 819 713 H 345 A 124 124 0 0 1 345 465 Z" fill="#07315F" fill-opacity="0.94"/>
+    <path d="M 205 619 H 679 A 124 124 0 0 1 679 867 H 205 A 124 124 0 0 1 205 619 Z" fill="#05284E" fill-opacity="0.96"/>
   </g>
 
   <!-- REAR PLANE: C4 (bottom-left) -->

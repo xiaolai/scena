@@ -1,21 +1,7 @@
 {
   "fill": {
-    "linear-gradient": [
-      "srgb:0.10588,0.70588,1.00000,1.00000",
-      "srgb:0.04314,0.38824,0.96471,1.00000"
-    ]
+    "solid": "srgb:0.03137,0.21961,0.41961,1.00000"
   },
-  "fill-specializations": [
-    {
-      "appearance": "dark",
-      "value": {
-        "linear-gradient": [
-          "srgb:0.06667,0.44314,0.92157,1.00000",
-          "srgb:0.02745,0.23529,0.68627,1.00000"
-        ]
-      }
-    }
-  ],
   "groups": [
     {
       "layers": [
@@ -33,7 +19,7 @@
       "name": "Right Capsules \u00b7 Front Glass",
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.14
+        "opacity": 0.22
       },
       "specular": true,
       "translucency": {
@@ -57,31 +43,12 @@
       "name": "Left Capsules \u00b7 Mid Glass",
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.14
+        "opacity": 0.22
       },
       "specular": true,
       "translucency": {
         "enabled": true,
         "value": 0.44
-      }
-    },
-    {
-      "layers": [
-        {
-          "glass": false,
-          "image-name": "bg-plate.svg",
-          "name": "Background \u00b7 Apple Blue"
-        }
-      ],
-      "name": "Background \u00b7 Apple Blue",
-      "shadow": {
-        "kind": "none",
-        "opacity": 0.0
-      },
-      "specular": false,
-      "translucency": {
-        "enabled": false,
-        "value": 0.0
       }
     }
   ],

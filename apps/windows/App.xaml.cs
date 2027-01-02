@@ -212,6 +212,7 @@ public sealed class AppServices : IDisposable
     public event EventHandler? PreferencesChanged;
     public event EventHandler<PodcastEpisode>? PodcastAutoAdvanced;
     public event EventHandler? WebAudioResyncRequested;
+    public event EventHandler? VideoWallAudioReloadRequested;
     public Func<bool>? IsWebChannelPlayingProvider { get; set; }
     public void NotifyPreferencesChanged() => PreferencesChanged?.Invoke(this, EventArgs.Empty);
 
@@ -698,6 +699,7 @@ public sealed class AppServices : IDisposable
             {
                 if (CinemaPlayer.State.IsLoaded) CinemaPlayer.ReloadAudioOutput();
                 if (PodcastPlayer.State.IsLoaded) PodcastPlayer.ReloadAudioOutput();
+                VideoWallAudioReloadRequested?.Invoke(this, EventArgs.Empty);
             },
             ResyncWebAudio: () => WebAudioResyncRequested?.Invoke(this, EventArgs.Empty),
             ClearStaleDeviceOverride: () =>
@@ -717,6 +719,39 @@ public sealed class AppServices : IDisposable
                 }
             },
             ReregisterListeners: () => _ = AudioDeviceMonitor.Reregister()));
+
+        // Evaluate Cinema's explicit output override separately when another source holds focus (#53).
+        if (CinemaPlayer.State.IsPlaying
+            && !string.IsNullOrWhiteSpace(CinemaPlayer.ActiveAudioDevice)
+            && !string.Equals(CinemaPlayer.ActiveAudioDevice, "auto", StringComparison.OrdinalIgnoreCase)
+            && !AudioDeviceMonitorService.DeviceIdsMatch(CinemaPlayer.ActiveAudioDevice, selectedDeviceUid))
+        {
+            bool? cinemaDeviceStillPresent = e.Kind == AudioDeviceChangeKind.DefaultChanged
+                ? AudioDeviceMonitor.IsEndpointPresent(CinemaPlayer.ActiveAudioDevice)
+                : null;
+            var cinemaDecision = AudioDeviceMonitorService.EvaluateRouteChange(
+                e,
+                isAnyMediaPlaying: true,
+                selectedDeviceUid: CinemaPlayer.ActiveAudioDevice,
+                activeWebChannelPlaying: false,
+                usingLibmpv: true,
+                client: client,
+                selectedDeviceStillPresent: cinemaDeviceStillPresent);
+            AudioDeviceMonitorService.ExecuteRouteCommands(cinemaDecision, new RouteChangeActionHandlers(
+                AutoPauseAll: () => CinemaPlayer.Pause(),
+                ReloadMpvAo: () => { if (CinemaPlayer.State.IsLoaded) CinemaPlayer.ReloadAudioOutput(); },
+                ClearStaleDeviceOverride: () =>
+                {
+                    string? staleId = e.Kind == AudioDeviceChangeKind.DefaultChanged
+                        ? (cinemaDeviceStillPresent == false ? CinemaPlayer.ActiveAudioDevice : (e.PreviousDeviceId ?? e.DeviceId))
+                        : e.DeviceId;
+                    if (!string.Equals(CinemaPlayer.ActiveAudioDevice, "auto", StringComparison.OrdinalIgnoreCase)
+                        && AudioDeviceMonitorService.DeviceIdsMatch(CinemaPlayer.ActiveAudioDevice, staleId))
+                    {
+                        CinemaPlayer.SetAudioDevice("auto");
+                    }
+                }));
+        }
     }
 
     public void Dispose()

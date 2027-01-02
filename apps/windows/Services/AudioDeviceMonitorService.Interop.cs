@@ -118,19 +118,19 @@ public sealed partial class AudioDeviceMonitorService
     {
         public int OnDeviceStateChanged(string pwstrDeviceId, uint dwNewState)
         {
-            owner.ReportChange(AudioDeviceChangeKind.StateChanged, pwstrDeviceId, dwNewState);
+            owner.EnqueueFromCallback(AudioDeviceChangeKind.StateChanged, pwstrDeviceId, dwNewState);
             return 0;
         }
 
         public int OnDeviceAdded(string pwstrDeviceId)
         {
-            owner.ReportChange(AudioDeviceChangeKind.Added, pwstrDeviceId);
+            owner.EnqueueFromCallback(AudioDeviceChangeKind.Added, pwstrDeviceId);
             return 0;
         }
 
         public int OnDeviceRemoved(string pwstrDeviceId)
         {
-            owner.ReportChange(AudioDeviceChangeKind.Removed, pwstrDeviceId);
+            owner.EnqueueFromCallback(AudioDeviceChangeKind.Removed, pwstrDeviceId);
             return 0;
         }
 
@@ -138,7 +138,7 @@ public sealed partial class AudioDeviceMonitorService
         {
             if (flow == EDataFlowRender && role is ERoleConsole or ERoleMultimedia)
             {
-                owner.ReportChange(AudioDeviceChangeKind.DefaultChanged, pwstrDefaultDeviceId);
+                owner.EnqueueFromCallback(AudioDeviceChangeKind.DefaultChanged, pwstrDefaultDeviceId);
             }
             return 0;
         }

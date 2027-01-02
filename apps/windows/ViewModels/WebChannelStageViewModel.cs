@@ -76,17 +76,8 @@ public sealed class WebChannelStageViewModel : ObservableObject
     public bool IsAudioChannel(ChannelInfo? channel) =>
         WebChannelAudioPolicy.IsAudioChannel(channel, AudioClient);
 
-    public bool HasAnyAudiblePlayingChannel()
-    {
-        foreach (string key in _pool.GetKeysMostRecentFirst())
-        {
-            if (_pool.TryGet(key, out var s) && s is { TornDown: false, IsPlaying: true, IsMuted: false })
-            {
-                return true;
-            }
-        }
-        return false;
-    }
+    public bool HasAnyAudiblePlayingChannel() =>
+        _pool.Any(s => s is { TornDown: false, IsPlaying: true, IsMuted: false });
 
     public string? GetNowPlayingChannelId()
     {
@@ -519,6 +510,8 @@ public sealed class WebChannelStageViewModel : ObservableObject
             ProfileMode = WebChannelPolicyService.ResolveProfileMode(isSecret, isIsolated),
             LastRequestedUrl = homeUrl,
             LastObservedUrl = homeUrl,
+            // Initialize from authoritative Rust mutedChannelIds so recreated sessions keep user mute (#68).
+            IsMuted = _audioController.IsChannelUserMuted(channel.PluginId),
         };
 
         onRegisterNewHost(session);
@@ -535,7 +528,7 @@ public sealed class WebChannelStageViewModel : ObservableObject
         CurrentRatings = null;
         UpdateLegacyProfileNotice();
         await initializeHostAsync(session, homeUrl);
-        if (session.Initialized && !session.TornDown)
+        if (session.Initialized && !session.TornDown && IsStageVisible && ReferenceEquals(ActiveSession, session))
         {
             var actCmds = _audioController.OnChannelActivated(
                 session.Channel.PluginId,

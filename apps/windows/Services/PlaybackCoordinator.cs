@@ -489,12 +489,43 @@ public sealed class PlaybackCoordinator
         Speed: current.Speed);
 }
 
+public readonly record struct SmtcResolvedTarget(
+    bool ShouldClear,
+    PlaybackSourceKind EffectiveSourceKind,
+    bool EffectiveIsPlaying);
+
 /// <summary>
 /// Thin pure helper delegating OS Now Playing / SMTC ownership arbitration to Rust core
 /// <c>audio_session.arbitrate_now_playing</c>.
 /// </summary>
 public static class NowPlayingArbitrationHelper
 {
+    internal static ArbitrateNowPlayingResponse ArbitrateWithoutCore(ArbitrateNowPlayingRequest request)
+    {
+        // Keep Cinema SMTC functional under -AllowMissingCore (#64).
+        if (request.CinemaIsPlaying)
+        {
+            return new ArbitrateNowPlayingResponse(
+                Owner: AudioSessionNowPlayingOwners.Cinema,
+                OwnerChannelId: null,
+                PlaybackState: AudioSessionPlaybackStates.Playing,
+                ShouldClearNativeCenter: false);
+        }
+        if (request.CinemaHasItem && !request.WebChannelAudiblePlaying && !request.WallAudiblePlaying)
+        {
+            return new ArbitrateNowPlayingResponse(
+                Owner: AudioSessionNowPlayingOwners.Cinema,
+                OwnerChannelId: null,
+                PlaybackState: AudioSessionPlaybackStates.Paused,
+                ShouldClearNativeCenter: false);
+        }
+        return new ArbitrateNowPlayingResponse(
+            Owner: AudioSessionNowPlayingOwners.None,
+            OwnerChannelId: null,
+            PlaybackState: AudioSessionPlaybackStates.Stopped,
+            ShouldClearNativeCenter: true);
+    }
+
     public static ArbitrateNowPlayingResponse Arbitrate(
         ArbitrateNowPlayingRequest request,
         AudioSessionCoreClient? client = null)
@@ -503,11 +534,7 @@ public static class NowPlayingArbitrationHelper
         {
             if (!CoreKernelService.Shared.IsAvailable)
             {
-                return new ArbitrateNowPlayingResponse(
-                    Owner: AudioSessionNowPlayingOwners.None,
-                    OwnerChannelId: null,
-                    PlaybackState: AudioSessionPlaybackStates.Stopped,
-                    ShouldClearNativeCenter: true);
+                return ArbitrateWithoutCore(request);
             }
             client = new AudioSessionCoreClient(CoreKernelService.Shared);
         }
@@ -536,5 +563,33 @@ public static class NowPlayingArbitrationHelper
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Honors Rust arbitration owner/state so SMTC does not publish a stale Podcast or WebChannel snapshot
+    /// when arbitration selected Cinema (#54, #63).
+    /// </summary>
+    public static SmtcResolvedTarget ResolveSmtcTarget(
+        PlaybackSnapshot snapshot,
+        ArbitrateNowPlayingResponse arbitration)
+    {
+        if (ShouldClearNativeCenter(snapshot, arbitration))
+        {
+            return new SmtcResolvedTarget(true, PlaybackSourceKind.None, false);
+        }
+
+        if (arbitration.Owner == AudioSessionNowPlayingOwners.Cinema
+            && !arbitration.ShouldClearNativeCenter)
+        {
+            return new SmtcResolvedTarget(
+                ShouldClear: false,
+                EffectiveSourceKind: PlaybackSourceKind.Cinema,
+                EffectiveIsPlaying: arbitration.PlaybackState == AudioSessionPlaybackStates.Playing);
+        }
+
+        return new SmtcResolvedTarget(
+            ShouldClear: false,
+            EffectiveSourceKind: snapshot.SourceKind,
+            EffectiveIsPlaying: snapshot.IsPlaying);
     }
 }

@@ -448,11 +448,14 @@ public sealed partial class WebChannelStagePage
             }
 
             var audioClient = App.Services.Kernel.IsAvailable ? new AudioSessionCoreClient(App.Services.Kernel) : null;
-            bool isForegroundSession = WebChannelAudioPolicy.ShouldAllowPlaybackReport(
-                ViewModel.ActiveChannel?.PluginId,
-                session.Channel.PluginId);
+            bool isForegroundSession = ViewModel.IsStageVisible
+                && ReferenceEquals(ViewModel.ActiveSession, session)
+                && WebChannelAudioPolicy.ShouldAllowPlaybackReport(
+                    ViewModel.ActiveChannel?.PluginId,
+                    session.Channel.PluginId);
+            string? activeKeyForPolicy = ViewModel.IsStageVisible ? ViewModel.ActiveChannel?.PluginId : null;
             bool allowPlayback = WebChannelAudioPolicy.ShouldAllowPlaybackReport(
-                ViewModel.ActiveChannel?.PluginId,
+                activeKeyForPolicy,
                 session.Channel.PluginId,
                 session.Channel,
                 App.Services.Preferences.Current.WebChannelBackgroundAudio,
@@ -464,12 +467,12 @@ public sealed partial class WebChannelStagePage
                 return;
             }
 
+            bool isAudible = !session.IsMuted && !reportedMuted && reportedVolume > 0.0;
             if (session.IsPlaying != isPlayingTrue && (isPlayingTrue || isPlayingFalse))
             {
                 session.IsPlaying = isPlayingTrue;
                 if (isPlayingTrue)
                 {
-                    bool isAudible = !session.IsMuted && !reportedMuted && reportedVolume > 0.0;
                     var startCmds = ViewModel.NotifySourceStartedPlaying(session, isAudible);
                     bool shouldReapplyMute = !session.IsMuted;
                     if (shouldReapplyMute || startCmds.Count > 0)
@@ -477,7 +480,7 @@ public sealed partial class WebChannelStagePage
                         DispatcherQueue.TryEnqueue(() =>
                         {
                             if (session.TornDown) return;
-                            if (shouldReapplyMute)
+                            if (shouldReapplyMute && ViewModel.IsStageVisible && ReferenceEquals(ViewModel.ActiveSession, session))
                             {
                                 ApplyMuteToSession(session);
                             }
@@ -500,7 +503,7 @@ public sealed partial class WebChannelStagePage
                 : null;
             string? chosenArtwork = cover?.TemplateCoverURL ?? parsed?.ArtworkURL ?? (parsed is null && IsHttpsUrl(ogImage) ? ogImage : null);
 
-            if (isPlayingTrue && isForegroundSession)
+            if (isPlayingTrue && isAudible && isForegroundSession)
             {
                 App.Services.Playback.ActivateSource(
                     PlaybackSourceKind.WebChannel,

@@ -482,4 +482,204 @@ public sealed class UnifiedAudioSessionTests
             Assert.True(goneRes.ShouldAutoPause);
         }
     }
+
+    private sealed class DummySession(string id, bool playing)
+    {
+        public string Id { get; } = id;
+        public bool Playing { get; } = playing;
+    }
+
+    [Fact]
+    public async Task WebChannelSessionPool_ConcurrentPutAndNonMutatingAny_IsThreadSafe()
+    {
+        var pool = new WebChannelSessionPool<DummySession>(maxSessions: 3);
+        pool.Put("a", new DummySession("a", playing: false));
+        pool.Put("b", new DummySession("b", playing: true));
+        var beforeOrder = pool.GetKeysMostRecentFirst();
+
+        // Any must inspect entries without reordering MRU keys.
+        Assert.True(pool.Any(s => s.Id == "a"));
+        Assert.False(pool.Any(s => s.Id == "missing"));
+        Assert.Equal(beforeOrder, pool.GetKeysMostRecentFirst());
+
+        using var cts = new CancellationTokenSource();
+        var writer = Task.Run(() =>
+        {
+            for (int i = 0; i < 400; i++)
+            {
+                string key = $"ch-{i % 6}";
+                pool.Put(key, new DummySession(key, playing: i % 2 == 0));
+                if (i % 5 == 0) pool.Remove($"ch-{(i + 2) % 6}", out _);
+            }
+        });
+        var reader = Task.Run(() =>
+        {
+            while (!cts.IsCancellationRequested)
+            {
+                _ = pool.Any(s => s.Playing);
+                _ = pool.GetKeysMostRecentFirst();
+            }
+        });
+
+        await writer;
+        cts.Cancel();
+        await reader;
+    }
+
+    [Fact]
+    public async Task AudioDeviceMonitorService_RawCallbackEnqueuesOffCallingThreadInFifoOrder()
+    {
+        const string usbId = "{0.0.0.00000000}.{55555555-5555-5555-5555-555555555555}";
+        using var monitor = new AudioDeviceMonitorService(debounceMs: 0);
+        int callerThread = Environment.CurrentManagedThreadId;
+        var seen = new List<(AudioDeviceChangeKind Kind, string Id, int ThreadId)>();
+        var gate = new object();
+        var bothReceived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool returnedFromEnqueue = false;
+        bool firedSynchronously = false;
+
+        monitor.DeviceChanged += (_, ev) =>
+        {
+            if (!Volatile.Read(ref returnedFromEnqueue)) firedSynchronously = true;
+            lock (gate)
+            {
+                seen.Add((ev.Kind, ev.DeviceId, Environment.CurrentManagedThreadId));
+                if (seen.Count == 2) bothReceived.TrySetResult();
+            }
+        };
+
+        monitor.EnqueueFromCallback(AudioDeviceChangeKind.Added, usbId);
+        monitor.EnqueueFromCallback(AudioDeviceChangeKind.DefaultChanged, usbId);
+        Volatile.Write(ref returnedFromEnqueue, true);
+
+        await bothReceived.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.False(firedSynchronously);
+        lock (gate)
+        {
+            Assert.Equal(2, seen.Count);
+            Assert.Equal(AudioDeviceChangeKind.Added, seen[0].Kind);
+            Assert.Equal(AudioDeviceChangeKind.DefaultChanged, seen[1].Kind);
+            Assert.All(seen, item => Assert.NotEqual(callerThread, item.ThreadId));
+        }
+    }
+
+    [Fact]
+    public async Task AudioDeviceMonitorService_W4_NullDefaultCaptureRemovalAndRemovedToDefaultCoalescing()
+    {
+        const string builtInId = "{0.0.0.00000000}.{11111111-1111-1111-1111-111111111111}";
+        const string usbRenderId = "{0.0.0.00000000}.{22222222-2222-2222-2222-222222222222}";
+        const string usbCaptureId = "{0.0.1.00000000}.{22222222-2222-2222-2222-222222222222}";
+        const string displayId = "{0.0.0.00000000}.{66666666-6666-6666-6666-666666666666}";
+
+        // #58: Empty DefaultChanged (last non-BT output lost) auto-pauses even for USB/Display.
+        var lostUsb = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.DefaultChanged,
+            DeviceId: string.Empty,
+            TimestampUtc: DateTimeOffset.UtcNow,
+            PreviousDeviceId: usbRenderId,
+            PreviousTransport: AudioSessionTransports.Usb,
+            NewTransport: AudioSessionTransports.Unknown);
+        var lostRes = AudioDeviceMonitorService.EvaluateRouteChange(lostUsb, isAnyMediaPlaying: true, selectedDeviceUid: "auto");
+        Assert.True(lostRes.ShouldAutoPause);
+        Assert.Equal("default_device_lost", lostRes.Reason);
+        Assert.Contains(lostRes.Commands, c => c.Type == "autoPauseAll");
+
+        var explicitLostRes = AudioDeviceMonitorService.EvaluateRouteChange(
+            lostUsb, isAnyMediaPlaying: true, selectedDeviceUid: usbRenderId, selectedDeviceStillPresent: false);
+        Assert.True(explicitLostRes.ShouldAutoPause);
+        Assert.Contains(explicitLostRes.Commands, c => c.Type == "clearStaleDeviceOverride");
+
+        var explicitKeptRes = AudioDeviceMonitorService.EvaluateRouteChange(
+            lostUsb, isAnyMediaPlaying: true, selectedDeviceUid: displayId, selectedDeviceStillPresent: true);
+        Assert.False(explicitKeptRes.ShouldAutoPause);
+
+        // #57: Non-active capture removal must NOT overwrite a pending render removal.
+        using (var monitor = new AudioDeviceMonitorService(debounceMs: 60))
+        {
+            var tcs = new TaskCompletionSource<AudioDeviceChangeEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
+            monitor.DeviceChanged += (_, ev) => tcs.TrySetResult(ev);
+            monitor.SeedDefaultDevice(builtInId, AudioSessionTransports.BuiltIn);
+            monitor.RegisterDeviceTransport(usbRenderId, AudioSessionTransports.Usb);
+            monitor.ReportChange(AudioDeviceChangeKind.Removed, usbRenderId);
+            monitor.ReportChange(AudioDeviceChangeKind.Removed, usbCaptureId);
+            var ev = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.Equal(AudioDeviceChangeKind.Removed, ev.Kind);
+            Assert.Equal(usbRenderId, ev.DeviceId);
+        }
+
+        // #60: Active Removed followed by DefaultChanged preserves origin and keeps DefaultChanged recovery.
+        using (var monitor = new AudioDeviceMonitorService(debounceMs: 60))
+        {
+            var tcs = new TaskCompletionSource<AudioDeviceChangeEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
+            monitor.DeviceChanged += (_, ev) => tcs.TrySetResult(ev);
+            monitor.SeedDefaultDevice(usbRenderId, AudioSessionTransports.Usb);
+            monitor.RegisterDeviceTransport(displayId, AudioSessionTransports.Display);
+            monitor.ReportChange(AudioDeviceChangeKind.Removed, usbRenderId);
+            monitor.ReportChange(AudioDeviceChangeKind.DefaultChanged, displayId);
+            var ev = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.Equal(AudioDeviceChangeKind.DefaultChanged, ev.Kind);
+            Assert.Equal(usbRenderId, ev.PreviousDeviceId);
+            Assert.Equal(AudioSessionTransports.Usb, ev.PreviousTransport);
+            Assert.Equal(displayId, ev.DeviceId);
+            Assert.Equal(AudioSessionTransports.Display, ev.NewTransport);
+
+            if (CoreKernelService.Shared.IsAvailable)
+            {
+                var routeRes = AudioDeviceMonitorService.EvaluateRouteChange(
+                    ev, isAnyMediaPlaying: true, selectedDeviceUid: "auto", activeWebChannelPlaying: true, usingLibmpv: true);
+                Assert.Contains(routeRes.Commands, c => c.Type == "reloadMpvAo");
+                Assert.Contains(routeRes.Commands, c => c.Type == "resyncWebAudio");
+            }
+        }
+    }
+
+    [Fact]
+    public void NowPlayingArbitrationHelper_W6_MissingCoreAndCinemaOwnerPrecedence()
+    {
+        // #64: Missing core keeps playing/loaded Cinema in SMTC instead of clearing.
+        var playingFallback = NowPlayingArbitrationHelper.ArbitrateWithoutCore(new ArbitrateNowPlayingRequest(
+            WorkspaceMode: "cinema", CinemaHasItem: true, CinemaIsPlaying: true));
+        Assert.False(playingFallback.ShouldClearNativeCenter);
+        Assert.Equal(AudioSessionNowPlayingOwners.Cinema, playingFallback.Owner);
+        Assert.Equal(AudioSessionPlaybackStates.Playing, playingFallback.PlaybackState);
+
+        var pausedFallback = NowPlayingArbitrationHelper.ArbitrateWithoutCore(new ArbitrateNowPlayingRequest(
+            WorkspaceMode: "cinema", CinemaHasItem: true, CinemaIsPlaying: false));
+        Assert.False(pausedFallback.ShouldClearNativeCenter);
+        Assert.Equal(AudioSessionNowPlayingOwners.Cinema, pausedFallback.Owner);
+        Assert.Equal(AudioSessionPlaybackStates.Paused, pausedFallback.PlaybackState);
+
+        var webFallback = NowPlayingArbitrationHelper.ArbitrateWithoutCore(new ArbitrateNowPlayingRequest(
+            WorkspaceMode: "library", CinemaHasItem: true, CinemaIsPlaying: false, WebChannelAudiblePlaying: true));
+        Assert.True(webFallback.ShouldClearNativeCenter);
+
+        // #54/#63: ResolveSmtcTarget honors Cinema owner over stale Podcast/WebChannel coordinator snapshot.
+        var podcastSnap = new PlaybackSnapshot(
+            PlaybackSourceKind.Podcast, "Episode", "Show", null, true, 10, 100, 100, 1.0);
+        var cinemaPlayingArb = new ArbitrateNowPlayingResponse(
+            AudioSessionNowPlayingOwners.Cinema, null, AudioSessionPlaybackStates.Playing, ShouldClearNativeCenter: false);
+        var resolvedPlaying = NowPlayingArbitrationHelper.ResolveSmtcTarget(podcastSnap, cinemaPlayingArb);
+        Assert.False(resolvedPlaying.ShouldClear);
+        Assert.Equal(PlaybackSourceKind.Cinema, resolvedPlaying.EffectiveSourceKind);
+        Assert.True(resolvedPlaying.EffectiveIsPlaying);
+
+        var pausedWebSnap = new PlaybackSnapshot(
+            PlaybackSourceKind.WebChannel, "Stream", "Channel", null, false, 0, 0, 100, 1.0);
+        var cinemaPausedArb = new ArbitrateNowPlayingResponse(
+            AudioSessionNowPlayingOwners.Cinema, null, AudioSessionPlaybackStates.Paused, ShouldClearNativeCenter: false);
+        var resolvedPaused = NowPlayingArbitrationHelper.ResolveSmtcTarget(pausedWebSnap, cinemaPausedArb);
+        Assert.False(resolvedPaused.ShouldClear);
+        Assert.Equal(PlaybackSourceKind.Cinema, resolvedPaused.EffectiveSourceKind);
+        Assert.False(resolvedPaused.EffectiveIsPlaying);
+    }
+
+    [Fact]
+    public void WebChannelAudioScripts_W7_ClearsResyncFlagAsynchronouslyWithSetTimeout()
+    {
+        string js = WebChannelAudioScripts.ResyncVolumeScript;
+        Assert.Contains("setTimeout(", js);
+        Assert.Contains(", 0);", js);
+        Assert.DoesNotContain("} finally {", js);
+        Assert.Contains("__scenaResyncToken", js);
+    }
 }

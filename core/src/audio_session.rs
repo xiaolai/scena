@@ -83,12 +83,7 @@ fn matches_known_audio_channel_id(raw: &str) -> bool {
     if matches_known_audio_slug(trimmed) {
         return true;
     }
-    if let Some(last_segment) = trimmed
-        .split('.')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .next_back()
-    {
+    if let Some(last_segment) = trimmed.split('.').map(str::trim).rfind(|s| !s.is_empty()) {
         return matches_known_audio_slug(last_segment);
     }
     false

@@ -433,7 +433,21 @@ public sealed partial class WebChannelStagePage
             var parsed = App.Services.Kernel.ParseWatchURL(url, pageTitle, ogImage, session.Channel.Descriptor, subtitle, strategy);
             bool isPlayingTrue = root.TryGetProperty("isPlaying", out var ip) && ip.ValueKind == JsonValueKind.True;
             bool isPlayingFalse = root.TryGetProperty("isPlaying", out var ipf) && ipf.ValueKind == JsonValueKind.False;
+            bool hasMutedProp = root.TryGetProperty("muted", out var mutedProp) && mutedProp.ValueKind is JsonValueKind.True or JsonValueKind.False;
+            bool reportedMuted = hasMutedProp && mutedProp.GetBoolean();
+            bool hasVolumeProp = root.TryGetProperty("volume", out var volProp) && volProp.ValueKind == JsonValueKind.Number && volProp.TryGetDouble(out double parsedVol) && double.IsFinite(parsedVol);
+            double reportedVolume = hasVolumeProp ? Math.Clamp(volProp.GetDouble(), 0.0, 1.0) : 1.0;
 
+            if (hasMutedProp || hasVolumeProp)
+            {
+                var volCmds = ViewModel.NotifyPageVolumeEvent(session, reportedMuted, reportedVolume);
+                if (volCmds.Count > 0)
+                {
+                    DispatcherQueue.TryEnqueue(() => ApplyAudioCommands(volCmds));
+                }
+            }
+
+            var audioClient = App.Services.Kernel.IsAvailable ? new AudioSessionCoreClient(App.Services.Kernel) : null;
             bool isForegroundSession = WebChannelAudioPolicy.ShouldAllowPlaybackReport(
                 ViewModel.ActiveChannel?.PluginId,
                 session.Channel.PluginId);
@@ -441,7 +455,8 @@ public sealed partial class WebChannelStagePage
                 ViewModel.ActiveChannel?.PluginId,
                 session.Channel.PluginId,
                 session.Channel,
-                App.Services.Preferences.Current.WebChannelBackgroundAudio);
+                App.Services.Preferences.Current.WebChannelBackgroundAudio,
+                audioClient);
             if (isPlayingTrue && !allowPlayback)
             {
                 PauseSessionMedia(session);
@@ -452,6 +467,19 @@ public sealed partial class WebChannelStagePage
             if (session.IsPlaying != isPlayingTrue && (isPlayingTrue || isPlayingFalse))
             {
                 session.IsPlaying = isPlayingTrue;
+                if (isPlayingTrue)
+                {
+                    bool isAudible = !session.IsMuted && !reportedMuted && reportedVolume > 0.0;
+                    var startCmds = ViewModel.NotifySourceStartedPlaying(session, isAudible);
+                    if (startCmds.Count > 0)
+                    {
+                        DispatcherQueue.TryEnqueue(() => ApplyAudioCommands(startCmds));
+                    }
+                }
+                else
+                {
+                    _ = ViewModel.NotifySourceStopped(session);
+                }
                 DispatcherQueue.TryEnqueue(() => WindowHelper.MainWindow?.RefreshSidebarIndicators());
             }
 
@@ -544,6 +572,7 @@ public sealed partial class WebChannelStagePage
 
         return $$"""
             (() => {
+              {{WebChannelAudioScripts.AudioContextPatchScript}}
               if (window.__scenaMedia) return;
               const titleSel = {{titleSelectors}};
               const subSel = {{subtitleSelectors}};
@@ -582,14 +611,22 @@ public sealed partial class WebChannelStagePage
                     const domImg = firstImg(imgSel);
                     const art = (msArt && msArt.startsWith('https://') ? msArt : null) || ldUrl || ogUrl || domImg;
                     const strat = (msArt && msArt.startsWith('https://')) ? 'media_session' : (ldUrl ? 'json_ld' : (ogUrl ? 'og_image' : (domImg ? 'dom_selector' : null)));
-                    const mediaEls = Array.from(document.querySelectorAll('video,audio'));
+                    const mediaEls = window.__scenaCollectMediaElements
+                      ? window.__scenaCollectMediaElements(window)
+                      : Array.from(document.querySelectorAll('video,audio'));
                     const audiblePlaying = mediaEls.some(isElementAudible);
+                    const primary = mediaEls.find(el => !el.paused && !el.ended) || mediaEls[0] || null;
+                    const reportedMuted = primary ? Boolean(primary.muted) : false;
+                    const reportedVolume = (primary && typeof primary.volume === 'number' && Number.isFinite(primary.volume)) ? primary.volume : 1.0;
                     if (window.chrome && window.chrome.webview) {
                       window.chrome.webview.postMessage(JSON.stringify({
                         url: location.href, navKey: 's' + spaSeq,
                         pageTitle: firstText(titleSel) || (ms && ms.title) || document.title || '',
                         subtitle: firstText(subSel) || (ms && ms.artist) || null,
-                        ogImageURL: art, artworkStrategy: strat, isPlaying: audiblePlaying
+                        ogImageURL: art, artworkStrategy: strat,
+                        isPlaying: audiblePlaying,
+                        muted: reportedMuted,
+                        volume: reportedVolume
                       }));
                     }
                   } catch (_) {}

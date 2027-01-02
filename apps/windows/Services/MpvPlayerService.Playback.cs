@@ -394,7 +394,37 @@ public sealed unsafe partial class MpvPlayerService
         }
     }
 
+    public string ActiveAudioTrackSetting { get; private set; } = "auto";
+
     public void SetAudioTrack(int trackId)
+    {
+        string value = trackId <= 0 ? "no" : trackId.ToString();
+        ActiveAudioTrackSetting = value;
+        lock (_handleLock)
+        {
+            if (_mpv == IntPtr.Zero || _disposed)
+            {
+                return;
+            }
+            MpvNative.SetPropertyString(_mpv, "aid", value);
+        }
+    }
+
+    public void SetAudioTrackEnabled(bool enabled)
+    {
+        string value = enabled ? "auto" : "no";
+        ActiveAudioTrackSetting = value;
+        lock (_handleLock)
+        {
+            if (_mpv == IntPtr.Zero || _disposed)
+            {
+                return;
+            }
+            MpvNative.SetPropertyString(_mpv, "aid", value);
+        }
+    }
+
+    public void ReloadAudioOutput()
     {
         lock (_handleLock)
         {
@@ -402,7 +432,7 @@ public sealed unsafe partial class MpvPlayerService
             {
                 return;
             }
-            MpvNative.SetPropertyString(_mpv, "aid", trackId <= 0 ? "no" : trackId.ToString());
+            _ = MpvNative.Command(_mpv, "ao-reload");
         }
     }
 

@@ -443,34 +443,38 @@ public sealed class WebChannelDarkThemeRegistration
 
 /// <summary>
 /// Pure helper enforcing single-audible-session semantics across pooled WebView2 channels.
+/// Delegates audio-vs-video channel classification strictly to Rust core <c>audio_session.classify_channel</c>.
 /// </summary>
 public static class WebChannelAudioPolicy
 {
-    public static readonly IReadOnlySet<string> AudioChannelSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        "spotify",
-        "apple-music",
-        "youtube-music",
-        "soundcloud",
-        "qq-music",
-        "netease-music",
-        "ximalaya",
-        "audible",
-    };
-
-    public static bool IsAudioChannel(ChannelInfo? channel)
+    public static bool IsAudioChannel(ChannelInfo? channel, AudioSessionCoreClient? client = null)
     {
         if (channel is null) return false;
-        if (channel.Section == ChannelSection.Listening) return true;
-        if (string.Equals(channel.Descriptor.Category, "music", StringComparison.OrdinalIgnoreCase)) return true;
-        return !string.IsNullOrWhiteSpace(channel.Slug) && AudioChannelSlugs.Contains(channel.Slug.Trim());
+        if (client is null)
+        {
+            if (!CoreKernelService.Shared.IsAvailable) return false;
+            client = new AudioSessionCoreClient(CoreKernelService.Shared);
+        }
+        return client.ClassifyChannel(new ClassifyChannelRequest(
+            ChannelId: channel.PluginId,
+            Slug: channel.Slug,
+            Title: channel.Name,
+            MediaKind: channel.Descriptor.RecentlyEnjoyed?.MediaKind,
+            Category: channel.Descriptor.Category,
+            IsAudioOnly: channel.Section == ChannelSection.Listening ? true : null)).IsAudioChannel;
     }
 
-    public static bool ShouldAllowBackgroundPlayback(ChannelInfo? channel, bool allowBackgroundAudioForVideo) =>
-        allowBackgroundAudioForVideo || IsAudioChannel(channel);
+    public static bool ShouldAllowBackgroundPlayback(
+        ChannelInfo? channel,
+        bool allowBackgroundAudioForVideo,
+        AudioSessionCoreClient? client = null) =>
+        allowBackgroundAudioForVideo || IsAudioChannel(channel, client);
 
-    public static bool ShouldPauseOnSwitch(ChannelInfo? otherChannel, bool allowBackgroundAudioForVideo) =>
-        !ShouldAllowBackgroundPlayback(otherChannel, allowBackgroundAudioForVideo);
+    public static bool ShouldPauseOnSwitch(
+        ChannelInfo? otherChannel,
+        bool allowBackgroundAudioForVideo,
+        AudioSessionCoreClient? client = null) =>
+        !ShouldAllowBackgroundPlayback(otherChannel, allowBackgroundAudioForVideo, client);
 
     public static bool ShouldAllowPlaybackReport(string? activeKey, string? reportingKey) =>
         !string.IsNullOrWhiteSpace(activeKey)
@@ -481,9 +485,10 @@ public static class WebChannelAudioPolicy
         string? activeKey,
         string? reportingKey,
         ChannelInfo? reportingChannel,
-        bool allowBackgroundAudioForVideo) =>
+        bool allowBackgroundAudioForVideo,
+        AudioSessionCoreClient? client = null) =>
         ShouldAllowPlaybackReport(activeKey, reportingKey)
-        || ShouldAllowBackgroundPlayback(reportingChannel, allowBackgroundAudioForVideo);
+        || ShouldAllowBackgroundPlayback(reportingChannel, allowBackgroundAudioForVideo, client);
 
     public static bool ResolveEffectiveMute(bool userMuted, bool isActiveSession) =>
         !isActiveSession || userMuted;
@@ -492,8 +497,355 @@ public static class WebChannelAudioPolicy
         bool userMuted,
         bool isActiveSession,
         ChannelInfo? channel,
-        bool allowBackgroundAudioForVideo) =>
-        userMuted || (!isActiveSession && !ShouldAllowBackgroundPlayback(channel, allowBackgroundAudioForVideo));
+        bool allowBackgroundAudioForVideo,
+        AudioSessionCoreClient? client = null) =>
+        userMuted || (!isActiveSession && !ShouldAllowBackgroundPlayback(channel, allowBackgroundAudioForVideo, client));
+}
+
+/// <summary>
+/// Shared WebView2 JS payloads handling open Shadow DOM traversal, reachable iframe traversal,
+/// <c>AudioContext</c> tracking/suspend/resume, and non-zero volume guards on unmute.
+/// </summary>
+public static class WebChannelAudioScripts
+{
+    public const string AudioContextPatchScript = """
+        if (!window.__scenaAudioPatched) {
+          window.__scenaAudioPatched = true;
+          const tracked = window.__scenaAudioContexts || (window.__scenaAudioContexts = []);
+          try {
+            for (const name of ['AudioContext', 'webkitAudioContext']) {
+              const Orig = window[name];
+              if (!Orig) continue;
+              const Wrapped = function(...args) {
+                const ctx = new Orig(...args);
+                try {
+                  for (let i = tracked.length - 1; i >= 0; i--) {
+                    if (!tracked[i] || tracked[i].state === 'closed') tracked.splice(i, 1);
+                  }
+                  tracked.push(ctx);
+                } catch (_) {}
+                return ctx;
+              };
+              Wrapped.prototype = Orig.prototype;
+              Object.setPrototypeOf(Wrapped, Orig);
+              window[name] = Wrapped;
+            }
+          } catch (_) {}
+          window.__scenaCollectMediaElements = function(startWin) {
+            const visited = new Set();
+            const out = [];
+            function walkRoot(root) {
+              if (!root || visited.has(root)) return;
+              visited.add(root);
+              try {
+                root.querySelectorAll('video,audio').forEach(el => out.push(el));
+              } catch (_) {}
+              try {
+                root.querySelectorAll('*').forEach(el => {
+                  try { if (el.shadowRoot) walkRoot(el.shadowRoot); } catch (_) {}
+                });
+              } catch (_) {}
+              try {
+                root.querySelectorAll('iframe,frame').forEach(fr => {
+                  try { if (fr.contentWindow) walkWin(fr.contentWindow); } catch (_) {}
+                });
+              } catch (_) {}
+            }
+            function walkWin(win) {
+              if (!win || visited.has(win)) return;
+              visited.add(win);
+              try { if (win.document) walkRoot(win.document); } catch (_) {}
+            }
+            walkWin(startWin || window);
+            return out;
+          };
+          window.__scenaPauseLocalTree = function() {
+            const visited = new Set();
+            function walkRoot(root) {
+              if (!root || visited.has(root)) return;
+              visited.add(root);
+              try {
+                root.querySelectorAll('video,audio').forEach(el => { try { el.pause(); } catch (_) {} });
+              } catch (_) {}
+              try {
+                root.querySelectorAll('*').forEach(el => {
+                  try { if (el.shadowRoot) walkRoot(el.shadowRoot); } catch (_) {}
+                });
+              } catch (_) {}
+              try {
+                root.querySelectorAll('iframe,frame').forEach(fr => {
+                  try {
+                    if (fr.contentWindow) {
+                      try { walkWin(fr.contentWindow); } catch (_) {}
+                      try { fr.contentWindow.postMessage({ __scenaAudioCmd: 'pause' }, '*'); } catch (_) {}
+                    }
+                  } catch (_) {}
+                });
+              } catch (_) {}
+            }
+            function walkWin(win) {
+              if (!win || visited.has(win)) return;
+              visited.add(win);
+              try {
+                const ctxs = win.__scenaAudioContexts;
+                if (Array.isArray(ctxs)) {
+                  for (const ctx of ctxs) {
+                    try {
+                      if (ctx && ctx.state === 'running' && typeof ctx.suspend === 'function') {
+                        const r = ctx.suspend();
+                        if (r && typeof r.catch === 'function') r.catch(() => {});
+                      }
+                    } catch (_) {}
+                  }
+                }
+              } catch (_) {}
+              try { if (win.document) walkRoot(win.document); } catch (_) {}
+            }
+            walkWin(window);
+          };
+          window.addEventListener('message', (ev) => {
+            try {
+              if (ev.source === window.parent && ev.data && ev.data.__scenaAudioCmd === 'pause') {
+                window.__scenaPauseLocalTree();
+              }
+            } catch (_) {}
+          });
+        }
+        """;
+
+    public const string PauseAllMediaScript = """
+        (() => {
+          const visited = new Set();
+          function walkWin(win) {
+            if (!win || visited.has(win)) return;
+            visited.add(win);
+            try {
+              const ctxs = win.__scenaAudioContexts;
+              if (Array.isArray(ctxs)) {
+                for (const ctx of ctxs) {
+                  try {
+                    if (ctx && ctx.state === 'running' && typeof ctx.suspend === 'function') {
+                      const r = ctx.suspend();
+                      if (r && typeof r.catch === 'function') r.catch(() => {});
+                    }
+                  } catch (_) {}
+                }
+              }
+            } catch (_) {}
+            let doc;
+            try { doc = win.document; } catch (_) { return; }
+            if (doc) walkRoot(doc);
+          }
+          function walkRoot(root) {
+            if (!root || visited.has(root)) return;
+            visited.add(root);
+            try {
+              root.querySelectorAll('video,audio').forEach(el => {
+                try { el.pause(); } catch (_) {}
+              });
+            } catch (_) {}
+            try {
+              root.querySelectorAll('*').forEach(el => {
+                try { if (el.shadowRoot) walkRoot(el.shadowRoot); } catch (_) {}
+              });
+            } catch (_) {}
+            try {
+              root.querySelectorAll('iframe,frame').forEach(fr => {
+                try {
+                  if (fr.contentWindow) {
+                    try { walkWin(fr.contentWindow); } catch (_) {}
+                    try { fr.contentWindow.postMessage({ __scenaAudioCmd: 'pause' }, '*'); } catch (_) {}
+                  }
+                } catch (_) {}
+              });
+            } catch (_) {}
+          }
+          walkWin(window);
+        })();
+        """;
+
+    public const string ResumeAudioContextScript = """
+        (() => {
+          const visited = new Set();
+          function walkWin(win) {
+            if (!win || visited.has(win)) return;
+            visited.add(win);
+            try {
+              const ctxs = win.__scenaAudioContexts;
+              if (Array.isArray(ctxs)) {
+                for (const ctx of ctxs) {
+                  try {
+                    if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+                      const r = ctx.resume();
+                      if (r && typeof r.catch === 'function') r.catch(() => {});
+                    }
+                  } catch (_) {}
+                }
+              }
+            } catch (_) {}
+            let doc;
+            try { doc = win.document; } catch (_) { return; }
+            if (doc) walkRoot(doc);
+          }
+          function walkRoot(root) {
+            if (!root || visited.has(root)) return;
+            visited.add(root);
+            try {
+              root.querySelectorAll('*').forEach(el => {
+                try { if (el.shadowRoot) walkRoot(el.shadowRoot); } catch (_) {}
+              });
+            } catch (_) {}
+            try {
+              root.querySelectorAll('iframe,frame').forEach(fr => {
+                try { if (fr.contentWindow) walkWin(fr.contentWindow); } catch (_) {}
+              });
+            } catch (_) {}
+          }
+          walkWin(window);
+        })();
+        """;
+
+    public static string BuildEnsureNonZeroVolumeScript(double fallbackVolume = 1.0)
+    {
+        double clamped = double.IsFinite(fallbackVolume) ? Math.Clamp(fallbackVolume, 0.05, 1.0) : 1.0;
+        string literal = clamped.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        return $$"""
+            (() => {
+              const fallback = {{literal}};
+              const els = window.__scenaCollectMediaElements
+                ? window.__scenaCollectMediaElements(window)
+                : Array.from(document.querySelectorAll('video,audio'));
+              for (const el of els) {
+                try {
+                  if (typeof el.volume !== 'number' || el.volume <= 0) el.volume = fallback;
+                  el.muted = false;
+                } catch (_) {}
+              }
+            })();
+            """;
+    }
+
+    public const string ResyncVolumeScript = """
+        (() => {
+          const els = window.__scenaCollectMediaElements
+            ? window.__scenaCollectMediaElements(window)
+            : Array.from(document.querySelectorAll('video,audio'));
+          for (const el of els) {
+            try {
+              if (!el.paused && !el.ended && typeof el.volume === 'number' && el.volume > 0) {
+                const v = el.volume;
+                el.volume = v;
+              }
+            } catch (_) {}
+          }
+        })();
+        """;
+}
+
+/// <summary>
+/// Stateful controller bridging pooled WebChannel session lifecycle, mute authority, and volume events
+/// through Rust core <c>audio_session.transition</c>.
+/// </summary>
+public sealed class WebChannelAudioSessionController
+{
+    public const string WebChannelPrefix = "webChannel:";
+
+    private readonly object _gate = new();
+    private readonly CoreKernelService? _explicitKernel;
+    private readonly AudioSessionCoreClient? _explicitClient;
+    private AudioSessionStateDto _state = AudioSessionStateDto.Empty;
+
+    public WebChannelAudioSessionController(CoreKernelService? kernel = null)
+    {
+        _explicitKernel = kernel;
+    }
+
+    public WebChannelAudioSessionController(AudioSessionCoreClient client)
+    {
+        _explicitClient = client ?? throw new ArgumentNullException(nameof(client));
+    }
+
+    public AudioSessionStateDto State
+    {
+        get { lock (_gate) { return _state; } }
+    }
+
+    public static string SourceForChannel(string channelId) => $"{WebChannelPrefix}{channelId}";
+
+    public static string? TryExtractChannelId(string? source)
+    {
+        if (string.IsNullOrWhiteSpace(source)) return null;
+        return source.StartsWith(WebChannelPrefix, StringComparison.Ordinal)
+            ? source[WebChannelPrefix.Length..]
+            : null;
+    }
+
+    public bool IsChannelUserMuted(string channelId)
+    {
+        lock (_gate)
+        {
+            return _state.MutedChannelIds?.Any(id => string.Equals(id, channelId, StringComparison.OrdinalIgnoreCase)) == true;
+        }
+    }
+
+    public IReadOnlyList<AudioSessionCommandDto> DispatchEvent(
+        AudioSessionEventDto ev,
+        bool allowBackgroundVideoAudio,
+        bool autoPauseAudioFocus)
+    {
+        AudioSessionCoreClient? client = ResolveClient();
+        if (client is null)
+        {
+            return [];
+        }
+        AudioSessionStateDto snapshot;
+        lock (_gate)
+        {
+            _state = _state with
+            {
+                AllowBackgroundVideoAudio = allowBackgroundVideoAudio,
+                AutoPauseAudioFocus = autoPauseAudioFocus,
+            };
+            snapshot = _state;
+        }
+        var response = client.Transition(new AudioSessionTransitionRequest(snapshot, ev));
+        lock (_gate)
+        {
+            _state = response.State;
+        }
+        return response.Commands;
+    }
+
+    public IReadOnlyList<AudioSessionCommandDto> OnChannelActivated(
+        string channelId, bool isAudioChannel, bool allowBackgroundVideoAudio, bool autoPauseAudioFocus) =>
+        DispatchEvent(AudioSessionEventDto.ChannelActivated(channelId, isAudioChannel), allowBackgroundVideoAudio, autoPauseAudioFocus);
+
+    public IReadOnlyList<AudioSessionCommandDto> OnChannelDeactivated(
+        string channelId, bool isAudioChannel, bool allowBackgroundVideoAudio, bool autoPauseAudioFocus) =>
+        DispatchEvent(AudioSessionEventDto.ChannelDeactivated(channelId, isAudioChannel), allowBackgroundVideoAudio, autoPauseAudioFocus);
+
+    public IReadOnlyList<AudioSessionCommandDto> OnSourceStartedPlaying(
+        string source, bool isAudioChannel, bool isAudible, bool allowBackgroundVideoAudio, bool autoPauseAudioFocus) =>
+        DispatchEvent(AudioSessionEventDto.SourceStartedPlaying(source, isAudioChannel, isAudible), allowBackgroundVideoAudio, autoPauseAudioFocus);
+
+    public IReadOnlyList<AudioSessionCommandDto> OnSourceStopped(
+        string source, bool allowBackgroundVideoAudio, bool autoPauseAudioFocus) =>
+        DispatchEvent(AudioSessionEventDto.SourceStopped(source), allowBackgroundVideoAudio, autoPauseAudioFocus);
+
+    public IReadOnlyList<AudioSessionCommandDto> OnUserMuteToggled(
+        string channelId, bool muted, bool allowBackgroundVideoAudio, bool autoPauseAudioFocus) =>
+        DispatchEvent(AudioSessionEventDto.UserMuteToggled(channelId, muted), allowBackgroundVideoAudio, autoPauseAudioFocus);
+
+    public IReadOnlyList<AudioSessionCommandDto> OnPageVolumeEvent(
+        string channelId, bool muted, double volume, bool allowBackgroundVideoAudio, bool autoPauseAudioFocus) =>
+        DispatchEvent(AudioSessionEventDto.PageVolumeEvent(channelId, muted, volume), allowBackgroundVideoAudio, autoPauseAudioFocus);
+
+    private AudioSessionCoreClient? ResolveClient()
+    {
+        if (_explicitClient is not null) return _explicitClient;
+        var kernel = _explicitKernel ?? CoreKernelService.Shared;
+        return kernel.IsAvailable ? new AudioSessionCoreClient(kernel) : null;
+    }
 }
 
 /// <summary>

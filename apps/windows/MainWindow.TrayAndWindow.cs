@@ -18,9 +18,38 @@ namespace Scena.Windows;
 
 public sealed partial class MainWindow
 {
+    private ArbitrateNowPlayingRequest BuildNowPlayingArbitrationRequest()
+    {
+        string mode = IsWebStageVisible
+            ? "webChannel"
+            : ContentFrame.Content switch
+            {
+                CinemaStagePage => "cinema",
+                VideoWallPage => "wall",
+                _ => "library",
+            };
+        bool webPlaying = PersistentWebStage.HasAnyAudiblePlayingChannel();
+        string? activeWebId = PersistentWebStage.GetNowPlayingWebChannelId() ?? PersistentWebStage.ActiveChannel?.PluginId;
+        bool wallPlaying = _services.Playback.Snapshot.SourceKind == PlaybackSourceKind.VideoWall
+            && _services.Playback.Snapshot.IsPlaying;
+        return new ArbitrateNowPlayingRequest(
+            WorkspaceMode: mode,
+            CinemaHasItem: !string.IsNullOrWhiteSpace(_services.CinemaPlayer.State.CurrentSource),
+            CinemaIsPlaying: _services.CinemaPlayer.State.IsPlaying,
+            WebChannelAudiblePlaying: webPlaying,
+            ActiveWebChannelId: activeWebId,
+            WallAudiblePlaying: wallPlaying);
+    }
+
     private void InitializeTrayAndSmtc(IntPtr hwnd)
     {
-        _smtc = new SmtcService(hwnd, _services.Playback, DispatcherQueue);
+        var audioClient = _services.Kernel.IsAvailable ? new AudioSessionCoreClient(_services.Kernel) : null;
+        _smtc = new SmtcService(
+            hwnd,
+            _services.Playback,
+            DispatcherQueue,
+            getArbitrationInput: BuildNowPlayingArbitrationRequest,
+            audioSessionClient: audioClient);
         _trayIcon = new TrayIconService(
             hwnd,
             _services.Playback,

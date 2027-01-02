@@ -211,6 +211,8 @@ public sealed class AppServices : IDisposable
 
     public event EventHandler? PreferencesChanged;
     public event EventHandler<PodcastEpisode>? PodcastAutoAdvanced;
+    public event EventHandler? WebAudioResyncRequested;
+    public Func<bool>? IsWebChannelPlayingProvider { get; set; }
     public void NotifyPreferencesChanged() => PreferencesChanged?.Invoke(this, EventArgs.Empty);
 
     public void RebuildFavoritesStore()
@@ -655,16 +657,56 @@ public sealed class AppServices : IDisposable
         CinemaPlayer.NotifyAudioDevicesChanged(e);
         PodcastPlayer.NotifyAudioDevicesChanged(e);
 
-        if (AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(e, CinemaPlayer.State.IsPlaying, CinemaPlayer.ActiveAudioDevice))
+        bool activeWebChannelPlaying = (IsWebChannelPlayingProvider?.Invoke() ?? false)
+            || (Playback.ActiveSource == PlaybackSourceKind.WebChannel && Playback.Snapshot.IsPlaying);
+        bool isAnyMediaPlaying = Playback.Snapshot.IsPlaying
+            || CinemaPlayer.State.IsPlaying
+            || PodcastPlayer.State.IsPlaying
+            || activeWebChannelPlaying;
+        bool usingLibmpv = CinemaPlayer.State.IsPlaying
+            || PodcastPlayer.State.IsPlaying
+            || Playback.ActiveSource == PlaybackSourceKind.VideoWall;
+        string? selectedDeviceUid = Playback.ActiveSource switch
         {
-            CinemaPlayer.Pause();
-            Playback.ReportPaused(PlaybackSourceKind.Cinema);
-        }
-        if (AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(e, PodcastPlayer.State.IsPlaying, PodcastPlayer.ActiveAudioDevice))
-        {
-            PodcastPlayer.Pause();
-            Playback.ReportPaused(PlaybackSourceKind.Podcast);
-        }
+            PlaybackSourceKind.Cinema => CinemaPlayer.ActiveAudioDevice,
+            PlaybackSourceKind.Podcast => PodcastPlayer.ActiveAudioDevice,
+            _ when CinemaPlayer.State.IsPlaying => CinemaPlayer.ActiveAudioDevice,
+            _ when PodcastPlayer.State.IsPlaying => PodcastPlayer.ActiveAudioDevice,
+            _ => "auto",
+        };
+
+        var client = Kernel.IsAvailable ? new AudioSessionCoreClient(Kernel) : null;
+        var decision = AudioDeviceMonitorService.EvaluateRouteChange(
+            e,
+            isAnyMediaPlaying: isAnyMediaPlaying,
+            selectedDeviceUid: selectedDeviceUid,
+            activeWebChannelPlaying: activeWebChannelPlaying,
+            usingLibmpv: usingLibmpv,
+            client: client);
+
+        AudioDeviceMonitorService.ExecuteRouteCommands(decision, new RouteChangeActionHandlers(
+            AutoPauseAll: () => Playback.PauseAll(),
+            ReloadMpvAo: () =>
+            {
+                if (CinemaPlayer.State.IsLoaded) CinemaPlayer.ReloadAudioOutput();
+                if (PodcastPlayer.State.IsLoaded) PodcastPlayer.ReloadAudioOutput();
+            },
+            ResyncWebAudio: () => WebAudioResyncRequested?.Invoke(this, EventArgs.Empty),
+            ClearStaleDeviceOverride: () =>
+            {
+                string staleId = e.PreviousDeviceId ?? e.DeviceId;
+                if (!string.Equals(CinemaPlayer.ActiveAudioDevice, "auto", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(CinemaPlayer.ActiveAudioDevice, staleId, StringComparison.OrdinalIgnoreCase))
+                {
+                    CinemaPlayer.SetAudioDevice("auto");
+                }
+                if (!string.Equals(PodcastPlayer.ActiveAudioDevice, "auto", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(PodcastPlayer.ActiveAudioDevice, staleId, StringComparison.OrdinalIgnoreCase))
+                {
+                    PodcastPlayer.SetAudioDevice("auto");
+                }
+            },
+            ReregisterListeners: () => _ = AudioDeviceMonitor.Reregister()));
     }
 
     public void Dispose()

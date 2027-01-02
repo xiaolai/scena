@@ -122,7 +122,18 @@ public sealed class VideoWallTileViewModel : ObservableObject, IDisposable
     };
     public bool ShowOnStageBadge => IsHero && !IsUpNext;
     public void SetVolumeDirect(double percent) => _player?.SetVolume(percent);
-    public void SetMutedDirect(bool muted) => _player?.SetMuted(muted);
+    public void SetMutedDirect(bool muted) => ApplyTileAudioState(muted, volumePercent: null);
+
+    private void ApplyTileAudioState(bool muted, double? volumePercent)
+    {
+        if (_player is null) return;
+        VideoWallTileAudioHelper.Apply(
+            muted: muted,
+            volumePercent: volumePercent,
+            setMuted: _player.SetMuted,
+            setAudioTrackEnabled: _player.SetAudioTrackEnabled,
+            setVolume: _player.SetVolume);
+    }
     public void SeekTo(double seconds)
     {
         if (IsWebTile || _player is null || !double.IsFinite(seconds)) return;
@@ -179,8 +190,7 @@ public sealed class VideoWallTileViewModel : ObservableObject, IDisposable
         {
             if (applyImmediately)
             {
-                _player?.SetMuted(!value);
-                if (value) _player?.SetVolume(100.0);
+                ApplyTileAudioState(muted: !value, volumePercent: value ? 100.0 : null);
             }
             OnPropertyChanged(nameof(AudioGlyph));
             OnPropertyChanged(nameof(AudioBadgeLabel));
@@ -190,8 +200,7 @@ public sealed class VideoWallTileViewModel : ObservableObject, IDisposable
 
     public void ForceAudioActiveState(bool value, double activeVolumePercent = 100.0)
     {
-        _player?.SetMuted(!value);
-        _player?.SetVolume(value ? activeVolumePercent : 0.0);
+        ApplyTileAudioState(muted: !value, volumePercent: value ? activeVolumePercent : 0.0);
         if (SetProperty(ref _isAudioActive, value, nameof(IsAudioActive)))
         {
             OnPropertyChanged(nameof(AudioGlyph));
@@ -393,8 +402,8 @@ public sealed class VideoWallTileViewModel : ObservableObject, IDisposable
                 StatusBadge = LocalizedStrings.Get("wall_winVideowallviewmodelLibmpvMissing", "libmpv missing");
                 return;
             }
-            _player.SetMuted(!_isAudioActive);
-            _player.SetVolume(_isAudioActive ? 100.0 : 0.0);
+            // Apply mute + aid=no BEFORE Load so muted tiles never open an idle WASAPI audio session.
+            ApplyTileAudioState(muted: !_isAudioActive, volumePercent: _isAudioActive ? 100.0 : 0.0);
             _player.SetLoop(true);
             IsGpuRenderActive = _player.IsGpuRenderActive;
             OnPropertyChanged(nameof(IsGpuSurfaceVisible));

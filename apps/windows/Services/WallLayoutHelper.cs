@@ -595,3 +595,39 @@ public static class WallTileHostReconciler
     public static bool CanReuseHost<TTile>(TTile? existingHostTile, TTile incomingTile) where TTile : class =>
         existingHostTile is not null && ReferenceEquals(existingHostTile, incomingTile);
 }
+
+/// <summary>
+/// Enforces zero-idle WASAPI I/O on muted Video Wall mpv tiles by setting <c>aid=no</c> when muted
+/// and restoring <c>aid=auto</c> when unmuted in click-free order.
+/// </summary>
+public static class VideoWallTileAudioHelper
+{
+    public static string ResolveAidProperty(bool muted) => muted ? "no" : "auto";
+
+    public static void Apply(
+        bool muted,
+        double? volumePercent,
+        Action<bool> setMuted,
+        Action<bool> setAudioTrackEnabled,
+        Action<double> setVolume)
+    {
+        if (muted)
+        {
+            setMuted(true);
+            setAudioTrackEnabled(false); // aid=no: release WASAPI audio session while muted
+            if (volumePercent.HasValue)
+            {
+                setVolume(volumePercent.Value);
+            }
+        }
+        else
+        {
+            setAudioTrackEnabled(true); // aid=auto: restore audio track before unmuting
+            if (volumePercent.HasValue)
+            {
+                setVolume(volumePercent.Value);
+            }
+            setMuted(false);
+        }
+    }
+}

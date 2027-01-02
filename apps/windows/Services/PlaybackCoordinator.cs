@@ -488,3 +488,29 @@ public sealed class PlaybackCoordinator
         VolumePercent: current.VolumePercent,
         Speed: current.Speed);
 }
+
+/// <summary>
+/// Thin pure helper delegating OS Now Playing / SMTC ownership arbitration to Rust core
+/// <c>audio_session.arbitrate_now_playing</c>.
+/// </summary>
+public static class NowPlayingArbitrationHelper
+{
+    public static ArbitrateNowPlayingResponse Arbitrate(
+        ArbitrateNowPlayingRequest request,
+        AudioSessionCoreClient? client = null)
+    {
+        if (client is null)
+        {
+            if (!CoreKernelService.Shared.IsAvailable)
+            {
+                return new ArbitrateNowPlayingResponse(
+                    Owner: AudioSessionNowPlayingOwners.None,
+                    OwnerChannelId: null,
+                    PlaybackState: AudioSessionPlaybackStates.Stopped,
+                    ShouldClearNativeCenter: true);
+            }
+            client = new AudioSessionCoreClient(CoreKernelService.Shared);
+        }
+        return client.ArbitrateNowPlaying(request);
+    }
+}

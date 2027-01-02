@@ -32,6 +32,7 @@ public sealed class WebChannelSessionState
 public sealed class WebChannelStageViewModel : ObservableObject
 {
     private readonly AppServices? _services;
+    private readonly WebChannelAudioSessionController _audioController;
     private readonly WebChannelSessionPool<WebChannelSessionState> _pool =
         new(WebChannelSessionPool<WebChannelSessionState>.DefaultMaxSessions);
 
@@ -59,7 +60,48 @@ public sealed class WebChannelStageViewModel : ObservableObject
     public WebChannelStageViewModel(AppServices? services)
     {
         _services = services;
+        _audioController = new WebChannelAudioSessionController(services?.Kernel);
         _isLightsDown = services?.Preferences.Current.WebChannelLightsDown ?? true;
+    }
+
+    private AudioSessionCoreClient? AudioClient =>
+        _services?.Kernel.IsAvailable == true ? new AudioSessionCoreClient(_services.Kernel) : null;
+
+    private bool AllowBackgroundVideoAudio =>
+        _services?.Preferences.Current.WebChannelBackgroundAudio ?? false;
+
+    private bool AutoPauseAudioFocus =>
+        _services?.Preferences.Current.AutoPauseAudioFocus ?? true;
+
+    public bool IsAudioChannel(ChannelInfo? channel) =>
+        WebChannelAudioPolicy.IsAudioChannel(channel, AudioClient);
+
+    public bool HasAnyAudiblePlayingChannel()
+    {
+        foreach (string key in _pool.GetKeysMostRecentFirst())
+        {
+            if (_pool.TryGet(key, out var s) && s is { TornDown: false, IsPlaying: true, IsMuted: false })
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public string? GetNowPlayingChannelId()
+    {
+        if (_activeSession is { TornDown: false, IsPlaying: true, IsMuted: false } active)
+        {
+            return active.Channel.PluginId;
+        }
+        foreach (string key in _pool.GetKeysMostRecentFirst())
+        {
+            if (_pool.TryGet(key, out var s) && s is { TornDown: false, IsPlaying: true, IsMuted: false })
+            {
+                return s.Channel.PluginId;
+            }
+        }
+        return null;
     }
 
     public WebChannelSessionState? ActiveSession
@@ -196,19 +238,62 @@ public sealed class WebChannelStageViewModel : ObservableObject
     public string? GetActiveUrlForChannel(string pluginId) =>
         _pool.TryGet(pluginId, out var s) && s is not null ? s.EffectiveUrl : null;
 
-    public WebChannelSessionState? ToggleMuteChannel(string pluginId)
+    public WebChannelSessionState? ToggleMuteChannel(string pluginId) =>
+        ToggleMuteChannelWithCommands(pluginId).Session;
+
+    public (WebChannelSessionState? Session, IReadOnlyList<AudioSessionCommandDto> Commands) ToggleMuteChannelWithCommands(string pluginId)
     {
         if (!_pool.TryGet(pluginId, out var session) || session is null)
         {
-            return null;
+            return (null, []);
         }
-        session.IsMuted = !session.IsMuted;
-        return session;
+        bool targetMuted = !session.IsMuted;
+        var commands = _audioController.OnUserMuteToggled(
+            session.Channel.PluginId,
+            targetMuted,
+            AllowBackgroundVideoAudio,
+            AutoPauseAudioFocus);
+        session.IsMuted = AudioClient is not null
+            ? _audioController.IsChannelUserMuted(session.Channel.PluginId)
+            : targetMuted;
+        return (session, commands);
     }
 
-    public bool SetStageVisible(bool visible)
+    public IReadOnlyList<AudioSessionCommandDto> NotifySourceStartedPlaying(WebChannelSessionState session, bool isAudible) =>
+        _audioController.OnSourceStartedPlaying(
+            WebChannelAudioSessionController.SourceForChannel(session.Channel.PluginId),
+            IsAudioChannel(session.Channel),
+            isAudible,
+            AllowBackgroundVideoAudio,
+            AutoPauseAudioFocus);
+
+    public IReadOnlyList<AudioSessionCommandDto> NotifySourceStopped(WebChannelSessionState session) =>
+        _audioController.OnSourceStopped(
+            WebChannelAudioSessionController.SourceForChannel(session.Channel.PluginId),
+            AllowBackgroundVideoAudio,
+            AutoPauseAudioFocus);
+
+    public IReadOnlyList<AudioSessionCommandDto> NotifyPageVolumeEvent(WebChannelSessionState session, bool muted, double volume) =>
+        _audioController.OnPageVolumeEvent(
+            session.Channel.PluginId,
+            muted,
+            volume,
+            AllowBackgroundVideoAudio,
+            AutoPauseAudioFocus);
+
+    public bool SetStageVisible(bool visible, Action<IReadOnlyList<AudioSessionCommandDto>>? onAudioCommands = null)
     {
+        bool wasVisible = IsStageVisible;
         IsStageVisible = visible;
+        if (!visible && wasVisible && _activeSession is { TornDown: false } departing)
+        {
+            var commands = _audioController.OnChannelDeactivated(
+                departing.Channel.PluginId,
+                IsAudioChannel(departing.Channel),
+                AllowBackgroundVideoAudio,
+                AutoPauseAudioFocus);
+            onAudioCommands?.Invoke(commands);
+        }
         if (visible && _activeSession is { } s)
         {
             CurrentRatings = s.CurrentRatings;
@@ -376,13 +461,15 @@ public sealed class WebChannelStageViewModel : ObservableObject
         Action<WebChannelSessionState, string?> onReuseExisting,
         Action<WebChannelSessionState> onRegisterNewHost,
         Func<WebChannelSessionState, string, Task> initializeHostAsync,
-        Action<WebChannelSessionState> disposeHost)
+        Action<WebChannelSessionState> disposeHost,
+        Action<IReadOnlyList<AudioSessionCommandDto>>? onAudioCommands = null)
     {
         if (_services is null)
         {
             return;
         }
 
+        var prevActive = _activeSession;
         SetStageVisible(true);
         ClearBannersForActivation();
 
@@ -392,6 +479,17 @@ public sealed class WebChannelStageViewModel : ObservableObject
             return;
         }
 
+        if (prevActive is { TornDown: false }
+            && !string.Equals(prevActive.Channel.PluginId, channel.PluginId, StringComparison.OrdinalIgnoreCase))
+        {
+            var deactCmds = _audioController.OnChannelDeactivated(
+                prevActive.Channel.PluginId,
+                IsAudioChannel(prevActive.Channel),
+                AllowBackgroundVideoAudio,
+                AutoPauseAudioFocus);
+            onAudioCommands?.Invoke(deactCmds);
+        }
+
         pauseOthers(channel.PluginId);
 
         if (_pool.TryGet(channel.PluginId, out var existing) && existing is not null && !existing.TornDown)
@@ -399,6 +497,12 @@ public sealed class WebChannelStageViewModel : ObservableObject
             ActiveSession = existing;
             SyncToolbarState(existing);
             CurrentRatings = existing.CurrentRatings;
+            var actCmds = _audioController.OnChannelActivated(
+                existing.Channel.PluginId,
+                IsAudioChannel(existing.Channel),
+                AllowBackgroundVideoAudio,
+                AutoPauseAudioFocus);
+            onAudioCommands?.Invoke(actCmds);
             onReuseExisting(existing, initialUrl);
             return;
         }
@@ -431,6 +535,15 @@ public sealed class WebChannelStageViewModel : ObservableObject
         CurrentRatings = null;
         UpdateLegacyProfileNotice();
         await initializeHostAsync(session, homeUrl);
+        if (session.Initialized && !session.TornDown)
+        {
+            var actCmds = _audioController.OnChannelActivated(
+                session.Channel.PluginId,
+                IsAudioChannel(session.Channel),
+                AllowBackgroundVideoAudio,
+                AutoPauseAudioFocus);
+            onAudioCommands?.Invoke(actCmds);
+        }
     }
 
     public async Task ResolveIdentityRatingsAsync(
@@ -467,6 +580,13 @@ public sealed class WebChannelStageViewModel : ObservableObject
         bool ok = _pool.Remove(pluginId, out removed);
         if (ok)
         {
+            if (removed is not null)
+            {
+                _ = _audioController.OnSourceStopped(
+                    WebChannelAudioSessionController.SourceForChannel(removed.Channel.PluginId),
+                    AllowBackgroundVideoAudio,
+                    AutoPauseAudioFocus);
+            }
             if (ReferenceEquals(_activeSession, removed))
             {
                 ActiveSession = null;
@@ -480,6 +600,13 @@ public sealed class WebChannelStageViewModel : ObservableObject
     public IReadOnlyList<WebChannelSessionState> DrainAllSessions()
     {
         var all = _pool.DrainAll();
+        foreach (var s in all)
+        {
+            _ = _audioController.OnSourceStopped(
+                WebChannelAudioSessionController.SourceForChannel(s.Channel.PluginId),
+                AllowBackgroundVideoAudio,
+                AutoPauseAudioFocus);
+        }
         ActiveSession = null;
         CurrentRatings = null;
         OnPropertyChanged(nameof(PooledSessionCount));

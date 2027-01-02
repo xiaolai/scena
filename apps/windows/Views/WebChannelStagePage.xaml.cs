@@ -36,6 +36,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
     private readonly Dictionary<WebChannelSessionState, WebViewHostHandle> _hosts = new();
     private bool _suppressRegionSelection;
     private bool _isDisposed;
+    private bool _resyncSubscribed;
 
     public WebChannelStageViewModel ViewModel { get; }
     public ChannelInfo? ActiveChannel => ViewModel.ActiveChannel;
@@ -84,12 +85,22 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
 
     public bool IsChannelMuted(string pluginId) => ViewModel.IsChannelMuted(pluginId);
     public bool IsChannelPlaying(string pluginId) => ViewModel.IsChannelPlaying(pluginId);
+    public bool HasAnyAudiblePlayingChannel() => ViewModel.HasAnyAudiblePlayingChannel();
+    public string? GetNowPlayingWebChannelId() => ViewModel.GetNowPlayingChannelId();
     public string? GetActiveUrlForChannel(string pluginId) => ViewModel.GetActiveUrlForChannel(pluginId);
 
     public void ToggleMuteChannel(string pluginId)
     {
-        if (ViewModel.ToggleMuteChannel(pluginId) is not { } session) return;
-        ApplyMuteToSession(session);
+        var (session, commands) = ViewModel.ToggleMuteChannelWithCommands(pluginId);
+        if (session is null) return;
+        if (commands.Count > 0)
+        {
+            ApplyAudioCommands(commands);
+        }
+        else
+        {
+            ApplyMuteToSession(session);
+        }
         WindowHelper.MainWindow?.RefreshSidebarIndicators();
     }
 
@@ -101,14 +112,106 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
             if (host.WebView.CoreWebView2 is { } core)
             {
                 bool isActive = ReferenceEquals(ViewModel.ActiveSession, session);
+                var client = App.Services.Kernel.IsAvailable ? new AudioSessionCoreClient(App.Services.Kernel) : null;
                 core.IsMuted = WebChannelAudioPolicy.ResolveEffectiveMute(
                     session.IsMuted,
                     isActive,
                     session.Channel,
-                    App.Services.Preferences.Current.WebChannelBackgroundAudio);
+                    App.Services.Preferences.Current.WebChannelBackgroundAudio,
+                    client);
             }
         }
         catch { }
+    }
+
+    private void ApplyAudioCommands(IReadOnlyList<AudioSessionCommandDto> commands)
+    {
+        bool indicatorChanged = false;
+        var client = App.Services.Kernel.IsAvailable ? new AudioSessionCoreClient(App.Services.Kernel) : null;
+        bool allowVideoBg = App.Services.Preferences.Current.WebChannelBackgroundAudio;
+
+        foreach (var cmd in commands)
+        {
+            string? channelId = cmd.ChannelId ?? WebChannelAudioSessionController.TryExtractChannelId(cmd.Source);
+            if (string.IsNullOrWhiteSpace(channelId)
+                || !ViewModel.TryGetSession(channelId, out var session)
+                || session is null
+                || session.TornDown)
+            {
+                continue;
+            }
+
+            switch (cmd.Type)
+            {
+                case "pauseSource":
+                    if (session.IsPlaying) indicatorChanged = true;
+                    PauseSessionMedia(session);
+                    break;
+                case "suspendWebMedia":
+                    if (cmd.Suspended == true)
+                    {
+                        if (session.IsPlaying) indicatorChanged = true;
+                        PauseSessionMedia(session);
+                    }
+                    else
+                    {
+                        ApplyMuteToSession(session);
+                    }
+                    break;
+                case "enforceMute":
+                    if (session.Initialized && TryGetHost(session, out var muteHost) && muteHost.WebView.CoreWebView2 is { } muteCore)
+                    {
+                        bool isActive = ReferenceEquals(ViewModel.ActiveSession, session);
+                        bool requestedMuted = cmd.Muted ?? session.IsMuted;
+                        bool effectiveMuted = requestedMuted
+                            || WebChannelAudioPolicy.ResolveEffectiveMute(session.IsMuted, isActive, session.Channel, allowVideoBg, client);
+                        try { muteCore.IsMuted = effectiveMuted; } catch { }
+                    }
+                    break;
+                case "ensureNonZeroVolume":
+                {
+                    bool isActive = ReferenceEquals(ViewModel.ActiveSession, session);
+                    if (!WebChannelAudioPolicy.ResolveEffectiveMute(session.IsMuted, isActive, session.Channel, allowVideoBg, client)
+                        && session.Initialized
+                        && TryGetHost(session, out var volHost)
+                        && volHost.WebView.CoreWebView2 is { } volCore)
+                    {
+                        double fallback = cmd.FallbackVolume ?? 1.0;
+                        try { _ = volCore.ExecuteScriptAsync(WebChannelAudioScripts.BuildEnsureNonZeroVolumeScript(fallback)); } catch { }
+                    }
+                    break;
+                }
+                case "resyncVolume":
+                {
+                    bool isActive = ReferenceEquals(ViewModel.ActiveSession, session);
+                    if (!WebChannelAudioPolicy.ResolveEffectiveMute(session.IsMuted, isActive, session.Channel, allowVideoBg, client)
+                        && session.Initialized
+                        && TryGetHost(session, out var rsHost)
+                        && rsHost.WebView.CoreWebView2 is { } rsCore)
+                    {
+                        try { _ = rsCore.ExecuteScriptAsync(WebChannelAudioScripts.ResyncVolumeScript); } catch { }
+                    }
+                    break;
+                }
+                case "resumeAudioContext":
+                {
+                    bool isActive = ReferenceEquals(ViewModel.ActiveSession, session);
+                    if (!WebChannelAudioPolicy.ResolveEffectiveMute(session.IsMuted, isActive, session.Channel, allowVideoBg, client)
+                        && session.Initialized
+                        && TryGetHost(session, out var ctxHost)
+                        && ctxHost.WebView.CoreWebView2 is { } ctxCore)
+                    {
+                        try { _ = ctxCore.ExecuteScriptAsync(WebChannelAudioScripts.ResumeAudioContextScript); } catch { }
+                    }
+                    break;
+                }
+            }
+        }
+
+        if (indicatorChanged)
+        {
+            WindowHelper.MainWindow?.RefreshSidebarIndicators();
+        }
     }
 
     private void PauseSessionMedia(WebChannelSessionState session)
@@ -120,7 +223,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
             if (host.WebView.CoreWebView2 is { } core)
             {
                 core.IsMuted = true;
-                _ = core.ExecuteScriptAsync("document.querySelectorAll('video,audio').forEach(el => { try { el.pause(); } catch (_) {} });");
+                _ = core.ExecuteScriptAsync(WebChannelAudioScripts.PauseAllMediaScript);
             }
         }
         catch { }
@@ -130,11 +233,12 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
     {
         bool changed = false;
         bool allowVideoBg = App.Services.Preferences.Current.WebChannelBackgroundAudio;
+        var client = App.Services.Kernel.IsAvailable ? new AudioSessionCoreClient(App.Services.Kernel) : null;
         foreach (string key in ViewModel.GetKeysMostRecentFirst())
         {
             if (string.Equals(key, activePluginId, StringComparison.OrdinalIgnoreCase)) continue;
             if (!ViewModel.TryGetSession(key, out var other) || other is null || other.TornDown) continue;
-            if (WebChannelAudioPolicy.ShouldPauseOnSwitch(other.Channel, allowVideoBg))
+            if (WebChannelAudioPolicy.ShouldPauseOnSwitch(other.Channel, allowVideoBg, client))
             {
                 if (other.IsPlaying) changed = true;
                 PauseSessionMedia(other);
@@ -173,7 +277,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
         {
             ReleaseAllFullscreenSessions(requestScriptExit: true);
         }
-        bool hadActive = ViewModel.SetStageVisible(visible);
+        bool hadActive = ViewModel.SetStageVisible(visible, ApplyAudioCommands);
         Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (hadActive)
         {
@@ -238,7 +342,8 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
                     SyncLegacyProfileNoticeUi();
                     await InitializeSessionAsync(session, homeUrl);
                 },
-                disposeHost: DisposeSession);
+                disposeHost: DisposeSession,
+                onAudioCommands: ApplyAudioCommands);
 
             if (ViewModel.IsRuntimeInfoOpen && !App.Services.ChannelsState.IsChannelEnabled(channel.PluginId))
             {
@@ -295,6 +400,12 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
     {
         if (_isDisposed) return;
         _isDisposed = true;
+        if (_resyncSubscribed)
+        {
+            App.Services.WebAudioResyncRequested -= OnWebAudioResyncRequested;
+            _resyncSubscribed = false;
+        }
+        App.Services.IsWebChannelPlayingProvider = null;
         App.Services.Playback.UnregisterSource(PlaybackSourceKind.WebChannel);
         foreach (var session in ViewModel.DrainAllSessions())
         {
@@ -338,7 +449,12 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
                 {
                     TryExecuteExitFullscreenScript(core);
                 }
-                try { _ = core.ExecuteScriptAsync("document.querySelectorAll('video,audio').forEach(el => { try { el.pause(); el.muted = true; } catch (_) {} });"); } catch { }
+                try
+                {
+                    core.IsMuted = true;
+                    _ = core.ExecuteScriptAsync(WebChannelAudioScripts.PauseAllMediaScript);
+                }
+                catch { }
                 try { core.Stop(); } catch { }
             }
         }
@@ -587,8 +703,36 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
         }
     }
 
+    private void OnWebAudioResyncRequested(object? sender, EventArgs e)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isDisposed) return;
+            foreach (string key in ViewModel.GetKeysMostRecentFirst())
+            {
+                if (!ViewModel.TryGetSession(key, out var s) || s is null || s.TornDown || !s.Initialized) continue;
+                ApplyMuteToSession(s);
+                if (s.IsPlaying && !s.IsMuted && TryGetHost(s, out var host) && host.WebView.CoreWebView2 is { } core)
+                {
+                    try
+                    {
+                        _ = core.ExecuteScriptAsync(WebChannelAudioScripts.ResyncVolumeScript);
+                        _ = core.ExecuteScriptAsync(WebChannelAudioScripts.ResumeAudioContextScript);
+                    }
+                    catch { }
+                }
+            }
+        });
+    }
+
     private void RegisterPlaybackSource()
     {
+        App.Services.IsWebChannelPlayingProvider = HasAnyAudiblePlayingChannel;
+        if (!_resyncSubscribed)
+        {
+            App.Services.WebAudioResyncRequested += OnWebAudioResyncRequested;
+            _resyncSubscribed = true;
+        }
         App.Services.Playback.RegisterSource(new PlaybackSourceRegistration(
             PlaybackSourceKind.WebChannel,
             pauseOrStop: () => DispatcherQueue.TryEnqueue(() =>
@@ -598,11 +742,8 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
                 {
                     if (!ViewModel.TryGetSession(key, out var s) || s is null || s.TornDown) continue;
                     if (s.IsPlaying) anyChanged = true;
-                    s.IsPlaying = false;
-                    if (s.Initialized && TryGetHost(s, out var host) && host.WebView.CoreWebView2 is { } core)
-                    {
-                        try { _ = core.ExecuteScriptAsync("document.querySelectorAll('video,audio').forEach(el => { try { el.pause(); } catch (_) {} });"); } catch { }
-                    }
+                    PauseSessionMedia(s);
+                    _ = ViewModel.NotifySourceStopped(s);
                 }
                 if (anyChanged) WindowHelper.MainWindow?.RefreshSidebarIndicators();
             }),
@@ -613,7 +754,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
                     && host.WebView.CoreWebView2 is { } core)
                 {
                     ApplyMuteToSession(s);
-                    _ = core.ExecuteScriptAsync("(() => { const els = Array.from(document.querySelectorAll('video,audio')); const target = els.find(el => el.readyState > 0) || els[0]; if (target) target.play().catch(()=>{}); })();");
+                    _ = core.ExecuteScriptAsync("(() => { const els = window.__scenaCollectMediaElements ? window.__scenaCollectMediaElements(window) : Array.from(document.querySelectorAll('video,audio')); const target = els.find(el => el.readyState > 0) || els[0]; if (target) target.play().catch(()=>{}); })();");
                 }
             }),
             togglePlayPause: () => DispatcherQueue.TryEnqueue(() =>
@@ -623,7 +764,7 @@ public sealed partial class WebChannelStagePage : Page, IStagePageActions
                     && host.WebView.CoreWebView2 is { } core)
                 {
                     ApplyMuteToSession(s);
-                    _ = core.ExecuteScriptAsync("(() => { const els = Array.from(document.querySelectorAll('video,audio')); const playing = els.filter(el => !el.paused && !el.ended); if (playing.length) { playing.forEach(el => { try { el.pause(); } catch (_) {} }); } else { const t = els.find(el => el.readyState > 0) || els[0]; if (t) t.play().catch(()=>{}); } })();");
+                    _ = core.ExecuteScriptAsync("(() => { const els = window.__scenaCollectMediaElements ? window.__scenaCollectMediaElements(window) : Array.from(document.querySelectorAll('video,audio')); const playing = els.filter(el => !el.paused && !el.ended); if (playing.length) { playing.forEach(el => { try { el.pause(); } catch (_) {} }); } else { const t = els.find(el => el.readyState > 0) || els[0]; if (t) t.play().catch(()=>{}); } })();");
                 }
             })));
     }

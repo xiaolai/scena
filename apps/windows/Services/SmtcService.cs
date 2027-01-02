@@ -12,16 +12,25 @@ public sealed class SmtcService : IDisposable
 {
     private readonly PlaybackCoordinator _coordinator;
     private readonly DispatcherQueue? _dispatcherQueue;
+    private readonly Func<ArbitrateNowPlayingRequest>? _getArbitrationInput;
+    private readonly AudioSessionCoreClient? _audioSessionClient;
     private SystemMediaTransportControls? _controls;
     private string? _lastThumbnailUri;
     private bool _disposed;
 
     public bool IsActive => _controls is not null;
 
-    public SmtcService(IntPtr hwnd, PlaybackCoordinator coordinator, DispatcherQueue? dispatcherQueue = null)
+    public SmtcService(
+        IntPtr hwnd,
+        PlaybackCoordinator coordinator,
+        DispatcherQueue? dispatcherQueue = null,
+        Func<ArbitrateNowPlayingRequest>? getArbitrationInput = null,
+        AudioSessionCoreClient? audioSessionClient = null)
     {
         _coordinator = coordinator;
         _dispatcherQueue = dispatcherQueue;
+        _getArbitrationInput = getArbitrationInput;
+        _audioSessionClient = audioSessionClient;
 
         try
         {
@@ -117,6 +126,23 @@ public sealed class SmtcService : IDisposable
         }
     }
 
+    public void Refresh()
+    {
+        if (_disposed || _controls is null)
+        {
+            return;
+        }
+        var snapshot = _coordinator.Snapshot;
+        if (_dispatcherQueue is not null && !_dispatcherQueue.HasThreadAccess)
+        {
+            _dispatcherQueue.TryEnqueue(() => ApplySnapshot(snapshot));
+        }
+        else
+        {
+            ApplySnapshot(snapshot);
+        }
+    }
+
     private void ApplySnapshot(PlaybackSnapshot snapshot)
     {
         if (_controls is null || _disposed)
@@ -126,6 +152,24 @@ public sealed class SmtcService : IDisposable
 
         try
         {
+            var updater = _controls.DisplayUpdater;
+            if (_getArbitrationInput is not null)
+            {
+                var arb = NowPlayingArbitrationHelper.Arbitrate(_getArbitrationInput(), _audioSessionClient);
+                if (arb.ShouldClearNativeCenter)
+                {
+                    _controls.IsPlayEnabled = false;
+                    _controls.IsPauseEnabled = false;
+                    _controls.IsNextEnabled = false;
+                    _controls.IsPreviousEnabled = false;
+                    _controls.PlaybackStatus = MediaPlaybackStatus.Stopped;
+                    updater.ClearAll();
+                    updater.Update();
+                    _lastThumbnailUri = null;
+                    return;
+                }
+            }
+
             var caps = _coordinator.ActiveCapabilities;
             _controls.IsPlayEnabled = caps.CanPlay;
             _controls.IsPauseEnabled = caps.CanPause;
@@ -135,8 +179,6 @@ public sealed class SmtcService : IDisposable
             _controls.PlaybackStatus = snapshot.SourceKind == PlaybackSourceKind.None
                 ? MediaPlaybackStatus.Stopped
                 : (snapshot.IsPlaying ? MediaPlaybackStatus.Playing : MediaPlaybackStatus.Paused);
-
-            var updater = _controls.DisplayUpdater;
             if (snapshot.SourceKind == PlaybackSourceKind.Podcast)
             {
                 updater.Type = MediaPlaybackType.Music;

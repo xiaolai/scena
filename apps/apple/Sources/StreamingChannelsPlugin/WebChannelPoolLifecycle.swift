@@ -146,8 +146,24 @@ extension WebChannelSessionPool {
         ]
     }
 
+    static let hasActivePiPOrExternalJS = """
+    (() => {
+        try {
+            if (window.__scenaMedia && typeof window.__scenaMedia.hasActivePiPOrExternalPlayback === 'function') {
+                return !!window.__scenaMedia.hasActivePiPOrExternalPlayback();
+            }
+            if (document.pictureInPictureElement) { return true; }
+            const els = Array.from(document.querySelectorAll('video, audio'));
+            return els.some(el => el.webkitPresentationMode === 'picture-in-picture' || el.webkitCurrentPlaybackTargetIsWireless === true);
+        } catch (e) {
+            return false;
+        }
+    })()
+    """
+
     public func markChannelActive(_ channelID: String) {
         activeChannelID = channelID
+        deactivationGenerationByID[channelID, default: 0] &+= 1
         let now = Date()
         if let session = sessionsByID[channelID] {
             session.lastActivatedAt = now
@@ -165,8 +181,11 @@ extension WebChannelSessionPool {
             )
         }
         let isAudio = Self.isAudioPlaybackChannel(channelID: channelID, descriptor: sessionsByID[channelID]?.descriptor ?? descriptorsByID[channelID])
-        let cmds = dispatchAudioSessionTransition(.channelActivated(channelId: channelID, isAudioChannel: isAudio))
-        executeAudioSessionCommands(cmds)
+        if let cmds = dispatchAudioSessionTransition(.channelActivated(channelId: channelID, isAudioChannel: isAudio)) {
+            executeAudioSessionCommands(cmds)
+        } else if suspendedChannelIDs.contains(channelID) {
+            executeAudioSessionCommands([.suspendWebMedia(channelId: channelID, suspended: false)])
+        }
         noteChannelActivity()
     }
 
@@ -186,13 +205,87 @@ extension WebChannelSessionPool {
         }
         let descriptor = sessionsByID[channelID]?.descriptor ?? descriptorsByID[channelID]
         let isAudio = Self.isAudioPlaybackChannel(channelID: channelID, descriptor: descriptor)
-        let cmds = dispatchAudioSessionTransition(.channelDeactivated(channelId: channelID, isAudioChannel: isAudio))
-        executeAudioSessionCommands(cmds)
+        let wasPlaying = playingChannelIDs.contains(channelID)
         if activeChannelID == channelID {
             activeChannelID = nil
         }
+        let shouldProbePiP = !isAudio
+            && !allowBackgroundVideoAudio
+            && !pipOrExternalPlaybackChannelIDs.contains(channelID)
+        if shouldProbePiP, let session = sessionsByID[channelID] {
+            if wasPlaying {
+                var remaining = playingChannelIDs
+                remaining.remove(channelID)
+                setPlayingChannelIDs(remaining)
+            }
+            let gen = (deactivationGenerationByID[channelID] ?? 0) &+ 1
+            deactivationGenerationByID[channelID] = gen
+            let webView = session.webView
+            pipOrExternalProbe(webView) { [weak self] isPiPOrExternal in
+                guard let self,
+                      self.deactivationGenerationByID[channelID] == gen,
+                      self.sessionsByID[channelID]?.webView === webView,
+                      self.activeChannelID != channelID else {
+                    return
+                }
+                if isPiPOrExternal {
+                    self.pipOrExternalPlaybackChannelIDs.insert(channelID)
+                    if wasPlaying {
+                        var restored = self.playingChannelIDs
+                        restored.insert(channelID)
+                        self.setPlayingChannelIDs(restored, allowFocusWhenNoActiveChannel: false)
+                    }
+                }
+                self.applyChannelDeactivationTransition(channelID: channelID, isAudio: isAudio)
+            }
+        } else {
+            applyChannelDeactivationTransition(channelID: channelID, isAudio: isAudio)
+        }
         scheduleLeavePollGrace()
         reconcilePlaybackPolling()
+    }
+
+    func applyChannelDeactivationTransition(channelID: String, isAudio: Bool) {
+        if let cmds = dispatchAudioSessionTransition(.channelDeactivated(channelId: channelID, isAudioChannel: isAudio)) {
+            executeAudioSessionCommands(cmds)
+            return
+        }
+        // Fail-safe fallback when Rust core bridge is unavailable or throws (e.g. older dylib).
+        if !isAudio && !allowBackgroundVideoAudio && !pipOrExternalPlaybackChannelIDs.contains(channelID) {
+            executeAudioSessionCommands([
+                .pauseSource(source: "webChannel:\(channelID)"),
+                .suspendWebMedia(channelId: channelID, suspended: true)
+            ])
+        }
+    }
+
+    public func resyncAudioForRouteChange() {
+        let targets = playingChannelIDs.filter { !mutedChannelIDs.contains($0) }.sorted()
+        for channelID in targets {
+            evaluateMediaJS(Self.resyncVolumeJS, for: channelID)
+            evaluateMediaJS(Self.resumeAudioContextJS, for: channelID)
+        }
+    }
+
+    public func setChannelMuted(_ muted: Bool, for channelID: String) {
+        guard let cmds = dispatchAudioSessionTransition(.userMuteToggled(channelId: channelID, muted: muted)) else {
+            var next = mutedChannelIDs
+            if muted { next.insert(channelID) } else { next.remove(channelID) }
+            setPersistedMutedChannelIDs(next)
+            executeAudioSessionCommands([.enforceMute(channelId: channelID, muted: muted)])
+            recomputeAudiblePlayingChannels()
+            return
+        }
+        executeAudioSessionCommands(cmds)
+        recomputeAudiblePlayingChannels()
+    }
+
+    public func toggleChannelMute(for channelID: String) {
+        setChannelMuted(!isChannelMuted(channelID), for: channelID)
+    }
+
+    public func requestClearSession(for channelID: String) {
+        pendingClearSessionChannelID = channelID
     }
 
     func setWebFullscreen(

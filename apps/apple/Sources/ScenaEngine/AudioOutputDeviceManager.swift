@@ -44,9 +44,13 @@ public final class CoreAudioOutputDeviceLister: AudioOutputDeviceListing, @unche
             return .display
         case kAudioDeviceTransportTypeUSB:
             return .usb
+        case kAudioDeviceTransportTypeAirPlay:
+            return .airPlay
         case kAudioDeviceTransportTypeBuiltIn:
             return .builtIn
-        case kAudioDeviceTransportTypeVirtual, kAudioDeviceTransportTypeAggregate:
+        case kAudioDeviceTransportTypeVirtual,
+             kAudioDeviceTransportTypeAggregate,
+             kAudioDeviceTransportTypeAutoAggregate:
             return .virtual
         default:
             return .unknown
@@ -353,6 +357,11 @@ public final class AudioOutputDeviceManager {
     public static func isValidSelection(uid: String?, in devices: [AudioOutputDevice]) -> Bool {
         guard let uid, !uid.isEmpty else { return true }
         return devices.contains(where: { $0.uid == uid })
+    }
+
+    public func isDevicePresentLive(uid: String) -> Bool {
+        guard !uid.isEmpty else { return false }
+        return lister.outputDevices().contains(where: { $0.uid == uid })
     }
 
     public func refreshDevices() {

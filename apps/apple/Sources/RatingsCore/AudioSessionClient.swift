@@ -289,6 +289,7 @@ public enum ScenaAudioTransport: String, Codable, Sendable, Equatable {
     case bluetooth
     case usb
     case display
+    case airPlay
     case builtIn
     case virtual
     case unknown
@@ -350,6 +351,7 @@ public struct ScenaEvaluateRouteChangeRequest: Codable, Sendable, Equatable {
     public let newDeviceUid: String?
     public let newTransport: ScenaAudioTransport
     public let selectedDeviceUid: String?
+    public let selectedDeviceStillPresent: Bool?
     public let affectedDeviceUid: String?
     public let eventKind: ScenaAudioRouteEventKind
     public let isAnyMediaPlaying: Bool
@@ -362,6 +364,7 @@ public struct ScenaEvaluateRouteChangeRequest: Codable, Sendable, Equatable {
         newDeviceUid: String? = nil,
         newTransport: ScenaAudioTransport = .unknown,
         selectedDeviceUid: String? = nil,
+        selectedDeviceStillPresent: Bool? = nil,
         affectedDeviceUid: String? = nil,
         eventKind: ScenaAudioRouteEventKind,
         isAnyMediaPlaying: Bool = false,
@@ -373,6 +376,7 @@ public struct ScenaEvaluateRouteChangeRequest: Codable, Sendable, Equatable {
         self.newDeviceUid = newDeviceUid
         self.newTransport = newTransport
         self.selectedDeviceUid = selectedDeviceUid
+        self.selectedDeviceStillPresent = selectedDeviceStillPresent
         self.affectedDeviceUid = affectedDeviceUid
         self.eventKind = eventKind
         self.isAnyMediaPlaying = isAnyMediaPlaying

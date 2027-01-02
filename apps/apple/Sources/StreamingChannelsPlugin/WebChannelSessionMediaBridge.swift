@@ -41,6 +41,9 @@ extension WebChannelSessionPool {
         window.__scenaMediaInstalled = true;
         const trackedMedia = new WeakSet();
         const mediaRefs = [];
+        const scenaFrameToken = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+            ? crypto.randomUUID()
+            : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
         const audioCtxRefs = [];
         const muteGainRefs = [];
         let trackedCtx = new WeakSet();
@@ -355,7 +358,7 @@ extension WebChannelSessionPool {
                 pipOrExternal = isPiPOrExternalActive(mediaList);
             } catch (e) {}
             lastAudible = audible;
-            return { event: eventHint, playing, audible, anyUnmuted, pipOrExternal, title, artist, artwork, duration, currentTime };
+            return { event: eventHint, playing, audible, anyUnmuted, pipOrExternal, frameToken: scenaFrameToken, title, artist, artwork, duration, currentTime };
         }
 
         function postNow(payload) {
@@ -677,10 +680,30 @@ extension WebChannelSessionPool {
         frameInfo: WKFrameInfo? = nil
     ) {
         guard let dict = body as? [String: Any] else { return }
-        if !isMainFrame, let frameInfo {
-            recordKnownSubframe(frameInfo, for: channelID)
-        }
         let event = (dict["event"] as? String ?? "").lowercased()
+        let explicitPlaying = dict["playing"] as? Bool
+        let isPlaying: Bool
+        if let explicitPlaying {
+            isPlaying = explicitPlaying
+        } else if event == "play" || event == "playing" {
+            isPlaying = true
+        } else {
+            isPlaying = false
+        }
+        if !isMainFrame, let frameInfo {
+            let rawToken = (dict["frameToken"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let frameToken = (rawToken?.isEmpty == false) ? String(rawToken!.prefix(128)) : nil
+            let isNewOrReplaced = recordKnownSubframe(frameInfo, frameToken: frameToken, for: channelID)
+            if Self.shouldImmediatelyMuteSubframe(
+                channelIsMuted: mutedChannelIDs.contains(channelID),
+                isNewOrReplaced: isNewOrReplaced,
+                isPlaying: isPlaying,
+                audibleField: dict["audible"] as? Bool,
+                anyUnmutedField: dict["anyUnmuted"] as? Bool
+            ), let session = sessionsByID[channelID] {
+                mediaJSEvaluator(session.webView, Self.setMutedMediaJS(muted: true), frameInfo)
+            }
+        }
         if event == "fullscreen" {
             let isFullscreen = (dict["fullscreen"] as? Bool) ?? false
             let isIframe = !isMainFrame || (dict["isIframe"] as? Bool == true)
@@ -691,15 +714,6 @@ extension WebChannelSessionPool {
                 frameInfo: frameInfo
             )
             return
-        }
-        let explicitPlaying = dict["playing"] as? Bool
-        let isPlaying: Bool
-        if let explicitPlaying {
-            isPlaying = explicitPlaying
-        } else if event == "play" || event == "playing" {
-            isPlaying = true
-        } else {
-            isPlaying = false
         }
 
         var metadataChanged = false
@@ -738,10 +752,11 @@ extension WebChannelSessionPool {
             let rawMuted = (dict["muted"] as? Bool) ?? !((dict["anyUnmuted"] as? Bool) ?? false)
             let rawVolume = (dict["volume"] as? NSNumber)?.doubleValue ?? (rawMuted ? 0.0 : 1.0)
             let safeVolume = rawVolume.isFinite ? max(0.0, min(1.0, rawVolume)) : 0.0
-            let cmds = dispatchAudioSessionTransition(
+            if let cmds = dispatchAudioSessionTransition(
                 .pageVolumeEvent(channelId: channelID, muted: rawMuted, volume: safeVolume)
-            )
-            executeAudioSessionCommands(cmds)
+            ) {
+                executeAudioSessionCommands(cmds)
+            }
         }
 
         if event == "unmute" || event == "volumechange" {
@@ -884,28 +899,11 @@ extension WebChannelSessionPool {
     try { if (window.__scenaMedia && typeof window.__scenaMedia.resumeAudioContexts === 'function') { window.__scenaMedia.resumeAudioContexts(); } } catch (e) {}
     """
 
-    func recordKnownSubframe(_ frameInfo: WKFrameInfo, for channelID: String) {
-        guard let session = sessionsByID[channelID] else { return }
-        let urlKey = frameInfo.request.url?.absoluteString ?? ""
-        let originKey = "\(frameInfo.securityOrigin.`protocol`)://\(frameInfo.securityOrigin.host):\(frameInfo.securityOrigin.port)"
-        if session.knownSubframes.contains(where: { existing in
-            let exURL = existing.request.url?.absoluteString ?? ""
-            let exOrigin = "\(existing.securityOrigin.`protocol`)://\(existing.securityOrigin.host):\(existing.securityOrigin.port)"
-            return exURL == urlKey && exOrigin == originKey
-        }) {
-            return
-        }
-        session.knownSubframes.append(frameInfo)
-        if session.knownSubframes.count > 16 {
-            session.knownSubframes.removeFirst(session.knownSubframes.count - 16)
-        }
-    }
-
     func evaluateMediaJS(_ script: String, for channelID: String) {
         guard let session = sessionsByID[channelID] else { return }
         mediaJSEvaluator(session.webView, script, nil)
-        for frame in session.knownSubframes {
-            mediaJSEvaluator(session.webView, script, frame)
+        for entry in session.knownSubframes {
+            mediaJSEvaluator(session.webView, script, entry.frameInfo)
         }
     }
 
@@ -936,14 +934,13 @@ extension WebChannelSessionPool {
     func dispatchAudioSessionTransition(
         _ event: ScenaAudioSessionEvent,
         overrideAutoPauseAudioFocus: Bool? = nil
-    ) -> [ScenaAudioSessionCommand] {
+    ) -> [ScenaAudioSessionCommand]? {
         let req = ScenaAudioSessionTransitionRequest(
             state: currentAudioSessionState(overrideAutoPauseAudioFocus: overrideAutoPauseAudioFocus),
             event: event
         )
-        guard let bridge = ScenaCoreBridge.shared,
-              let response = try? bridge.transitionAudioSession(req) else {
-            return []
+        guard let response = try? audioSessionTransitionDispatcher(req) else {
+            return nil
         }
         let nextMuted = Set(response.state.mutedChannelIds)
         setPersistedMutedChannelIDs(nextMuted)
@@ -985,35 +982,6 @@ extension WebChannelSessionPool {
                 break
             }
         }
-    }
-
-    public func resyncAudioForRouteChange() {
-        let targets = playingChannelIDs.filter { !mutedChannelIDs.contains($0) }.sorted()
-        for channelID in targets {
-            evaluateMediaJS(Self.resyncVolumeJS, for: channelID)
-            evaluateMediaJS(Self.resumeAudioContextJS, for: channelID)
-        }
-    }
-
-    public func setChannelMuted(_ muted: Bool, for channelID: String) {
-        let cmds = dispatchAudioSessionTransition(.userMuteToggled(channelId: channelID, muted: muted))
-        if cmds.isEmpty {
-            var next = mutedChannelIDs
-            if muted { next.insert(channelID) } else { next.remove(channelID) }
-            setPersistedMutedChannelIDs(next)
-            executeAudioSessionCommands([.enforceMute(channelId: channelID, muted: muted)])
-        } else {
-            executeAudioSessionCommands(cmds)
-        }
-        recomputeAudiblePlayingChannels()
-    }
-
-    public func toggleChannelMute(for channelID: String) {
-        setChannelMuted(!isChannelMuted(channelID), for: channelID)
-    }
-
-    public func requestClearSession(for channelID: String) {
-        pendingClearSessionChannelID = channelID
     }
 
 }

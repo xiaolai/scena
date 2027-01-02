@@ -938,11 +938,12 @@ extension WebChannelSessionPool {
             if !isApplyingAudioSessionCommands {
                 let descriptor = sessionsByID[channelID]?.descriptor ?? descriptorsByID[channelID]
                 let isAudio = Self.isAudioPlaybackChannel(channelID: channelID, descriptor: descriptor)
-                let cmds = dispatchAudioSessionTransition(
+                if let cmds = dispatchAudioSessionTransition(
                     .sourceStartedPlaying(source: "webChannel:\(channelID)", isAudioChannel: isAudio, isAudible: true),
                     overrideAutoPauseAudioFocus: allowExclusivePause ? nil : false
-                )
-                executeAudioSessionCommands(cmds)
+                ) {
+                    executeAudioSessionCommands(cmds)
+                }
             }
             onChannelStartedPlaying?(channelID)
         }

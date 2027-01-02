@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "20270102T020722Z-8S4FTEAV3KK28EWC",
+  "idempotency_key": "sha256:1b913146a445db7c01c5881be53c1c0a4bd59b24859b8214152bca10a1326e0d",
+  "kind": "platform_closure",
+  "created_at": "2027-01-02T02:07:22.478Z",
+  "origin_tree_sha": "2785f8e1977ea537d0d08c5f38e19d835bafa52f",
+  "origin_platforms": [
+    "macos"
+  ],
+  "capability_ids": [
+    "DESIGN_SYSTEM"
+  ],
+  "summary": "Closed DESIGN_SYSTEM Cinema Sapphire (#0B4F94) icons across macOS/Windows/Linux and macOS-only WebChannel watch-route isEdgeToEdge invariant (Windows/Linux WebChannel views do not toggle safe-area inset on isPlaying)",
+  "closes_events": [
+    "20270102T020711Z-E7N5ZRBNRX6YP1KN"
+  ],
+  "view_blobs": {
+    "apps/apple/Sources/ScenaDesignSystem/TheaterChromePolicy.swift": "63e0e7881597602287cb9d860eb8369f8a01d9664d3524404b458b67cb8b3fbe"
+  },
+  "evidence_refs": {}
+}

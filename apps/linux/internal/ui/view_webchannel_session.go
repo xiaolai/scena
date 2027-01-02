@@ -356,7 +356,7 @@ func (v *WebChannelView) drainPendingOnUI() {
 			}
 		case "channel_evicted", "channel_closed":
 			if ev.ChannelID != "" {
-				v.removePoolSession(ev.ChannelID)
+				v.handlePoolChannelRemoved(ev.ChannelID)
 			}
 		case "popup_open":
 			v.popupCloseBtn.SetVisible(true)
@@ -500,19 +500,21 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 		}
 		ch = found
 	}
-	if ch == nil || ev.URL == "" {
+	if ch == nil {
+		return
+	}
+	// Decouple audio-session/MPRIS playback tracking from watch-history URL recognition
+	// so home/SPA pages (e.g. https://open.spotify.com/) always register and clear playback state.
+	if ev.Playing != nil {
+		defer v.applyMediaPlaybackState(ch, *ev.Playing)
+	}
+	if ev.URL == "" {
 		return
 	}
 	if v.app != nil && v.app.IsChannelSecret(ch.PluginID()) {
-		if ev.Playing != nil {
-			v.applyMediaPlaybackState(ch, *ev.Playing)
-		}
 		return
 	}
 	if v.app == nil || v.app.Kernel == nil {
-		if ev.Playing != nil {
-			v.applyMediaPlaybackState(ch, *ev.Playing)
-		}
 		return
 	}
 	item, err := v.app.Kernel.ParseWatchURL(ev.URL, ev.Title, ev.OGImageURL, ch.Descriptor, ev.Subtitle, ev.ArtworkStrat)
@@ -520,7 +522,10 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 		return
 	}
 	artURL := item.ArtworkURL
-	selRegion := v.app.Prefs.GetSelectedRegion(ch.PluginID(), ch.Descriptor.DefaultRegionID)
+	selRegion := ch.Descriptor.DefaultRegionID
+	if v.app.Prefs != nil {
+		selRegion = v.app.Prefs.GetSelectedRegion(ch.PluginID(), ch.Descriptor.DefaultRegionID)
+	}
 	policy := "none"
 	if ch.Descriptor.RecentlyEnjoyed != nil && ch.Descriptor.RecentlyEnjoyed.RefererPolicy != "" {
 		policy = ch.Descriptor.RecentlyEnjoyed.RefererPolicy
@@ -533,7 +538,6 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 			v.mw.RecentlyEnjoyed.covers.resolveLocalWithReferer(*artURL, *cov.RefererURL, nil)
 		}
 	}
-	entryID := v.app.History.CanonicalID("channel", "", "", item.PluginID, item.ContentID)
 	sub := ch.Name()
 	if item.Subtitle != nil && *item.Subtitle != "" {
 		sub = *item.Subtitle
@@ -546,17 +550,20 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 		as := ch.CoverAspect
 		aspPtr = &as
 	}
-	_ = v.app.History.Record(coreabi.WatchHistoryEntry{
-		ID:               entryID,
-		SourcePluginID:   item.PluginID,
-		SourceKind:       "webChannel",
-		Title:            item.Title,
-		Subtitle:         &sub,
-		ResumeTarget:     item.CanonicalURL,
-		ArtworkPathOrURL: artURL,
-		CoverAspect:      aspPtr,
-		CoverProvenance:  item.ArtworkStrategy,
-	})
+	if v.app.History != nil {
+		entryID := v.app.History.CanonicalID("channel", "", "", item.PluginID, item.ContentID)
+		_ = v.app.History.Record(coreabi.WatchHistoryEntry{
+			ID:               entryID,
+			SourcePluginID:   item.PluginID,
+			SourceKind:       "webChannel",
+			Title:            item.Title,
+			Subtitle:         &sub,
+			ResumeTarget:     item.CanonicalURL,
+			ArtworkPathOrURL: artURL,
+			CoverAspect:      aspPtr,
+			CoverProvenance:  item.ArtworkStrategy,
+		})
+	}
 	art := ""
 	if artURL != nil {
 		art = *artURL
@@ -565,9 +572,6 @@ func (v *WebChannelView) recordMediaEvent(ev cefclient.Event) {
 		v.lastWebMeta = map[string]webMediaMeta{}
 	}
 	v.lastWebMeta[ch.PluginID()] = webMediaMeta{title: item.Title, subtitle: sub, artURL: art}
-	if ev.Playing != nil {
-		v.applyMediaPlaybackState(ch, *ev.Playing)
-	}
 }
 
 func (v *WebChannelView) applyMediaPlaybackState(ch *models.ChannelInfo, playing bool) {

@@ -445,40 +445,6 @@ func (mw *MainWindow) applyAudioExclusionForChannel(destKind, pluginID string) {
 	mw.syncMPRIS()
 }
 
-// ActiveStagePlayPause routes MPRIS2 / SNI tray PlayPause to whichever stage is active (P1-13).
-func (mw *MainWindow) ActiveStagePlayPause() {
-	switch mw.activeMediaStage {
-	case "videowall":
-		mw.VideoWall.TogglePlayPause()
-	case "webchannel":
-		mw.WebChannel.ToggleMediaPlayPause()
-	default:
-		mw.Cinema.TogglePlayPause()
-	}
-}
-
-func (mw *MainWindow) ActiveStageSetPaused(paused bool) {
-	switch mw.activeMediaStage {
-	case "videowall":
-		mw.VideoWall.SetPaused(paused)
-	case "webchannel":
-		mw.WebChannel.SetBackgroundPaused(paused, paused)
-	default:
-		mw.Cinema.SetPaused(paused)
-	}
-}
-
-func (mw *MainWindow) ActiveStageStop() {
-	switch mw.activeMediaStage {
-	case "videowall":
-		mw.VideoWall.Stop()
-	case "webchannel":
-		mw.WebChannel.SetBackgroundPaused(true, true)
-	default:
-		mw.Cinema.Stop()
-	}
-}
-
 func (mw *MainWindow) handleWebChannelFullscreenEvent(entering bool, evChannelID, activeChannelID string) {
 	if mw == nil || mw.Win == nil {
 		return
@@ -887,6 +853,9 @@ func (mw *MainWindow) computeSidebarOptions() (channels []models.ChannelInfo, op
 
 // UpdateSidebarStatus updates sidebar badges and Now Playing state in place when structure is unchanged.
 func (mw *MainWindow) UpdateSidebarStatus() {
+	if mw == nil || mw.Sidebar == nil || mw.App == nil || mw.App.Prefs == nil {
+		return
+	}
 	channels, opts := mw.computeSidebarOptions()
 	if !mw.Sidebar.UpdateBadgesAndNowPlaying(opts) {
 		mw.Sidebar.RebuildWithOptions(channels, opts)

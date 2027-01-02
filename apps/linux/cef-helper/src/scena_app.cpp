@@ -69,14 +69,27 @@ bool has_userns_sandbox() {
     return WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
-ScenaV8Handler::ScenaV8Handler(CefRefPtr<CefBrowser> browser)
-    : browser_(std::move(browser)) {}
+ScenaV8Handler::ScenaV8Handler(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame)
+    : browser_(std::move(browser)),
+      frame_(std::move(frame)) {}
 
 bool ScenaV8Handler::Execute(const CefString& name,
                              CefRefPtr<CefV8Value> /*object*/,
                              const CefV8ValueList& arguments,
                              CefRefPtr<CefV8Value>& retval,
                              CefString& /*exception*/) {
+    if (name == "scenaSubframeMediaReport" && !arguments.empty() && arguments[0]->IsString() && frame_ && frame_->IsValid()) {
+        std::string payload = arguments[0]->GetStringValue().ToString();
+        if (payload.size() > scena::policy::kMaxMediaPayloadBytes) {
+            retval = CefV8Value::CreateBool(false);
+            return true;
+        }
+        auto msg = CefProcessMessage::Create("scenaSubframeMediaReport");
+        msg->GetArgumentList()->SetString(0, payload);
+        frame_->SendProcessMessage(PID_BROWSER, msg);
+        retval = CefV8Value::CreateBool(true);
+        return true;
+    }
     if (name == "scenaMediaReport" && !arguments.empty() && arguments[0]->IsString() && browser_) {
         std::string payload = arguments[0]->GetStringValue().ToString();
         if (payload.size() > scena::policy::kMaxMediaPayloadBytes) {
@@ -159,9 +172,13 @@ void ScenaApp::OnContextCreated(CefRefPtr<CefBrowser> browser,
         CefRefPtr<CefV8Exception> exc;
         (void)context->Eval(scena::policy::audio_context_tracker_js(), CefString(), 0, rv, exc);
     }
-    if (!frame->IsMain()) return;
     CefRefPtr<CefV8Value> global = context->GetGlobal();
-    CefRefPtr<CefV8Handler> handler = new ScenaV8Handler(browser);
+    CefRefPtr<CefV8Handler> handler = new ScenaV8Handler(browser, frame);
+    if (!frame->IsMain()) {
+        CefRefPtr<CefV8Value> subFn = CefV8Value::CreateFunction("scenaSubframeMediaReport", handler);
+        global->SetValue("scenaSubframeMediaReport", subFn, V8_PROPERTY_ATTRIBUTE_READONLY);
+        return;
+    }
     CefRefPtr<CefV8Value> fn = CefV8Value::CreateFunction("scenaMediaReport", handler);
     global->SetValue("scenaMediaReport", fn, V8_PROPERTY_ATTRIBUTE_READONLY);
     CefRefPtr<CefV8Value> idFn = CefV8Value::CreateFunction("scenaMediaIdentity", handler);

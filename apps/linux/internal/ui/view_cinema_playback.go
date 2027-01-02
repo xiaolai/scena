@@ -158,7 +158,7 @@ func (v *CinemaView) OpenMediaWithMeta(uriOrPath, title, subtitle, subtitlePath,
 	v.recordInitialHistory(seekSec)
 	v.renderOnce(true)
 	if v.mw != nil {
-		v.mw.TransitionAudioSession(sourceStartedPlayingEvent("cinema", true))
+		v.mw.TransitionAudioSession(sourceStartedPlayingEvent("cinema", !v.IsMuted()))
 	}
 	v.publishMPRIS("Playing", seekSec, 0)
 	v.app.SNI.SetStatusText(state.Tr("status.playing", "Playing") + " · " + title)
@@ -196,7 +196,13 @@ func (v *CinemaView) emitCinemaMPRISWithPos(status string, posSec, durSec float6
 	if artist == "" {
 		artist = "Scena Cinema"
 	}
-	v.app.MPRIS.UpdateStateWithArt(status, v.activeTitle, artist, artURL, posSec, durSec, v.volScale.GetValue()/100.0)
+	vol := 1.0
+	if v.volScale != nil {
+		vol = v.volScale.GetValue() / 100.0
+	}
+	v.app.MPRIS.UpdateStateWithArt(status, v.activeTitle, artist, artURL, posSec, durSec, vol)
+	canNext, canPrev := v.queueCapabilities()
+	v.app.MPRIS.SetQueueCapabilities(canNext, canPrev)
 }
 
 func (v *CinemaView) publishMPRIS(status string, posSec, durSec float64) {
@@ -377,7 +383,7 @@ func (v *CinemaView) refreshTracksIfChanged() {
 }
 
 func (v *CinemaView) TogglePlayPause() {
-	if v.player == nil {
+	if v.player == nil || strings.TrimSpace(v.activeURI) == "" {
 		return
 	}
 	paused := v.player.TogglePause()
@@ -386,6 +392,9 @@ func (v *CinemaView) TogglePlayPause() {
 
 func (v *CinemaView) SetPaused(paused bool) {
 	if v.player == nil {
+		return
+	}
+	if !paused && strings.TrimSpace(v.activeURI) == "" {
 		return
 	}
 	v.player.SetPaused(paused)
@@ -409,7 +418,7 @@ func (v *CinemaView) SetPaused(paused bool) {
 			v.audioStage.SetPlaying(true)
 		}
 		if v.mw != nil {
-			v.mw.TransitionAudioSession(sourceStartedPlayingEvent("cinema", true))
+			v.mw.TransitionAudioSession(sourceStartedPlayingEvent("cinema", !v.IsMuted()))
 		}
 		v.publishMPRIS("Playing", snap.Position, snap.Duration)
 		v.app.SNI.SetStatusText(state.Tr("status.playing", "Playing") + " · " + v.activeTitle)
@@ -608,6 +617,10 @@ func (v *CinemaView) tick() {
 		return
 	}
 	ev := v.player.PollEvents()
+	if ev.RouteChange == nil && ev.AudioDeviceLost == "" && v.activeURI == "" {
+		webPlaying := v.mw != nil && v.mw.WebChannel != nil && v.mw.WebChannel.hasAudiblePlayingChannel()
+		ev = v.player.PollAudioRouteChange(webPlaying)
+	}
 	if ev.RouteChange != nil || ev.AudioDeviceLost != "" {
 		if v.mw != nil {
 			v.mw.HandleAudioRouteChange(ev, v.player)

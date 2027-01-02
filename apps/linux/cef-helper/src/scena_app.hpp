@@ -12,7 +12,7 @@ bool has_userns_sandbox();
 
 class ScenaV8Handler : public CefV8Handler {
 public:
-    explicit ScenaV8Handler(CefRefPtr<CefBrowser> browser);
+    ScenaV8Handler(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame);
 
     bool Execute(const CefString& name,
                  CefRefPtr<CefV8Value> object,
@@ -22,6 +22,7 @@ public:
 
 private:
     CefRefPtr<CefBrowser> browser_;
+    CefRefPtr<CefFrame> frame_;
     IMPLEMENT_REFCOUNTING(ScenaV8Handler);
 };
 

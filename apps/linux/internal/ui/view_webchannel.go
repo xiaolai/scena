@@ -797,6 +797,9 @@ func (v *WebChannelView) ResyncWebAudio() {
 	}
 	for _, id := range v.knownPoolChannelIDs() {
 		muted := v.isChannelMuted(id)
+		if v.activeChannelID == id && v.mw != nil && v.mw.hiddenMutedWeb {
+			muted = true
+		}
 		if v.activeChannelID == id {
 			v.backgroundMuted = muted
 		}

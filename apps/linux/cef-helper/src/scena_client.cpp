@@ -467,7 +467,7 @@ std::string ScenaClient::BuildBridgeJS(const ChannelPolicy& pol) const {
        << "function firstText(l){for(const s of l){try{const e=document.querySelector(s);if(e&&e.textContent&&e.textContent.trim())return e.textContent.trim();}catch(_){}}return '';}"
        << "function firstImg(l){for(const s of l){try{const e=document.querySelector(s);if(e&&e.src&&e.src.startsWith('https://'))return e.src;}catch(_){}}return '';}"
        << "function jsonLd(){for(const sc of document.querySelectorAll('script[type=\"application/ld+json\"]')){try{const d=JSON.parse(sc.textContent||'{}');const i=d.image||(d['@graph']&&d['@graph'][0]&&d['@graph'][0].image);if(typeof i==='string'&&i.startsWith('https://'))return i;if(i&&typeof i.url==='string'&&i.url.startsWith('https://'))return i.url;}catch(_){}}return '';}"
-       << "function anyPlaying(){try{const seen=new Set();const scan=root=>{if(!root||seen.has(root))return false;seen.add(root);if(root.querySelectorAll){for(const el of root.querySelectorAll('video,audio')){if(!el.paused&&!el.ended)return true;}for(const el of root.querySelectorAll('*')){if(el.shadowRoot&&scan(el.shadowRoot))return true;}}return false;};return scan(document);}catch(_){return false;}}"
+       << scena::policy::media_playing_probe_js()
        << "window.__scenaMedia = { report() { try {"
        << "const ms = navigator.mediaSession && navigator.mediaSession.metadata;"
        << "const msArt = ms && ms.artwork && ms.artwork.length ? ms.artwork[ms.artwork.length-1].src : '';"
@@ -486,6 +486,7 @@ std::string ScenaClient::BuildBridgeJS(const ChannelPolicy& pol) const {
        << "document.addEventListener('play', ()=>setTimeout(()=>window.__scenaMedia.report(), 100), true);"
        << "document.addEventListener('pause', ()=>setTimeout(()=>window.__scenaMedia.report(), 100), true);"
        << "document.addEventListener('ended', ()=>setTimeout(()=>window.__scenaMedia.report(), 100), true);"
+       << "document.addEventListener('volumechange', ()=>setTimeout(()=>window.__scenaMedia.report(), 100), true);"
        << "window.__scenaMedia.report(); })();";
     return js.str();
 }
@@ -658,23 +659,60 @@ void ScenaClient::EmitNavState(CefRefPtr<CefBrowser> browser) {
 void ScenaClient::OnLoadEnd(CefRefPtr<CefBrowser> browser,
                             CefRefPtr<CefFrame> frame,
                             int /*httpStatusCode*/) {
-    if (!frame || !browser || !frame->IsMain()) return;
+    if (!frame || !browser) return;
+    std::vector<CefString> frame_ids;
+    browser->GetFrameIdentifiers(frame_ids);
+    std::vector<std::string> live_ids;
+    live_ids.reserve(frame_ids.size());
+    for (const auto& id : frame_ids) {
+        live_ids.push_back(id.ToString());
+    }
+    const std::string frame_id = frame->GetIdentifier().ToString();
     std::string js;
     bool dark = true;
     bool is_active_browser = false;
     bool is_pooled = false;
+    bool aggregate_changed = false;
+    bool aggregate_playing = false;
+    std::string ch_id;
     ChannelPolicy slot_policy;
     {
         std::lock_guard<std::mutex> lock(mu_);
         dark = dark_mode_;
         is_active_browser = browser_ && browser->IsSame(browser_);
-        std::string ch_id = LookupChannelForBrowserLocked(browser);
+        ch_id = LookupChannelForBrowserLocked(browser);
         if (!ch_id.empty()) {
             is_pooled = true;
             auto it = slots_.find(ch_id);
-            slot_policy = (it != slots_.end()) ? it->second.policy : policy_;
-            js = BuildBridgeJS(slot_policy);
+            if (it != slots_.end()) {
+                slot_policy = it->second.policy;
+                bool before = it->second.playback_tracker.any_playing();
+                (void)it->second.playback_tracker.prune_dead_frames(live_ids);
+                (void)it->second.playback_tracker.set_frame_playing(frame_id, false);
+                aggregate_playing = it->second.playback_tracker.any_playing();
+                aggregate_changed = (before != aggregate_playing);
+            } else {
+                slot_policy = policy_;
+            }
+            js = frame->IsMain() ? BuildBridgeJS(slot_policy) : scena::policy::subframe_media_bridge_js();
         }
+    }
+    if (aggregate_changed && emit_) {
+        std::string main_url = browser->GetMainFrame() ? browser->GetMainFrame()->GetURL().ToString() : "";
+        if (!main_url.empty()) {
+            std::ostringstream oss;
+            oss << "{\"type\":\"media\""
+                << ",\"channelID\":\"" << scena::ipc::json_escape(ch_id) << "\""
+                << ",\"url\":\"" << scena::ipc::json_escape(main_url) << "\""
+                << ",\"playing\":" << (aggregate_playing ? "true" : "false") << "}";
+            emit_(oss.str());
+        }
+    }
+    if (!frame->IsMain()) {
+        if (is_pooled) {
+            frame->ExecuteJavaScript(js, frame->GetURL(), 0);
+        }
+        return;
     }
     ApplyColorScheme(browser, dark);
     if (is_pooled) {
@@ -711,7 +749,7 @@ void ScenaClient::OnLoadError(CefRefPtr<CefBrowser> browser,
 }
 
 bool ScenaClient::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
-                                           CefRefPtr<CefFrame> /*frame*/,
+                                           CefRefPtr<CefFrame> frame,
                                            CefProcessId /*source_process*/,
                                            CefRefPtr<CefProcessMessage> message) {
     std::string ch_id;
@@ -720,6 +758,47 @@ bool ScenaClient::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
         ch_id = LookupChannelForBrowserLocked(browser);
     }
     if (ch_id.empty()) return false;
+    if (message->GetName() == "scenaSubframeMediaReport" && message->GetArgumentList()->GetSize() > 0 && emit_) {
+        if (!frame || frame->IsMain()) return true;
+        std::string raw = message->GetArgumentList()->GetString(0).ToString();
+        if (raw.size() > scena::policy::kMaxMediaPayloadBytes) {
+            return true;
+        }
+        bool sub_playing = false;
+        if (!scena::ipc::has_json_bool(raw, "playing", sub_playing)) {
+            return true;
+        }
+        std::vector<CefString> frame_ids;
+        browser->GetFrameIdentifiers(frame_ids);
+        std::vector<std::string> live_ids;
+        live_ids.reserve(frame_ids.size());
+        for (const auto& id : frame_ids) live_ids.push_back(id.ToString());
+        const std::string frame_id = frame->GetIdentifier().ToString();
+        bool changed = false;
+        bool aggregate_playing = false;
+        {
+            std::lock_guard<std::mutex> lock(mu_);
+            if (auto it = slots_.find(ch_id); it != slots_.end()) {
+                bool before = it->second.playback_tracker.any_playing();
+                (void)it->second.playback_tracker.prune_dead_frames(live_ids);
+                (void)it->second.playback_tracker.set_frame_playing(frame_id, sub_playing);
+                aggregate_playing = it->second.playback_tracker.any_playing();
+                changed = (before != aggregate_playing);
+            }
+        }
+        if (changed) {
+            std::string main_url = browser->GetMainFrame() ? browser->GetMainFrame()->GetURL().ToString() : "";
+            if (!main_url.empty()) {
+                std::ostringstream oss;
+                oss << "{\"type\":\"media\""
+                    << ",\"channelID\":\"" << scena::ipc::json_escape(ch_id) << "\""
+                    << ",\"url\":\"" << scena::ipc::json_escape(main_url) << "\""
+                    << ",\"playing\":" << (aggregate_playing ? "true" : "false") << "}";
+                emit_(oss.str());
+            }
+        }
+        return true;
+    }
     if (message->GetName() == "scenaMediaIdentity" && message->GetArgumentList()->GetSize() > 0 && emit_) {
         std::string raw = message->GetArgumentList()->GetString(0).ToString();
         if (raw.size() > scena::policy::kMaxMediaPayloadBytes) {
@@ -735,12 +814,27 @@ bool ScenaClient::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
         return true;
     }
     if (message->GetName() == "scenaMediaReport" && message->GetArgumentList()->GetSize() > 0 && emit_) {
+        if (frame && !frame->IsMain()) return true;
         std::string raw = message->GetArgumentList()->GetString(0).ToString();
         if (raw.size() > scena::policy::kMaxMediaPayloadBytes) {
             return true;
         }
         bool playing = false;
         bool has_playing = scena::ipc::has_json_bool(raw, "playing", playing);
+        if (has_playing && frame) {
+            std::vector<CefString> frame_ids;
+            browser->GetFrameIdentifiers(frame_ids);
+            std::vector<std::string> live_ids;
+            live_ids.reserve(frame_ids.size());
+            for (const auto& id : frame_ids) live_ids.push_back(id.ToString());
+            const std::string frame_id = frame->GetIdentifier().ToString();
+            std::lock_guard<std::mutex> lock(mu_);
+            if (auto it = slots_.find(ch_id); it != slots_.end()) {
+                (void)it->second.playback_tracker.prune_dead_frames(live_ids);
+                (void)it->second.playback_tracker.set_frame_playing(frame_id, playing);
+                playing = it->second.playback_tracker.any_playing();
+            }
+        }
         std::ostringstream oss;
         oss << "{\"type\":\"media\""
             << ",\"channelID\":\"" << scena::ipc::json_escape(ch_id) << "\""

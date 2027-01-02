@@ -3,8 +3,12 @@
 #include "ipc_protocol.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
+#include <iomanip>
+#include <sstream>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace scena::policy {
@@ -576,11 +580,151 @@ inline std::string pause_media_js() {
           }
         } catch (_) {}
       }
-      window.__scenaAudioContexts = keep;
+      list.length = 0;
+      for (const entry of keep) list.push(entry);
     }
   } catch (_) {}
 })();)JS";
 }
+
+// Resumes only Scena-suspended AudioContexts without forcing media elements to play.
+inline std::string resume_audio_context_js() {
+    return R"JS((() => {
+  try {
+    const list = window.__scenaAudioContexts;
+    if (Array.isArray(list)) {
+      for (const entry of list) {
+        const ctx = entry && typeof entry.deref === 'function' ? entry.deref() : entry;
+        if (!ctx || !ctx.__scenaSuspended) continue;
+        delete ctx.__scenaSuspended;
+        try {
+          if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+            Promise.resolve(ctx.resume()).catch(() => {});
+          }
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+})();)JS";
+}
+
+// Restores media element volume to fallback_volume (clamped to [0.05, 1.0]) when stuck at 0 and clears element mute.
+inline std::string ensure_nonzero_volume_js(double fallback_volume) {
+    double clamped = (std::isfinite(fallback_volume) && fallback_volume > 0.0)
+                         ? std::clamp(fallback_volume, 0.05, 1.0)
+                         : 1.0;
+    std::ostringstream oss;
+    oss << std::fixed << std::setprecision(3) << clamped;
+    return "(() => { try { const fallback = " + oss.str() + R"JS(;
+  const seen = new Set();
+  const walk = root => {
+    if (!root || seen.has(root)) return;
+    seen.add(root);
+    if (root.querySelectorAll) {
+      root.querySelectorAll('video,audio').forEach(el => {
+        try {
+          if (typeof el.volume !== 'number' || !Number.isFinite(el.volume) || el.volume <= 0) {
+            el.volume = fallback;
+          }
+          el.muted = false;
+        } catch (_) {}
+      });
+      root.querySelectorAll('*').forEach(el => {
+        if (el.shadowRoot) walk(el.shadowRoot);
+      });
+    }
+  };
+  walk(document);
+} catch (_) {} })();)JS";
+}
+
+// Re-assigns active media element volume so Chromium/PipeWire re-syncs output gain after unmute or focus recovery.
+inline std::string resync_volume_js() {
+    return R"JS((() => {
+  try {
+    const seen = new Set();
+    const walk = root => {
+      if (!root || seen.has(root)) return;
+      seen.add(root);
+      if (root.querySelectorAll) {
+        root.querySelectorAll('video,audio').forEach(el => {
+          try {
+            if (!el.paused && !el.ended && typeof el.volume === 'number' && el.volume > 0) {
+              const v = el.volume;
+              el.volume = v;
+            }
+          } catch (_) {}
+        });
+        root.querySelectorAll('*').forEach(el => {
+          if (el.shadowRoot) walk(el.shadowRoot);
+        });
+      }
+    };
+    walk(document);
+  } catch (_) {}
+})();)JS";
+}
+
+// Returns a JS function definition checking whether any non-muted, non-zero-volume media is actively playing.
+inline std::string media_playing_probe_js() {
+    return "function anyPlaying(){try{const seen=new Set();const scan=root=>{if(!root||seen.has(root))return false;seen.add(root);if(root.querySelectorAll){for(const el of root.querySelectorAll('video,audio')){if(!el.paused&&!el.ended&&!el.muted&&(typeof el.volume!=='number'||el.volume>0))return true;}for(const el of root.querySelectorAll('*')){if(el.shadowRoot&&scan(el.shadowRoot))return true;}}return false;};return scan(document);}catch(_){return false;}}";
+}
+
+// Subframe-only playback monitor: reports audible play/pause/volumechange/pagehide transitions without page metadata.
+inline std::string subframe_media_bridge_js() {
+    return "(() => { if (window.__scenaSubframeMedia) return; " + media_playing_probe_js() +
+           " let lastPlaying = false;"
+           " const report = (forceFalse) => { try {"
+           " const playing = forceFalse ? false : anyPlaying();"
+           " if (playing === lastPlaying) return;"
+           " lastPlaying = playing;"
+           " if (window.scenaSubframeMediaReport) window.scenaSubframeMediaReport(JSON.stringify({playing}));"
+           " } catch (_) {} };"
+           " window.__scenaSubframeMedia = { report };"
+           " document.addEventListener('play', () => setTimeout(() => report(false), 100), true);"
+           " document.addEventListener('pause', () => setTimeout(() => report(false), 100), true);"
+           " document.addEventListener('ended', () => setTimeout(() => report(false), 100), true);"
+           " document.addEventListener('volumechange', () => setTimeout(() => report(false), 100), true);"
+           " window.addEventListener('pagehide', () => report(true));"
+           " report(false); })();";
+}
+
+// Aggregates audible playback across main frame and nested iframes so iframe-only playback is visible to MPRIS.
+class FramePlaybackTracker {
+public:
+    // Updates playing state for frame_id and returns true iff the aggregate any_playing() result changed.
+    bool set_frame_playing(const std::string& frame_id, bool playing) {
+        if (frame_id.empty()) return false;
+        const bool before = !playing_frames_.empty();
+        if (playing) {
+            playing_frames_.insert(frame_id);
+        } else {
+            playing_frames_.erase(frame_id);
+        }
+        return before != !playing_frames_.empty();
+    }
+
+    // Removes tracked frames no longer present in live_ids; returns true iff aggregate changed.
+    bool prune_dead_frames(const std::vector<std::string>& live_ids) {
+        const bool before = !playing_frames_.empty();
+        std::unordered_set<std::string> live(live_ids.begin(), live_ids.end());
+        for (auto it = playing_frames_.begin(); it != playing_frames_.end();) {
+            if (live.find(*it) == live.end()) {
+                it = playing_frames_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        return before != !playing_frames_.empty();
+    }
+
+    bool any_playing() const { return !playing_frames_.empty(); }
+
+    void reset() { playing_frames_.clear(); }
+
+private:
+    std::unordered_set<std::string> playing_frames_;
+};
 
 // Traverses document + open Shadow DOM roots to resume only Scena-paused media and suspended AudioContexts.
 inline std::string resume_media_js() {

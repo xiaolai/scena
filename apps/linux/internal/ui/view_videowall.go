@@ -595,7 +595,10 @@ func (v *VideoWallView) SetStageActive(active bool) {
 	v.stageActive = active
 	for i := 0; i < maxWallSlots; i++ {
 		p := v.slots[i].player
-		if p == nil {
+		if p == nil || v.slots[i].hasError {
+			if i < len(v.pageTiles) {
+				v.pageTiles[i].IsAudioOn = false
+			}
 			continue
 		}
 		if !active || v.wallPaused {
@@ -624,7 +627,10 @@ func (v *VideoWallView) SetPaused(paused bool) {
 	activeTitle := ""
 	for i := 0; i < maxWallSlots; i++ {
 		p := v.slots[i].player
-		if p == nil {
+		if p == nil || v.slots[i].hasError {
+			if i < len(v.pageTiles) {
+				v.pageTiles[i].IsAudioOn = false
+			}
 			continue
 		}
 		p.SetPaused(paused || !v.stageActive)
@@ -705,6 +711,7 @@ func (v *VideoWallView) AddTile(source, title string) {
 		v.mw.ShowToast(state.Tr("wall.saveTileFailedPrefix", "Failed to save Wall tile: ") + err.Error())
 		return
 	}
+	wasAudible := v.hasAudibleActiveTile()
 	v.tiles = next
 	if v.activeTileID == "" {
 		v.activeTileID = tile.ID
@@ -713,6 +720,20 @@ func (v *VideoWallView) AddTile(source, title string) {
 	v.currentPage = (len(next) - 1) / maxWallSlots
 	v.closeAllSlotPlayers()
 	v.Refresh()
+	v.syncAddTileAudioSession(wasAudible)
+}
+
+func (v *VideoWallView) syncAddTileAudioSession(wasAudible bool) {
+	if v == nil || v.mw == nil {
+		return
+	}
+	if v.hasAudibleActiveTile() {
+		v.mw.TransitionAudioSession(sourceStartedPlayingEvent("wall", true))
+	} else if wasAudible {
+		v.mw.TransitionAudioSession(sourceStoppedEvent("wall"))
+	}
+	v.mw.syncMPRIS()
+	v.mw.UpdateSidebarStatus()
 }
 
 func (v *VideoWallView) MuteAll() {
@@ -772,17 +793,31 @@ func (v *VideoWallView) SelectAudioTile(id string) {
 			break
 		}
 	}
+	jumpedPage := false
 	if globalIdx >= 0 {
 		targetPage := globalIdx / maxWallSlots
 		if targetPage != v.currentPage {
+			jumpedPage = true
 			v.closeAllSlotPlayers()
 			v.currentPage = targetPage
-			v.activeTileID = id
 			v.Refresh()
 		}
 	}
-	prevIdx := v.pageSlotIndexForTileID(v.activeTileID)
 	nextIdx := v.pageSlotIndexForTileID(id)
+	if nextIdx < 0 || nextIdx >= maxWallSlots || v.slots[nextIdx] == nil || v.slots[nextIdx].player == nil || v.slots[nextIdx].hasError {
+		if v.mw != nil {
+			if jumpedPage || v.activeTileID == id {
+				v.mw.TransitionAudioSession(sourceStoppedEvent("wall"))
+				v.mw.syncMPRIS()
+				v.mw.UpdateSidebarStatus()
+			}
+			if v.mw.ToastOverlay != nil {
+				v.mw.ShowToast(state.Tr("wall.tileUnavailable", "Tile unavailable"))
+			}
+		}
+		return
+	}
+	prevIdx := v.pageSlotIndexForTileID(v.activeTileID)
 	// Mute & reset any unfinished prior fade participants (e.g. A->B->C within 400ms).
 	v.abortAbandonedFade(prevIdx, nextIdx)
 	if v.mw != nil {
@@ -878,11 +913,13 @@ func (v *VideoWallView) Refresh() {
 							s.surface.SetPlayer(nil)
 							p.Close()
 							s.player = nil
+							s.hasError = true
 							continue
 						}
 					} else if loadErr := p.Load(t.Source); loadErr != nil {
 						p.Close()
 						s.player = nil
+						s.hasError = true
 						continue
 					}
 					v.loadHeatCurveAsync(i, t.Source)

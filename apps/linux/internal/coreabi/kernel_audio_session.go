@@ -114,6 +114,7 @@ const (
 	AudioTransportBluetooth AudioTransport = "bluetooth"
 	AudioTransportUSB       AudioTransport = "usb"
 	AudioTransportDisplay   AudioTransport = "display"
+	AudioTransportAirPlay   AudioTransport = "airPlay"
 	AudioTransportBuiltIn   AudioTransport = "builtIn"
 	AudioTransportVirtual   AudioTransport = "virtual"
 	AudioTransportUnknown   AudioTransport = "unknown"
@@ -151,8 +152,9 @@ type AudioRouteChangeRequest struct {
 	PrevTransport           AudioTransport      `json:"prevTransport,omitempty"`
 	NewDeviceUID            *string             `json:"newDeviceUid,omitempty"`
 	NewTransport            AudioTransport      `json:"newTransport,omitempty"`
-	SelectedDeviceUID       *string             `json:"selectedDeviceUid,omitempty"`
-	AffectedDeviceUID       *string             `json:"affectedDeviceUid,omitempty"`
+	SelectedDeviceUID          *string             `json:"selectedDeviceUid,omitempty"`
+	SelectedDeviceStillPresent *bool               `json:"selectedDeviceStillPresent,omitempty"`
+	AffectedDeviceUID          *string             `json:"affectedDeviceUid,omitempty"`
 	EventKind               AudioRouteEventKind `json:"eventKind"`
 	IsAnyMediaPlaying       bool                `json:"isAnyMediaPlaying"`
 	ActiveWebChannelPlaying bool                `json:"activeWebChannelPlaying"`

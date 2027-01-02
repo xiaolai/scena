@@ -277,7 +277,9 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
     }
 
     std::string target_ch = scena::ipc::extract_json_string(cmd, "channelID");
-    if (type == "pause_media" || type == "resume_media" || type == "exit_fullscreen") {
+    if (type == "pause_media" || type == "resume_media" || type == "toggle_play_pause" ||
+        type == "resume_audio_context" || type == "ensure_nonzero_volume" || type == "resync_volume" ||
+        type == "exit_fullscreen") {
         auto scoped = target_ch.empty() ? client->GetBrowser() : client->GetChannelBrowser(target_ch);
         if (!scoped) return;
         if (type == "pause_media") {
@@ -290,6 +292,28 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
             scena::policy::for_each_browser_frame<CefString>(scoped.get(), [&js](CefRefPtr<CefFrame> f) {
                 f->ExecuteJavaScript(js, f->GetURL(), 0);
             });
+        } else if (type == "resume_audio_context") {
+            const std::string js = scena::policy::resume_audio_context_js();
+            scena::policy::for_each_browser_frame<CefString>(scoped.get(), [&js](CefRefPtr<CefFrame> f) {
+                f->ExecuteJavaScript(js, f->GetURL(), 0);
+            });
+        } else if (type == "ensure_nonzero_volume") {
+            double fallback = scena::ipc::extract_json_double(cmd, "fallbackVolume", 1.0);
+            const std::string js = scena::policy::ensure_nonzero_volume_js(fallback);
+            scena::policy::for_each_browser_frame<CefString>(scoped.get(), [&js](CefRefPtr<CefFrame> f) {
+                f->ExecuteJavaScript(js, f->GetURL(), 0);
+            });
+        } else if (type == "resync_volume") {
+            const std::string js = scena::policy::resync_volume_js();
+            scena::policy::for_each_browser_frame<CefString>(scoped.get(), [&js](CefRefPtr<CefFrame> f) {
+                f->ExecuteJavaScript(js, f->GetURL(), 0);
+            });
+        } else if (type == "toggle_play_pause") {
+            if (auto f = scoped->GetMainFrame()) {
+                f->ExecuteJavaScript(
+                    "(() => { const el = document.querySelector('video,audio'); if (el) { if (el.paused) el.play().catch(()=>{}); else el.pause(); } })();",
+                    f->GetURL(), 0);
+            }
         } else {
             exit_fullscreen_on_main_frame(scoped);
         }
@@ -308,12 +332,6 @@ void handle_command_on_ui(CefRefPtr<scena::cef::ScenaClient> client, const std::
         }
     } else if (type == "reload") {
         browser->Reload();
-    } else if (type == "toggle_play_pause") {
-        if (auto f = browser->GetMainFrame()) {
-            f->ExecuteJavaScript(
-                "(() => { const el = document.querySelector('video,audio'); if (el) { if (el.paused) el.play().catch(()=>{}); else el.pause(); } })();",
-                f->GetURL(), 0);
-        }
     } else if (type == "back" && target->CanGoBack()) {
         target->GoBack();
     } else if (type == "forward" && target->CanGoForward()) {

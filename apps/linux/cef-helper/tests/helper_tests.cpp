@@ -435,12 +435,56 @@ int main() {
         CHECK(pause_js.find("__scenaAudioContexts") != std::string::npos);
         CHECK(pause_js.find(".suspend()") != std::string::npos);
         CHECK(pause_js.find(".muted") == std::string::npos);
+        // Finding #10: pause_media_js must mutate __scenaAudioContexts in place instead of reassigning array reference.
+        CHECK(pause_js.find("window.__scenaAudioContexts = keep") == std::string::npos);
+        CHECK(pause_js.find("list.length = 0") != std::string::npos);
 
         const std::string resume_js = scena::policy::resume_media_js();
         CHECK(resume_js.find("shadowRoot") != std::string::npos);
         CHECK(resume_js.find("scenaPaused") != std::string::npos);
         CHECK(resume_js.find("__scenaSuspended") != std::string::npos);
         CHECK(resume_js.find(".resume()") != std::string::npos);
+
+        // Findings #11/#16: AudioContext resume, non-zero volume restore, and volume resync scripts.
+        const std::string resume_ctx_js = scena::policy::resume_audio_context_js();
+        CHECK(resume_ctx_js.find("__scenaSuspended") != std::string::npos);
+        CHECK(resume_ctx_js.find(".resume()") != std::string::npos);
+        CHECK(resume_ctx_js.find(".play()") == std::string::npos);
+        const std::string nonzero_js = scena::policy::ensure_nonzero_volume_js(0.75);
+        CHECK(nonzero_js.find("0.750") != std::string::npos);
+        CHECK(nonzero_js.find("el.muted = false") != std::string::npos);
+        CHECK(scena::policy::ensure_nonzero_volume_js(0.0).find("1.000") != std::string::npos);
+        CHECK(scena::policy::ensure_nonzero_volume_js(0.01).find("0.050") != std::string::npos);
+        CHECK(scena::ipc::extract_json_double(R"({"type":"ensure_nonzero_volume","fallbackVolume":0.7})", "fallbackVolume", 1.0) == 0.7);
+        const std::string resync_js = scena::policy::resync_volume_js();
+        CHECK(resync_js.find("el.volume = v") != std::string::npos);
+
+        // Finding #12: muted and zero-volume media are excluded from audible playback probe.
+        const std::string probe_js = scena::policy::media_playing_probe_js();
+        CHECK(probe_js.find("!el.muted") != std::string::npos);
+        CHECK(probe_js.find("el.volume>0") != std::string::npos);
+
+        // Finding #13: subframe playback bridge + FramePlaybackTracker aggregation & stale-frame pruning.
+        const std::string sub_js = scena::policy::subframe_media_bridge_js();
+        CHECK(sub_js.find("scenaSubframeMediaReport") != std::string::npos);
+        CHECK(sub_js.find("volumechange") != std::string::npos);
+        CHECK(sub_js.find("pagehide") != std::string::npos);
+        CHECK(sub_js.find("!el.muted") != std::string::npos);
+        CHECK(sub_js.find("scenaMediaIdentity") == std::string::npos);
+
+        scena::policy::FramePlaybackTracker fpt;
+        CHECK(!fpt.any_playing());
+        CHECK(fpt.set_frame_playing("sub-1", true));
+        CHECK(fpt.any_playing());
+        CHECK(!fpt.set_frame_playing("sub-1", true));
+        CHECK(!fpt.set_frame_playing("main", true));
+        CHECK(!fpt.set_frame_playing("main", false));
+        CHECK(fpt.any_playing());
+        CHECK(fpt.prune_dead_frames({"main"}));
+        CHECK(!fpt.any_playing());
+        fpt.set_frame_playing("sub-2", true);
+        CHECK(fpt.set_frame_playing("sub-2", false));
+        CHECK(!fpt.any_playing());
 
         const std::string tracker_js = scena::policy::audio_context_tracker_js();
         CHECK(tracker_js.find("AudioContext") != std::string::npos);

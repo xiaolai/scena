@@ -15,17 +15,20 @@ public struct AudioOutputRouteSnapshot: Equatable, Sendable {
 
 public struct AudioRouteEvaluationContext: Equatable, Sendable {
     public var selectedDeviceUID: String?
+    public var selectedDeviceStillPresent: Bool?
     public var isAnyMediaPlaying: Bool
     public var activeWebChannelPlaying: Bool
     public var usingLibmpv: Bool
 
     public init(
         selectedDeviceUID: String? = nil,
+        selectedDeviceStillPresent: Bool? = nil,
         isAnyMediaPlaying: Bool = true,
         activeWebChannelPlaying: Bool = false,
         usingLibmpv: Bool = false
     ) {
         self.selectedDeviceUID = selectedDeviceUID
+        self.selectedDeviceStillPresent = selectedDeviceStillPresent
         self.isAnyMediaPlaying = isAnyMediaPlaying
         self.activeWebChannelPlaying = activeWebChannelPlaying
         self.usingLibmpv = usingLibmpv
@@ -51,6 +54,7 @@ public enum AudioRouteTransitionPolicy {
             newDeviceUid: current.uid,
             newTransport: current.transport,
             selectedDeviceUid: context.selectedDeviceUID,
+            selectedDeviceStillPresent: context.selectedDeviceStillPresent,
             affectedDeviceUid: affectedDeviceUID,
             eventKind: eventKind,
             isAnyMediaPlaying: context.isAnyMediaPlaying,

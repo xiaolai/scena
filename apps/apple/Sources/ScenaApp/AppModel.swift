@@ -419,8 +419,13 @@ public final class AppModel {
         self.audioRouteMonitor = AudioRouteMonitor(
             contextProvider: {
                 guard let m = routeWeakModel else { return AudioRouteEvaluationContext() }
+                let selectedUID = m.audioOutputDeviceManager.selectedDeviceUID
+                let selectedStillPresent: Bool? = selectedUID.flatMap { uid in
+                    uid.isEmpty ? nil : m.audioOutputDeviceManager.isDevicePresentLive(uid: uid)
+                }
                 return AudioRouteEvaluationContext(
-                    selectedDeviceUID: m.audioOutputDeviceManager.selectedDeviceUID,
+                    selectedDeviceUID: selectedUID,
+                    selectedDeviceStillPresent: selectedStillPresent,
                     isAnyMediaPlaying: m.isAnyMediaPlaying,
                     activeWebChannelPlaying: !m.webChannelPool.playingChannelIDs.isEmpty,
                     usingLibmpv: m.session.backendKind == .libmpv

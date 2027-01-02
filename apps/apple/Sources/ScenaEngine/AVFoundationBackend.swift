@@ -477,6 +477,46 @@ public final class AVFoundationBackend: MediaEngine {
         syncAudioTrackEnabled(!isMuted)
     }
 
+    nonisolated static func resolveAudioTrackEnabledUpdates(
+        tracks: [(trackID: CMPersistentTrackID, isEnabled: Bool)],
+        enabled: Bool,
+        savedIDs: Set<CMPersistentTrackID>?
+    ) -> (updates: [CMPersistentTrackID: Bool], nextSavedIDs: Set<CMPersistentTrackID>?) {
+        guard !tracks.isEmpty else { return ([:], savedIDs) }
+
+        if enabled {
+            // Only restore previously active track IDs so alternate/commentary tracks stay untouched.
+            guard let savedIDs else { return ([:], nil) }
+            var updates: [CMPersistentTrackID: Bool] = [:]
+            for entry in tracks {
+                let shouldEnable = savedIDs.contains(entry.trackID)
+                if entry.isEnabled != shouldEnable {
+                    updates[entry.trackID] = shouldEnable
+                }
+            }
+            return (updates, nil)
+        }
+
+        let nextSaved: Set<CMPersistentTrackID>
+        if let savedIDs {
+            nextSaved = savedIDs
+        } else {
+            let activeIDs = Set(tracks.filter(\.isEnabled).map(\.trackID))
+            if !activeIDs.isEmpty {
+                nextSaved = activeIDs
+            } else if let firstID = tracks.first?.trackID {
+                nextSaved = [firstID]
+            } else {
+                nextSaved = []
+            }
+        }
+        var updates: [CMPersistentTrackID: Bool] = [:]
+        for entry in tracks where entry.isEnabled {
+            updates[entry.trackID] = false
+        }
+        return (updates, nextSaved)
+    }
+
     func syncAudioTrackEnabled(_ enabled: Bool) {
         guard let item = player.currentItem else { return }
         let audioTracks = item.tracks.compactMap { track -> (track: AVPlayerItemTrack, trackID: CMPersistentTrackID)? in
@@ -485,33 +525,16 @@ public final class AVFoundationBackend: MediaEngine {
         }
         guard !audioTracks.isEmpty else { return }
 
-        if enabled {
-            if let savedIDs = enabledAudioTrackIDs {
-                for entry in audioTracks {
-                    let shouldEnable = savedIDs.contains(entry.trackID)
-                    if entry.track.isEnabled != shouldEnable {
-                        entry.track.isEnabled = shouldEnable
-                    }
-                }
-                enabledAudioTrackIDs = nil
-            } else {
-                for entry in audioTracks where !entry.track.isEnabled {
-                    entry.track.isEnabled = true
-                }
+        let resolution = Self.resolveAudioTrackEnabledUpdates(
+            tracks: audioTracks.map { ($0.trackID, $0.track.isEnabled) },
+            enabled: enabled,
+            savedIDs: enabledAudioTrackIDs
+        )
+        enabledAudioTrackIDs = resolution.nextSavedIDs
+        for entry in audioTracks {
+            if let shouldEnable = resolution.updates[entry.trackID], entry.track.isEnabled != shouldEnable {
+                entry.track.isEnabled = shouldEnable
             }
-            return
-        }
-
-        if enabledAudioTrackIDs == nil {
-            let activeIDs = Set(audioTracks.filter { $0.track.isEnabled }.map(\.trackID))
-            if !activeIDs.isEmpty {
-                enabledAudioTrackIDs = activeIDs
-            } else if let firstID = audioTracks.first?.trackID {
-                enabledAudioTrackIDs = [firstID]
-            }
-        }
-        for entry in audioTracks where entry.track.isEnabled {
-            entry.track.isEnabled = false
         }
     }
 

@@ -1,4 +1,5 @@
 import CoreAudio
+import CoreMedia
 import Foundation
 import MediaPlayer
 import RatingsCore
@@ -12,6 +13,19 @@ import WebKit
 private struct StaticRouteReader: AudioOutputRouteReading {
     let snapshot: AudioOutputRouteSnapshot
     func currentOutputRoute() -> AudioOutputRouteSnapshot { snapshot }
+}
+
+private final class MutableOutputDeviceLister: AudioOutputDeviceListing, @unchecked Sendable {
+    var devices: [AudioOutputDevice]
+    var defaultUID: String?
+
+    init(devices: [AudioOutputDevice], defaultUID: String? = nil) {
+        self.devices = devices
+        self.defaultUID = defaultUID
+    }
+
+    func outputDevices() -> [AudioOutputDevice] { devices }
+    func defaultOutputDeviceUID() -> String? { defaultUID }
 }
 
 @MainActor
@@ -43,15 +57,17 @@ struct UnifiedAudioSessionMacOSTests {
         #expect(CoreAudioOutputDeviceLister.classifyTransport(kAudioDeviceTransportTypeHDMI) == .display)
         #expect(CoreAudioOutputDeviceLister.classifyTransport(kAudioDeviceTransportTypeThunderbolt) == .display)
         #expect(CoreAudioOutputDeviceLister.classifyTransport(kAudioDeviceTransportTypeUSB) == .usb)
+        #expect(CoreAudioOutputDeviceLister.classifyTransport(kAudioDeviceTransportTypeAirPlay) == .airPlay)
         #expect(CoreAudioOutputDeviceLister.classifyTransport(kAudioDeviceTransportTypeBuiltIn) == .builtIn)
         #expect(CoreAudioOutputDeviceLister.classifyTransport(kAudioDeviceTransportTypeVirtual) == .virtual)
         #expect(CoreAudioOutputDeviceLister.classifyTransport(kAudioDeviceTransportTypeAggregate) == .virtual)
+        #expect(CoreAudioOutputDeviceLister.classifyTransport(kAudioDeviceTransportTypeAutoAggregate) == .virtual)
         #expect(CoreAudioOutputDeviceLister.classifyTransport(0x3F3F_3F3F) == .unknown)
     }
 
-    @Test("AudioRouteMonitor delegates Bluetooth -> Display, serviceRestarted, and stale override to Rust core")
+    @Test("AudioRouteMonitor delegates Bluetooth -> Display, serviceRestarted, stale override, preserved DAC, and AirPlay -> builtIn to Rust core")
     @MainActor
-    func routeChangeEvaluation() {
+    func routeChangeEvaluation() throws {
         var decisions: [ScenaEvaluateRouteChangeResponse] = []
         final class ContextBox: @unchecked Sendable {
             var value: AudioRouteEvaluationContext
@@ -59,6 +75,7 @@ struct UnifiedAudioSessionMacOSTests {
         }
         let ctxBox = ContextBox(AudioRouteEvaluationContext(
             selectedDeviceUID: "airpods-uid",
+            selectedDeviceStillPresent: false,
             isAnyMediaPlaying: true,
             activeWebChannelPlaying: true,
             usingLibmpv: true
@@ -69,19 +86,20 @@ struct UnifiedAudioSessionMacOSTests {
             onRouteDecision: { decisions.append($0) }
         )
 
-        // Mac Studio AirPods -> Studio Display Speakers with stale override
+        // Mac Studio AirPods -> Studio Display Speakers when selected device is no longer present
         let btToDisplay = monitor.evaluateRouteChange(
             nextRoute: AudioOutputRouteSnapshot(uid: "studio-display-uid", transport: .display),
             eventKind: .defaultChanged
         )
         #expect(btToDisplay.shouldAutoPause)
-        #expect(btToDisplay.reason == "bluetooth_disconnected_to_other")
+        #expect(btToDisplay.reason == "selected_device_unavailable")
         #expect(btToDisplay.commands.contains(.autoPauseAll))
         #expect(btToDisplay.commands.contains(.clearStaleDeviceOverride))
         #expect(btToDisplay.commands.contains(.resyncWebAudio))
 
         // coreaudiod restart recovery
         ctxBox.value.selectedDeviceUID = nil
+        ctxBox.value.selectedDeviceStillPresent = nil
         let restart = monitor.evaluateRouteChange(
             nextRoute: AudioOutputRouteSnapshot(uid: "studio-display-uid", transport: .display),
             eventKind: .serviceRestarted
@@ -90,7 +108,73 @@ struct UnifiedAudioSessionMacOSTests {
         #expect(restart.commands.contains(.reregisterListeners))
         #expect(restart.commands.contains(.reloadMpvAo))
         #expect(restart.commands.contains(.resyncWebAudio))
-        #expect(decisions.count == 2)
+
+        // AirPlay -> BuiltIn with System Default selected MUST auto-pause
+        ctxBox.value.activeWebChannelPlaying = false
+        _ = monitor.evaluateRouteChange(
+            nextRoute: AudioOutputRouteSnapshot(uid: "airplay-living-room", transport: .airPlay),
+            eventKind: .defaultChanged
+        )
+        let airPlayToBuiltIn = monitor.evaluateRouteChange(
+            nextRoute: AudioOutputRouteSnapshot(uid: "builtin-speakers", transport: .builtIn),
+            eventKind: .defaultChanged
+        )
+        #expect(airPlayToBuiltIn.shouldAutoPause)
+        #expect(airPlayToBuiltIn.reason == "external_disconnected_to_builtin")
+        #expect(airPlayToBuiltIn.commands.contains(.autoPauseAll))
+
+        // Explicit USB DAC stays selected when system default switches to Bluetooth while DAC remains present
+        let lister = MutableOutputDeviceLister(devices: [
+            AudioOutputDevice(uid: "usb-dac", name: "USB DAC", transport: .usb, isDefault: true),
+            AudioOutputDevice(uid: "bt-headphones", name: "Headphones", transport: .bluetooth, isDefault: false)
+        ])
+        let deviceManager = AudioOutputDeviceManager(lister: lister)
+        #expect(deviceManager.selectDevice(uid: "usb-dac"))
+        #expect(deviceManager.isDevicePresentLive(uid: "usb-dac"))
+        let dacMonitor = AudioRouteMonitor(
+            reader: StaticRouteReader(snapshot: AudioOutputRouteSnapshot(uid: "usb-dac", transport: .usb)),
+            contextProvider: {
+                let selected = deviceManager.selectedDeviceUID
+                return AudioRouteEvaluationContext(
+                    selectedDeviceUID: selected,
+                    selectedDeviceStillPresent: selected.map { deviceManager.isDevicePresentLive(uid: $0) },
+                    isAnyMediaPlaying: true,
+                    activeWebChannelPlaying: false,
+                    usingLibmpv: false
+                )
+            },
+            onRouteDecision: { _ in }
+        )
+        let keptDAC = dacMonitor.evaluateRouteChange(
+            nextRoute: AudioOutputRouteSnapshot(uid: "bt-headphones", transport: .bluetooth),
+            eventKind: .defaultChanged
+        )
+        #expect(!keptDAC.shouldAutoPause)
+        #expect(keptDAC.reason == "default_device_changed_ignored_explicit_output")
+        #expect(!keptDAC.commands.contains(.clearStaleDeviceOverride))
+
+        // Unplugging the selected DAC before cached refresh still detects absence live
+        lister.devices = [
+            AudioOutputDevice(uid: "bt-headphones", name: "Headphones", transport: .bluetooth, isDefault: true)
+        ]
+        #expect(!deviceManager.isDevicePresentLive(uid: "usb-dac"))
+        let unpluggedDAC = dacMonitor.evaluateRouteChange(
+            nextRoute: AudioOutputRouteSnapshot(uid: "builtin-speakers", transport: .builtIn),
+            eventKind: .defaultChanged
+        )
+        #expect(unpluggedDAC.shouldAutoPause)
+        #expect(unpluggedDAC.commands.contains(.clearStaleDeviceOverride))
+
+        // Verify camelCase JSON wire key for selectedDeviceStillPresent
+        let req = ScenaEvaluateRouteChangeRequest(
+            selectedDeviceUid: "usb-dac",
+            selectedDeviceStillPresent: true,
+            eventKind: .defaultChanged
+        )
+        let encoded = try JSONEncoder().encode(req)
+        let json = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        #expect(json["selectedDeviceStillPresent"] as? Bool == true)
+        #expect(decisions.count == 4)
     }
 
     @Test("NowPlaying arbitration yields paused Cinema to playing background Spotify and Wall and sets playbackState")
@@ -241,6 +325,7 @@ struct UnifiedAudioSessionMacOSTests {
         #expect(evaluated.contains { $0.1.contains("resyncVolume()") })
 
         // Fast switch-away BEFORE playingChannelIDs poll populates MUST still suspend video WebChannel
+        pool.pipOrExternalProbe = { _, completion in completion(false) }
         #expect(pool.playingChannelIDs.isEmpty)
         pool.markChannelInactive(videoDesc.id)
         #expect(pool.suspendedChannelIDs.contains(videoDesc.id))
@@ -353,5 +438,264 @@ struct UnifiedAudioSessionMacOSTests {
         #expect(session.audioDelayWarning?.contains("-250 ms") == true)
         session.setAudioDelayMs(0)
         #expect(session.audioDelayWarning == nil)
+    }
+
+    @Test("AVFoundationBackend unmuted sync leaves alternate audio tracks untouched and only restores saved IDs after mute")
+    func avFoundationSyncAudioTrackEnabledPreservesAlternateTracks() {
+        let initial: [(trackID: CMPersistentTrackID, isEnabled: Bool)] = [(1, true), (2, false)]
+
+        // Normal unmuted load/ready/unmute with nothing saved must not enable alternate tracks
+        let unmutedLoad = AVFoundationBackend.resolveAudioTrackEnabledUpdates(
+            tracks: initial,
+            enabled: true,
+            savedIDs: nil
+        )
+        #expect(unmutedLoad.updates.isEmpty)
+        #expect(unmutedLoad.nextSavedIDs == nil)
+
+        // Mute saves only currently enabled tracks and disables them
+        let muted = AVFoundationBackend.resolveAudioTrackEnabledUpdates(
+            tracks: initial,
+            enabled: false,
+            savedIDs: nil
+        )
+        #expect(muted.nextSavedIDs == [1])
+        #expect(muted.updates == [1: false])
+
+        // Unmute restores saved track 1 while keeping alternate track 2 disabled
+        let unmutedAfterMute = AVFoundationBackend.resolveAudioTrackEnabledUpdates(
+            tracks: [(1, false), (2, false)],
+            enabled: true,
+            savedIDs: muted.nextSavedIDs
+        )
+        #expect(unmutedAfterMute.updates == [1: true])
+        #expect(unmutedAfterMute.nextSavedIDs == nil)
+
+        // Muting when all tracks are already disabled saves the first track ID
+        let mutedFromDisabled = AVFoundationBackend.resolveAudioTrackEnabledUpdates(
+            tracks: [(10, false), (20, false)],
+            enabled: false,
+            savedIDs: nil
+        )
+        #expect(mutedFromDisabled.nextSavedIDs == [10])
+    }
+
+    @Test("AudioDSPState resets compressor envelope on Late Night enable-state transitions including rapid double-toggle")
+    func audioDSPCompressorResetsEnvelopeOnToggle() {
+        let lateNight = AudioDSPSettings(volume: 1.0, delayMs: 0, eqEnabled: false, eqPreset: .lateNight)
+        let flat = AudioDSPSettings(volume: 1.0, delayMs: 0, eqEnabled: false, eqPreset: .flat)
+        let dspState = AudioDSPState(initialSettings: lateNight)
+        let rt = dspState.rt
+
+        var loud = [Float](repeating: 0.9, count: 4096)
+        loud.withUnsafeMutableBufferPointer { buf in
+            AudioDSPMath.processChannel(
+                samples: buf.baseAddress!,
+                frameCount: buf.count,
+                stride: 1,
+                channelIndex: 0,
+                preampGain: 1.0,
+                applyEQ: false,
+                coeffs: rt.pointee.coeffsA,
+                z1: rt.pointee.z1,
+                z2: rt.pointee.z2,
+                delaySamples: 0,
+                ringBuffer: nil,
+                ringCapacity: 0,
+                writeCursor: 0,
+                applyCompressor: rt.pointee.activeApplyCompressor,
+                compAttackCoeff: rt.pointee.activeCompAttackCoeff,
+                compReleaseCoeff: rt.pointee.activeCompReleaseCoeff,
+                compEnv: rt.pointee.compEnv
+            )
+        }
+        #expect(rt.pointee.compEnv[0] > 0.5)
+
+        // Disable Late Night -> sync clears compEnv
+        dspState.applySettings(flat)
+        syncAudioDSPRTSnapshot(rt)
+        #expect(!rt.pointee.activeApplyCompressor)
+        #expect(rt.pointee.compEnv[0] == 0)
+
+        // Re-enable Late Night -> quiet dialogue passes unattenuated
+        dspState.applySettings(lateNight)
+        syncAudioDSPRTSnapshot(rt)
+        #expect(rt.pointee.activeApplyCompressor)
+        var quiet = [Float](repeating: 0.05, count: 256)
+        quiet.withUnsafeMutableBufferPointer { buf in
+            AudioDSPMath.processChannel(
+                samples: buf.baseAddress!,
+                frameCount: buf.count,
+                stride: 1,
+                channelIndex: 0,
+                preampGain: 1.0,
+                applyEQ: false,
+                coeffs: rt.pointee.coeffsA,
+                z1: rt.pointee.z1,
+                z2: rt.pointee.z2,
+                delaySamples: 0,
+                ringBuffer: nil,
+                ringCapacity: 0,
+                writeCursor: 0,
+                applyCompressor: rt.pointee.activeApplyCompressor,
+                compAttackCoeff: rt.pointee.activeCompAttackCoeff,
+                compReleaseCoeff: rt.pointee.activeCompReleaseCoeff,
+                compEnv: rt.pointee.compEnv
+            )
+        }
+        #expect(abs(quiet[0] - 0.05) < 0.0001)
+
+        // Rapid ON -> OFF -> ON between render callbacks still zeroes stale envelope
+        rt.pointee.compEnv[0] = 0.73
+        dspState.applySettings(flat)
+        dspState.applySettings(lateNight)
+        syncAudioDSPRTSnapshot(rt)
+        #expect(rt.pointee.compEnv[0] == 0)
+    }
+
+    @Test("WebChannel subframe deduplication replaces detached frames, keeps simultaneous embeds distinct, and enforces mute on idle iframes")
+    @MainActor
+    func webChannelSubframeDeduplicationAndMuteEnforcement() {
+        #expect(WebChannelSessionPool.mediaBridgeUserScript.contains("frameToken: scenaFrameToken"))
+
+        var entries: [KnownSubframeEntry<String>] = []
+        // Simultaneous same-URL/same-origin embeds with distinct frame tokens stay distinct
+        #expect(WebChannelSessionPool.upsertKnownSubframe(
+            KnownSubframeEntry(token: "tok-a", urlKey: "https://player.example/embed", originKey: "https://player.example:443", frameInfo: "frameA1"),
+            into: &entries
+        ))
+        #expect(WebChannelSessionPool.upsertKnownSubframe(
+            KnownSubframeEntry(token: "tok-b", urlKey: "https://player.example/embed", originKey: "https://player.example:443", frameInfo: "frameB1"),
+            into: &entries
+        ))
+        #expect(entries.map(\.frameInfo) == ["frameA1", "frameB1"])
+
+        // Same token refreshes WKFrameInfo in place and moves it to the end
+        #expect(!WebChannelSessionPool.upsertKnownSubframe(
+            KnownSubframeEntry(token: "tok-a", urlKey: "https://player.example/embed", originKey: "https://player.example:443", frameInfo: "frameA2"),
+            into: &entries
+        ))
+        #expect(entries.map(\.frameInfo) == ["frameB1", "frameA2"])
+
+        // Token-less replacement evicts detached frame instead of discarding replacement
+        var legacyEntries: [KnownSubframeEntry<String>] = []
+        #expect(WebChannelSessionPool.upsertKnownSubframe(
+            KnownSubframeEntry(token: nil, urlKey: "https://player.example/embed", originKey: "https://player.example:443", frameInfo: "detached"),
+            into: &legacyEntries
+        ))
+        #expect(WebChannelSessionPool.upsertKnownSubframe(
+            KnownSubframeEntry(token: nil, urlKey: "https://player.example/embed", originKey: "https://player.example:443", frameInfo: "replacement"),
+            into: &legacyEntries
+        ))
+        #expect(legacyEntries.map(\.frameInfo) == ["replacement"])
+
+        // Cap-16 retains newest active frames
+        for i in 0..<20 {
+            WebChannelSessionPool.upsertKnownSubframe(
+                KnownSubframeEntry(token: "tok-\(i)", urlKey: "https://player.example/\(i)", originKey: "https://player.example:443", frameInfo: "f\(i)"),
+                into: &entries,
+                maxCount: 16
+            )
+        }
+        #expect(entries.count == 16)
+        #expect(entries.last?.frameInfo == "f19")
+
+        // Immediate mute policy for idle cross-origin iframes on muted channels
+        #expect(WebChannelSessionPool.shouldImmediatelyMuteSubframe(
+            channelIsMuted: true, isNewOrReplaced: true, isPlaying: true, audibleField: nil, anyUnmutedField: nil
+        ))
+        #expect(WebChannelSessionPool.shouldImmediatelyMuteSubframe(
+            channelIsMuted: true, isNewOrReplaced: false, isPlaying: true, audibleField: true, anyUnmutedField: nil
+        ))
+        #expect(WebChannelSessionPool.shouldImmediatelyMuteSubframe(
+            channelIsMuted: true, isNewOrReplaced: false, isPlaying: false, audibleField: nil, anyUnmutedField: true
+        ))
+        #expect(!WebChannelSessionPool.shouldImmediatelyMuteSubframe(
+            channelIsMuted: true, isNewOrReplaced: false, isPlaying: false, audibleField: nil, anyUnmutedField: false
+        ))
+        #expect(!WebChannelSessionPool.shouldImmediatelyMuteSubframe(
+            channelIsMuted: false, isNewOrReplaced: true, isPlaying: true, audibleField: true, anyUnmutedField: true
+        ))
+    }
+
+    @Test("WebChannel deactivation protects uncached/paused PiP, ignores stale probes, and falls back safely on core failure")
+    @MainActor
+    func webChannelDeactivationProtectsPiPAndFallsBackOnCoreError() {
+        let js = WebChannelSessionPool.hasActivePiPOrExternalJS
+        #expect(js.contains("hasActivePiPOrExternalPlayback"))
+        #expect(js.contains("pictureInPictureElement"))
+        #expect(js.contains("webkitPresentationMode"))
+        #expect(js.contains("webkitCurrentPlaybackTargetIsWireless"))
+
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scena-uas-pip-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let store = WebChannelPreferencesStore(fileURL: tmp.appendingPathComponent("web-channels.json"))
+        let pool = WebChannelSessionPool(preferencesStore: store, observeSystemLifecycle: false)
+        let videoDesc = WebChannelCatalog.netflix
+        let audioDesc = WebChannelDescriptor(
+            id: "com.scenaplayer.plugin.spotify",
+            name: "Spotify",
+            homeURL: "https://open.spotify.com/",
+            allowedHosts: ["spotify.com"]
+        )
+        let vw = pool.webView(for: videoDesc); vw.stopLoading()
+        let aw = pool.webView(for: audioDesc); aw.stopLoading()
+        defer { pool.releaseAllSessions() }
+
+        // 1. Playing video in PiP before 16ms debounce notification reached Swift must NOT pause or suspend
+        pool.pipOrExternalProbe = { _, completion in completion(true) }
+        pool.markChannelActive(videoDesc.id)
+        pool.setPlayingChannelIDs([videoDesc.id])
+        pool.markChannelInactive(videoDesc.id)
+        #expect(pool.pipOrExternalPlaybackChannelIDs.contains(videoDesc.id))
+        #expect(pool.playingChannelIDs.contains(videoDesc.id))
+        #expect(!pool.suspendedChannelIDs.contains(videoDesc.id))
+
+        // 2. Paused video in PiP (cached exemption cleared on pause) must stay unsuspended without faking playing
+        pool.setPlayingChannelIDs([])
+        pool.markChannelActive(videoDesc.id)
+        pool.markChannelInactive(videoDesc.id)
+        #expect(pool.pipOrExternalPlaybackChannelIDs.contains(videoDesc.id))
+        #expect(!pool.playingChannelIDs.contains(videoDesc.id))
+        #expect(!pool.suspendedChannelIDs.contains(videoDesc.id))
+
+        // 3. Stale probe returning after channel reactivation must be discarded
+        pool.setPlayingChannelIDs([])
+        var pendingCompletion: (@MainActor (Bool) -> Void)?
+        pool.pipOrExternalProbe = { _, completion in pendingCompletion = completion }
+        pool.markChannelActive(videoDesc.id)
+        pool.markChannelInactive(videoDesc.id)
+        pool.markChannelActive(videoDesc.id)
+        pendingCompletion?(false)
+        #expect(!pool.suspendedChannelIDs.contains(videoDesc.id))
+
+        // 4. Core transition throwing (e.g. older dylib returning unknownOp) falls back to pausing & suspending video
+        pool.setPiPOrExternalPlaybackForTesting(false, for: videoDesc.id)
+        pool.pipOrExternalProbe = { _, completion in completion(false) }
+        pool.audioSessionTransitionDispatcher = { _ in throw ScenaCoreError(code: "unknownOp", message: "unsupported") }
+        pool.markChannelActive(videoDesc.id)
+        pool.setPlayingChannelIDs([videoDesc.id])
+        pool.markChannelInactive(videoDesc.id)
+        #expect(!pool.playingChannelIDs.contains(videoDesc.id))
+        #expect(pool.suspendedChannelIDs.contains(videoDesc.id))
+
+        // Audio channel stays unaffected by core failure fallback on deactivation
+        pool.markChannelActive(audioDesc.id)
+        pool.setPlayingChannelIDs([audioDesc.id])
+        pool.markChannelInactive(audioDesc.id)
+        #expect(pool.playingChannelIDs.contains(audioDesc.id))
+        #expect(!pool.suspendedChannelIDs.contains(audioDesc.id))
+
+        // Explicit empty commands from core MUST NOT trigger fallback suspension
+        pool.suspendedChannelIDs.removeAll()
+        pool.setPiPOrExternalPlaybackForTesting(false, for: videoDesc.id)
+        pool.audioSessionTransitionDispatcher = { req in
+            ScenaAudioSessionTransitionResponse(state: req.state, commands: [])
+        }
+        pool.markChannelActive(videoDesc.id)
+        pool.setPlayingChannelIDs([videoDesc.id])
+        pool.markChannelInactive(videoDesc.id)
+        #expect(!pool.suspendedChannelIDs.contains(videoDesc.id))
     }
 }

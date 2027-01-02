@@ -6,7 +6,7 @@ import os
 
 /// Pure C-pointer RT context accessed strictly inside `MTAudioProcessingTapProcessCallback`
 /// with zero ARC, zero Swift actors, zero ObjC messaging, zero allocations, and trylock-only reads.
-private struct AudioDSPRTState {
+struct AudioDSPRTState {
     static let maxChannels = AudioDSPMath.maxSupportedChannels
     var lock = os_unfair_lock()
     var owner: UnsafeMutableRawPointer?
@@ -33,6 +33,7 @@ private struct AudioDSPRTState {
     var pendingDelaySamples: Int = 0
     var pendingBypassed: Bool = true
     var pendingFlushFlag: Int32 = 0
+    var pendingCompResetFlag: Int32 = 0
 
     var activePreampGain: Float = 1.0
     var activeApplyEQ: Bool = false
@@ -42,6 +43,7 @@ private struct AudioDSPRTState {
     var activeDelaySamples: Int = 0
     var activeBypassed: Bool = true
     var activeFlushSeen: Int32 = 0
+    var activeCompResetSeen: Int32 = 0
 
     var ringBuffer: UnsafeMutablePointer<Float>?
     var ringCapacity: Int = 0
@@ -78,7 +80,7 @@ private func recomputeLocked(_ rt: UnsafeMutablePointer<AudioDSPRTState>) {
     rt.pointee.pendingDelaySamples = max(0, min(maxSamples, desiredSamples))
 }
 
-private final class AudioDSPState: @unchecked Sendable {
+final class AudioDSPState: @unchecked Sendable {
     let rt: UnsafeMutablePointer<AudioDSPRTState>
 
     init(initialSettings: AudioDSPSettings) {
@@ -125,6 +127,7 @@ private final class AudioDSPState: @unchecked Sendable {
                 pendingDelaySamples: 0,
                 pendingBypassed: initialSettings.isBypassed,
                 pendingFlushFlag: 0,
+                pendingCompResetFlag: 0,
                 activePreampGain: initialSettings.preampGain,
                 activeApplyEQ: initialSettings.hasActiveEQ,
                 activeApplyCompressor: initialSettings.hasLateNightCompressor,
@@ -133,6 +136,7 @@ private final class AudioDSPState: @unchecked Sendable {
                 activeDelaySamples: 0,
                 activeBypassed: initialSettings.isBypassed,
                 activeFlushSeen: 0,
+                activeCompResetSeen: 0,
                 ringBuffer: nil,
                 ringCapacity: 0,
                 ringWriteCursor: 0
@@ -166,6 +170,9 @@ private final class AudioDSPState: @unchecked Sendable {
 
     func applySettings(_ settings: AudioDSPSettings) {
         os_unfair_lock_lock(&rt.pointee.lock)
+        if rt.pointee.desiredCompressorEnabled != settings.hasLateNightCompressor {
+            rt.pointee.pendingCompResetFlag &+= 1
+        }
         rt.pointee.desiredEQEnabled = settings.eqEnabled
         rt.pointee.desiredCompressorEnabled = settings.hasLateNightCompressor
         rt.pointee.desiredDelayMs = settings.delayMs
@@ -265,6 +272,38 @@ private func scenaTapUnprepare(tap: MTAudioProcessingTap) {
     os_unfair_lock_unlock(&rt.pointee.lock)
 }
 
+func syncAudioDSPRTSnapshot(_ rt: UnsafeMutablePointer<AudioDSPRTState>) {
+    // Non-blocking snapshot read: if main thread is updating, keep previous parameters.
+    guard os_unfair_lock_trylock(&rt.pointee.lock) else { return }
+    let prevApplyCompressor = rt.pointee.activeApplyCompressor
+    rt.pointee.activeCoeffsIndex = rt.pointee.pendingCoeffsIndex
+    rt.pointee.activePreampGain = rt.pointee.pendingPreampGain
+    rt.pointee.activeApplyEQ = rt.pointee.pendingApplyEQ
+    rt.pointee.activeApplyCompressor = rt.pointee.pendingApplyCompressor
+    rt.pointee.activeCompAttackCoeff = rt.pointee.pendingCompAttackCoeff
+    rt.pointee.activeCompReleaseCoeff = rt.pointee.pendingCompReleaseCoeff
+    rt.pointee.activeDelaySamples = rt.pointee.pendingDelaySamples
+    rt.pointee.activeBypassed = rt.pointee.pendingBypassed
+    let flushFlag = rt.pointee.pendingFlushFlag
+    let compResetFlag = rt.pointee.pendingCompResetFlag
+    os_unfair_lock_unlock(&rt.pointee.lock)
+
+    if flushFlag != rt.pointee.activeFlushSeen {
+        rt.pointee.activeFlushSeen = flushFlag
+        rt.pointee.activeCompResetSeen = compResetFlag
+        if let ring = rt.pointee.ringBuffer, rt.pointee.ringCapacity > 0 {
+            memset(ring, 0, rt.pointee.ringCapacity * AudioDSPRTState.maxChannels * MemoryLayout<Float>.size)
+        }
+        rt.pointee.ringWriteCursor = 0
+        memset(rt.pointee.z1, 0, AudioDSPRTState.maxChannels * AudioDSPSettings.bandCount * MemoryLayout<Double>.size)
+        memset(rt.pointee.z2, 0, AudioDSPRTState.maxChannels * AudioDSPSettings.bandCount * MemoryLayout<Double>.size)
+        memset(rt.pointee.compEnv, 0, AudioDSPRTState.maxChannels * MemoryLayout<Float>.size)
+    } else if compResetFlag != rt.pointee.activeCompResetSeen || rt.pointee.activeApplyCompressor != prevApplyCompressor {
+        rt.pointee.activeCompResetSeen = compResetFlag
+        memset(rt.pointee.compEnv, 0, AudioDSPRTState.maxChannels * MemoryLayout<Float>.size)
+    }
+}
+
 private func scenaTapProcess(
     tap: MTAudioProcessingTap,
     numberFrames: CMItemCount,
@@ -284,30 +323,7 @@ private func scenaTapProcess(
     let storage = MTAudioProcessingTapGetStorage(tap)
     let rt = storage.assumingMemoryBound(to: AudioDSPRTState.self)
 
-    // Non-blocking snapshot read: if main thread is updating, keep previous parameters.
-    if os_unfair_lock_trylock(&rt.pointee.lock) {
-        rt.pointee.activeCoeffsIndex = rt.pointee.pendingCoeffsIndex
-        rt.pointee.activePreampGain = rt.pointee.pendingPreampGain
-        rt.pointee.activeApplyEQ = rt.pointee.pendingApplyEQ
-        rt.pointee.activeApplyCompressor = rt.pointee.pendingApplyCompressor
-        rt.pointee.activeCompAttackCoeff = rt.pointee.pendingCompAttackCoeff
-        rt.pointee.activeCompReleaseCoeff = rt.pointee.pendingCompReleaseCoeff
-        rt.pointee.activeDelaySamples = rt.pointee.pendingDelaySamples
-        rt.pointee.activeBypassed = rt.pointee.pendingBypassed
-        let flushFlag = rt.pointee.pendingFlushFlag
-        os_unfair_lock_unlock(&rt.pointee.lock)
-
-        if flushFlag != rt.pointee.activeFlushSeen {
-            rt.pointee.activeFlushSeen = flushFlag
-            if let ring = rt.pointee.ringBuffer, rt.pointee.ringCapacity > 0 {
-                memset(ring, 0, rt.pointee.ringCapacity * AudioDSPRTState.maxChannels * MemoryLayout<Float>.size)
-            }
-            rt.pointee.ringWriteCursor = 0
-            memset(rt.pointee.z1, 0, AudioDSPRTState.maxChannels * AudioDSPSettings.bandCount * MemoryLayout<Double>.size)
-            memset(rt.pointee.z2, 0, AudioDSPRTState.maxChannels * AudioDSPSettings.bandCount * MemoryLayout<Double>.size)
-            memset(rt.pointee.compEnv, 0, AudioDSPRTState.maxChannels * MemoryLayout<Float>.size)
-        }
-    }
+    syncAudioDSPRTSnapshot(rt)
 
     let buffers = UnsafeMutableAudioBufferListPointer(bufferListInOut)
     let runtimeChannels = rt.pointee.isNonInterleaved ? buffers.count : Int(buffers.first?.mNumberChannels ?? 0)

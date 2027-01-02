@@ -71,6 +71,13 @@ final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
+struct KnownSubframeEntry<Frame> {
+    let token: String?
+    let urlKey: String
+    let originKey: String
+    let frameInfo: Frame
+}
+
 @MainActor
 final class CachedWebChannelSession {
     var descriptor: WebChannelDescriptor
@@ -80,7 +87,7 @@ final class CachedWebChannelSession {
     let coordinator: WebChannelCoordinator
     let state: WebChannelSessionState
     var observations: [NSKeyValueObservation] = []
-    var knownSubframes: [WKFrameInfo] = []
+    var knownSubframes: [KnownSubframeEntry<WKFrameInfo>] = []
     var lastActivatedAt: Date
     var lastMediaIdentityProbe: (key: String, timestamp: Date)?
 
@@ -322,7 +329,86 @@ public final class WebChannelSessionPool {
         }
     }
     @ObservationIgnored
+    var pipOrExternalProbe: @MainActor (WKWebView, @escaping @MainActor (Bool) -> Void) -> Void = { webView, completion in
+        webView.evaluateJavaScript(WebChannelSessionPool.hasActivePiPOrExternalJS) { result, _ in
+            let isActive = (result as? Bool) == true
+            Task { @MainActor in
+                completion(isActive)
+            }
+        }
+    }
+    @ObservationIgnored
+    var audioSessionTransitionDispatcher: @MainActor (ScenaAudioSessionTransitionRequest) throws -> ScenaAudioSessionTransitionResponse? = { req in
+        guard let bridge = ScenaCoreBridge.shared else { return nil }
+        return try bridge.transitionAudioSession(req)
+    }
+    @ObservationIgnored
+    var deactivationGenerationByID: [String: UInt64] = [:]
+    @ObservationIgnored
     var isApplyingAudioSessionCommands: Bool = false
+
+    static let maxKnownSubframes = 16
+
+    /// Upserts a subframe entry so token-matched frames refresh in place, simultaneous same-URL
+    /// embeds stay distinct, and token-less replacements evict stale detached frames.
+    /// Returns `true` when the frame is newly registered or replaces a stale token-less entry.
+    @discardableResult
+    static func upsertKnownSubframe<Frame>(
+        _ entry: KnownSubframeEntry<Frame>,
+        into entries: inout [KnownSubframeEntry<Frame>],
+        maxCount: Int = maxKnownSubframes
+    ) -> Bool {
+        let insertedOrReplaced: Bool
+        if let token = entry.token, !token.isEmpty {
+            let hadExisting = entries.contains { $0.token == token }
+            entries.removeAll { $0.token == token }
+            entries.append(entry)
+            insertedOrReplaced = !hadExisting
+        } else {
+            entries.removeAll { existing in
+                existing.token == nil && existing.urlKey == entry.urlKey && existing.originKey == entry.originKey
+            }
+            entries.append(entry)
+            insertedOrReplaced = true
+        }
+        let boundedMax = max(1, maxCount)
+        if entries.count > boundedMax {
+            entries.removeFirst(entries.count - boundedMax)
+        }
+        return insertedOrReplaced
+    }
+
+    static func shouldImmediatelyMuteSubframe(
+        channelIsMuted: Bool,
+        isNewOrReplaced: Bool,
+        isPlaying: Bool,
+        audibleField: Bool?,
+        anyUnmutedField: Bool?
+    ) -> Bool {
+        guard channelIsMuted else { return false }
+        return isNewOrReplaced || (isPlaying && (audibleField ?? true)) || (anyUnmutedField == true)
+    }
+
+    @discardableResult
+    func recordKnownSubframe(
+        _ frameInfo: WKFrameInfo,
+        frameToken: String? = nil,
+        for channelID: String
+    ) -> Bool {
+        guard !frameInfo.isMainFrame, let session = sessionsByID[channelID] else { return false }
+        if let frameWebView = frameInfo.webView, frameWebView !== session.webView {
+            return false
+        }
+        let urlKey = frameInfo.request.url?.absoluteString ?? ""
+        let originKey = "\(frameInfo.securityOrigin.`protocol`)://\(frameInfo.securityOrigin.host):\(frameInfo.securityOrigin.port)"
+        let entry = KnownSubframeEntry(
+            token: frameToken,
+            urlKey: urlKey,
+            originKey: originKey,
+            frameInfo: frameInfo
+        )
+        return Self.upsertKnownSubframe(entry, into: &session.knownSubframes)
+    }
     @ObservationIgnored
     var darkThemeCookieFetch: @MainActor (WKHTTPCookieStore) async -> [HTTPCookie] = { store in
         await withCheckedContinuation { continuation in

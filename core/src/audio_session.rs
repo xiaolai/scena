@@ -27,6 +27,7 @@ const KNOWN_AUDIO_SLUGS: &[&str] = &[
     "bandcamp",
     "qobuz",
     "xiaoyuzhou",
+    "ximalaya",
     "music",
 ];
 

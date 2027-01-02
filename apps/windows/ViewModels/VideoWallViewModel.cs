@@ -151,7 +151,11 @@ public sealed partial class VideoWallViewModel : ObservableObject, IDisposable
 
         _services.Playback.RegisterSource(new PlaybackSourceRegistration(
             PlaybackSourceKind.VideoWall,
-            pauseOrStop: PauseAllTiles,
+            pauseOrStop: () =>
+            {
+                if (_dispatcher.HasThreadAccess) PauseAllTiles();
+                else _dispatcher.TryEnqueue(PauseAllTiles);
+            },
             play: () => _dispatcher.TryEnqueue(ResumeActiveTile),
             togglePlayPause: () => _dispatcher.TryEnqueue(ToggleActiveTile)));
     }

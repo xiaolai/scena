@@ -66,22 +66,48 @@ public sealed class ParityBatchTests : IDisposable
     public void P08_AudioDeviceMonitor_AutoPausesOnlyOnDisconnectWhilePlaying()
     {
         var now = DateTimeOffset.UtcNow;
-        var removed = new AudioDeviceChangeEvent(AudioDeviceChangeKind.Removed, "bt-headset-1", now);
-        var unplugged = new AudioDeviceChangeEvent(AudioDeviceChangeKind.StateChanged, "usb-dac-1", now, NewState: 0x8);
-        var active = new AudioDeviceChangeEvent(AudioDeviceChangeKind.StateChanged, "usb-dac-1", now, NewState: 0x1);
-        var added = new AudioDeviceChangeEvent(AudioDeviceChangeKind.Added, "bt-headset-2", now);
-        var defaultEmpty = new AudioDeviceChangeEvent(AudioDeviceChangeKind.DefaultChanged, "", now);
-        var defaultSwitched = new AudioDeviceChangeEvent(AudioDeviceChangeKind.DefaultChanged, "speakers-1", now);
+        var activeBtRemoved = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.Removed, "bt-headset-1", now,
+            PreviousDeviceId: "bt-headset-1", PreviousTransport: AudioSessionTransports.Bluetooth);
+        var unrelatedBtRemovedOnExplicitDac = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.Removed, "bt-headset-1", now,
+            PreviousDeviceId: "other-dac", PreviousTransport: AudioSessionTransports.Usb);
+        var unrelatedRemovedOnAuto = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.Removed, "usb-mic-other", now,
+            PreviousDeviceId: "speakers-1", PreviousTransport: AudioSessionTransports.BuiltIn);
+        var unplugged = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.StateChanged, "usb-dac-1", now, NewState: 0x8,
+            PreviousDeviceId: "usb-dac-1", PreviousTransport: AudioSessionTransports.Usb);
+        var active = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.StateChanged, "usb-dac-1", now, NewState: 0x1,
+            PreviousDeviceId: "usb-dac-1", PreviousTransport: AudioSessionTransports.Usb);
+        var added = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.Added, "bt-headset-2", now,
+            PreviousDeviceId: "speakers-1", PreviousTransport: AudioSessionTransports.BuiltIn);
+        var defaultEmptyFromBt = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.DefaultChanged, "", now,
+            PreviousDeviceId: "bt-headset-1", PreviousTransport: AudioSessionTransports.Bluetooth,
+            NewTransport: AudioSessionTransports.Unknown);
+        var defaultBtToDisplay = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.DefaultChanged, "display-1", now,
+            PreviousDeviceId: "bt-headset-1", PreviousTransport: AudioSessionTransports.Bluetooth,
+            NewTransport: AudioSessionTransports.Display);
+        var defaultBuiltInToUsb = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.DefaultChanged, "usb-dac-1", now,
+            PreviousDeviceId: "speakers-1", PreviousTransport: AudioSessionTransports.BuiltIn,
+            NewTransport: AudioSessionTransports.Usb);
 
-        Assert.True(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(removed, isPlaying: true, "auto"));
-        Assert.True(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(removed, isPlaying: true, "bt-headset-1"));
-        Assert.False(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(removed, isPlaying: true, "other-dac"));
-        Assert.False(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(removed, isPlaying: false, "auto"));
+        Assert.True(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(activeBtRemoved, isPlaying: true, "auto"));
+        Assert.True(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(activeBtRemoved, isPlaying: true, "bt-headset-1"));
+        Assert.False(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(unrelatedRemovedOnAuto, isPlaying: true, "auto"));
+        Assert.False(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(unrelatedBtRemovedOnExplicitDac, isPlaying: true, "other-dac"));
+        Assert.False(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(activeBtRemoved, isPlaying: false, "auto"));
         Assert.True(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(unplugged, isPlaying: true));
         Assert.False(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(active, isPlaying: true));
         Assert.False(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(added, isPlaying: true));
-        Assert.True(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(defaultEmpty, isPlaying: true));
-        Assert.False(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(defaultSwitched, isPlaying: true));
+        Assert.True(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(defaultEmptyFromBt, isPlaying: true));
+        Assert.True(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(defaultBtToDisplay, isPlaying: true));
+        Assert.False(AudioDeviceMonitorService.ShouldAutoPauseOnDeviceChange(defaultBuiltInToUsb, isPlaying: true));
     }
 
     [Fact]

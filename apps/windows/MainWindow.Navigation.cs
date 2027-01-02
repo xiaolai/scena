@@ -201,6 +201,7 @@ public sealed partial class MainWindow
     {
         PersistentWebStage.SetStageVisible(false);
         ContentFrame.Visibility = Visibility.Visible;
+        _smtc?.Refresh();
     }
 
     private void ShowWebStage(ChannelInfo channel, string? targetUrl)
@@ -221,6 +222,7 @@ public sealed partial class MainWindow
         ContentFrame.Visibility = Visibility.Collapsed;
         PersistentWebStage.ActivateChannel(channel, targetUrl);
         HandleWindowFitRouteChanged(isCinema: false);
+        _smtc?.Refresh();
     }
 
     private sealed class ChannelNavIndicator
@@ -249,6 +251,7 @@ public sealed partial class MainWindow
         bool isDark = ResolveEffectiveIsDark(ActiveTheme);
         ElementTheme theme = isDark ? ElementTheme.Dark : ElementTheme.Light;
         RefreshNowPlayingRow(_services.Playback.Snapshot);
+        _smtc?.Refresh();
 
         UpdateCountBadge("recently-enjoyed", _services.WatchHistory.Document.Entries.Count);
         UpdateCountBadge("library", _services.Preferences.Current.LibraryFolders.Count);
@@ -755,6 +758,7 @@ public sealed partial class MainWindow
         SyncChromeFromActivePage(e.Content, e.Parameter);
         UpdateBackButtonState();
         HandleWindowFitRouteChanged(isCinema: !IsWebStageVisible && e.Content is CinemaStagePage);
+        _smtc?.Refresh();
     }
 
     private void SyncChromeFromActivePage(object? content, object? parameter)

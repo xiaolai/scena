@@ -1,0 +1,320 @@
+using System.Reflection;
+using Scena.Windows.Models;
+using Scena.Windows.Services;
+using Xunit;
+
+namespace Scena.Windows.Tests;
+
+public sealed class UnifiedAudioSessionTests
+{
+    [Fact]
+    public void ClassifyEndpointTransport_MapsWasapiMetadataAccurately()
+    {
+        Assert.Equal(AudioSessionTransports.Bluetooth,
+            AudioDeviceMonitorService.ClassifyEndpointTransport("BTHENUM", 3, "AirPods Pro Stereo", "Headphones (AirPods Pro)", "Bluetooth Audio"));
+        Assert.Equal(AudioSessionTransports.Bluetooth,
+            AudioDeviceMonitorService.ClassifyEndpointTransport("BTHHFEnum", 5, "Hands-Free", "Headset", null));
+        Assert.Equal(AudioSessionTransports.Display,
+            AudioDeviceMonitorService.ClassifyEndpointTransport("HDAUDIO", 9, "NVIDIA High Definition Audio", "LG HDR 4K", "HDMI"));
+        Assert.Equal(AudioSessionTransports.Display,
+            AudioDeviceMonitorService.ClassifyEndpointTransport("DISPLAY", 1, "Display Audio", "Studio Display Speakers", null));
+        Assert.Equal(AudioSessionTransports.Usb,
+            AudioDeviceMonitorService.ClassifyEndpointTransport("USB", 1, "USB Audio Device", "Focusrite Scarlett", "USB Audio"));
+        Assert.Equal(AudioSessionTransports.Virtual,
+            AudioDeviceMonitorService.ClassifyEndpointTransport("ROOT", 1, "VB-Audio Virtual Cable", "CABLE Input", null));
+        Assert.Equal(AudioSessionTransports.BuiltIn,
+            AudioDeviceMonitorService.ClassifyEndpointTransport("HDAUDIO", 1, "Realtek(R) Audio", "Speakers", "High Definition Audio Device"));
+        Assert.Equal(AudioSessionTransports.Unknown,
+            AudioDeviceMonitorService.ClassifyEndpointTransport(null, null, null, null, null));
+    }
+
+    [Fact]
+    public void EvaluateRouteChange_DelegatesToRustCoreAndFixesWindowsGaps()
+    {
+        Assert.True(CoreKernelService.Shared.IsAvailable, CoreKernelService.Shared.UnavailableReason);
+        var now = DateTimeOffset.UtcNow;
+
+        // Bluetooth -> Display Speakers triggers autoPauseAll + resyncWebAudio + reloadMpvAo.
+        var btToDisplay = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.DefaultChanged,
+            DeviceId: "studio-display-speakers",
+            TimestampUtc: now,
+            PreviousDeviceId: "airpods-bt",
+            PreviousTransport: AudioSessionTransports.Bluetooth,
+            NewTransport: AudioSessionTransports.Display);
+        var btRes = AudioDeviceMonitorService.EvaluateRouteChange(
+            btToDisplay,
+            isAnyMediaPlaying: true,
+            selectedDeviceUid: "auto",
+            activeWebChannelPlaying: true,
+            usingLibmpv: true);
+        Assert.True(btRes.ShouldAutoPause);
+        Assert.Equal("bluetooth_disconnected_to_other", btRes.Reason);
+        Assert.Contains(btRes.Commands, c => c.Type == "autoPauseAll");
+        Assert.Contains(btRes.Commands, c => c.Type == "reloadMpvAo");
+        Assert.Contains(btRes.Commands, c => c.Type == "resyncWebAudio");
+
+        // Unrelated endpoint removed while on "auto" MUST be noop (fixes false-pause bug).
+        var unrelatedRemoved = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.Removed,
+            DeviceId: "secondary-usb-mic",
+            TimestampUtc: now,
+            PreviousDeviceId: "realtek-speakers",
+            PreviousTransport: AudioSessionTransports.BuiltIn);
+        var unrelatedRes = AudioDeviceMonitorService.EvaluateRouteChange(
+            unrelatedRemoved,
+            isAnyMediaPlaying: true,
+            selectedDeviceUid: "auto");
+        Assert.False(unrelatedRes.ShouldAutoPause);
+        Assert.Equal("unrelated_device_removed", unrelatedRes.Reason);
+        Assert.Equal(["noop"], unrelatedRes.Commands.Select(c => c.Type).ToArray());
+
+        // Explicit selected device removed clears stale override AND pauses.
+        var selectedRemoved = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.Removed,
+            DeviceId: "dac-explicit",
+            TimestampUtc: now,
+            PreviousDeviceId: "dac-explicit",
+            PreviousTransport: AudioSessionTransports.Usb);
+        var selectedRes = AudioDeviceMonitorService.EvaluateRouteChange(
+            selectedRemoved,
+            isAnyMediaPlaying: true,
+            selectedDeviceUid: "dac-explicit");
+        Assert.True(selectedRes.ShouldAutoPause);
+        Assert.Contains(selectedRes.Commands, c => c.Type == "clearStaleDeviceOverride");
+        Assert.Contains(selectedRes.Commands, c => c.Type == "autoPauseAll");
+
+        // Audio service restart emits reregisterListeners + reloadMpvAo + resyncWebAudio without forcing pause.
+        var restarted = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.ServiceRestarted,
+            DeviceId: string.Empty,
+            TimestampUtc: now,
+            PreviousDeviceId: "realtek-speakers",
+            PreviousTransport: AudioSessionTransports.BuiltIn);
+        var restartRes = AudioDeviceMonitorService.EvaluateRouteChange(
+            restarted,
+            isAnyMediaPlaying: true,
+            activeWebChannelPlaying: true,
+            usingLibmpv: true);
+        Assert.False(restartRes.ShouldAutoPause);
+        Assert.Contains(restartRes.Commands, c => c.Type == "reregisterListeners");
+        Assert.Contains(restartRes.Commands, c => c.Type == "reloadMpvAo");
+        Assert.Contains(restartRes.Commands, c => c.Type == "resyncWebAudio");
+    }
+
+    [Fact]
+    public void RouteChangeExecution_AutoPauseAllPausesCinemaPodcastWebChannelAndVideoWall()
+    {
+        Assert.True(CoreKernelService.Shared.IsAvailable, CoreKernelService.Shared.UnavailableReason);
+        var coord = new PlaybackCoordinator();
+        int cinemaPaused = 0;
+        int podcastPaused = 0;
+        int webPaused = 0;
+        int wallPaused = 0;
+        int mpvReloaded = 0;
+        int webResynced = 0;
+        int clearedOverride = 0;
+        int reregistered = 0;
+
+        coord.RegisterSource(new PlaybackSourceRegistration(PlaybackSourceKind.Cinema, () => cinemaPaused++));
+        coord.RegisterSource(new PlaybackSourceRegistration(PlaybackSourceKind.Podcast, () => podcastPaused++));
+        coord.RegisterSource(new PlaybackSourceRegistration(PlaybackSourceKind.WebChannel, () => webPaused++));
+        coord.RegisterSource(new PlaybackSourceRegistration(PlaybackSourceKind.VideoWall, () => wallPaused++));
+
+        var ev = new AudioDeviceChangeEvent(
+            AudioDeviceChangeKind.DefaultChanged,
+            DeviceId: "built-in-speakers",
+            TimestampUtc: DateTimeOffset.UtcNow,
+            PreviousDeviceId: "bt-headphones",
+            PreviousTransport: AudioSessionTransports.Bluetooth,
+            NewTransport: AudioSessionTransports.BuiltIn);
+        var res = AudioDeviceMonitorService.EvaluateRouteChange(
+            ev,
+            isAnyMediaPlaying: true,
+            selectedDeviceUid: "bt-headphones",
+            activeWebChannelPlaying: true,
+            usingLibmpv: true);
+
+        AudioDeviceMonitorService.ExecuteRouteCommands(res, new RouteChangeActionHandlers(
+            AutoPauseAll: () => coord.PauseAll(),
+            ReloadMpvAo: () => mpvReloaded++,
+            ResyncWebAudio: () => webResynced++,
+            ClearStaleDeviceOverride: () => clearedOverride++,
+            ReregisterListeners: () => reregistered++));
+
+        Assert.Equal(1, cinemaPaused);
+        Assert.Equal(1, podcastPaused);
+        Assert.Equal(1, webPaused);
+        Assert.Equal(1, wallPaused);
+        Assert.Equal(1, webResynced);
+        Assert.Equal(1, clearedOverride);
+        // When an explicit device override is active on DefaultChanged, Rust does not emit reloadMpvAo.
+        Assert.Equal(0, mpvReloaded);
+        Assert.Equal(0, reregistered);
+
+        // On ServiceRestarted, reloadMpvAo + reregisterListeners + resyncWebAudio fire cleanly.
+        var restartRes = AudioDeviceMonitorService.EvaluateRouteChange(
+            new AudioDeviceChangeEvent(AudioDeviceChangeKind.ServiceRestarted, "", DateTimeOffset.UtcNow),
+            isAnyMediaPlaying: true,
+            activeWebChannelPlaying: true,
+            usingLibmpv: true);
+        AudioDeviceMonitorService.ExecuteRouteCommands(restartRes, new RouteChangeActionHandlers(
+            ReloadMpvAo: () => mpvReloaded++,
+            ResyncWebAudio: () => webResynced++,
+            ReregisterListeners: () => reregistered++));
+        Assert.Equal(1, mpvReloaded);
+        Assert.Equal(1, reregistered);
+        Assert.Equal(2, webResynced);
+    }
+
+    [Fact]
+    public void WebChannelAudioPolicy_DelegatesToRustCoreWithoutHardcodedSlugs()
+    {
+        Assert.True(CoreKernelService.Shared.IsAvailable, CoreKernelService.Shared.UnavailableReason);
+
+        // Net-Subtraction check: hardcoded AudioChannelSlugs must be deleted.
+        var field = typeof(WebChannelAudioPolicy).GetField("AudioChannelSlugs", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        var prop = typeof(WebChannelAudioPolicy).GetProperty("AudioChannelSlugs", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.Null(field);
+        Assert.Null(prop);
+
+        var spotify = new ChannelInfo
+        {
+            Slug = "spotify",
+            Section = ChannelSection.Watching, // proves classification comes from Rust, not just Section enum
+            Descriptor = new WebChannelDescriptor { Id = "com.scenaplayer.plugin.spotify", Name = "Spotify" },
+        };
+        var tidal = new ChannelInfo
+        {
+            Slug = "tidal", // present in Rust core canonical list (was missing from old C# AudioChannelSlugs!)
+            Section = ChannelSection.Watching,
+            Descriptor = new WebChannelDescriptor { Id = "com.scenaplayer.plugin.tidal", Name = "Tidal" },
+        };
+        var netflix = new ChannelInfo
+        {
+            Slug = "netflix",
+            Section = ChannelSection.Watching,
+            Descriptor = new WebChannelDescriptor { Id = "com.scenaplayer.plugin.netflix", Name = "Netflix" },
+        };
+        var ximalaya = new ChannelInfo
+        {
+            Slug = "ximalaya",
+            Section = ChannelSection.Listening,
+            Descriptor = new WebChannelDescriptor
+            {
+                Id = "com.scenaplayer.plugin.ximalaya",
+                Name = "Ximalaya",
+                Category = "music",
+                RecentlyEnjoyed = new WebChannelRecentlyEnjoyedConfig { MediaKind = "podcast" },
+            },
+        };
+
+        Assert.True(WebChannelAudioPolicy.IsAudioChannel(spotify));
+        Assert.True(WebChannelAudioPolicy.IsAudioChannel(tidal));
+        Assert.True(WebChannelAudioPolicy.IsAudioChannel(ximalaya));
+        Assert.False(WebChannelAudioPolicy.IsAudioChannel(netflix));
+    }
+
+    [Fact]
+    public void WebChannelAudioSessionController_EnforcesTransitionAndMuteInvariants()
+    {
+        Assert.True(CoreKernelService.Shared.IsAvailable, CoreKernelService.Shared.UnavailableReason);
+        var ctrl = new WebChannelAudioSessionController();
+
+        // Fast switch-away before poll: netflix not yet in playingSources MUST still pause + suspend.
+        _ = ctrl.OnChannelActivated("com.scenaplayer.plugin.netflix", isAudioChannel: false, allowBackgroundVideoAudio: false, autoPauseAudioFocus: true);
+        var leaveCmds = ctrl.OnChannelDeactivated("com.scenaplayer.plugin.netflix", isAudioChannel: false, allowBackgroundVideoAudio: false, autoPauseAudioFocus: true);
+        Assert.Contains(leaveCmds, c => c.Type == "pauseSource" && c.Source == "webChannel:com.scenaplayer.plugin.netflix");
+        Assert.Contains(leaveCmds, c => c.Type == "suspendWebMedia" && c.ChannelId == "com.scenaplayer.plugin.netflix" && c.Suspended == true);
+
+        // Audio channel keeps playing when deactivated.
+        _ = ctrl.OnChannelActivated("com.scenaplayer.plugin.spotify", isAudioChannel: true, allowBackgroundVideoAudio: false, autoPauseAudioFocus: true);
+        _ = ctrl.OnSourceStartedPlaying("webChannel:com.scenaplayer.plugin.spotify", isAudioChannel: true, isAudible: true, allowBackgroundVideoAudio: false, autoPauseAudioFocus: true);
+        var spotifyLeave = ctrl.OnChannelDeactivated("com.scenaplayer.plugin.spotify", isAudioChannel: true, allowBackgroundVideoAudio: false, autoPauseAudioFocus: true);
+        Assert.DoesNotContain(spotifyLeave, c => c.Type == "pauseSource");
+        Assert.DoesNotContain(spotifyLeave, c => c.Type == "suspendWebMedia" && c.Suspended == true);
+
+        // User mute authority: page volume event CANNOT unmute user-muted channel.
+        var muteCmds = ctrl.OnUserMuteToggled("com.scenaplayer.plugin.spotify", muted: true, allowBackgroundVideoAudio: false, autoPauseAudioFocus: true);
+        Assert.Contains(muteCmds, c => c.Type == "enforceMute" && c.Muted == true);
+        Assert.True(ctrl.IsChannelUserMuted("com.scenaplayer.plugin.spotify"));
+        var pageOverrideAttempt = ctrl.OnPageVolumeEvent("com.scenaplayer.plugin.spotify", muted: false, volume: 1.0, allowBackgroundVideoAudio: false, autoPauseAudioFocus: true);
+        Assert.True(ctrl.IsChannelUserMuted("com.scenaplayer.plugin.spotify"));
+        Assert.Contains(pageOverrideAttempt, c => c.Type == "enforceMute" && c.Muted == true);
+
+        // Unmuting emits enforceMute(false) + ensureNonZeroVolume(1.0) + resyncVolume.
+        var unmuteCmds = ctrl.OnUserMuteToggled("com.scenaplayer.plugin.spotify", muted: false, allowBackgroundVideoAudio: false, autoPauseAudioFocus: true);
+        Assert.False(ctrl.IsChannelUserMuted("com.scenaplayer.plugin.spotify"));
+        Assert.Contains(unmuteCmds, c => c.Type == "enforceMute" && c.Muted == false);
+        Assert.Contains(unmuteCmds, c => c.Type == "ensureNonZeroVolume" && Math.Abs((c.FallbackVolume ?? 0) - 1.0) < 0.001);
+        Assert.Contains(unmuteCmds, c => c.Type == "resyncVolume");
+    }
+
+    [Fact]
+    public void NowPlayingArbitrationHelper_YieldsPausedCinemaToBackgroundWebChannel()
+    {
+        Assert.True(CoreKernelService.Shared.IsAvailable, CoreKernelService.Shared.UnavailableReason);
+        var res = NowPlayingArbitrationHelper.Arbitrate(new ArbitrateNowPlayingRequest(
+            WorkspaceMode: "library",
+            CinemaHasItem: true,
+            CinemaIsPlaying: false,
+            WebChannelAudiblePlaying: true,
+            ActiveWebChannelId: "com.scenaplayer.plugin.spotify",
+            WallAudiblePlaying: false));
+
+        Assert.Equal(AudioSessionNowPlayingOwners.WebChannel, res.Owner);
+        Assert.Equal("com.scenaplayer.plugin.spotify", res.OwnerChannelId);
+        Assert.Equal(AudioSessionPlaybackStates.Playing, res.PlaybackState);
+        Assert.True(res.ShouldClearNativeCenter);
+
+        var cinemaPlaying = NowPlayingArbitrationHelper.Arbitrate(new ArbitrateNowPlayingRequest(
+            WorkspaceMode: "cinema",
+            CinemaHasItem: true,
+            CinemaIsPlaying: true,
+            WebChannelAudiblePlaying: false,
+            WallAudiblePlaying: false));
+        Assert.Equal(AudioSessionNowPlayingOwners.Cinema, cinemaPlaying.Owner);
+        Assert.Equal(AudioSessionPlaybackStates.Playing, cinemaPlaying.PlaybackState);
+        Assert.False(cinemaPlaying.ShouldClearNativeCenter);
+    }
+
+    [Fact]
+    public void VideoWallTileAudioHelper_SetsAidNoWhenMutedAndAidAutoWhenUnmuted()
+    {
+        Assert.Equal("no", VideoWallTileAudioHelper.ResolveAidProperty(muted: true));
+        Assert.Equal("auto", VideoWallTileAudioHelper.ResolveAidProperty(muted: false));
+
+        var log = new List<string>();
+        VideoWallTileAudioHelper.Apply(
+            muted: true,
+            volumePercent: 0.0,
+            setMuted: m => log.Add($"mute={m}"),
+            setAudioTrackEnabled: en => log.Add($"aid={(en ? "auto" : "no")}"),
+            setVolume: v => log.Add($"vol={v}"));
+        Assert.Equal(["mute=True", "aid=no", "vol=0"], log);
+
+        log.Clear();
+        VideoWallTileAudioHelper.Apply(
+            muted: false,
+            volumePercent: 85.0,
+            setMuted: m => log.Add($"mute={m}"),
+            setAudioTrackEnabled: en => log.Add($"aid={(en ? "auto" : "no")}"),
+            setVolume: v => log.Add($"vol={v}"));
+        Assert.Equal(["aid=auto", "vol=85", "mute=False"], log);
+    }
+
+    [Fact]
+    public void WebChannelAudioScripts_TraverseShadowDomIframesAndAudioContexts()
+    {
+        Assert.Contains("shadowRoot", WebChannelAudioScripts.PauseAllMediaScript);
+        Assert.Contains("iframe,frame", WebChannelAudioScripts.PauseAllMediaScript);
+        Assert.Contains("__scenaAudioContexts", WebChannelAudioScripts.PauseAllMediaScript);
+        Assert.Contains(".suspend()", WebChannelAudioScripts.PauseAllMediaScript);
+        Assert.Contains("AudioContext", WebChannelAudioScripts.AudioContextPatchScript);
+        Assert.Contains("webkitAudioContext", WebChannelAudioScripts.AudioContextPatchScript);
+        Assert.Contains("ev.source === window.parent", WebChannelAudioScripts.AudioContextPatchScript);
+        string ensureVol = WebChannelAudioScripts.BuildEnsureNonZeroVolumeScript(0.9);
+        Assert.Contains("const fallback = 0.9;", ensureVol);
+        Assert.Contains("el.volume <= 0", ensureVol);
+    }
+}

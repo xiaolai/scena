@@ -148,7 +148,7 @@ public sealed class Wave2WindowsTests : IDisposable
         string[] audioSlugs =
         [
             "spotify", "apple-music", "youtube-music", "soundcloud",
-            "qq-music", "netease-music", "ximalaya", "audible",
+            "qq-music", "netease-music", "audible",
         ];
         foreach (string slug in audioSlugs)
         {
@@ -158,6 +158,13 @@ public sealed class Wave2WindowsTests : IDisposable
             Assert.False(WebChannelAudioPolicy.ResolveEffectiveMute(userMuted: false, isActiveSession: false, ch, allowBackgroundAudioForVideo: false));
             Assert.True(WebChannelAudioPolicy.ResolveEffectiveMute(userMuted: true, isActiveSession: false, ch, allowBackgroundAudioForVideo: false));
         }
+
+        // Ximalaya is classified by its manifest metadata (section: Listening, category: music, mediaKind: podcast).
+        var ximalaya = MakeChannel("com.scenaplayer.plugin.ximalaya", "ximalaya", ChannelSection.Listening, category: "music");
+        Assert.True(WebChannelAudioPolicy.IsAudioChannel(ximalaya), "Expected ximalaya (manifest Listening/music) to be audio channel");
+        Assert.False(WebChannelAudioPolicy.ShouldPauseOnSwitch(ximalaya, allowBackgroundAudioForVideo: false));
+        Assert.False(WebChannelAudioPolicy.ResolveEffectiveMute(userMuted: false, isActiveSession: false, ximalaya, allowBackgroundAudioForVideo: false));
+        Assert.True(WebChannelAudioPolicy.ResolveEffectiveMute(userMuted: true, isActiveSession: false, ximalaya, allowBackgroundAudioForVideo: false));
 
         var video = MakeChannel("com.scenaplayer.plugin.youtube", "youtube", ChannelSection.Watching, category: "international");
         Assert.False(WebChannelAudioPolicy.IsAudioChannel(video));

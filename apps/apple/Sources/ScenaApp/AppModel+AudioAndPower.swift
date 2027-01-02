@@ -42,7 +42,9 @@ extension AppModel {
             _ = session.currentURL
             _ = session.tracks
             _ = tubeWallPlugin.isAnyTilePlaying
+            _ = tubeWallPlugin.controller.globalMuted
             _ = webChannelPool.playingChannelIDs
+            _ = webChannelPool.audiblePlayingChannelIDs
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, !self.isShutdown else { return }
@@ -51,6 +53,9 @@ extension AppModel {
             }
         }
         syncPowerAssertion()
+        if hasFinishedInit {
+            syncNowPlaying()
+        }
     }
 
     func pausePlayingMediaIfNeededForDisconnect() -> Bool {
@@ -76,6 +81,11 @@ extension AppModel {
         }
         lastAudioDisconnectOSDAt = now
         showOSD(systemImage: "speaker.slash.fill", text: ScenaLocalized.osdAudioOutputChangedPaused)
+    }
+
+    public func handleAudioRouteDecision(_ decision: ScenaEvaluateRouteChangeResponse) {
+        let driver = AudioSessionDriver(model: self)
+        driver.execute(routeCommands: decision.commands, reason: decision.reason)
     }
 
     public func pauseAllForAudioRouteDisconnect() {
@@ -290,4 +300,53 @@ extension AppModel {
         }
     }
 
+}
+
+@MainActor
+public struct AudioSessionDriver {
+    public unowned let model: AppModel
+
+    public init(model: AppModel) {
+        self.model = model
+    }
+
+    public func execute(routeCommands: [ScenaAudioRouteChangeCommand], reason: String) {
+        var didPause = false
+        var didClearOverride = false
+        var didRefreshDevices = false
+
+        for command in routeCommands {
+            switch command {
+            case .autoPauseAll:
+                if model.pausePlayingMediaIfNeededForDisconnect() {
+                    didPause = true
+                }
+            case .clearStaleDeviceOverride:
+                _ = model.audioOutputDeviceManager.selectDevice(uid: nil)
+                model.userDefaults.removeObject(forKey: AppModel.audioOutputDeviceUIDDefaultsKey)
+                model.session.setAudioOutputDevice(uid: nil)
+                didClearOverride = true
+            case .reloadMpvAo:
+                model.session.reloadAudioOutput()
+            case .resyncWebAudio:
+                model.webChannelPool.resyncAudioForRouteChange()
+            case .reregisterListeners:
+                model.audioRouteMonitor.reregisterListeners()
+                model.audioOutputDeviceManager.reregisterListeners()
+                didRefreshDevices = true
+            case .noop:
+                break
+            }
+        }
+
+        if !didRefreshDevices && reason != "unrelated_device_removed" {
+            model.audioOutputDeviceManager.refreshDevices()
+        }
+
+        if didClearOverride {
+            model.emitAudioDisconnectOSD(switchedToDefault: true, didPause: didPause)
+        } else if didPause {
+            model.emitAudioDisconnectOSD(switchedToDefault: false, didPause: true)
+        }
+    }
 }

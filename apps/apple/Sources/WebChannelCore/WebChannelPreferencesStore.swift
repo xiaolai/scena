@@ -26,6 +26,7 @@ private struct PersistedWebChannelsEnvelope: Codable {
     var channels: [String: WebChannelPreference]
     var preferDarkThemeOnWebChannels: Bool?
     var allowBackgroundVideoAudio: Bool?
+    var mutedChannelIDs: [String]?
 }
 
 /// JSON-backed preferences store persisted at `~/Library/Application Support/Scena/web-channels.json`.
@@ -36,6 +37,7 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
     private var entries: [String: WebChannelPreference] = [:]
     private var _preferDarkThemeOnWebChannels: Bool = true
     private var _allowBackgroundVideoAudio: Bool = false
+    private var _mutedChannelIDs: Set<String> = []
     private var didFailCorruptLoadWithoutBackup: Bool = false
 
     public var preferDarkThemeOnWebChannels: Bool {
@@ -62,6 +64,45 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
             lock.lock()
             defer { lock.unlock() }
             _allowBackgroundVideoAudio = newValue
+            saveLocked()
+        }
+    }
+
+    public var mutedChannelIDs: Set<String> {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _mutedChannelIDs
+        }
+        set {
+            lock.lock()
+            defer { lock.unlock() }
+            let normalized = Set(newValue.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
+            if _mutedChannelIDs != normalized {
+                _mutedChannelIDs = normalized
+                saveLocked()
+            }
+        }
+    }
+
+    public func isMuted(for channelID: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return _mutedChannelIDs.contains(channelID)
+    }
+
+    public func setMuted(_ muted: Bool, for channelID: String) {
+        let cleaned = channelID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        let changed: Bool
+        if muted {
+            changed = _mutedChannelIDs.insert(cleaned).inserted
+        } else {
+            changed = _mutedChannelIDs.remove(cleaned) != nil
+        }
+        if changed {
             saveLocked()
         }
     }
@@ -211,6 +252,7 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
             entries = [:]
             _preferDarkThemeOnWebChannels = true
             _allowBackgroundVideoAudio = false
+            _mutedChannelIDs = []
             didFailCorruptLoadWithoutBackup = false
             return
         }
@@ -220,6 +262,7 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
             entries = [:]
             _preferDarkThemeOnWebChannels = true
             _allowBackgroundVideoAudio = false
+            _mutedChannelIDs = []
             return
         }
         if let envelope = try? JSONDecoder().decode(PersistedWebChannelsEnvelope.self, from: data) {
@@ -227,6 +270,7 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
             entries = envelope.channels
             _preferDarkThemeOnWebChannels = envelope.preferDarkThemeOnWebChannels ?? true
             _allowBackgroundVideoAudio = envelope.allowBackgroundVideoAudio ?? false
+            _mutedChannelIDs = Set((envelope.mutedChannelIDs ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
             return
         }
         if let legacy = try? JSONDecoder().decode([String: WebChannelPreference].self, from: data) {
@@ -234,6 +278,7 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
             entries = legacy
             _preferDarkThemeOnWebChannels = true
             _allowBackgroundVideoAudio = false
+            _mutedChannelIDs = []
             return
         }
         let backedUp = CorruptFileBackup.preserve(at: fileURL) != nil
@@ -241,6 +286,7 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
         entries = [:]
         _preferDarkThemeOnWebChannels = true
         _allowBackgroundVideoAudio = false
+        _mutedChannelIDs = []
     }
 
     @discardableResult
@@ -254,7 +300,8 @@ public final class WebChannelPreferencesStore: @unchecked Sendable {
             let payload = PersistedWebChannelsEnvelope(
                 channels: entries,
                 preferDarkThemeOnWebChannels: _preferDarkThemeOnWebChannels,
-                allowBackgroundVideoAudio: _allowBackgroundVideoAudio
+                allowBackgroundVideoAudio: _allowBackgroundVideoAudio,
+                mutedChannelIDs: _mutedChannelIDs.isEmpty ? nil : _mutedChannelIDs.sorted()
             )
             let data = try encoder.encode(payload)
             try data.write(to: fileURL, options: .atomic)

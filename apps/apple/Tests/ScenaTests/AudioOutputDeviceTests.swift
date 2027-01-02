@@ -27,7 +27,7 @@ struct AudioOutputDeviceTests {
     @MainActor
     func selectionAndHotUnplugFallback() {
         let builtIn = AudioOutputDevice(uid: "builtin-speakers", name: "Mac mini Speakers", transport: .builtIn, isDefault: true)
-        let dac = AudioOutputDevice(uid: "usb-dac-01", name: "Focusrite USB DAC", transport: .externalOrBluetooth, isDefault: false)
+        let dac = AudioOutputDevice(uid: "usb-dac-01", name: "Focusrite USB DAC", transport: .usb, isDefault: false)
         let lister = MockOutputDeviceLister(devices: [builtIn, dac], defaultUID: builtIn.uid)
         let manager = AudioOutputDeviceManager(lister: lister)
 
@@ -68,9 +68,19 @@ struct AudioOutputDeviceTests {
         #expect(manager.selectDevice(uid: nil) == true)
         #expect(manager.selectedDeviceUID == nil)
 
-        // Ensure route disconnect policy stays intact (external -> built-in pauses; built-in -> external never pauses)
-        #expect(AudioRouteTransitionPolicy.shouldAutoPause(previous: .externalOrBluetooth, current: .builtInSpeaker) == true)
-        #expect(AudioRouteTransitionPolicy.shouldAutoPause(previous: .builtInSpeaker, current: .externalOrBluetooth) == false)
+        // Ensure route disconnect policy delegates to Rust core (bluetooth -> builtIn pauses; builtIn -> bluetooth never pauses)
+        let btDrop = AudioRouteTransitionPolicy.evaluate(
+            previous: AudioOutputRouteSnapshot(uid: "bt-1", transport: .bluetooth),
+            current: AudioOutputRouteSnapshot(uid: "builtin", transport: .builtIn)
+        )
+        #expect(btDrop.shouldAutoPause == true)
+        #expect(btDrop.commands.contains(.autoPauseAll))
+
+        let btConnect = AudioRouteTransitionPolicy.evaluate(
+            previous: AudioOutputRouteSnapshot(uid: "builtin", transport: .builtIn),
+            current: AudioOutputRouteSnapshot(uid: "bt-1", transport: .bluetooth)
+        )
+        #expect(btConnect.shouldAutoPause == false)
 
         let session = PlaybackSession()
         session.setAudioOutputDevice(uid: nil)

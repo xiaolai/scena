@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Observation
 import os
+import RatingsCore
 import ScenaDesignSystem
 import SwiftUI
 import WebChannelCore
@@ -79,6 +80,7 @@ final class CachedWebChannelSession {
     let coordinator: WebChannelCoordinator
     let state: WebChannelSessionState
     var observations: [NSKeyValueObservation] = []
+    var knownSubframes: [WKFrameInfo] = []
     var lastActivatedAt: Date
     var lastMediaIdentityProbe: (key: String, timestamp: Date)?
 
@@ -119,8 +121,42 @@ public final class WebChannelSessionPool {
         return gib <= 16.5 ? 3 : 4
     }
 
-    /// Exempts actively playing audio channels using descriptor metadata (never hardcoded plugin IDs).
+    /// Classifies audio-only vs video channels via Rust core `audio_session.classify_channel`.
     static func isAudioPlaybackChannel(_ descriptor: WebChannelDescriptor?) -> Bool {
+        isAudioPlaybackChannel(channelID: descriptor?.id, descriptor: descriptor)
+    }
+
+    static func isAudioPlaybackChannel(channelID: String?, descriptor: WebChannelDescriptor?) -> Bool {
+        let mappedMediaKind: String? = descriptor?.recentlyEnjoyed.flatMap { cfg -> String? in
+            switch cfg.mediaKind {
+            case .music: return "music"
+            case .podcast: return "podcast"
+            case .audiobook: return "audio"
+            case .movieOrTV, .video: return "video"
+            case .book: return nil
+            }
+        }
+        let resolvedCategory: String?
+        if let explicit = descriptor?.category {
+            resolvedCategory = explicit
+        } else if let descriptor, descriptor.resolvedCategory == .music {
+            resolvedCategory = "music"
+        } else {
+            resolvedCategory = nil
+        }
+        let request = ScenaClassifyChannelRequest(
+            channelId: descriptor?.id ?? channelID,
+            slug: nil,
+            title: descriptor?.name,
+            mediaKind: mappedMediaKind,
+            category: resolvedCategory,
+            isAudioOnly: nil
+        )
+        if let bridge = ScenaCoreBridge.shared,
+           let response = try? bridge.classifyAudioChannel(request) {
+            return response.isAudioChannel
+        }
+        // Safe fallback only if Rust core library is unavailable.
         guard let descriptor else { return false }
         switch descriptor.resolvedRecentlyEnjoyed.mediaKind {
         case .music, .podcast, .audiobook:
@@ -215,7 +251,9 @@ public final class WebChannelSessionPool {
     public internal(set) var playingChannelIDs: Set<String> = []
     public internal(set) var audiblePlayingChannelIDs: Set<String> = []
     public internal(set) var mutedChannelIDs: Set<String> = []
+    public internal(set) var suspendedChannelIDs: Set<String> = []
     public internal(set) var pipOrExternalPlaybackChannelIDs: Set<String> = []
+    public var autoPauseAudioFocus: Bool = true
     public var pendingClearSessionChannelID: String?
     public var onWatchHistoryEvent: (@MainActor (ParsedWebChannelWatchItem) -> Void)?
     public var onWatchHistorySnapshotRequest: (@MainActor (ParsedWebChannelWatchItem, CGRect?, WKWebView) -> Void)?
@@ -275,6 +313,16 @@ public final class WebChannelSessionPool {
     var darkThemeScriptEvaluator: @MainActor (WKWebView, String) -> Void = { webView, script in
         webView.evaluateJavaScript(script, completionHandler: nil)
     }
+    @ObservationIgnored
+    var mediaJSEvaluator: @MainActor (WKWebView, String, WKFrameInfo?) -> Void = { webView, script, frameInfo in
+        if let frameInfo {
+            webView.evaluateJavaScript(script, in: frameInfo, in: .page, completionHandler: nil)
+        } else {
+            webView.evaluateJavaScript(script, completionHandler: nil)
+        }
+    }
+    @ObservationIgnored
+    var isApplyingAudioSessionCommands: Bool = false
     @ObservationIgnored
     var darkThemeCookieFetch: @MainActor (WKHTTPCookieStore) async -> [HTTPCookie] = { store in
         await withCheckedContinuation { continuation in
@@ -419,6 +467,7 @@ public final class WebChannelSessionPool {
     ) {
         self.preferencesStore = preferencesStore
         self.maxLiveWebViews = max(1, maxLiveWebViews)
+        self.mutedChannelIDs = preferencesStore.mutedChannelIDs
         if observeSystemLifecycle {
             installLifecycleObservers()
             installMemoryPressureMonitor()

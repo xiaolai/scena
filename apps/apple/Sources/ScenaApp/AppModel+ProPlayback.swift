@@ -1,7 +1,9 @@
 import AppKit
 import Foundation
+import RatingsCore
 import ScenaDesignSystem
 import ScenaEngine
+import TubeWallPlugin
 
 extension AppModel {
     func installNowPlayingHandlers() {
@@ -34,22 +36,59 @@ extension AppModel {
     }
 
     public func syncNowPlaying() {
-        let isWebChannelActive: Bool
-        if case .webChannel = workspaceMode {
-            isWebChannelActive = true
-        } else {
-            isWebChannelActive = false
+        let modeName: String
+        switch workspaceMode {
+        case .cinema:
+            modeName = "cinema"
+        case .library:
+            modeName = "library"
+        case .recentlyWatched:
+            modeName = "recentlyWatched"
+        case .stage(let pluginID) where pluginID == TubeWallPlugin.pluginID:
+            modeName = "wall"
+        case .stage:
+            modeName = "stage"
+        case .webChannel:
+            modeName = "webChannel"
         }
-        guard let url = session.currentURL, !isWebChannelActive else {
+        let activeWebID: String?
+        if let descID = activeWebChannelDescriptor?.id {
+            activeWebID = descID
+        } else if case .webChannel(let pluginID) = workspaceMode {
+            activeWebID = pluginID
+        } else {
+            activeWebID = webChannelPool.audiblePlayingChannelIDs.sorted().first
+        }
+        let request = ScenaArbitrateNowPlayingRequest(
+            workspaceMode: modeName,
+            cinemaHasItem: session.currentURL != nil,
+            cinemaIsPlaying: session.isPlaying,
+            webChannelAudiblePlaying: webChannelPool.isAnyAudibleChannelPlaying,
+            activeWebChannelId: activeWebID,
+            wallAudiblePlaying: tubeWallPlugin.controller.isAnyTilePlaying && !tubeWallPlugin.controller.globalMuted
+        )
+        let arbitration: ScenaArbitrateNowPlayingResponse
+        do {
+            arbitration = try ScenaCoreBridge.requireShared().arbitrateNowPlaying(request)
+        } catch {
+            arbitration = ScenaArbitrateNowPlayingResponse(
+                owner: .none,
+                ownerChannelId: nil,
+                playbackState: .stopped,
+                shouldClearNativeCenter: true
+            )
+        }
+        guard let url = session.currentURL,
+              !arbitration.shouldClearNativeCenter,
+              arbitration.owner == .cinema else {
             nowPlayingController.sync(
-                mediaURL: isWebChannelActive ? session.currentURL : nil,
+                mediaURL: session.currentURL,
                 metadata: nil,
-                webChannelActive: isWebChannelActive,
+                arbitration: arbitration,
                 isPrivateSession: session.queue.isCurrentSessionPrivate
             )
             return
         }
-        let isAudioOnly = session.isAudioOnly
         let meta = NowPlayingMetadata(
             title: session.title,
             artist: session.mediaInfo?.artist,
@@ -58,15 +97,15 @@ extension AppModel {
             duration: session.duration,
             elapsedTime: session.currentTime,
             playbackRate: session.rate,
-            isPlaying: session.isPlaying,
-            isAudioOnly: isAudioOnly,
+            isPlaying: arbitration.playbackState == .playing,
+            isAudioOnly: session.isAudioOnly,
             hasNext: session.queue.hasNext,
             hasPrevious: session.queue.hasPrevious
         )
         nowPlayingController.sync(
             mediaURL: url,
             metadata: meta,
-            webChannelActive: false,
+            arbitration: arbitration,
             isPrivateSession: session.queue.isCurrentSessionPrivate
         )
     }

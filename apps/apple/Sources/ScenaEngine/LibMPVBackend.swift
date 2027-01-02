@@ -673,6 +673,12 @@ public final class LibMPVBackend: MediaEngine {
         applyAudioOutputDeviceToHandle(loader: loader, handle: handle, uid: normalized)
     }
 
+    public func reloadAudioOutput() {
+        guard let loader, let handle = mpvHandle else { return }
+        applyAudioOutputDeviceToHandle(loader: loader, handle: handle, uid: currentAudioDeviceUID)
+        _ = loader.commandAsync(handle, ["ao-reload"])
+    }
+
     public func stop() {
         loadGeneration &+= 1
         startupDeadlineTask?.cancel()

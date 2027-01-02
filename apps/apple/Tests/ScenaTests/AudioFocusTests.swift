@@ -51,22 +51,29 @@ struct AudioFocusTests {
         #expect(model.session.isPlaying)
     }
 
-    @Test("WebChannelSessionPool toggles mutedChannelIDs cleanly")
+    @Test("WebChannelSessionPool toggles and persists mutedChannelIDs across session release and reload")
     @MainActor
     func webChannelMuteTracking() {
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("scena-mute-test-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tmp) }
-        let store = WebChannelPreferencesStore(fileURL: tmp.appendingPathComponent("prefs.json"))
-        let pool = WebChannelSessionPool(preferencesStore: store)
+        let prefsURL = tmp.appendingPathComponent("prefs.json")
+        let store = WebChannelPreferencesStore(fileURL: prefsURL)
+        let pool = WebChannelSessionPool(preferencesStore: store, observeSystemLifecycle: false)
 
         #expect(!pool.isChannelMuted(WebChannelCatalog.netflixID))
         pool.toggleChannelMute(for: WebChannelCatalog.netflixID)
         #expect(pool.isChannelMuted(WebChannelCatalog.netflixID))
+        #expect(store.isMuted(for: WebChannelCatalog.netflixID))
         pool.setChannelMuted(false, for: WebChannelCatalog.netflixID)
         #expect(!pool.isChannelMuted(WebChannelCatalog.netflixID))
+        #expect(!store.isMuted(for: WebChannelCatalog.netflixID))
         pool.setChannelMuted(true, for: WebChannelCatalog.netflixID)
         pool.releaseSession(for: WebChannelCatalog.netflixID)
-        #expect(!pool.isChannelMuted(WebChannelCatalog.netflixID))
+        #expect(pool.isChannelMuted(WebChannelCatalog.netflixID))
+
+        let reloadedStore = WebChannelPreferencesStore(fileURL: prefsURL)
+        let reloadedPool = WebChannelSessionPool(preferencesStore: reloadedStore, observeSystemLifecycle: false)
+        #expect(reloadedPool.isChannelMuted(WebChannelCatalog.netflixID))
     }
 
     @Test("TheaterKeyboardMonitor skips text inputs/WKWebView and maps Cinema & Mini-Player shortcuts")

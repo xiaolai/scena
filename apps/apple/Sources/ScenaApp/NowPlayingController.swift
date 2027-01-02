@@ -3,6 +3,7 @@ import AppKit
 import Foundation
 import MediaPlayer
 import os
+import RatingsCore
 import ScenaEngine
 
 public struct NowPlayingMetadata: Equatable, Sendable {
@@ -47,7 +48,13 @@ public struct NowPlayingMetadata: Equatable, Sendable {
 
 @MainActor
 public protocol NowPlayingSink: AnyObject {
-    func publish(info: [String: Any]?, commandsEnabled: Bool, hasNext: Bool, hasPrevious: Bool)
+    func publish(
+        info: [String: Any]?,
+        playbackState: MPNowPlayingPlaybackState,
+        commandsEnabled: Bool,
+        hasNext: Bool,
+        hasPrevious: Bool
+    )
 }
 
 @MainActor
@@ -63,8 +70,15 @@ public final class SystemNowPlayingSink: NowPlayingSink {
         self.commandCenter = commandCenter
     }
 
-    public func publish(info: [String: Any]?, commandsEnabled: Bool, hasNext: Bool, hasPrevious: Bool) {
+    public func publish(
+        info: [String: Any]?,
+        playbackState: MPNowPlayingPlaybackState,
+        commandsEnabled: Bool,
+        hasNext: Bool,
+        hasPrevious: Bool
+    ) {
         infoCenter.nowPlayingInfo = info
+        infoCenter.playbackState = playbackState
         commandCenter.playCommand.isEnabled = commandsEnabled
         commandCenter.pauseCommand.isEnabled = commandsEnabled
         commandCenter.togglePlayPauseCommand.isEnabled = commandsEnabled
@@ -107,9 +121,15 @@ public final class NowPlayingController {
     private var cachedArtwork: MPMediaItemArtwork?
     private var lastMetadata: NowPlayingMetadata?
     private var lastIsPrivateSession = false
-    private var isWebChannelForegrounded = false
+    private var lastArbitration = ScenaArbitrateNowPlayingResponse(
+        owner: .none,
+        ownerChannelId: nil,
+        playbackState: .stopped,
+        shouldClearNativeCenter: true
+    )
     private let activeFlag = OSAllocatedUnfairLock<Bool>(initialState: false)
 
+    public private(set) var lastPlaybackState: MPNowPlayingPlaybackState = .stopped
     public private(set) var isActive: Bool = false {
         didSet {
             let active = isActive
@@ -192,27 +212,42 @@ public final class NowPlayingController {
         }))
     }
 
+    public static func mapPlaybackState(_ state: ScenaNowPlayingPlaybackState) -> MPNowPlayingPlaybackState {
+        switch state {
+        case .playing: return .playing
+        case .paused: return .paused
+        case .stopped: return .stopped
+        }
+    }
+
     public func sync(
         mediaURL: URL?,
         metadata: NowPlayingMetadata?,
-        webChannelActive: Bool,
+        arbitration: ScenaArbitrateNowPlayingResponse,
         isPrivateSession: Bool
     ) {
-        self.isWebChannelForegrounded = webChannelActive
+        self.lastArbitration = arbitration
         self.lastMetadata = metadata
         self.lastIsPrivateSession = isPrivateSession
 
-        guard !webChannelActive, let mediaURL, let metadata else {
+        if arbitration.shouldClearNativeCenter || arbitration.owner != .cinema {
             clear(cancelArtwork: mediaURL == nil)
             return
         }
 
+        guard let mediaURL, let metadata else {
+            clear(cancelArtwork: mediaURL == nil)
+            return
+        }
+
+        let mpState = Self.mapPlaybackState(arbitration.playbackState)
         isActive = true
+        lastPlaybackState = mpState
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: metadata.title,
             MPMediaItemPropertyPlaybackDuration: max(0, metadata.duration),
             MPNowPlayingInfoPropertyElapsedPlaybackTime: max(0, metadata.elapsedTime),
-            MPNowPlayingInfoPropertyPlaybackRate: metadata.isPlaying ? metadata.playbackRate : 0.0,
+            MPNowPlayingInfoPropertyPlaybackRate: arbitration.playbackState == .playing ? metadata.playbackRate : 0.0,
             MPNowPlayingInfoPropertyDefaultPlaybackRate: metadata.playbackRate,
             MPNowPlayingInfoPropertyMediaType: metadata.isAudioOnly
                 ? MPNowPlayingInfoMediaType.audio.rawValue
@@ -242,6 +277,7 @@ public final class NowPlayingController {
 
         sink.publish(
             info: info,
+            playbackState: mpState,
             commandsEnabled: true,
             hasNext: metadata.hasNext,
             hasPrevious: metadata.hasPrevious
@@ -256,7 +292,14 @@ public final class NowPlayingController {
             cachedArtwork = nil
         }
         isActive = false
-        sink.publish(info: nil, commandsEnabled: false, hasNext: false, hasPrevious: false)
+        lastPlaybackState = .stopped
+        sink.publish(
+            info: nil,
+            playbackState: .stopped,
+            commandsEnabled: false,
+            hasNext: false,
+            hasPrevious: false
+        )
     }
 
     public func teardown() {
@@ -300,8 +343,15 @@ public final class NowPlayingController {
             }
             let artwork = Self.makeArtwork(from: cgImage)
             self.cachedArtwork = artwork
-            guard !self.isWebChannelForegrounded, let metadata = self.lastMetadata else { return }
-            self.sync(mediaURL: url, metadata: metadata, webChannelActive: false, isPrivateSession: self.lastIsPrivateSession)
+            guard !self.lastArbitration.shouldClearNativeCenter,
+                  self.lastArbitration.owner == .cinema,
+                  let metadata = self.lastMetadata else { return }
+            self.sync(
+                mediaURL: url,
+                metadata: metadata,
+                arbitration: self.lastArbitration,
+                isPrivateSession: self.lastIsPrivateSession
+            )
         }
     }
 }

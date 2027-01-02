@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import Foundation
 import LibraryPlugin
+import RatingsCore
 @testable import ScenaApp
 import ScenaDesignSystem
 @testable import ScenaEngine
@@ -25,8 +26,8 @@ private final class MockPowerAssertionBackend: PowerAssertionBackend {
 }
 
 private struct MockRouteReader: AudioOutputRouteReading {
-    let initial: AudioOutputTransportKind
-    func currentOutputTransport() -> AudioOutputTransportKind { initial }
+    let initial: AudioOutputRouteSnapshot
+    func currentOutputRoute() -> AudioOutputRouteSnapshot { initial }
 }
 
 @Suite("Wave 2 Product Hardening Tests")
@@ -173,22 +174,38 @@ struct Wave2HardeningTests {
         #expect(AVFoundationBackend.shouldEmitPlaying(timeControlStatus: .playing))
     }
 
-    @Test("AudioRouteMonitor pauses only when external/Bluetooth drops to built-in speakers")
+    @Test("AudioRouteMonitor pauses when Bluetooth drops to built-in speakers via Rust policy")
     @MainActor
     func audioRouteMonitorTransitions() {
-        #expect(AudioRouteTransitionPolicy.shouldAutoPause(previous: .externalOrBluetooth, current: .builtInSpeaker))
-        #expect(!AudioRouteTransitionPolicy.shouldAutoPause(previous: .builtInSpeaker, current: .externalOrBluetooth))
-        #expect(!AudioRouteTransitionPolicy.shouldAutoPause(previous: .builtInSpeaker, current: .builtInSpeaker))
+        let btToBuiltIn = AudioRouteTransitionPolicy.evaluate(
+            previous: AudioOutputRouteSnapshot(uid: "bt-1", transport: .bluetooth),
+            current: AudioOutputRouteSnapshot(uid: "builtin", transport: .builtIn)
+        )
+        #expect(btToBuiltIn.shouldAutoPause)
+        let builtInToBt = AudioRouteTransitionPolicy.evaluate(
+            previous: AudioOutputRouteSnapshot(uid: "builtin", transport: .builtIn),
+            current: AudioOutputRouteSnapshot(uid: "bt-1", transport: .bluetooth)
+        )
+        #expect(!builtInToBt.shouldAutoPause)
+        let builtInStay = AudioRouteTransitionPolicy.evaluate(
+            previous: AudioOutputRouteSnapshot(uid: "builtin", transport: .builtIn),
+            current: AudioOutputRouteSnapshot(uid: "builtin", transport: .builtIn)
+        )
+        #expect(!builtInStay.shouldAutoPause)
 
         var pausedCount = 0
-        let monitor = AudioRouteMonitor(reader: MockRouteReader(initial: .externalOrBluetooth)) {
-            pausedCount += 1
+        let monitor = AudioRouteMonitor(
+            reader: MockRouteReader(initial: AudioOutputRouteSnapshot(uid: "bt-1", transport: .bluetooth))
+        ) { decision in
+            if decision.commands.contains(.autoPauseAll) {
+                pausedCount += 1
+            }
         }
-        monitor.evaluateRouteChange(nextTransport: .externalOrBluetooth)
+        monitor.evaluateRouteChange(nextRoute: AudioOutputRouteSnapshot(uid: "bt-1", transport: .bluetooth))
         #expect(pausedCount == 0)
-        monitor.evaluateRouteChange(nextTransport: .builtInSpeaker)
+        monitor.evaluateRouteChange(nextRoute: AudioOutputRouteSnapshot(uid: "builtin", transport: .builtIn))
         #expect(pausedCount == 1)
-        monitor.evaluateRouteChange(nextTransport: .externalOrBluetooth)
+        monitor.evaluateRouteChange(nextRoute: AudioOutputRouteSnapshot(uid: "bt-1", transport: .bluetooth))
         #expect(pausedCount == 1)
     }
 

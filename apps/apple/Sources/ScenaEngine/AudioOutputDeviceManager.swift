@@ -1,18 +1,14 @@
 import CoreAudio
 import Foundation
 import Observation
+import RatingsCore
 
-public enum AudioOutputDeviceTransport: String, Codable, Equatable, Sendable {
-    case builtIn
-    case externalOrBluetooth
-    case virtual
-    case unknown
-}
+public typealias AudioOutputDeviceTransport = ScenaAudioTransport
 
 public struct AudioOutputDevice: Codable, Equatable, Identifiable, Sendable {
     public let uid: String
     public let name: String
-    public let transport: AudioOutputDeviceTransport
+    public let transport: ScenaAudioTransport
     public let isDefault: Bool
 
     public var id: String { uid }
@@ -20,7 +16,7 @@ public struct AudioOutputDevice: Codable, Equatable, Identifiable, Sendable {
     public init(
         uid: String,
         name: String,
-        transport: AudioOutputDeviceTransport = .unknown,
+        transport: ScenaAudioTransport = .unknown,
         isDefault: Bool = false
     ) {
         self.uid = uid
@@ -37,6 +33,25 @@ public protocol AudioOutputDeviceListing: Sendable {
 
 public final class CoreAudioOutputDeviceLister: AudioOutputDeviceListing, @unchecked Sendable {
     public init() {}
+
+    public static func classifyTransport(_ transportType: UInt32) -> ScenaAudioTransport {
+        switch transportType {
+        case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE:
+            return .bluetooth
+        case kAudioDeviceTransportTypeDisplayPort,
+             kAudioDeviceTransportTypeHDMI,
+             kAudioDeviceTransportTypeThunderbolt:
+            return .display
+        case kAudioDeviceTransportTypeUSB:
+            return .usb
+        case kAudioDeviceTransportTypeBuiltIn:
+            return .builtIn
+        case kAudioDeviceTransportTypeVirtual, kAudioDeviceTransportTypeAggregate:
+            return .virtual
+        default:
+            return .unknown
+        }
+    }
 
     public func defaultOutputDeviceUID() -> String? {
         guard let deviceID = defaultOutputDeviceID() else { return nil }
@@ -150,7 +165,7 @@ public final class CoreAudioOutputDeviceLister: AudioOutputDeviceListing, @unche
         return value as String
     }
 
-    private func transportKind(deviceID: AudioDeviceID) -> AudioOutputDeviceTransport {
+    private func transportKind(deviceID: AudioDeviceID) -> ScenaAudioTransport {
         var transport: UInt32 = 0
         var size = UInt32(MemoryLayout<UInt32>.size)
         var address = AudioObjectPropertyAddress(
@@ -161,14 +176,7 @@ public final class CoreAudioOutputDeviceLister: AudioOutputDeviceListing, @unche
         guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &transport) == noErr else {
             return .unknown
         }
-        switch transport {
-        case kAudioDeviceTransportTypeBuiltIn:
-            return .builtIn
-        case kAudioDeviceTransportTypeVirtual, kAudioDeviceTransportTypeAggregate:
-            return .virtual
-        default:
-            return .externalOrBluetooth
-        }
+        return Self.classifyTransport(transport)
     }
 }
 
@@ -188,6 +196,10 @@ public final class AudioOutputDeviceManager {
     private var devicesListenerBlock: AudioObjectPropertyListenerBlock?
     @ObservationIgnored
     private var defaultDeviceListenerBlock: AudioObjectPropertyListenerBlock?
+    @ObservationIgnored
+    private var serviceRestartedListenerBlock: AudioObjectPropertyListenerBlock?
+    @ObservationIgnored
+    private var serviceRestartDebounceTask: Task<Void, Never>?
 
     public init(lister: any AudioOutputDeviceListing = CoreAudioOutputDeviceLister()) {
         self.lister = lister
@@ -202,7 +214,25 @@ public final class AudioOutputDeviceManager {
         guard !isListening else { return }
         isListening = true
         refreshDevices()
+        registerListeners()
+    }
 
+    public func stop() {
+        serviceRestartDebounceTask?.cancel()
+        serviceRestartDebounceTask = nil
+        guard isListening else { return }
+        isListening = false
+        removeListeners()
+    }
+
+    public func reregisterListeners() {
+        guard isListening else { return }
+        removeListeners()
+        registerListeners()
+        refreshDevices()
+    }
+
+    private func registerListeners() {
         let devicesBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
             Task { @MainActor [weak self] in
                 self?.refreshDevices()
@@ -213,8 +243,14 @@ public final class AudioOutputDeviceManager {
                 self?.refreshDevices()
             }
         }
+        let restartBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            Task { @MainActor [weak self] in
+                self?.scheduleServiceRestartRecovery()
+            }
+        }
         devicesListenerBlock = devicesBlock
         defaultDeviceListenerBlock = defaultBlock
+        serviceRestartedListenerBlock = restartBlock
 
         var devicesAddress = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDevices,
@@ -239,12 +275,21 @@ public final class AudioOutputDeviceManager {
             DispatchQueue.main,
             defaultBlock
         )
+
+        var restartAddress = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyServiceRestarted,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        AudioObjectAddPropertyListenerBlock(
+            AudioObjectID(kAudioObjectSystemObject),
+            &restartAddress,
+            DispatchQueue.main,
+            restartBlock
+        )
     }
 
-    public func stop() {
-        guard isListening else { return }
-        isListening = false
-
+    private func removeListeners() {
         if let block = devicesListenerBlock {
             var devicesAddress = AudioObjectPropertyAddress(
                 mSelector: kAudioHardwarePropertyDevices,
@@ -273,6 +318,35 @@ public final class AudioOutputDeviceManager {
                 block
             )
             defaultDeviceListenerBlock = nil
+        }
+
+        if let block = serviceRestartedListenerBlock {
+            var restartAddress = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyServiceRestarted,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectRemovePropertyListenerBlock(
+                AudioObjectID(kAudioObjectSystemObject),
+                &restartAddress,
+                DispatchQueue.main,
+                block
+            )
+            serviceRestartedListenerBlock = nil
+        }
+    }
+
+    private func scheduleServiceRestartRecovery() {
+        serviceRestartDebounceTask?.cancel()
+        serviceRestartDebounceTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(200))
+            } catch {
+                return
+            }
+            guard let self, !Task.isCancelled, self.isListening else { return }
+            self.serviceRestartDebounceTask = nil
+            self.reregisterListeners()
         }
     }
 

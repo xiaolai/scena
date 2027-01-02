@@ -927,6 +927,11 @@
       "reason": "Private COM interop definitions for AudioDeviceMonitorService."
     },
     {
+      "path": "apps/windows/Services/AudioDeviceMonitorService.Policy.cs",
+      "kind": "native_glue",
+      "reason": "WASAPI route-change normalization, coalescing, and policy helpers for AudioDeviceMonitorService."
+    },
+    {
       "path": "apps/windows/Services/AudioDeviceMonitorService.cs",
       "kind": "native_glue",
       "reason": "CoreAudio IMMNotificationClient hot-plug audio device monitor."

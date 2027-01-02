@@ -119,6 +119,7 @@
       "apps/windows/Services/WebChannelPolicyService.cs",
       "apps/windows/Services/WebChannelSessionPool.cs",
       "apps/windows/ViewModels/WebChannelStageViewModel.cs",
+      "apps/windows/Views/WebChannelStagePage.Audio.cs",
       "apps/windows/Views/WebChannelStagePage.FindAndZoom.cs",
       "apps/windows/Views/WebChannelStagePage.WebViewEvents.cs",
       "apps/windows/Views/WebChannelStagePage.xaml",
